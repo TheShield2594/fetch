@@ -236,6 +236,10 @@ final class PhoneSetupServer: ObservableObject {
     private var port: UInt16 = PhoneSetupServer.firstPort
     private var proposals: [String: ProposalStatus] = [:]
     private var waiting: [AddonProposal] = []
+    /// Phones are answered only between start and stop.
+    private var isOpen = false
+    /// An approved addon is installing; the next proposal waits for it.
+    private var installing = false
     private let queue = DispatchQueue(label: "tv.fetch.phone-setup")
 
     init(store: AddonStore) {
@@ -243,11 +247,13 @@ final class PhoneSetupServer: ObservableObject {
     }
 
     func start() {
+        isOpen = true
         listen(on: Self.firstPort)
     }
 
     /// Closes the page: phones need a new code, and addons not yet answered aren't installed.
     func stop() {
+        isOpen = false
         listener?.cancel()
         listener = nil
         for proposal in waiting + [pendingAddon].compactMap({ $0 }) {
@@ -313,6 +319,8 @@ final class PhoneSetupServer: ObservableObject {
     // MARK: - Requests
 
     private func handle(_ request: PhoneRequest) async -> PhoneResponse {
+        // A connection accepted before the page closed is answered as the listener is: gone.
+        guard isOpen else { return .text("Closed", status: 404) }
         let decision = guardState.decide(
             remote: request.remote,
             path: request.path,
@@ -379,7 +387,7 @@ final class PhoneSetupServer: ObservableObject {
 
     /// The TV shows one addon at a time; the next waits for an answer.
     private func askNext() {
-        guard pendingAddon == nil, !waiting.isEmpty else { return }
+        guard isOpen, !installing, pendingAddon == nil, !waiting.isEmpty else { return }
         pendingAddon = waiting.removeFirst()
     }
 
@@ -396,13 +404,21 @@ final class PhoneSetupServer: ObservableObject {
             }
             return
         }
+        // A profile with a PIN may have been opened while the alert was up.
+        if let blocked = store.kit.phoneChangesBlocked() {
+            proposals[proposal.id] = .failed(blocked)
+            askNext()
+            return
+        }
+        // One install at a time: the next alert waits for this one's outcome.
+        installing = true
         Task {
-            await store.install(proposal.url)
-            if let error = store.installError {
-                proposals[proposal.id] = .failed(error)
-            } else {
-                proposals[proposal.id] = .installed(name: store.addons.last?.name ?? "")
+            switch await store.install(proposal.url) {
+            case .installed(let addon): proposals[proposal.id] = .installed(name: addon.name)
+            case .failed(let message): proposals[proposal.id] = .failed(message)
+            case .cancelled: proposals[proposal.id] = .failed("Not installed. Send it again.")
             }
+            installing = false
             askNext()
         }
     }
@@ -548,6 +564,9 @@ private final class PhoneConnection {
     private func parse() -> Parsed {
         guard let end = buffer.range(of: Data("\r\n\r\n".utf8)) else {
             return buffer.count > Self.maxHead ? .invalid(.text("Request too large", status: 413)) : .needMore
+        }
+        guard end.lowerBound - buffer.startIndex <= Self.maxHead else {
+            return .invalid(.text("Request too large", status: 413))
         }
         guard let head = String(data: buffer.subdata(in: buffer.startIndex..<end.lowerBound), encoding: .utf8) else {
             return .invalid(.text("Bad request", status: 400))

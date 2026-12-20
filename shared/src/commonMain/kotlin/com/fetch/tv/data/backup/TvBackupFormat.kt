@@ -282,13 +282,24 @@ object TvBackupFormat {
     /**
      * [incoming] added to [local], so nothing watched here since the backup was made is lost:
      * every watched mark of both; per title, the newer resume point, unless that title was
-     * finished or caught up here after the backup's point; the finished titles of both.
+     * finished or caught up here after the backup's point; the finished titles of both. A resume
+     * point here for something the backup finished at or after it goes, as on the TV it came from;
+     * one newer than that, or for a video watched here too (a rewatch), stays.
      */
     fun mergeProgress(local: ProgressFile, incoming: ProgressFile): ProgressFile {
         val watched = (local.watched + incoming.watched).distinct()
         val localWatched = local.watched.toSet()
+        val incomingWatched = incoming.watched.toSet()
         val byTitle = LinkedHashMap<String, ProgressEntry>()
-        local.entries.forEach { byTitle[it.contentId] = it }
+        for (here in local.entries) {
+            val finishedThere = incoming.finished.firstOrNull { it.contentId == here.contentId }?.at
+            val finishedSince = finishedThere != null && finishedThere >= here.lastWatched
+            // Watched marks carry no time: only the backup's finish time can say this one is newer.
+            val watchedThere = here.videoId in incomingWatched && here.videoId !in localWatched &&
+                (finishedThere == null || finishedSince)
+            if (finishedSince || watchedThere) continue
+            byTitle[here.contentId] = here
+        }
         val restored = HashSet<String>()
         for (entry in incoming.entries) {
             val here = byTitle[entry.contentId]

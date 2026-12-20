@@ -48,8 +48,9 @@ class BackupTest {
         assertTrue(summary!!.changedOpenProfile)
         assertEquals(listOf("tt1"), kit.continueWatching().map { it.contentId })
         assertTrue("https://a.example/manifest.json" in files.values.getValue(DeviceAccount.ADDONS))
-        // Unpaired, the settings are kept here.
-        assertTrue("\"hero_enabled\":false" in files.values.getValue(DeviceAccount.SETTINGS))
+        // Unpaired, the Apple TV uses no synced settings: they aren't restored, and the message says so.
+        assertTrue(files.values[DeviceAccount.SETTINGS]?.contains("hero_enabled") != true)
+        assertTrue("Sign in, then restore again" in summary!!.message)
     }
 
     @Test

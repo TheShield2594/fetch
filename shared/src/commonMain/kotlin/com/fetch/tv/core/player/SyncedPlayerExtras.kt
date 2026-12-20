@@ -135,6 +135,10 @@ object SyncedPlayerExtras {
     const val START_EARLY_KEY = "stream_auto_play_start_early"
     const val NEXT_SOURCE_ON_FAILURE_KEY = "stream_auto_play_next_source_on_failure"
 
+    /** `next_episode_threshold_mode`'s stored names. */
+    const val PERCENTAGE_MODE = "PERCENTAGE"
+    const val MINUTES_MODE = "MINUTES_BEFORE_END"
+
     const val MIN_COUNTDOWN_SECONDS = 3
     const val MAX_COUNTDOWN_SECONDS = 15
     const val MIN_STILL_WATCHING_AFTER = 2
@@ -156,13 +160,10 @@ object SyncedPlayerExtras {
         fun primitive(key: String): JsonPrimitive? = value(player, key) as? JsonPrimitive
         val defaults = PlayerExtrasSettings()
 
-        val percent = (primitive(THRESHOLD_PERCENT_KEY)?.floatOrNull ?: primitive(THRESHOLD_PERCENT_LEGACY_KEY)?.floatOrNull ?: 99f)
-            .halfStep(NextEpisodeCardRules.MIN_PERCENT, NextEpisodeCardRules.MAX_PERCENT)
-        val minutes = (primitive(THRESHOLD_MINUTES_KEY)?.floatOrNull ?: primitive(THRESHOLD_MINUTES_LEGACY_KEY)?.floatOrNull ?: 2f)
-            .halfStep(0f, NextEpisodeCardRules.MAX_MINUTES_BEFORE_END)
+        val (percent, minutes) = thresholds(settings)
         val threshold = when (primitive(THRESHOLD_MODE_KEY)?.contentOrNull) {
-            "PERCENTAGE" -> NextEpisodeCardRules.Threshold.Percent(percent)
-            else -> NextEpisodeCardRules.Threshold.MinutesBeforeEnd(minutes)
+            PERCENTAGE_MODE -> percent
+            else -> minutes
         }
         return PlayerExtrasSettings(
             skipButton = primitive(SKIP_BUTTON_KEY)?.booleanOrNull ?: defaults.skipButton,
@@ -195,17 +196,44 @@ object SyncedPlayerExtras {
     }
 
     /**
+     * Both Up Next thresholds as stored, whichever mode is chosen, as the Android TV keeps both:
+     * Settings shows the other's value when the mode changes. Within its limits, in half steps.
+     */
+    fun thresholds(settings: JsonObject): Pair<NextEpisodeCardRules.Threshold.Percent, NextEpisodeCardRules.Threshold.MinutesBeforeEnd> {
+        val player = (settings["features"] as? JsonObject)?.get(PLAYER_FEATURE) as? JsonObject
+        fun primitive(key: String): JsonPrimitive? = (player?.get(key) as? JsonObject)?.get("value") as? JsonPrimitive
+        val percent = (primitive(THRESHOLD_PERCENT_KEY)?.floatOrNull ?: primitive(THRESHOLD_PERCENT_LEGACY_KEY)?.floatOrNull ?: 99f)
+            .halfStep(NextEpisodeCardRules.MIN_PERCENT, NextEpisodeCardRules.MAX_PERCENT)
+        val minutes = (primitive(THRESHOLD_MINUTES_KEY)?.floatOrNull ?: primitive(THRESHOLD_MINUTES_LEGACY_KEY)?.floatOrNull ?: 2f)
+            .halfStep(0f, NextEpisodeCardRules.MAX_MINUTES_BEFORE_END)
+        return NextEpisodeCardRules.Threshold.Percent(percent) to NextEpisodeCardRules.Threshold.MinutesBeforeEnd(minutes)
+    }
+
+    /**
      * [settings] with [extras]' switches written as the Android TV stores them (`player_settings`,
      * each value with its type): the Skip button, what skips automatically, autoplay and its
-     * countdown, "Are you still watching?", post-play, the Play button's pick and the ready check.
-     * The Up Next threshold, the post-play timing, Anime-Skip and every other key are kept as
-     * they are.
+     * countdown, "Are you still watching?", post-play, the Play button's pick and the ready check,
+     * the Up Next threshold (its mode and both values, as the Android TV keeps both) and the
+     * movie recommendation timing. Anime-Skip and every other key are kept as they are.
      */
     fun with(settings: JsonObject, extras: PlayerExtrasSettings): JsonObject {
         val features = settings["features"] as? JsonObject ?: JsonObject(emptyMap())
         val player = features[PLAYER_FEATURE] as? JsonObject ?: JsonObject(emptyMap())
         fun flag(value: Boolean) = buildJsonObject { put("type", "boolean"); put("value", value) }
         fun number(value: Int) = buildJsonObject { put("type", "int"); put("value", value) }
+        fun decimal(value: Float) = buildJsonObject { put("type", "float"); put("value", value) }
+        fun text(value: String) = buildJsonObject { put("type", "string"); put("value", value) }
+        // The value of the mode not chosen is kept as it was, as the Android TV's slider for it is.
+        val old = from(settings).threshold
+        val percent = (extras.threshold as? NextEpisodeCardRules.Threshold.Percent)?.percent
+            ?: (old as? NextEpisodeCardRules.Threshold.Percent)?.percent
+        val minutes = (extras.threshold as? NextEpisodeCardRules.Threshold.MinutesBeforeEnd)?.minutes
+            ?: (old as? NextEpisodeCardRules.Threshold.MinutesBeforeEnd)?.minutes
+        val thresholdEntries = buildMap {
+            put(THRESHOLD_MODE_KEY, text(if (extras.threshold is NextEpisodeCardRules.Threshold.Percent) PERCENTAGE_MODE else MINUTES_MODE))
+            percent?.let { put(THRESHOLD_PERCENT_KEY, decimal(it.halfStep(NextEpisodeCardRules.MIN_PERCENT, NextEpisodeCardRules.MAX_PERCENT))) }
+            minutes?.let { put(THRESHOLD_MINUTES_KEY, decimal(it.halfStep(0f, NextEpisodeCardRules.MAX_MINUTES_BEFORE_END))) }
+        }
         val skipNames = autoSkipNames.filterValues { it in extras.autoSkip }.keys.sorted()
         val edited = player + mapOf(
             SKIP_BUTTON_KEY to flag(extras.skipButton),
@@ -220,7 +248,10 @@ object SyncedPlayerExtras {
             POST_PLAY_KEY to flag(extras.postPlay),
             BEST_MATCH_PREVIEW_KEY to flag(extras.bestMatchPreview),
             READY_CHECK_KEY to flag(extras.readyCheck),
-        )
+            POST_PLAY_MOVIE_THRESHOLD_KEY to number(
+                extras.postPlayMovieThresholdPercent.coerceIn(PostPlayRules.MIN_MOVIE_THRESHOLD_PERCENT, PostPlayRules.MAX_MOVIE_THRESHOLD_PERCENT)
+            ),
+        ) + thresholdEntries
         return JsonObject(settings + ("features" to JsonObject(features + (PLAYER_FEATURE to JsonObject(edited)))))
     }
 

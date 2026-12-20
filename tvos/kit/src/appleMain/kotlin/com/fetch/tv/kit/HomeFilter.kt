@@ -43,7 +43,7 @@ object HomeFilter {
         if (filter == ALL) return row
         if (row.catalog.type.wholeRow()) return row.takeIf { matches(filter, row.catalog.type) }
         val items = row.items.filter { matches(filter, it.type) }
-        return if (items.isEmpty()) null else CatalogRow(row.catalog, row.title, items)
+        return if (items.isEmpty()) null else row.with(items)
     }
 
     /** The types [rows] would offer a filter for: a whole row's own, else its titles'. */

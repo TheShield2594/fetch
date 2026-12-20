@@ -30,7 +30,9 @@ data class ProgressEntry(
     /** "trakt" or "simkl" when the entry came from that account. */
     val source: String? = null,
     /** For Next Up: when that episode airs (or aired), from the addon's episode list. */
-    val airDate: String? = null
+    val airDate: String? = null,
+    /** The episode's still, from the addon's episode list, for a Continue Watching card that shows it. */
+    val episodeThumbnail: String? = null
 ) {
     fun toWatchProgress() = WatchProgress(
         contentId = contentId,

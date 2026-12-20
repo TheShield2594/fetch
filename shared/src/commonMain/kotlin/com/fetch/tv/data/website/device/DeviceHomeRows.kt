@@ -14,11 +14,19 @@ object DeviceHomeRows {
     /**
      * [rows] arranged by [layout]: the rows it names in its order, without the ones it hides,
      * then the rows it doesn't know (a catalog added since) in their own order. Each comes with
-     * the name the layout gives it, if any. Without a layout, [rows] as they are.
+     * the name the layout gives it, if any. Without a layout, [rows] as they are. With
+     * [followAddonsOrder] (the profile's `follow_addons_order`), the rows keep their own order,
+     * the addons', as the Android TV's; the layout still hides and names them.
      */
-    fun <T> arrange(rows: List<T>, key: (T) -> String, layout: DeviceHomeLayout): List<Pair<T, String?>> {
+    fun <T> arrange(rows: List<T>, key: (T) -> String, layout: DeviceHomeLayout, followAddonsOrder: Boolean = false): List<Pair<T, String?>> {
         if (layout.rows.isEmpty()) return rows.map { it to null }
         val placed = layout.rows.withIndex().associate { (index, row) -> row.key to (index to row) }
+        if (followAddonsOrder) {
+            return rows.mapNotNull { row ->
+                val entry = placed[key(row)]?.second
+                if (entry?.hidden == true) null else row to entry?.title?.takeIf(String::isNotBlank)
+            }
+        }
         val known = rows.mapNotNull { row -> placed[key(row)]?.let { (index, entry) -> Triple(index, row, entry) } }
             .filter { !it.third.hidden }
             .sortedBy { it.first }

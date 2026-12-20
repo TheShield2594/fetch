@@ -27,6 +27,8 @@ struct DetailView: View {
     /// Where it is on Trakt: the watchlist and each list. Nil until read, or without Trakt.
     @State private var membership: ListMembership?
     @State private var related: [MetaSummary] = []
+    /// The movie collection the title belongs to on TMDB, when the profile uses TMDB's collections.
+    @State private var collection: TitleCollectionSummary?
     @State private var comments: [TraktCommentSummary] = []
     /// Where it is on MDBList: the watchlist and each of the profile's own lists.
     @State private var mdbListMembership: ListMembership?
@@ -241,6 +243,9 @@ struct DetailView: View {
                 if let overview = meta.overview {
                     Text(overview).frame(maxWidth: 1100, alignment: .leading).lineLimit(6)
                 }
+                if let madeBy = madeBy(meta) {
+                    Text(verbatim: madeBy).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                }
                 actions(meta)
                 if let line = bestMatchLine(meta) {
                     Text(line).font(.callout).foregroundStyle(.secondary)
@@ -267,12 +272,23 @@ struct DetailView: View {
                         .buttonStyle(.borderless)
                     }
                 }
+                if let collection, !collection.titles.isEmpty {
+                    PosterRow(title: collection.name, items: collection.titles) { item in
+                        VStack(alignment: .leading, spacing: 10) {
+                            NavigationLink(value: Route.detail(type: item.type, id: item.id, name: item.name)) {
+                                PosterLabel(name: item.name, poster: item.poster, fallback: item.posterFallback)
+                            }
+                            .buttonStyle(.card)
+                            Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
+                        }
+                    }
+                }
                 let suggested = visibleRelated
                 if !suggested.isEmpty {
                     PosterRow(title: tr("More like this"), items: suggested) { item in
                         VStack(alignment: .leading, spacing: 10) {
                             NavigationLink(value: Route.detail(type: item.type, id: item.id, name: item.name)) {
-                                PosterLabel(name: item.name, poster: item.poster)
+                                PosterLabel(name: item.name, poster: item.poster, fallback: item.posterFallback)
                             }
                             .buttonStyle(.card)
                             .contextMenu {
@@ -297,19 +313,41 @@ struct DetailView: View {
 
     private static let scrollSpace = "detail"
 
+    /// The year (a movie's full release date with the profile's Full release date on), runtime,
+    /// IMDb and TMDB ratings (unless the profile hides ratings) and genres, as the Android TV's hero.
     private func facts(_ meta: MetaDetail) -> String {
         var parts: [String] = []
-        if let year = meta.releaseInfo { parts.append(year) }
+        if store.layout.fullReleaseDate, !meta.isSeries, let full = ReleaseDate.full(meta.released) {
+            parts.append(full)
+        } else if let year = meta.releaseInfo {
+            parts.append(year)
+        }
         if let runtime = meta.runtime { parts.append(runtime) }
-        if let rating = meta.imdbRating { parts.append("IMDb \(rating)") }
+        if store.layout.imdbRatings, let rating = meta.imdbRating { parts.append("IMDb \(rating)") }
+        if store.layout.imdbRatings, let rating = meta.tmdbRating { parts.append("TMDB \(rating)") }
         parts.append(contentsOf: meta.genres.prefix(3))
         return parts.joined(separator: " · ")
+    }
+
+    /// "Network: HBO · Production: A24", when known (TMDB's networks and production companies,
+    /// as the profile's switches allow).
+    private func madeBy(_ meta: MetaDetail) -> String? {
+        var parts: [String] = []
+        if !meta.networks.isEmpty { parts.append(tr("Network") + ": " + meta.networks.prefix(3).joined(separator: ", ")) }
+        if !meta.studios.isEmpty { parts.append(tr("Production") + ": " + meta.studios.prefix(3).joined(separator: ", ")) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// The title's Continue Watching entry, for Play and Continue: never a Next Up episode that
+    /// hasn't aired (it shows on Home with the profile's unaired Next Up on, but nothing plays it yet).
+    private func watchingEntry(_ id: String) -> ProgressSummary? {
+        store.continueWatching.first { $0.contentId == id && !$0.upcoming }
     }
 
     /// The video Play (or Continue) starts: the shuffled episode, the one Continue Watching
     /// names, or the movie; none for a show with nothing to continue, whose episodes play from the list.
     private func playVideoId(_ meta: MetaDetail) -> String? {
-        let progress = store.continueWatching.first { $0.contentId == meta.id }
+        let progress = watchingEntry(meta.id)
         if progress == nil || progress?.upNext == true, let episode = shufflePick?.episode { return episode.id }
         if let progress { return progress.videoId }
         return meta.isSeries ? nil : meta.id
@@ -347,7 +385,7 @@ struct DetailView: View {
     /// Play, or Continue where Continue Watching says, as on the TV.
     @ViewBuilder
     private func actions(_ meta: MetaDetail) -> some View {
-        let progress = store.continueWatching.first { $0.contentId == meta.id }
+        let progress = watchingEntry(meta.id)
         // While shuffle is on, Play is its episode, unless one is part-watched (as on the Android TV).
         let shuffled = (progress == nil || progress?.upNext == true) ? shufflePick?.episode : nil
         HStack(spacing: 30) {
@@ -514,7 +552,7 @@ struct DetailView: View {
             return
         }
         let episodes = meta.seasons.flatMap { $0.episodes }
-        let progress = store.continueWatching.first { $0.contentId == meta.id }
+        let progress = watchingEntry(meta.id)
         let shuffled = (progress == nil || progress?.upNext == true) ? shufflePick?.episode : nil
         let queued = playVideoId.flatMap { id in episodes.first { $0.id == id } }
         // A queued episode the catalog no longer lists: the page stays, rather than another
@@ -558,16 +596,20 @@ struct DetailView: View {
             LazyVStack(alignment: .leading, spacing: 16) {
                 ForEach(current.episodes, id: \.id) { episode in
                     NavigationLink(value: Route.sources(meta, videoId: episode.id, title: "\(meta.name) · S\(episode.season) E\(episode.episode) · \(episode.title)")) {
+                        // The profile's spoiler blur: an episode not watched yet shows a blurred
+                        // still, "Episode N" for its title and no plot, as on the Android TV.
+                        let hidden = store.layout.blurUnwatchedEpisodes && !episode.watched
                         HStack(spacing: 24) {
                             RemoteImage(url: episode.thumbnail, placeholder: "E\(episode.episode)")
                                 .frame(width: 280, height: 158)
+                                .blur(radius: hidden ? 24 : 0)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("\(episode.episode). \(episode.title)").font(.headline)
+                                Text(verbatim: hidden ? tr("Episode") + " \(episode.episode)" : "\(episode.episode). \(episode.title)").font(.headline)
                                 if let released = episode.released {
                                     Text(released).font(.caption).foregroundStyle(.secondary)
                                 }
-                                if let overview = episode.overview {
+                                if !hidden, let overview = episode.overview {
                                     Text(overview).font(.caption).lineLimit(2).foregroundStyle(.secondary)
                                 }
                             }
@@ -623,6 +665,7 @@ struct DetailView: View {
     private func loadTrakt(_ meta: MetaDetail) async {
         // More like this from the profile's chosen source; TMDB's needs no IMDb id.
         related = (try? await store.kit.loadMoreLikeThis(meta)) ?? []
+        collection = try? await store.kit.loadTitleCollection(id: meta.id)
         guard meta.imdbId != nil else { return }
         if store.traktConnected {
             membership = try? await store.kit.loadTraktMembership(id: meta.id)
@@ -655,7 +698,7 @@ struct DetailView: View {
             Task { ratings = (try? await store.kit.loadRatings(loaded)) ?? [] }
             await pickShuffled(again: true)
             // Open on the season Continue Watching is in.
-            if let progress = store.continueWatching.first(where: { $0.contentId == loaded.id }),
+            if let progress = watchingEntry(loaded.id),
                let index = loaded.seasons.firstIndex(where: { $0.number == progress.season }) {
                 season = index
             }

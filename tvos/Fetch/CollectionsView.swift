@@ -97,7 +97,7 @@ struct FolderView: View {
                 LazyVGrid(columns: columns, spacing: 56) {
                     ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                         NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
-                            PosterLabel(name: title.name, poster: title.poster)
+                            PosterLabel(name: title.name, poster: title.poster, fallback: title.posterFallback)
                         }
                         .buttonStyle(.card)
                         .onAppear {

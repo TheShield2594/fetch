@@ -36,7 +36,6 @@ import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
-import com.fetch.tv.domain.model.ContinueWatchingSortMode
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaCastMember
 import com.fetch.tv.domain.model.Stream
@@ -64,6 +63,13 @@ import com.fetch.tv.data.tmdb.DiscoverRules
 import com.fetch.tv.data.tmdb.SyncedTmdbDiscover
 import com.fetch.tv.data.tmdb.TmdbDiscover
 import com.fetch.tv.data.tmdb.TmdbTrailers
+import com.fetch.tv.data.tmdb.TmdbEnrichment
+import com.fetch.tv.data.tmdb.TmdbMetadata
+import com.fetch.tv.data.tmdb.TmdbTitle
+import com.fetch.tv.core.sync.SyncedTmdbSettings
+import com.fetch.tv.core.sync.SyncedSettingRow
+import com.fetch.tv.core.sync.SyncedSettingRows
+import com.fetch.tv.domain.model.TmdbSettings
 import com.fetch.tv.data.tmdb.SyncedTmdbTrailers
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
 import com.fetch.tv.data.youtube.HeroTrailer
@@ -99,6 +105,10 @@ import com.fetch.tv.core.home.ReadyRules
 import com.fetch.tv.core.streams.SourceStatus
 import com.fetch.tv.core.streams.SourceStatusRules
 import com.fetch.tv.core.home.SpotlightRules
+import com.fetch.tv.core.addon.MetaAddonOrder
+import com.fetch.tv.core.sync.CustomPosterScreens
+import com.fetch.tv.core.sync.SyncedLayoutSettings
+import com.fetch.tv.core.util.isUnreleased
 import com.fetch.tv.core.player.EpisodeQueue
 import com.fetch.tv.core.player.EpisodeQueueItem
 import com.fetch.tv.core.player.PostPlayRules
@@ -192,6 +202,11 @@ import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 import kotlin.time.Instant
 import com.fetch.tv.data.collections.CollectionSources
+import com.fetch.tv.data.collections.CollectionEdits
+import com.fetch.tv.domain.model.TmdbCollectionSort
+import com.fetch.tv.domain.model.TmdbCollectionSourceType
+import kotlinx.serialization.json.JsonArray
+import kotlin.random.Random
 import com.fetch.tv.data.collections.CollectionsCodec
 import com.fetch.tv.data.collections.SourcePage
 import com.fetch.tv.data.collections.TmdbCollectionSources
@@ -363,7 +378,7 @@ class FetchKit internal constructor(
         val limits = limits()
         if (!limits.filters) return rows
         return coroutineScope {
-            rows.map { row -> async { CatalogRow(row.catalog, row.title, parental.filter(row.items, limits) { it.toRef() }) } }
+            rows.map { row -> async { row.with(parental.filter(row.items, limits) { it.toRef() }) } }
                 .awaitAll().filter { it.items.isNotEmpty() }
         }
     }
@@ -833,6 +848,8 @@ class FetchKit internal constructor(
 
     /** Trakt's most liked comments on [id], as the TV shows them; none for a title without an IMDb id. */
     fun traktComments(type: String, id: String, completion: (List<TraktCommentSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        // The profile's synced "Show comments" (`trakt_settings.show_meta_comments`) turned off: none.
+        if (!layout().showMetaComments) return@run emptyList()
         val imdb = imdbOf(id)?.takeIf { trakt.available } ?: return@run emptyList()
         trakt.client.comments(null, imdb, isShow = type != "movie").map {
             TraktCommentSummary(it.author, it.text, it.spoiler, it.review, it.likes, it.rating ?: 0, it.createdAt?.take(10))
@@ -873,7 +890,10 @@ class FetchKit internal constructor(
             }
             MoreLikeThisChoice.Source.NONE -> emptyList()
         }
-        parental.filter(found.filter { it.id != id }, limits()) { it.toRef() }
+        // Without titles not out yet when the profile hides them, with its custom posters for the title page.
+        val layout = layout()
+        releasedOnly(parental.filter(found.filter { it.id != id }, limits()) { it.toRef() }, layout)
+            .map { withCustomPoster(it, CustomPosterScreens.DETAILS, layout) }
     }
 
     /**
@@ -1981,8 +2001,9 @@ class FetchKit internal constructor(
         } catch (_: Exception) {
             emptyList()
         }.let { parental.filter(it, limits()) { item -> item.toRef() } }
-        if (items.isEmpty()) return null
-        return CatalogRow(CatalogSummary(FILTER_CATALOG, type, row.id, row.title), row.title, items.map { it.toSummary() })
+        val shownItems = shownTitles(items, CustomPosterScreens.HOME)
+        if (shownItems.isEmpty()) return null
+        return CatalogRow(CatalogSummary(FILTER_CATALOG, type, row.id, row.title), row.title, shownItems)
     }
 
     /** The source a Home row reads, to place filter rows after it; none for a filter row itself. */
@@ -2014,7 +2035,9 @@ class FetchKit internal constructor(
             val extra = if (genre == null) base else base.filterKeys { !it.equals(GENRE_EXTRA, ignoreCase = true) } + (GENRE_EXTRA to genre)
             addons.catalog(addon, descriptor, skip = skip, extra = extra)
         }
-        CatalogPage(parental.filter(page, limits()) { it.toRef() }.map { it.toSummary() }, fetched = page.size)
+        val titles = shownTitles(parental.filter(page, limits()) { it.toRef() }, CustomPosterScreens.HOME)
+        if (catalog.addonId != FILTER_CATALOG && catalog.addonId != SERVER_CATALOG) noteOrigin(catalog.addonId, titles)
+        CatalogPage(titles, fetched = page.size)
     }
 
     /**
@@ -2146,9 +2169,7 @@ class FetchKit internal constructor(
             }
             rounds++
             val allowed = parental.filter(titles, limits) { it.toRef() }
-            shown += allowed
-                .filter { !query.hideWatched || !isWatched(progress, it.id, it.rawType) }
-                .map { it.toSummary() }
+            shown += shownTitles(allowed.filter { !query.hideWatched || !isWatched(progress, it.id, it.rawType) }, CustomPosterScreens.SEARCH)
             next = after
             if (after == null) break
         }
@@ -2272,8 +2293,8 @@ class FetchKit internal constructor(
         parental.filter(page, limits()) { it.toRef() }
             .filter { !hideWatched || !isWatched(progress, it.id, it.rawType) }
             .distinctBy { it.id }
+            .let { shownTitles(it, CustomPosterScreens.SEARCH) }
             .take(DiscoverRules.SHELF_SIZE)
-            .map { it.toSummary() }
     }
 
     /**
@@ -2282,17 +2303,19 @@ class FetchKit internal constructor(
      * hides them. A catalog that fails or is slow is left out, not an error.
      */
     fun home(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
+        val layout = layout()
         val arranged = DeviceHomeRows.arrange(
             browsable(),
             key = { (addon, descriptor) -> DeviceHomeRows.addonRowKey(addon.id, descriptor.apiType, descriptor.id) },
-            layout = account.homeLayout(currentSlot)
+            layout = account.homeLayout(currentSlot),
+            followAddonsOrder = layout.followAddonsOrder,
         )
         val titles = arranged.associate { (row, title) -> row to title }
         val slot = currentSlot
         val filterRows = savedFilterRows(slot).filter { it.source is FilterRowSource.AddonCatalog }
         coroutineScope {
             val extras = filterRows.map { row -> async { filterRowRow(slot, row)?.let { row.source to it } } }
-            val base = rows(arranged.map { it.first }, titles) { addon, descriptor ->
+            val base = rows(arranged.map { it.first }, titles, CustomPosterScreens.HOME, layout) { addon, descriptor ->
                 addons.catalog(addon, descriptor, extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap())
             }
             FilterRows.placed(base, extras.awaitAll().filterNotNull(), ::sourceOfRow)
@@ -2304,12 +2327,183 @@ class FetchKit internal constructor(
         val searchable = installed.values.flatMap { addon ->
             addon.catalogs.filter { it.supportsExtra("search") }.map { addon to it }
         }
-        rows(searchable) { addon, descriptor -> addons.search(addon, descriptor, query.trim()) }
+        rows(searchable, screen = CustomPosterScreens.SEARCH, search = true) { addon, descriptor -> addons.search(addon, descriptor, query.trim()) }
     }
 
     /** The detail page for [id], from the first addon that has it, or from its media server for a title only there. */
     fun meta(type: String, id: String, completion: (MetaDetail?, String?) -> Unit): FetchRequest = run(completion) {
-        loadMeta(type, id).toDetail(progress.watched.toSet())
+        val meta = withTmdb(loadMeta(type, id))
+        tmdbMetas[meta.id] = meta
+        meta.toDetail(progress.watched.toSet(), tmdbRating = tmdbRatings[meta.id])
+    }
+
+    /**
+     * Home's hero details for [id]: the addon's, with TMDB's title, plot, artwork and runtime
+     * when the profile uses TMDB on Home (`tmdb_modern_home_enabled`), then [MetaDetail.fromTmdb].
+     */
+    fun homeMeta(type: String, id: String, completion: (MetaDetail?, String?) -> Unit): FetchRequest = run(completion) {
+        val meta = loadMeta(type, id)
+        val settings = tmdbSettings()
+        val title = if (settings.modernHomeEnabled) tmdbTitleOf(meta, settings) else null
+        val shown = TmdbEnrichment.home(meta, title, settings)
+        shown.toDetail(progress.watched.toSet(), fromTmdb = shown !== meta)
+    }
+
+    // --- TMDB enrichment (the profile's synced `tmdb_settings`) ---
+
+    private val tmdbMetadata = TmdbMetadata(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+
+    /**
+     * Title pages as shown, with TMDB's details: only for display. Playback, marks and
+     * progress keep the addon's ([metas]), so what syncs is what the addon named it.
+     */
+    private val tmdbMetas = HashMap<String, Meta>()
+
+    /** TMDB's movie collection of each title page opened, and the title's own TMDB id, by the title's id. */
+    private val tmdbTitleCollections = HashMap<String, Pair<Int, Int>>()
+
+    /** The open profile's TMDB settings; TMDB off while unpaired, as the website holds the key. */
+    private fun tmdbSettings(): TmdbSettings =
+        if (account.isPaired) SyncedTmdbSettings.of(account.settings(currentSlot).settings) else TmdbSettings()
+
+    /** Runs a TMDB lookup, null when it fails or takes too long: the addon's details then stand. */
+    private suspend fun <T> tmdbOrNull(block: suspend () -> T?): T? = try {
+        withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) { block() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun tmdbIdFor(id: String, imdbId: String?, series: Boolean): Int? =
+        tmdbMetadata.tmdbId(id, series) ?: imdbId?.takeIf { it != id }?.let { tmdbMetadata.tmdbId(it, series) }
+
+    private suspend fun tmdbTitleOf(meta: Meta, settings: TmdbSettings): TmdbTitle? {
+        if (!settings.enabled || !tmdbMetadata.isConfigured || ServerItemRef.isServerId(meta.id)) return null
+        val series = TmdbCertifications.isSeries(meta.rawType)
+        return tmdbOrNull {
+            tmdbIdFor(meta.id, meta.imdbId, series)?.let { tmdbMetadata.title(it, series, settings.language) }
+        }
+    }
+
+    /** [meta] with TMDB's details as the profile's switches allow ([TmdbEnrichment.detail]). */
+    private suspend fun withTmdb(meta: Meta): Meta {
+        val settings = tmdbSettings()
+        // Read again each time: TMDB switched off, or a lookup that fails, shows no old rating.
+        tmdbRatings.remove(meta.id)
+        if (!settings.enabled || !tmdbMetadata.isConfigured || ServerItemRef.isServerId(meta.id)) return meta
+        val series = TmdbCertifications.isSeries(meta.rawType)
+        val found = tmdbOrNull {
+            val tmdbId = tmdbIdFor(meta.id, meta.imdbId, series) ?: return@tmdbOrNull null
+            coroutineScope {
+                val title = async { tmdbMetadata.title(tmdbId, series, settings.language) }
+                val episodes = if (series && settings.useEpisodes) async {
+                    tmdbMetadata.episodes(tmdbId, meta.videos.mapNotNull { it.season }, settings.language)
+                } else null
+                title.await() to (episodes?.await() ?: emptyMap())
+            }
+        } ?: return meta
+        val (title, episodes) = found
+        val collection = title?.collectionId
+        if (collection != null) tmdbTitleCollections[meta.id] = collection to title.tmdbId else tmdbTitleCollections.remove(meta.id)
+        // Shown apart from IMDb's, with Basic info on (as on the Android TV).
+        val rating = title?.rating?.takeIf { settings.useBasicInfo }
+        if (rating != null) tmdbRatings[meta.id] = rating
+        return TmdbEnrichment.detail(meta, title, episodes, settings)
+    }
+
+    /**
+     * The movie collection [id]'s title page belongs to on TMDB ("The Lord of the Rings
+     * Collection"), its films in release order, when the profile uses TMDB's collections
+     * (`tmdb_use_collections`); no titles when there's none. Needs the page opened through [meta].
+     */
+    fun titleCollection(id: String, completion: (TitleCollectionSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val none = TitleCollectionSummary("", emptyList(), -1)
+        val settings = tmdbSettings()
+        val (collectionId, own) = tmdbTitleCollections[id] ?: return@run none
+        if (!settings.enabled || !settings.useCollections) return@run none
+        val collection = tmdbOrNull { tmdbMetadata.collection(collectionId, settings.language) } ?: return@run none
+        val layout = layout()
+        val parts = collection.parts.map { MetaSummary("tmdb:${it.id}", "movie", it.title, it.poster, it.released?.take(4), released = it.released) }
+        val limits = limits()
+        // A parent's approval saved by IMDb id counts for TMDB's id too, as in folders.
+        val approvedByImdb = approvedTmdbIds(limits)
+        val shown = releasedOnly(
+            parental.filter(parts, limits) {
+                it.toRef().copy(aliases = listOfNotNull(approvedByImdb[approvalTypeKey(it.type, it.id.removePrefix("tmdb:"))]))
+            },
+            layout
+        )
+            .map { withCustomPoster(it, CustomPosterScreens.DETAILS, layout) }
+        // Only worth a row with another film besides this one.
+        val current = "tmdb:$own"
+        if (shown.none { it.id != current }) none
+        else TitleCollectionSummary(collection.name, shown, shown.indexOfFirst { it.id == current })
+    }
+
+    /** TMDB's rating of titles whose pages were opened, by id, while the profile shows it. */
+    private val tmdbRatings = HashMap<String, Double>()
+
+    /** Continue Watching's TMDB art, by [cwArtKey]. */
+    private val continueWatchingArt = HashMap<String, TmdbEnrichment.CardArt>()
+
+    /**
+     * Looks up TMDB's art and episode titles for Continue Watching when the profile has
+     * `tmdb_enrich_continue_watching` on; [completion] gets whether anything new came, for
+     * Home to show it ([continueWatching] reads it).
+     */
+    fun enrichContinueWatching(completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val settings = tmdbSettings()
+        if (!settings.enabled || !settings.enrichContinueWatching || !tmdbMetadata.isConfigured) return@run false
+        val (main, upcoming) = continueWatchingRows()
+        // At most CW_ENRICH_MAX lookups a time, of the cards that don't have their art yet.
+        val wanted = (main + upcoming).filter { cwArtKey(it.contentId, it.videoId, settings) !in continueWatchingArt }.take(CW_ENRICH_MAX)
+        if (wanted.isEmpty()) return@run false
+        val semaphore = Semaphore(4)
+        val found = coroutineScope {
+            wanted.map { item ->
+                async {
+                    semaphore.withPermit {
+                        val series = item.contentType != "movie"
+                        val art = tmdbOrNull {
+                            val tmdbId = tmdbIdFor(item.contentId, null, series) ?: return@tmdbOrNull null
+                            val title = tmdbMetadata.title(tmdbId, series, settings.language)
+                            val episode = if (series && item.season > 0 && settings.useEpisodes) {
+                                tmdbMetadata.season(tmdbId, item.season, settings.language).firstOrNull { it.episode == item.episode }
+                            } else null
+                            TmdbEnrichment.continueWatching(title, episode, settings)
+                        }
+                        item to art
+                    }
+                }
+            }.awaitAll()
+        }
+        var changed = false
+        for ((item, art) in found) {
+            if (art == null) continue
+            continueWatchingArt[cwArtKey(item.contentId, item.videoId, settings)] = art
+            changed = true
+        }
+        changed
+    }
+
+    /** By the switches the art depends on too, so changing one looks the card up again. */
+    private fun cwArtKey(contentId: String, videoId: String, settings: TmdbSettings) =
+        "$contentId|$videoId|${settings.language}|${settings.useArtwork}|${settings.useBasicInfo}|${settings.useEpisodes}"
+
+    /** The Continue Watching art TMDB gave [entry], while the profile uses it. */
+    private fun continueWatchingArtOf(entry: ProgressEntry, settings: TmdbSettings): TmdbEnrichment.CardArt? =
+        if (settings.enabled && settings.enrichContinueWatching) continueWatchingArt[cwArtKey(entry.contentId, entry.videoId, settings)] else null
+
+    /**
+     * The addon whose catalog row or page last listed each title, by id: a title page asks it
+     * first when the profile doesn't prefer the meta addons ([MetaAddonOrder]). Kept while the
+     * app runs.
+     */
+    private val titleOrigins = HashMap<String, String>()
+
+    private fun noteOrigin(addonId: String, titles: List<MetaSummary>) {
+        titles.forEach { titleOrigins[it.id] = addonId }
     }
 
     /** [meta]'s title, kept for marks and sources; an error when no addon has it or the profile may not see it. */
@@ -2317,7 +2511,8 @@ class FetchKit internal constructor(
         val meta = if (ServerItemRef.isServerId(id)) {
             servers.details(currentSlot, id) ?: error("Its media server is no longer signed in, or doesn't have it any more")
         } else {
-            val addonList = installed.values.toList()
+            // The catalog's own addon first when the profile doesn't prefer the meta addons.
+            val addonList = MetaAddonOrder.order(installed.values.toList(), { it.id }, titleOrigins[id], layout().preferExternalMetaAddon)
             addons.meta(addonList, type, id)
                 // A title from a cast page is TMDB's: the addons know it by its IMDb id.
                 ?: tmdbImdbId(type, id)?.let { addons.meta(addonList, type, it) }
@@ -2655,7 +2850,12 @@ class FetchKit internal constructor(
     }
 
     /** Settings › Playback's switches: the profile's on the website, the Android TV's defaults while unpaired. */
-    fun playbackSettings(): PlaybackSettingsSummary = storedPlayerExtrasSettings().toPlaybackSummary()
+    fun playbackSettings(): PlaybackSettingsSummary = if (account.isPaired) {
+        val settings = account.settings(currentSlot).settings
+        SyncedPlayerExtras.from(settings).toPlaybackSummary(SyncedPlayerExtras.thresholds(settings))
+    } else {
+        PlayerExtrasSettings().toPlaybackSummary()
+    }
 
     /**
      * Saves Settings › Playback's switches in the profile's settings on the website, where the
@@ -2667,6 +2867,50 @@ class FetchKit internal constructor(
         account.editSettings(currentSlot) { settings ->
             SyncedPlayerExtras.with(settings, SyncedPlayerExtras.from(settings).with(summary))
         }
+    }
+
+    // --- The other synced settings (the Android TV's Layout, Details and TMDB pages) ---
+
+    /**
+     * A page of the profile's synced settings for Settings to edit ([SyncedSettingRows.HOME],
+     * [SyncedSettingRows.DETAILS], [SyncedSettingRows.TMDB_PAGE]); empty while unpaired.
+     */
+    fun syncedSettings(page: String): List<SyncedSettingSectionSummary> {
+        if (!account.isPaired) return emptyList()
+        val settings = account.settings(currentSlot).settings
+        val sections = SyncedSettingRows.page(page)
+        val all = sections.flatMap { it.rows }
+        return sections.map { section ->
+            SyncedSettingSectionSummary(section.title, section.rows.map { row ->
+                val available = SyncedSettingRows.available(settings, row, all)
+                when (row) {
+                    is SyncedSettingRow.Toggle -> SyncedSettingSummary(
+                        row.feature, row.key, row.title, row.subtitle, isToggle = true,
+                        on = SyncedSettingRows.isOn(settings, row), value = "", options = emptyList(), available = available
+                    )
+                    is SyncedSettingRow.Choice -> SyncedSettingSummary(
+                        row.feature, row.key, row.title, row.subtitle, isToggle = false, on = false,
+                        value = SyncedSettingRows.choice(settings, row),
+                        options = SyncedSettingRows.options(settings, row).map { SettingOptionSummary(it.value, it.label) },
+                        available = available
+                    )
+                }
+            })
+        }
+    }
+
+    /** Turns one of [syncedSettings]' switches on or off on the website; false while unpaired. */
+    fun setSyncedToggle(feature: String, key: String, on: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val row = SyncedSettingRows.find(feature, key) as? SyncedSettingRow.Toggle ?: error("Unknown setting")
+        if (!account.isPaired) return@run false
+        account.editSettings(currentSlot) { SyncedSettingRows.withToggle(it, row, on) }
+    }
+
+    /** Picks one of [syncedSettings]' choices on the website; false while unpaired. */
+    fun setSyncedChoice(feature: String, key: String, value: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val row = SyncedSettingRows.find(feature, key) as? SyncedSettingRow.Choice ?: error("Unknown setting")
+        if (!account.isPaired) return@run false
+        account.editSettings(currentSlot) { SyncedSettingRows.withChoice(it, row, value) }
     }
 
     /**
@@ -2717,6 +2961,54 @@ class FetchKit internal constructor(
     /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
     val showsTrailerButton: Boolean
         get() = !account.isPaired || SyncedTrailerButton.enabled(account.settings(currentSlot).settings)
+
+    // --- Layout: the profile's Home, row and title-page settings (#1640) ---
+
+    /** The profile's synced layout settings; the Android TV's defaults while unpaired. */
+    private fun layout(): SyncedLayoutSettings =
+        if (account.isPaired) SyncedLayoutSettings.of(account.settings(currentSlot).settings) else SyncedLayoutSettings()
+
+    /** How the profile lays Home and the title page out, for the screens to follow. */
+    fun layoutSettings(): LayoutSummary = layout().toSummary()
+
+    /**
+     * Changes whenever the profile's layout settings do, the ones the kit applies included (row
+     * names and order, hidden unreleased titles, custom posters): Home loads its rows again then.
+     */
+    fun layoutKey(): String = layout().hashCode().toString()
+
+    /** Changes whenever the profile's TMDB settings do: Home's hero is read again then. */
+    fun tmdbKey(): String = tmdbSettings().hashCode().toString()
+
+    /**
+     * [titles] as [screen] ([CustomPosterScreens]) shows them: without those not out yet when
+     * the profile hides unreleased titles, with its custom posters where it has them for that
+     * screen, as the Android TV's catalog pipeline and `withCustomPosterUrls` do.
+     */
+    private fun shownTitles(titles: List<MetaPreview>, screen: String, layout: SyncedLayoutSettings = layout()): List<MetaSummary> {
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val kept = if (layout.hideUnreleasedContent) titles.filterNot { it.isUnreleased(today) } else titles
+        val pattern = layout.customPosterPatternFor(screen)
+        return kept.map { it.toSummary(pattern) }
+    }
+
+    /** [titles] without those not out yet, when the profile hides them; for titles that are already summaries. */
+    private fun releasedOnly(titles: List<MetaSummary>, layout: SyncedLayoutSettings = layout()): List<MetaSummary> {
+        if (!layout.hideUnreleasedContent) return titles
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        return titles.filterNot { it.toReleaseProbe().isUnreleased(today) }
+    }
+
+    /** [title] with the profile's custom poster for [screen], when it has one. */
+    private fun withCustomPoster(title: MetaSummary, screen: String, layout: SyncedLayoutSettings = layout()): MetaSummary {
+        val pattern = layout.customPosterPatternFor(screen) ?: return title
+        val custom = CustomPosters.of(pattern, title.id, title.id.takeIf { it.startsWith("tt") }, title.type) ?: return title
+        return MetaSummary(
+            title.id, title.type, title.name, custom.poster ?: title.poster, title.releaseInfo, title.background, title.logo,
+            title.overview, title.genres, title.runtime, title.imdbRating, custom.landscape ?: title.landscapePoster, title.released,
+            posterFallback = title.poster.takeIf { custom.poster != null },
+        )
+    }
 
     // --- Home's hero and Spotlight ---
 
@@ -4021,13 +4313,156 @@ class FetchKit internal constructor(
             val alias = if (item.id.startsWith("tmdb:")) approvedByImdb[approvalTypeKey(item.rawType, item.id.removePrefix("tmdb:"))] else null
             item.toRef().copy(aliases = listOfNotNull(alias))
         }
-        FolderPage(visible.map { it.toSummary() }, loaded.hasMore)
+        FolderPage(shownTitles(visible, CustomPosterScreens.COLLECTIONS), loaded.hasMore)
     }
+
+    // --- Editing collections (the Android TV's collections editor, saved to the website) ---
+
+    /** The profile's collections for the editor, in the website's order. Needs a paired profile. */
+    fun editableCollections(completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest = run(completion) {
+        val (profileId, token) = collectionsOwner()
+        val list = CollectionsCodec.parse(account.client.collections(profileId, token).collections)
+        collectionsBySlot[currentSlot] = orderCollections(list)
+        list.map { it.toEditable(installed.values.toList()) }
+    }
+
+    private fun collectionsOwner(): Pair<String, String?> {
+        val profileId = account.knownProfileId(currentSlot) ?: error(COLLECTIONS_NOT_PAIRED)
+        return profileId to account.profileToken(profileId)
+    }
+
+    /**
+     * Applies [edit] to the collections the website holds now and saves them as its next
+     * version; when another device saved meanwhile, applies it again to theirs (each edit names
+     * what it changes by id, so the other device's changes stay). The editor's list after it.
+     */
+    private suspend fun editCollections(edit: (JsonArray) -> JsonArray): List<EditableCollection> {
+        val slot = currentSlot
+        val (profileId, token) = collectionsOwner()
+        var attempt = 0
+        while (true) {
+            val current = account.client.collections(profileId, token)
+            val edited = edit(current.collections)
+            try {
+                if (edited != current.collections) account.client.putCollections(profileId, token, edited, current.version)
+            } catch (e: FetchWebsiteException) {
+                if (e.isVersionConflict && ++attempt < COLLECTION_SAVE_ATTEMPTS) continue
+                throw e
+            }
+            val list = CollectionsCodec.parse(edited)
+            if (slot == currentSlot) collectionsBySlot[slot] = orderCollections(list)
+            return list.map { it.toEditable(installed.values.toList()) }
+        }
+    }
+
+    private fun editing(completion: (List<EditableCollection>?, String?) -> Unit, edit: (JsonArray) -> JsonArray): FetchRequest =
+        run(completion) { editCollections(edit) }
+
+    fun addCollection(title: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest {
+        val id = newCollectionId()
+        return editing(completion) { CollectionEdits.addCollection(it, id, title.ifBlank { "Collection" }) }
+    }
+
+    fun renameCollection(id: String, title: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { if (title.isBlank()) it else CollectionEdits.renameCollection(it, id, title) }
+
+    fun pinCollection(id: String, pinned: Boolean, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.setPinned(it, id, pinned) }
+
+    /** Moves a collection [by] places: -1 up, 1 down. */
+    fun moveCollection(id: String, by: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.moveCollection(it, id, by) }
+
+    fun deleteCollection(id: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.deleteCollection(it, id) }
+
+    fun addFolder(collectionId: String, title: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest {
+        val folder = CollectionFolder(id = newCollectionId(), title = title.ifBlank { "Folder" }.trim(), tileShape = PosterShape.POSTER)
+        return editing(completion) { CollectionEdits.addFolder(it, collectionId, folder) }
+    }
+
+    // Each folder field is saved on its own, so changing one doesn't undo another device's
+    // change to another.
+
+    fun renameFolder(collectionId: String, folderId: String, title: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { if (title.isBlank()) it else CollectionEdits.editFolder(it, collectionId, folderId, title = title) }
+
+    /** The folder's emoji; empty for none. */
+    fun setFolderEmoji(collectionId: String, folderId: String, emoji: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.editFolder(it, collectionId, folderId, emoji = emoji) }
+
+    /** The folder's tile [shape]: "poster", "landscape" or "square". */
+    fun setFolderShape(collectionId: String, folderId: String, shape: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.editFolder(it, collectionId, folderId, shape = tileShapeOf(shape)) }
+
+    fun setFolderHideTitle(collectionId: String, folderId: String, hideTitle: Boolean, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.editFolder(it, collectionId, folderId, hideTitle = hideTitle) }
+
+    fun moveFolder(collectionId: String, folderId: String, by: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.moveFolder(it, collectionId, folderId, by) }
+
+    fun deleteFolder(collectionId: String, folderId: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.deleteFolder(it, collectionId, folderId) }
+
+    /** Removes the source [EditableSource.key] names, wherever another device has moved it. */
+    fun removeSource(collectionId: String, folderId: String, key: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.removeSource(it, collectionId, folderId, key) }
+
+    fun moveSource(collectionId: String, folderId: String, key: String, by: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.moveSource(it, collectionId, folderId, key, by) }
+
+    /** The installed addons' catalogs a folder can list, without the search-only ones. */
+    fun catalogChoices(): List<CatalogChoice> = installed.values.flatMap { addon ->
+        addon.catalogs.filter { !it.requiresExtra("search") && it.requiredBrowseExtraArgs() != null }.map { catalog ->
+            CatalogChoice(addon.id, addon.displayName, catalog.rawType, catalog.id,
+                catalog.name.ifBlank { catalog.id }.replaceFirstChar { it.uppercase() }, catalogTypeLabel(catalog.rawType) ?: catalog.rawType)
+        }
+    }
+
+    fun addCatalogSource(collectionId: String, folderId: String, choice: CatalogChoice, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest {
+        // Kept with the addon's address too, so another device without it installed can still read it.
+        val source = AddonCatalogCollectionSource(choice.addonId, choice.type, choice.catalogId, addonUrl = installedUrls[choice.addonId])
+        return editing(completion) { CollectionEdits.addSource(it, collectionId, folderId, source) }
+    }
+
+    /** TMDB's movie collections, companies or people ([kind]: "collection", "company", "person") named like [query]. */
+    fun searchTmdbSources(kind: String, query: String, completion: (List<TmdbSourceHit>?, String?) -> Unit): FetchRequest = run(completion) {
+        val language = tmdbSettings().language
+        if (account.providerKey(currentSlot, FetchProviderKeys.TMDB).isNullOrBlank()) error("Add a TMDB API key on the Fetch website to use TMDB sources.")
+        val hits = when (kind) {
+            "collection" -> tmdbCollections.searchCollections(query, language)
+            "company" -> tmdbCollections.searchCompanies(query)
+            "person" -> tmdbCollections.searchPeople(query, language)
+            else -> emptyList()
+        }
+        hits.map { TmdbSourceHit(kind, it.id, it.name, it.subtitle, it.image) }
+    }
+
+    fun addTmdbSource(collectionId: String, folderId: String, hit: TmdbSourceHit, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest {
+        val source = when (hit.kind) {
+            "collection" -> TmdbCollectionSource(TmdbCollectionSourceType.COLLECTION, hit.name, hit.id, sortBy = TmdbCollectionSort.ORIGINAL.value)
+            "company" -> TmdbCollectionSource(TmdbCollectionSourceType.COMPANY, hit.name, hit.id)
+            else -> TmdbCollectionSource(TmdbCollectionSourceType.PERSON, hit.name, hit.id)
+        }
+        return editing(completion) { CollectionEdits.addSource(it, collectionId, folderId, source) }
+    }
+
+    private fun newCollectionId(): String = "${Clock.System.now().toEpochMilliseconds()}-${Random.nextInt(0, Int.MAX_VALUE).toString(36)}"
 
     /** Whether [url] is an addon the profile has but switched off on the website. */
     private fun isDisabledAddon(slot: Int, url: String?): Boolean {
         val key = url?.let(::addonAddress) ?: return false
         return account.addons(slot).any { !it.enabled && addonAddress(it.manifestUrl) == key }
+    }
+
+    /**
+     * The extras a folder's catalog is read with: those the catalog requires (with their
+     * defaults, as Home reads it), and the source's own genre over them.
+     */
+    private fun sourceExtra(catalog: CatalogDescriptor, source: AddonCatalogCollectionSource): Map<String, String> {
+        val genre = CollectionSources.genreExtra(source)
+        val required = catalog.requiredBrowseExtraArgs().orEmpty().filterKeys { key -> genre.keys.none { it.equals(key, ignoreCase = true) } }
+        return required + genre
     }
 
     /** One page of a folder source, read as the desktop's `CollectionSourceResolver` reads it. */
@@ -4045,7 +4480,7 @@ class FetchKit internal constructor(
             if (page > 1 && !canPage) {
                 SourcePage(emptyList(), false)
             } else {
-                val items = addons.catalog(addon, catalog, skip = (page - 1) * catalog.skipStep(), extra = CollectionSources.genreExtra(source))
+                val items = addons.catalog(addon, catalog, skip = (page - 1) * catalog.skipStep(), extra = sourceExtra(catalog, source))
                 SourcePage(items, hasMore = canPage && items.isNotEmpty())
             }
         }
@@ -4375,12 +4810,40 @@ class FetchKit internal constructor(
      * Continue Watching, newest first: titles in progress and Next Up episodes that have aired.
      * A show that shuffles is marked [ProgressSummary.shuffle]; which entries show is unchanged.
      */
-    fun continueWatching(): List<ProgressSummary> {
+    fun continueWatching(): List<ProgressSummary> = continueWatchingRows().first
+
+    /**
+     * Next Up episodes not aired yet, soonest first, for Home's Upcoming row: only with the
+     * profile's Continue Watching order set to a separate Upcoming row (else they are in
+     * [continueWatching], or left out with unaired Next Up turned off).
+     */
+    fun upcomingEpisodes(): List<ProgressSummary> = continueWatchingRows().second
+
+    /**
+     * Continue Watching and the Upcoming row by the profile's synced layout settings, as the
+     * Android TV's (`show_unaired_next_up`, `continue_watching_sort_mode`; see
+     * [WatchHistory.continueWatchingRows]): which entries the progress holds is unchanged.
+     */
+    private fun continueWatchingRows(): Pair<List<ProgressSummary>, List<ProgressSummary>> {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val layout = layout()
         val shuffling = if (shuffleAvailable) shuffleShows.of(shuffleProfile).filterValues { it.enabled }.keys else emptySet()
-        val rows = WatchHistory.continueWatchingRows(progress, today, showUnaired = false, sort = ContinueWatchingSortMode.DEFAULT)
-            .first.map { it.toProgressSummary(shuffle = it.contentType != "movie" && it.contentId in shuffling) }
-        return parental.filterNow(rows, limits())
+        val pattern = layout.customPosterPatternFor(CustomPosterScreens.CONTINUE_WATCHING)
+        val tmdb = tmdbSettings()
+        fun summaries(entries: List<ProgressEntry>) = parental.filterNow(
+            entries.map { entry ->
+                entry.toProgressSummary(
+                    shuffle = entry.contentType != "movie" && entry.contentId in shuffling,
+                    upcoming = WatchHistory.isUpcoming(entry, today),
+                    thumbnail = entry.episodeThumbnail ?: metas[entry.contentId]?.videos?.firstOrNull { it.id == entry.videoId }?.thumbnail,
+                    customPoster = pattern?.let { CustomPosters.of(it, entry.contentId, entry.contentId.takeIf { id -> id.startsWith("tt") }, entry.contentType)?.poster },
+                    art = continueWatchingArtOf(entry, tmdb),
+                )
+            },
+            limits()
+        )
+        val (main, upcoming) = WatchHistory.continueWatchingRows(progress, today, layout.showUnairedNextUp, layout.continueWatchingSortMode)
+        return summaries(main) to summaries(upcoming)
     }
 
     /**
@@ -4762,7 +5225,8 @@ class FetchKit internal constructor(
                 }
             }
         }
-        return meta.toDetail(progress.watched.toSet())
+        // The page as shown, with TMDB's details when it was opened with them.
+        return (tmdbMetas[contentId] ?: meta).toDetail(progress.watched.toSet(), tmdbRating = tmdbRatings[contentId])
     }
 
     /**
@@ -4836,10 +5300,19 @@ class FetchKit internal constructor(
             .map { addon to it }
     }
 
-    /** Loads [catalogs] at once, each cut off after [ROW_TIMEOUT_MS]; rows that came back empty are dropped. */
+    /**
+     * Loads [catalogs] at once, each cut off after [ROW_TIMEOUT_MS]; rows that came back empty are
+     * dropped. Each is named as the profile has it, as the Android TV's catalog rows are: the
+     * name it gave the row ([titles]) else the catalog's, with its type and its addon's name as
+     * the profile shows them (in [search], the addon's name stays in the title, as before), and
+     * its titles as [screen] shows them ([shownTitles]).
+     */
     private suspend fun rows(
         catalogs: List<Pair<Addon, CatalogDescriptor>>,
         titles: Map<Pair<Addon, CatalogDescriptor>, String?> = emptyMap(),
+        screen: String,
+        layout: SyncedLayoutSettings = layout(),
+        search: Boolean = false,
         load: suspend (Addon, CatalogDescriptor) -> List<com.fetch.tv.domain.model.MetaPreview>
     ): List<CatalogRow> = coroutineScope {
         val limits = limits()
@@ -4852,11 +5325,16 @@ class FetchKit internal constructor(
                 } catch (_: Exception) {
                     emptyList()
                 }.let { parental.filter(it, limits) { item -> item.toRef() } }
-                if (items.isEmpty()) null
+                val shownItems = shownTitles(items, screen, layout)
+                noteOrigin(addon.id, shownItems)
+                if (shownItems.isEmpty()) null
                 else CatalogRow(
                     descriptor.toSummary(addon.id),
-                    titles[addon to descriptor] ?: "${descriptor.name} · ${addon.displayName}",
-                    items.map { it.toSummary() }
+                    titles[addon to descriptor]
+                        ?: if (search) "${descriptor.name} · ${addon.displayName}" else descriptor.name.replaceFirstChar { it.uppercase() },
+                    shownItems,
+                    typeLabel = if (layout.catalogTypeSuffix) catalogTypeLabel(descriptor.apiType) else null,
+                    addonName = addon.displayName.takeIf { layout.catalogAddonName && !search },
                 )
             }
         }.awaitAll().filterNotNull()
@@ -4878,7 +5356,19 @@ class FetchKit internal constructor(
     internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
 
+        /** How long a title page or Home waits for TMDB's details before showing the addon's. */
+        const val TMDB_ENRICH_TIMEOUT_MS = 6_000L
+
+        /** Continue Watching cards looked up on TMDB at once, newest first. */
+        const val CW_ENRICH_MAX = 20
+
         /** [meta]'s error for a title the open profile may not see. */
+        /** The collections editor's message for a profile the Fetch website doesn't have. */
+        const val COLLECTIONS_NOT_PAIRED = "Your collections live on the Fetch website: pair this Apple TV to edit them."
+
+        /** Saves of an edit tried when other devices keep saving the collections meanwhile. */
+        const val COLLECTION_SAVE_ATTEMPTS = 3
+
         const val COLLECTION_ADDON_MISSING =
             "This catalog's addon isn't installed. Install it from Addons, or remove this source from the folder."
 
@@ -5029,7 +5519,7 @@ object FetchDefaults {
     val cinemetaManifest: String = "https://v3-cinemeta.strem.io/manifest.json"
 }
 
-internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
+internal fun Meta.toDetail(watched: Set<String>, fromTmdb: Boolean = false, tmdbRating: Double? = null): MetaDetail {
     val episodes = videos.filter { it.season != null && it.episode != null }
     val seasons = episodes.groupBy { it.season!! }
         .toList()
@@ -5070,7 +5560,12 @@ internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
         imdbId = (imdbId ?: id).takeIf { it.startsWith("tt") },
         trailerIds = trailerYtIds.filter(YouTubeTrailers::isVideoId).distinct(),
         cast = castSummaries(),
-        ageRating = ageRating?.trim()?.takeIf { it.isNotEmpty() }
+        ageRating = ageRating?.trim()?.takeIf { it.isNotEmpty() },
+        released = released?.trim()?.takeIf { it.isNotEmpty() },
+        studios = productionCompanies.map { it.name }.filter { it.isNotBlank() }.distinct(),
+        networks = networks.map { it.name }.filter { it.isNotBlank() }.distinct(),
+        fromTmdb = fromTmdb,
+        tmdbRating = tmdbRating?.let { com.fetch.tv.core.util.formatFixed(it, 1) }
     )
 }
 
@@ -5130,7 +5625,13 @@ internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = em
     )
 }
 
-internal fun ProgressEntry.toProgressSummary(shuffle: Boolean = false): ProgressSummary {
+internal fun ProgressEntry.toProgressSummary(
+    shuffle: Boolean = false,
+    upcoming: Boolean = false,
+    thumbnail: String? = null,
+    customPoster: String? = null,
+    art: TmdbEnrichment.CardArt? = null,
+): ProgressSummary {
     val tag = episodeTag(season, episode)
     val left = remainingLabel(this)
     val label = when {
@@ -5140,18 +5641,23 @@ internal fun ProgressEntry.toProgressSummary(shuffle: Boolean = false): Progress
     return ProgressSummary(
         contentId = contentId,
         contentType = contentType,
-        name = name,
-        poster = poster,
-        background = backdrop,
+        name = art?.name ?: name,
+        poster = customPoster ?: art?.poster ?: poster,
+        background = art?.backdrop ?: backdrop,
         videoId = videoId,
         season = season ?: 0,
         episode = episode ?: 0,
-        episodeTitle = episodeTitle,
+        episodeTitle = art?.episodeTitle ?: episodeTitle,
         upNext = upNext,
         label = label,
         fraction = if (durationMs > 0) (positionMs.toDouble() / durationMs).coerceIn(0.0, 1.0)
         else (remotePercent?.toDouble() ?: 0.0) / 100.0,
-        shuffle = shuffle
+        shuffle = shuffle,
+        upcoming = upcoming,
+        airDate = airDate?.take(10)?.takeIf { upNext },
+        thumbnail = (art?.thumbnail ?: thumbnail)?.takeIf { it.isNotBlank() && season != null },
+        logo = (art?.logo ?: logo)?.takeIf { it.isNotBlank() },
+        posterFallback = (art?.poster ?: poster)?.takeIf { customPoster != null },
     )
 }
 

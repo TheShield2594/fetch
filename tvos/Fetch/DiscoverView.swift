@@ -41,7 +41,7 @@ struct DiscoverView: View {
                     let shelf = visible(trending)
                     if showsShelf && !shelf.isEmpty {
                         PosterRow(title: tr("Trending now"), items: shelf) { meta in
-                            PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
+                            PosterCard(name: meta.name, poster: meta.poster, fallback: meta.posterFallback, caption: meta.releaseInfo) {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                             }
                             .contextMenu { Button("Not interested") { store.notInterested(meta) } }
@@ -54,7 +54,7 @@ struct DiscoverView: View {
                     LazyVGrid(columns: columns, spacing: 56) {
                         ForEach(Array(shown.enumerated()), id: \.element.id) { index, title in
                             NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
-                                PosterLabel(name: title.name, poster: title.poster)
+                                PosterLabel(name: title.name, poster: title.poster, fallback: title.posterFallback)
                             }
                             .buttonStyle(.card)
                             .contextMenu { Button("Not interested") { store.notInterested(title) } }

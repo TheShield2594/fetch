@@ -64,6 +64,55 @@ extension FetchKit {
         try await bridge { completion in self.meta(type: type, id: id, completion: completion) }
     }
 
+    // MARK: Synced settings pages
+
+    /// Turns a synced setting on or off on the website; false when it wasn't saved.
+    func setSynced(feature: String, key: String, on: Bool) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in
+            self.setSyncedToggle(feature: feature, key: key, on: on, completion: completion)
+        }
+        return saved.boolValue
+    }
+
+    /// Picks a synced setting's choice on the website; false when it wasn't saved.
+    func setSynced(feature: String, key: String, choice: String) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in
+            self.setSyncedChoice(feature: feature, key: key, value: choice, completion: completion)
+        }
+        return saved.boolValue
+    }
+
+    // MARK: Collections editor
+
+    func loadEditableCollections() async throws -> [EditableCollection] {
+        try await bridge { completion in self.editableCollections(completion: completion) }
+    }
+
+    /// Runs one collections edit; the editor's list once the website has it.
+    func editCollections(_ start: (@escaping ([EditableCollection]?, String?) -> Void) -> FetchRequest) async throws -> [EditableCollection] {
+        try await bridge(start)
+    }
+
+    func searchTmdbSources(kind: String, query: String) async throws -> [TmdbSourceHit] {
+        try await bridge { completion in self.searchTmdbSources(kind: kind, query: query, completion: completion) }
+    }
+
+    /// Home's hero details: with TMDB's when the profile uses TMDB on Home.
+    func loadHomeMeta(type: String, id: String) async throws -> MetaDetail {
+        try await bridge { completion in self.homeMeta(type: type, id: id, completion: completion) }
+    }
+
+    /// The TMDB movie collection of a title page opened through `loadMeta`; no titles when it has none.
+    func loadTitleCollection(id: String) async throws -> TitleCollectionSummary {
+        try await bridge { completion in self.titleCollection(id: id, completion: completion) }
+    }
+
+    /// Looks up TMDB's art for Continue Watching; true when there is new art to show.
+    func enrichWatching() async throws -> Bool {
+        let changed: KotlinBoolean = try await bridge { completion in self.enrichContinueWatching(completion: completion) }
+        return changed.boolValue
+    }
+
     func loadAddons() async throws -> [AddonSummary] {
         try await bridge { completion in self.loadAddons(completion: completion) }
     }

@@ -186,19 +186,29 @@ object CollectionEdits {
             ?: legacy.map { if (it is JsonObject && "provider" !in it) JsonObject(mapOf("provider" to JsonPrimitive("addon")) + it) else it }
         val edited = edit(sources)
         if (edited == sources) return@editFolderJson folder
-        // Each legacy entry stays with one source: two entries for the same catalog keep
-        // their own fields, in their order.
+        // Each legacy entry is paired with its source before the edit (the n-th source of a
+        // catalog with the n-th entry for it), and stays with that source wherever it goes.
         val unused = legacy.filterIsInstance<JsonObject>().groupByTo(mutableMapOf()) { catalogKey(it) }
             .mapValues { (_, entries) -> ArrayDeque(entries) }
+        val paired = sources.map { source -> source to (addonCatalog(source)?.let { unused[catalogKey(it)]?.removeFirstOrNull() }) }
+        val taken = BooleanArray(paired.size)
         val catalogSources = edited.mapNotNull { source ->
-            val obj = source as? JsonObject ?: return@mapNotNull null
-            if (fieldsKey(obj).substringBefore('|') != "addon") return@mapNotNull null
-            if (listOf("addonId", "type", "catalogId").any { (obj[it] as? JsonPrimitive)?.content.isNullOrEmpty() }) return@mapNotNull null
-            val key = catalogKey(obj)
-            unused[key]?.removeFirstOrNull()
+            val obj = addonCatalog(source) ?: return@mapNotNull null
+            // The same source as before the edit (the very element, not an equal one).
+            val before = paired.indices.firstOrNull { !taken[it] && paired[it].first === source }
+            before?.let { taken[it] = true }
+            before?.let { paired[it].second }
                 ?: JsonObject(obj.filterKeys { it in setOf("addonId", "type", "catalogId", "genre") })
         }
         folder.with("sources", JsonArray(edited)).with("catalogSources", JsonArray(catalogSources))
+    }
+
+    /** [source] when it is an addon catalog the older `catalogSources` list can hold. */
+    private fun addonCatalog(source: JsonElement): JsonObject? {
+        val obj = source as? JsonObject ?: return null
+        if (fieldsKey(obj).substringBefore('|') != "addon") return null
+        if (listOf("addonId", "type", "catalogId").any { (obj[it] as? JsonPrimitive)?.content.isNullOrEmpty() }) return null
+        return obj
     }
 
     private fun catalogKey(source: JsonObject): String =

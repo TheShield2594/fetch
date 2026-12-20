@@ -196,4 +196,23 @@ class CollectionEditsTest {
         val removed = CollectionEdits.removeSource(stored, "a", "f1", keys[1])
         assertEquals(listOf(readable[0]), CollectionsCodec.parse(removed).first().folders.first().sources)
     }
+
+    @Test
+    fun `old entries stay with their own source when one is removed or moved`() {
+        val stored = Json.parseToJsonElement(
+            """[{"id":"a","title":"Movies","folders":[{"id":"f1","title":"Marvel","catalogSources":[
+              {"addonId":"x","type":"movie","catalogId":"top","note":1},
+              {"addonId":"y","type":"movie","catalogId":"new","note":3},
+              {"addonId":"x","type":"movie","catalogId":"top","note":2}]}]}]"""
+        ) as JsonArray
+        val keys = CollectionEdits.sourceKeys(CollectionsCodec.parse(stored).first().folders.first().sources)
+        fun notes(json: JsonArray) = (json.collection("a").folders()[0].jsonObject["catalogSources"] as JsonArray)
+            .map { it.jsonObject["note"] }
+        assertEquals(listOf(JsonPrimitive(3), JsonPrimitive(2)), notes(CollectionEdits.removeSource(stored, "a", "f1", keys[0])))
+        assertEquals(listOf(JsonPrimitive(1), JsonPrimitive(3)), notes(CollectionEdits.removeSource(stored, "a", "f1", keys[2])))
+        assertEquals(
+            listOf(JsonPrimitive(2), JsonPrimitive(1), JsonPrimitive(3)),
+            notes(CollectionEdits.moveSource(stored, "a", "f1", keys[2], -2))
+        )
+    }
 }

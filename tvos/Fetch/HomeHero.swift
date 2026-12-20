@@ -45,7 +45,8 @@ struct HeroTitle: Equatable {
         background = item.background
         logo = nil
         description = nil
-        facts = item.shuffle && item.upNext ? tr("Shuffle") : item.label
+        facts = item.shufflePick ? "\(tr("Shuffle")) · S\(item.season) E\(item.episode)"
+            : item.shuffle && item.upNext ? tr("Shuffle") : item.label
         isProgress = true
     }
 

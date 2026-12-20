@@ -35,8 +35,12 @@ internal object SyncedShuffle {
     }
 }
 
+/**
+ * A show's shuffle as saved. [removedAt]: when its caught-up card was last removed from Continue
+ * Watching (0 for never); it comes back once the show is watched after that.
+ */
 @Serializable
-internal data class SavedShuffle(val enabled: Boolean = false, val includeWatched: Boolean = false)
+internal data class SavedShuffle(val enabled: Boolean = false, val includeWatched: Boolean = false, val removedAt: Long = 0L)
 
 /**
  * The shows each profile shuffles, in `shuffle/<profile>.json`: by its website id, so a profile
@@ -48,6 +52,12 @@ internal class ShuffleShows(private val files: DeviceFiles) {
 
     fun of(profile: String): Map<String, SavedShuffle> =
         files.read(path(profile))?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }.orEmpty()
+
+    /** Notes that show [contentId]'s caught-up card was removed from Continue Watching at [at]. */
+    fun removeCard(profile: String, contentId: String, at: Long) {
+        val saved = of(profile)[contentId] ?: return
+        save(profile, contentId, saved.copy(removedAt = at))
+    }
 
     fun save(profile: String, contentId: String, settings: SavedShuffle) {
         val shows = of(profile) - contentId

@@ -46,13 +46,12 @@ class ShuffleTest {
     private fun settings(shuffle: Boolean) =
         """{"settings":{"features":{"layout_settings":{"random_episode_enabled":{"type":"boolean","value":$shuffle}}}},"version":1}"""
 
-    private fun kit(scope: TestScope, website: Website, paired: Boolean = true): FetchKit {
+    private fun kit(scope: TestScope, website: Website, paired: Boolean = true, now: (() -> Long)? = null): FetchKit {
         val secrets = MemorySecrets()
         if (paired) secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
-        val kit = FetchKit(
-            AddonClient(AddonTransport { url -> AddonHttpResponse(200, if (url.endsWith("manifest.json")) manifest else meta) }),
-            scope, MemoryFiles(), secrets, website, "Apple TV", appVersion = "test"
-        )
+        val addons = AddonClient(AddonTransport { url -> AddonHttpResponse(200, if (url.endsWith("manifest.json")) manifest else meta) })
+        val kit = if (now == null) FetchKit(addons, scope, MemoryFiles(), secrets, website, "Apple TV", appVersion = "test")
+        else FetchKit(addons, scope, MemoryFiles(), secrets, website, "Apple TV", appVersion = "test", now = now)
         if (paired) kit.sync("test") { _, error -> assertNull(error) } else kit.install("https://addon.example/manifest.json") { _, _ -> }
         scope.testScheduler.advanceUntilIdle()
         if (paired) kit.loadAddons { _, error -> assertNull(error) }
@@ -86,7 +85,8 @@ class ShuffleTest {
     @Test
     fun `unwatched episodes only - unless all are asked for`() {
         val scope = TestScope()
-        val kit = kit(scope, Website(settings(shuffle = true)))
+        var clock = 1_000_000L
+        val kit = kit(scope, Website(settings(shuffle = true)), now = { clock })
         kit.setWatched("tt9", listOf("tt9:1:1", "tt9:1:2"), watched = true)
 
         val unwatched = pick(scope, kit, includeWatched = false, again = false)
@@ -127,5 +127,53 @@ class ShuffleTest {
 
         kit.setShuffle("tt9", enabled = false, includeWatched = true)
         assertFalse(kit.shuffleSettings("tt9").enabled)
+    }
+
+    @Test
+    fun `Home's card names its own shuffled pick and plays it`() {
+        val scope = TestScope()
+        val kit = kit(scope, Website(settings(shuffle = true)))
+        kit.setShuffle("tt9", enabled = true, includeWatched = false)
+        // Finishing the pilot makes episode 2 Next Up; Home shows a pick from the unwatched ones in its place.
+        kit.recordProgress("tt9", "tt9:1:1", 1_000, 1_000)
+
+        val card = kit.continueWatching().single()
+        assertTrue(card.shuffle)
+        assertTrue(card.shufflePick)
+        assertTrue(card.videoId in setOf("tt9:1:2", "tt9:1:3"))
+        assertFalse(card.upcoming)
+        // The same pick for the whole visit.
+        assertEquals(card.videoId, kit.continueWatching().single().videoId)
+        // Without shuffle, the Next Up episode as before.
+        kit.setShuffle("tt9", enabled = false, includeWatched = false)
+        val plain = kit.continueWatching().single()
+        assertFalse(plain.shufflePick)
+        assertEquals("tt9:1:2", plain.videoId)
+    }
+
+    @Test
+    fun `a caught-up show stays in Continue Watching while it shuffles - until removed`() {
+        val scope = TestScope()
+        var clock = 1_000_000L
+        val kit = kit(scope, Website(settings(shuffle = true)), now = { clock })
+        kit.setWatched("tt9", listOf("tt9:1:1", "tt9:1:2"), watched = true)
+        // The last episode finished: the show is caught up.
+        kit.recordProgress("tt9", "tt9:1:3", 1_000, 1_000)
+        assertTrue(kit.continueWatching().isEmpty())
+
+        kit.setShuffle("tt9", enabled = true, includeWatched = true)
+        val card = kit.continueWatching().single()
+        assertEquals("tt9", card.contentId)
+        assertTrue(card.shuffle)
+        assertTrue(card.upNext)
+        assertTrue(card.shufflePick)
+
+        kit.hideFromContinueWatching("tt9")
+        assertTrue(kit.continueWatching().isEmpty())
+        // Still shuffling, and back once it is watched again.
+        assertTrue(kit.shuffleSettings("tt9").enabled)
+        clock += 60_000
+        kit.recordProgress("tt9", "tt9:1:3", 1_000, 1_000)
+        assertEquals("tt9", kit.continueWatching().single().contentId)
     }
 }

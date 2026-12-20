@@ -363,6 +363,11 @@ class ProgressSummary(
      * card says Shuffle rather than the next episode, as the Android TV's shuffle badge.
      */
     val shuffle: Boolean = false,
+    /**
+     * The show shuffles and this Next Up card is Home's own shuffled pick for this visit, as on
+     * the Android TV: [videoId] is that episode, which the card plays.
+     */
+    val shufflePick: Boolean = false,
     /** A Next Up episode that hasn't aired yet ([airDate] says when). */
     val upcoming: Boolean = false,
     /** yyyy-MM-dd: when a Next Up episode airs or aired, when known. */

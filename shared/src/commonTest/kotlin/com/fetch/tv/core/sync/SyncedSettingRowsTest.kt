@@ -15,7 +15,7 @@ class SyncedSettingRowsTest {
     private fun choice(feature: String, key: String) = SyncedSettingRows.find(feature, key) as SyncedSettingRow.Choice
 
     @Test
-    fun `rows read the stored value, else the Android TV's default`() {
+    fun `rows read the stored value else the Android TV's default`() {
         val stored = settings("""{"features":{"layout_settings":{"poster_labels_enabled":{"type":"boolean","value":false}},
             "tmdb_settings":{"tmdb_language":{"type":"string","value":"en-GB"}}}}""")
         assertFalse(SyncedSettingRows.isOn(stored, toggle("layout_settings", "poster_labels_enabled")))

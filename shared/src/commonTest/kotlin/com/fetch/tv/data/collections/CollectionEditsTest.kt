@@ -33,7 +33,7 @@ class CollectionEditsTest {
     private fun JsonObject.folders() = this["folders"] as JsonArray
 
     @Test
-    fun `collections are added, renamed, pinned, moved and deleted, keeping keys this app doesn't know`() {
+    fun `collections are added renamed pinned moved and deleted keeping keys this app doesn't know`() {
         var edited = CollectionEdits.addCollection(stored, "c", " Kids ")
         assertEquals(listOf("a", "b", "c"), edited.ids())
         assertEquals(JsonPrimitive("Kids"), edited.collection("c")["title"])
@@ -52,7 +52,7 @@ class CollectionEditsTest {
     }
 
     @Test
-    fun `folders are added, edited, moved and deleted`() {
+    fun `folders are added edited moved and deleted`() {
         var edited = CollectionEdits.addFolder(stored, "a", CollectionFolder(id = "f3", title = "New", tileShape = PosterShape.LANDSCAPE))
         assertEquals(listOf("f1", "f2", "f3"), edited.collection("a").folders().ids())
         assertEquals(JsonPrimitive("LANDSCAPE"), edited.collection("a").folders()[2].jsonObject["tileShape"])
@@ -70,7 +70,7 @@ class CollectionEditsTest {
     }
 
     @Test
-    fun `a folder's sources are added, moved and removed in both of the formats the apps read`() {
+    fun `a folder's sources are added moved and removed in both of the formats the apps read`() {
         val tmdb = TmdbCollectionSource(TmdbCollectionSourceType.COLLECTION, "Star Wars", tmdbId = 10, sortBy = TmdbCollectionSort.ORIGINAL.value)
         var edited = CollectionEdits.addSource(stored, "a", "f1", tmdb)
         val folder = CollectionsCodec.parse(edited).first { it.id == "a" }.folders.first()

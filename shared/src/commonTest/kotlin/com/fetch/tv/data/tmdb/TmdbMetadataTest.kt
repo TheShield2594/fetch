@@ -28,7 +28,7 @@ class TmdbMetadataTest {
     )
 
     @Test
-    fun `a show's details come with its creators, cast, networks and the logo in its language`() = runTest {
+    fun `a show's details come with its creators cast networks and the logo in its language`() = runTest {
         val client = tmdb(mapOf(
             "find/tt1" to """{"tv_results":[{"id":42}]}""",
             "tv/42?" to """{"id":42,"name":"Le Show","overview":"Plot","genres":[{"name":"Drama"}],"first_air_date":"2019-03-01",
@@ -58,7 +58,7 @@ class TmdbMetadataTest {
     }
 
     @Test
-    fun `a collection lists its films in release order, unreleased ones last`() = runTest {
+    fun `a collection lists its films in release order unreleased ones last`() = runTest {
         val client = tmdb(mapOf(
             "collection/10" to """{"name":"Saga","parts":[{"id":3,"title":"Three"},{"id":2,"title":"Two","release_date":"2002-01-01"},
                 {"id":1,"title":"One","release_date":"2001-01-01","poster_path":"/1.jpg"}]}"""

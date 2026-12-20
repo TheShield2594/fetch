@@ -97,7 +97,7 @@ class CollectionEditingKitTest {
     }
 
     @Test
-    fun `folders take an addon's catalog, with its address, and only catalogs that list without a search`() {
+    fun `folders take an addon's catalog with its address and only catalogs that list without a search`() {
         val scope = TestScope()
         val website = Website("""[{"id":"a","title":"Movies","folders":[]}]""")
         val kit = kit(scope, website)

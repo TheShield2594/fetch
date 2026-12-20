@@ -24,6 +24,16 @@ extension FetchKit {
         }
     }
 
+    /// The phone's backup request (`{"addons": true, "pins": {...}}`) as the backup file.
+    func saveBackup(request: String) async throws -> BackupFile {
+        try await bridge { completion in self.exportBackup(request: request, completion: completion) }
+    }
+
+    /// Restores a backup file's text; fails with the message to show when it isn't one.
+    func loadBackup(text: String) async throws -> BackupRestoreSummary {
+        try await bridge { completion in self.restoreBackup(text: text, completion: completion) }
+    }
+
     func loadHome() async throws -> [CatalogRow] {
         try await bridge { completion in self.home(completion: completion) }
     }

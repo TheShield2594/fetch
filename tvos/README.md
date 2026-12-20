@@ -495,6 +495,28 @@ badges earned and the next of each, the last twelve months, top genres, top-rate
 and a year in review for this year and the five before it. It needs the Apple TV signed in to the
 website.
 
+## Configure from phone
+
+**Settings › Configure from phone** shows a QR code. Scan it with a phone on the same network and
+the phone opens a page served by this Apple TV, while that screen stays open:
+
+- **Addons:** the open profile's addons, each with Remove, and a box to paste an addon link
+  (`https://…/manifest.json` or `stremio://…`). The Apple TV asks before it installs one.
+- **Back up this Apple TV:** saves a file with every profile's synced settings, watch progress and
+  watched titles (and, if you tick it, each profile's addons, whose links can hold account keys).
+  It's the Android TV app's backup file, so a backup made on either restores on the other.
+  Sign-ins, API keys and PINs aren't in it, and a profile with a PIN is left out unless you type
+  its PIN (the main profile's PIN includes them all).
+- **Restore a backup:** the main profile restores into this Apple TV's main profile and the others
+  into the profile of the same name: their settings (on your website too, when signed in) and
+  addons are replaced, and their watch history is added to what's here. Profiles come from your
+  website, so one this Apple TV doesn't have is left out, as is one with a PIN. What only an
+  Android TV keeps (its library, collections, Home row order) isn't restored here.
+
+The QR code works once: the first phone to open it is let in, and only devices on your local
+network can reach the page. To connect another phone, open the screen again. A profile with
+parental limits can't make changes from the phone. The page is in English.
+
 ## Language
 
 Fetch follows the Apple TV's language (Settings › General › Language), in the Android TV app's

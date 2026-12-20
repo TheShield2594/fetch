@@ -33,6 +33,18 @@ one-page "Send to TV" server (`core/server/AddonConfigureServer.kt`, same pairin
 rules) where the phone pastes the configured install link. The link is shown on the TV and
 installed only after it is confirmed there; it replaces the addon being configured in place.
 
+**Apple TV.** Settings › Configure from phone on the Apple TV (#1631) serves one smaller page
+from `tvos/Fetch/PhoneSetupServer.swift` (Network.framework, ports 8095 to 8104) while that
+screen is open: the open profile's addons (each one sent from the phone is installed only once
+it is accepted on the Apple TV; removing one is done at once) and a whole-device backup and
+restore. Its access rules are this page's: local network only, and the QR code's one-time token
+buys the first phone a session cookie (`PhoneSetupGuard`, a port of `PairingGuard`). Changes are
+refused while the open profile has parental limits. The backup is the TV's `fetch-backup` file
+(`shared/.../data/backup/TvBackupFormat.kt` writes and reads it for the Apple TV), so one made on
+either restores on the other; like the TV's, it carries no sign-ins, API keys or PINs, leaves a
+profile with a PIN out unless its PIN (or the main profile's) is given, and carries addon links
+only when asked.
+
 ## Threat model
 
 **Protected against**

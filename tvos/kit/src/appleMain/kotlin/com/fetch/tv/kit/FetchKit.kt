@@ -15,6 +15,8 @@ import com.fetch.tv.core.streams.ranking.SyncedRankingRules
 import com.fetch.tv.core.streams.supportsResource
 import com.fetch.tv.core.util.currentTimeMillis
 import com.fetch.tv.core.util.parseIsoInstantMillis
+import com.fetch.tv.data.backup.BackupProfile
+import com.fetch.tv.data.backup.TvBackupFormat
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
@@ -1229,6 +1231,156 @@ class FetchKit internal constructor(
                 if (DeviceAccount.addonKey(entry.manifestUrl) in keySet && next < orderedKeys.size) byKey[orderedKeys[next++]] ?: entry else entry
             }
         )
+    }
+
+    // --- Backup (the phone setup page, #1631) ---
+
+    /**
+     * Why addons, settings and backups can't be changed from a phone now, or null when they can:
+     * the open profile has parental limits, as the Android TV refuses it for a restricted profile.
+     */
+    fun phoneChangesBlocked(): String? {
+        val limits = limits()
+        return if (limits.filters || limits.rules != null) BackupMessages.BLOCKED else null
+    }
+
+    /** Profiles a backup leaves out unless their PIN is given. */
+    fun backupLockedProfiles(): List<BackupLockedProfile> =
+        account.profiles.filter { it.hasPin }.map { BackupLockedProfile(it.slot, it.name, it.isPrimary) }
+
+    /**
+     * The Android TV's whole-TV backup of this Apple TV's profiles, from the phone's request
+     * (`{"addons": true, "pins": {"<slot>": "1234"}}`): each profile's name, avatar, synced
+     * settings, watch progress and watched marks, age limit, and its addon links when asked for.
+     * A profile with a PIN is in it only once its PIN, or the main profile's, was given; a wrong
+     * one fails the whole backup, as on the Android TV.
+     */
+    fun exportBackup(request: String, completion: (BackupFile?, String?) -> Unit): FetchRequest = run(completion) {
+        phoneChangesBlocked()?.let { error(it) }
+        val body = try {
+            Json.parseToJsonElement(request) as? JsonObject
+        } catch (_: Exception) {
+            null
+        } ?: JsonObject(emptyMap())
+        val asked = BackupRequest.of(body)
+        val opened = unlockForBackup(asked.pins)
+        val profiles = account.profiles
+        val included = profiles.filter { !it.hasPin || it.slot in opened }
+        val backup = TvBackupFormat.write(
+            profiles = included.map { profile ->
+                BackupProfile(
+                    name = profile.name,
+                    isPrimary = profile.isPrimary,
+                    avatarColorHex = profile.avatarColorHex,
+                    avatarId = profile.avatarId,
+                    hadPin = profile.hasPin,
+                    usesPrimaryAddons = if (profile.isPrimary) null else profile.usesPrimaryAddons,
+                    settings = account.settings(profile.slot).settings["features"] as? JsonObject,
+                    progress = if (profile.slot == currentSlot) progress else progressStoreFor(profile.slot).load(),
+                    addons = account.addons(profile.slot),
+                    parental = TvBackupFormat.parental(profile.isKidsProfile, profile.maxRating, profile.allowUnrated)
+                )
+            },
+            includeAddons = asked.includeAddons,
+            leftOut = profiles.filter { it !in included }.map { it.name },
+            now = now()
+        )
+        BackupFile(backup.toString(), profiles.filter { it !in included }.map { it.name })
+    }
+
+    /** The slots [pins] open: the main profile's PIN opens every one, else each needs its own. */
+    private suspend fun unlockForBackup(pins: Map<Int, String>): Set<Int> {
+        val locked = account.profiles.filter { it.hasPin }
+        if (locked.isEmpty()) return emptySet()
+        val main = locked.firstOrNull { it.isPrimary }
+        val mainPin = main?.let { pins[it.slot] }
+        if (main != null && mainPin != null && account.unlock(main.slot, mainPin, trust = false) == UnlockResult.Opened) {
+            return locked.mapTo(HashSet()) { it.slot }
+        }
+        val opened = HashSet<Int>()
+        val wrong = ArrayList<String>()
+        var lockedOut = false
+        for (profile in locked) {
+            val pin = pins[profile.slot] ?: continue
+            when (account.unlock(profile.slot, pin, trust = false)) {
+                UnlockResult.Opened -> opened += profile.slot
+                is UnlockResult.LockedOut -> { wrong += profile.name; lockedOut = true }
+                else -> wrong += profile.name
+            }
+        }
+        if (wrong.isNotEmpty()) error(BackupMessages.wrongPin(wrong, lockedOut))
+        return opened
+    }
+
+    /**
+     * Restores a backup's text (the Android TV's or an Apple TV's): the main profile into this
+     * Apple TV's main profile, each other into the profile of the same name. Their synced settings
+     * take the backup's (on the website too, when signed in), their addons the backup's when it
+     * has them, and its watch progress and watched marks are added to what's here
+     * ([TvBackupFormat.mergeProgress]). Profiles are the website's, so one this Apple TV doesn't
+     * have, or one with a PIN, is left out. Nothing else changes: not names, avatars or PINs.
+     */
+    fun restoreBackup(text: String, completion: (BackupRestoreSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        phoneChangesBlocked()?.let { error(it) }
+        val document = try {
+            Json.parseToJsonElement(text) as? JsonObject
+        } catch (_: Exception) {
+            null
+        } ?: error(BackupMessages.NOT_A_BACKUP)
+        val contents = try {
+            TvBackupFormat.read(document)
+        } catch (e: IllegalArgumentException) {
+            error(e.message ?: BackupMessages.FAILED)
+        }
+        val restored = ArrayList<String>()
+        val skipped = ArrayList<String>()
+        val needPin = ArrayList<String>()
+        val used = HashSet<Int>()
+        var changedOpen = false
+        for (backedUp in contents.profiles) {
+            val name = backedUp.name.ifBlank { if (backedUp.isPrimary) "Main profile" else "A profile" }
+            val target = TvBackupFormat.matchProfile(backedUp, account.profiles.filter { it.slot !in used })
+            if (target == null || target.hasPin) {
+                skipped += name
+                target?.let { used += it.slot }
+                continue
+            }
+            used += target.slot
+            restoreInto(target, backedUp)
+            restored += name
+            if (backedUp.hadPin) needPin += name
+            if (target.slot == currentSlot || account.addonsSlot(currentSlot) == target.slot) changedOpen = true
+        }
+        BackupRestoreSummary(
+            ok = restored.isNotEmpty(),
+            message = BackupMessages.restored(restored, skipped, needPin, contents.unreadable),
+            restored = restored,
+            skipped = skipped,
+            changedOpenProfile = changedOpen
+        )
+    }
+
+    private suspend fun restoreInto(profile: DeviceProfile, backedUp: BackupProfile) {
+        val slot = profile.slot
+        if (slot == currentSlot) {
+            update(TvBackupFormat.mergeProgress(progress, backedUp.progress))
+        } else {
+            val store = progressStoreFor(slot)
+            store.save(TvBackupFormat.mergeProgress(store.load(), backedUp.progress))
+        }
+        backedUp.settings?.takeIf { it.isNotEmpty() }?.let { features ->
+            // Signed in, the website keeps the settings; a failure there leaves the rest restored.
+            if (account.isPaired) {
+                quietly { account.editSettings(slot) { TvBackupFormat.withFeatures(it, features) } }
+            } else {
+                account.setSettingsHere(slot, TvBackupFormat.withFeatures(account.settings(slot).settings, features))
+            }
+        }
+        // A profile on the main profile's addons has none of its own to restore.
+        val addons = backedUp.addons
+        if (addons != null && account.addonsSlot(slot) == slot) {
+            if (slot == currentSlot) setAddons(addons) else account.setAddons(slot, addons)
+        }
     }
 
     // --- Media servers ---

@@ -101,6 +101,7 @@ import com.fetch.tv.data.anime.ANIME_WATCHED_PERCENT
 import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
+import com.fetch.tv.core.player.PlayerDisplaySettings
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.home.BestMatchPick
 import com.fetch.tv.core.home.ReadyRules
@@ -118,7 +119,10 @@ import com.fetch.tv.core.player.SubtitlePreferences
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import com.fetch.tv.core.player.StillWatching
+import com.fetch.tv.core.player.SyncedPlayerDisplay
 import com.fetch.tv.core.player.SyncedPlayerExtras
+import com.fetch.tv.data.parental.ParentalGuide
+import com.fetch.tv.data.parental.ParentalWarning
 import com.fetch.tv.core.player.NextSourceRules
 import com.fetch.tv.core.player.RememberedBingeGroup
 import com.fetch.tv.core.player.StreamAutoPlaySelection
@@ -3037,6 +3041,54 @@ class FetchKit internal constructor(
         account.editSettings(currentSlot) { settings ->
             SyncedPlayerExtras.with(settings, SyncedPlayerExtras.from(settings).with(summary))
         }
+    }
+
+    // --- What the player shows over the video, and its subtitle style (#1641) ---
+
+    /** Each title's advisory, once read, for the rest of the session. */
+    private val parentalGuides = mutableMapOf<String, List<ParentalWarning>>()
+
+    /**
+     * The player's display settings: the profile's synced ones (the Android TV's clock, pause
+     * overlay, advisory, loading screen, skip silence, resolution cap and subtitle style), the
+     * Android TV's defaults while unpaired. [deviceSubtitleStyle] is the style this Apple TV keeps
+     * ([SubtitleStyleSummary.encoded]), used while unpaired.
+     */
+    fun playerDisplay(deviceSubtitleStyle: String?): PlayerDisplaySummary {
+        if (account.isPaired) return PlayerDisplaySummary.of(SyncedPlayerDisplay.from(account.settings(currentSlot).settings))
+        val settings = PlayerDisplaySettings()
+        return PlayerDisplaySummary.of(settings, SubtitleStyleSummary.decode(deviceSubtitleStyle)?.style ?: settings.subtitles)
+    }
+
+    /**
+     * Saves the player's subtitle style (size, bold, outline, position, colours) in the profile's
+     * settings on the website, where the Android TV reads it. True once saved; false while this
+     * Apple TV isn't signed in, which keeps the style itself.
+     */
+    fun saveSubtitleStyle(style: SubtitleStyleSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!account.isPaired) return@run false
+        account.editSettings(currentSlot) { settings -> SyncedPlayerDisplay.withSubtitleStyle(settings, style.style) }
+    }
+
+    /**
+     * The content advisory shown as a video starts, as on the Android TV: IMDb's parents guide for
+     * [imdbId] ("Violence", "Moderate"), worst first, at most five. Empty for an id that isn't
+     * IMDb's, or when the guide can't be reached.
+     */
+    fun parentalGuide(imdbId: String, completion: (List<ParentalLineSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val id = imdbId.substringBefore(':')
+        val warnings = parentalGuides[id] ?: ParentalGuide.url(id)?.let { url ->
+            val response = try {
+                withTimeoutOrNull(ROW_TIMEOUT_MS) { guideHttp.execute(HttpRequest.get(url)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            val read = response?.takeIf { it.isSuccessful }?.let { ParentalGuide.parse(it.body) }
+            read?.also { parentalGuides[id] = it }
+        }.orEmpty()
+        warnings.map(::ParentalLineSummary)
     }
 
     // --- The other synced settings (the Android TV's Layout, Details and TMDB pages) ---

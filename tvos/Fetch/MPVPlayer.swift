@@ -41,7 +41,15 @@ struct MPVPlayer: View {
     @State private var swipeMoveOwed = false
     /// A frame at the scrub point, from a second mpv (not for live channels, HLS or DASH).
     @StateObject private var thumbnails = ScrubThumbnails()
-    @State private var subtitleStyle = SubtitleStyle.load()
+    /// The subtitle style as changed in the panel during this video; the profile's until then.
+    @State private var editedSubtitleStyle: SubtitleStyleSummary?
+    /// The title and its details over the paused video (the profile's pause overlay).
+    @State private var pauseOverlayShown = false
+    @State private var pauseOverlayTask: Task<Void, Never>?
+    /// The content advisory is up, as the video starts.
+    @State private var parentalGuideShown = false
+    /// The advisory has had its turn: it shows once.
+    @State private var parentalGuideDone = false
     @State private var subtitleDelay = 0.0
     /// This Apple TV's audio delay for the sound system playing now, kept for every video, in milliseconds.
     @State private var deviceAudioDelayMs = AudioDelay.device
@@ -65,15 +73,23 @@ struct MPVPlayer: View {
         ZStack(alignment: .bottom) {
             MPVSurface(state: state, url: url, title: title, resume: resume,
                        audioDelayMs: AudioDelay.device + streamAudioDelayMs,
+                       subtitleStyle: subtitleStyle, skipSilence: extras.display.skipSilence,
                        onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure) {
                 // The end: the next episode, or close.
                 if !extras.ended() { dismiss() }
             }
             .ignoresSafeArea()
-            if state.buffering {
+            if !state.started && extras.display.loadingOverlay {
+                // Until the first frame: the title's backdrop and logo (the profile's loading overlay).
+                PlayerLoadingScreen(info: extras.info, fallbackTitle: title, status: loadingStatus)
+                    .transition(.opacity)
+            } else if state.buffering {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            if !panelOpen && (controlsVisible || state.paused) {
+            if pauseOverlayShown, let info = extras.info {
+                PauseInfoOverlay(info: info, showClock: extras.display.clock && !extras.isLive)
+                    .transition(.opacity)
+            } else if !panelOpen && (controlsVisible || state.paused) {
                 controls
                     .transition(.opacity)
             }
@@ -108,15 +124,31 @@ struct MPVPlayer: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            if let note = extras.note ?? ((controlsVisible || state.paused) ? sleepTimer.status : nil) {
-                Text(note)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(60)
+            VStack(alignment: .trailing, spacing: 20) {
+                // The time and when the video ends, while the controls show (the profile's clock).
+                if showsClock {
+                    PlayerClock(position: scrubTarget ?? state.position, duration: state.duration, speed: speed)
+                        .transition(.opacity)
+                }
+                if let note = extras.note ?? ((controlsVisible || state.paused) && !pauseOverlayShown ? sleepTimer.status : nil) {
+                    Text(note)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                        .background(.regularMaterial, in: Capsule())
+                        .transition(.opacity)
+                }
+            }
+            .padding(60)
+        }
+        .overlay(alignment: .topLeading) {
+            if parentalGuideShown && !extras.parentalLines.isEmpty {
+                ParentalGuideView(lines: extras.parentalLines)
                     .transition(.opacity)
             }
         }
+        .animation(.easeInOut(duration: 0.25), value: pauseOverlayShown)
+        .animation(.easeInOut(duration: 0.25), value: parentalGuideShown)
+        .animation(.easeInOut(duration: 0.3), value: state.started)
         .animation(.easeInOut(duration: 0.25), value: extras.skipButton)
         .animation(.easeInOut(duration: 0.25), value: extras.upNext?.id)
         .animation(.easeInOut(duration: 0.25), value: extras.stillWatching == nil)
@@ -126,10 +158,15 @@ struct MPVPlayer: View {
         .focusable(!panelOpen)
         .focused($focus, equals: .player)
         .onPlayPauseCommand {
+            hidePauseOverlay()
             playOrConfirm()
         }
         .onMoveCommand { direction in
             guard !panelOpen else { return }
+            if hidePauseOverlay() {
+                poke()
+                return
+            }
             // A swipe has moved the scrub point by its length already: skip the one move command
             // it brings, not a click that follows it.
             if state.paused, direction == .left || direction == .right, takeSwipeMove() { return }
@@ -152,6 +189,10 @@ struct MPVPlayer: View {
         }
         .onTapGesture {
             guard !panelOpen else { return }
+            if hidePauseOverlay() {
+                poke()
+                return
+            }
             // Select presses what's on screen: Up Next, then Skip; otherwise play and pause.
             if extras.stillWatching != nil {
                 extras.keepWatching()
@@ -166,7 +207,9 @@ struct MPVPlayer: View {
             }
         }
         .onExitCommand {
-            if tracks != nil {
+            if hidePauseOverlay() {
+                poke()
+            } else if tracks != nil {
                 closeTracks()
             } else if switching {
                 closeSwitcher()
@@ -186,6 +229,8 @@ struct MPVPlayer: View {
         }
         .onAppear {
             focus = .player
+            // Asked early, so it's there when the video starts.
+            extras.loadParentalGuide()
             extras.seek = { [state] seconds in state.seek(to: seconds) }
             state.onSwipe = { fraction in swipe(by: fraction) }
             poke()
@@ -193,9 +238,11 @@ struct MPVPlayer: View {
         .onDisappear {
             state.onSwipe = nil
             thumbnails.close()
+            pauseOverlayTask?.cancel()
         }
         .onChange(of: scrubTarget) { _, target in
-            guard let target, ScrubThumbnails.supports(url, live: extras.isLive) else { return }
+            // The profile's "Seek thumbnails" turns them off.
+            guard let target, extras.display.seekThumbnails, ScrubThumbnails.supports(url, live: extras.isLive) else { return }
             thumbnails.request(target, of: url)
         }
         .onChange(of: state.chapters, initial: true) { _, chapters in extras.useChapters(chapters) }
@@ -219,6 +266,61 @@ struct MPVPlayer: View {
         .onChange(of: extras.addonSubtitlesLoaded) { _, _ in chooseSubtitles() }
         .onChange(of: state.lastSubtitleLoad) { _, load in
             if let load { subtitleLoaded(load) }
+        }
+        .onChange(of: state.started) { _, _ in showParentalGuide() }
+        .onChange(of: extras.parentalLines.count) { _, _ in showParentalGuide() }
+        .onChange(of: state.paused) { _, paused in
+            if paused { schedulePauseOverlay() } else { hidePauseOverlay() }
+        }
+    }
+
+    // MARK: - Over the video: clock, pause overlay, advisory, loading
+
+    /// The clock shows with the controls, not for a channel, nor over the pause overlay or a panel.
+    private var showsClock: Bool {
+        extras.display.clock && !extras.isLive && state.started && !panelOpen && !pauseOverlayShown
+            && (controlsVisible || state.paused)
+    }
+
+    /// What the loading screen says the player is doing, when the profile shows it.
+    private var loadingStatus: String? {
+        guard extras.display.loadingStatus else { return nil }
+        return state.tracksLoaded ? tr("Starting stream…") : tr("Preparing stream…")
+    }
+
+    /// A while after pausing (the profile's delay), the title's details cover the video, as on
+    /// the Android TV: only once the video has started, and not while scrubbing or in a panel.
+    private func schedulePauseOverlay() {
+        pauseOverlayTask?.cancel()
+        guard extras.display.pauseOverlay, extras.info != nil, state.started else { return }
+        let delay = UInt64(max(extras.display.pauseOverlayDelaySeconds, 1)) * 1_000_000_000
+        pauseOverlayTask = Task {
+            try? await Task.sleep(nanoseconds: delay)
+            guard !Task.isCancelled, state.paused, scrubTarget == nil, !panelOpen else { return }
+            pauseOverlayShown = true
+        }
+    }
+
+    /// Takes the pause overlay away (any button does); true when it was up.
+    @discardableResult
+    private func hidePauseOverlay() -> Bool {
+        pauseOverlayTask?.cancel()
+        guard pauseOverlayShown else { return false }
+        pauseOverlayShown = false
+        // Still paused: it comes back after the same wait.
+        if state.paused { schedulePauseOverlay() }
+        return true
+    }
+
+    /// The advisory, once, for a few seconds as the video starts (when it's known by then, or as
+    /// soon as it arrives while the video plays).
+    private func showParentalGuide() {
+        guard !parentalGuideDone, state.started, !extras.parentalLines.isEmpty else { return }
+        parentalGuideDone = true
+        parentalGuideShown = true
+        Task {
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            parentalGuideShown = false
         }
     }
 
@@ -591,16 +693,22 @@ struct MPVPlayer: View {
         }
     }
 
-    /// How text subtitles look, kept for every video; and their timing, for this one.
+    /// The subtitle style: the profile's (synced with the Android TV), as changed here.
+    private var subtitleStyle: SubtitleStyleSummary { editedSubtitleStyle ?? extras.display.subtitles }
+
+    /// How text subtitles look, kept for every video (in the profile, or on this Apple TV while it
+    /// isn't signed in); and their timing, for this one.
     private var styleColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Subtitle style").font(.headline).foregroundStyle(.secondary)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    styleButton("Size", subtitleStyle.size.label, key: "size") { $0.size = $0.size.next }
-                    styleButton("Colour", subtitleStyle.colour.label, key: "colour") { $0.colour = $0.colour.next }
-                    styleButton("Background", subtitleStyle.background.label, key: "background") { $0.background = $0.background.next }
-                    styleButton("Position", subtitleStyle.position.label, key: "position") { $0.position = $0.position.next }
+                    styleButton("Size", "\(subtitleStyle.size)%", key: "size") { $0.nextSize() }
+                    styleButton("Colour", tr(subtitleStyle.colourName), key: "colour") { $0.nextColour() }
+                    styleButton("Background", tr(subtitleStyle.backgroundName), key: "background") { $0.nextBackground() }
+                    styleButton("Position", "\(subtitleStyle.verticalOffset)%", key: "position") { $0.nextPosition() }
+                    styleButton("Bold", subtitleStyle.bold ? tr("On") : tr("Off"), key: "bold") { $0.toggledBold() }
+                    styleButton("Outline", subtitleStyle.outline ? tr("On") : tr("Off"), key: "outline") { $0.toggledOutline() }
                     HStack(spacing: 12) {
                         Button("Earlier") { shiftSubtitles(by: -0.25) }
                             .focused($focus, equals: .track("style:earlier"))
@@ -723,16 +831,17 @@ struct MPVPlayer: View {
         .focused($focus, equals: .track(key))
     }
 
-    private func styleButton(_ name: String, _ value: String, key: String, change: @escaping (inout SubtitleStyle) -> Void) -> some View {
+    private func styleButton(_ name: String, _ value: String, key: String, change: @escaping (SubtitleStyleSummary) -> SubtitleStyleSummary) -> some View {
         Button {
-            change(&subtitleStyle)
-            subtitleStyle.save()
-            state.controller?.apply(subtitleStyle)
+            let style = change(subtitleStyle)
+            editedSubtitleStyle = style
+            extras.saveSubtitleStyle(style)
+            state.controller?.apply(style)
         } label: {
             HStack {
                 Text(tr(name))
                 Spacer()
-                Text(tr(value)).foregroundStyle(.secondary)
+                Text(verbatim: value).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
         }
@@ -798,7 +907,10 @@ struct MPVPlayer: View {
                 Spacer()
                 Text(hint).foregroundStyle(.secondary)
                 Spacer()
-                Text("-" + Self.clock(max(state.duration - (scrubTarget ?? state.position), 0)))
+                // The time left ("-12:34") with the profile's "Show time remaining", else the length.
+                Text(extras.display.showTimeRemaining
+                     ? "-" + Self.clock(max(state.duration - (scrubTarget ?? state.position), 0))
+                     : Self.clock(state.duration))
             }
             .font(.callout.monospacedDigit())
         }
@@ -916,6 +1028,8 @@ final class MPVState: ObservableObject {
     @Published var duration: Double = 0
     @Published var paused = false
     @Published var buffering = true
+    /// Playback has begun (the first frame is up): the loading screen goes.
+    @Published var started = false
     /// The file's audio and subtitle tracks, as mpv last listed them.
     @Published var tracks: [MPVTrack] = []
     /// mpv has listed the tracks at least once (the file is open).
@@ -937,71 +1051,6 @@ final class MPVState: ObservableObject {
     func togglePause() { controller?.setPaused(!paused) }
     func seek(by seconds: Double) { controller?.command("seek \(Int(seconds)) relative") }
     func seek(to seconds: Double) { controller?.command(String(format: "seek %.1f absolute", seconds)) }
-}
-
-/// How text subtitles look in mpv (SRT and the like; ASS keeps its own styling, only its size
-/// follows). Kept in UserDefaults for every video.
-struct SubtitleStyle: Equatable {
-    enum Size: String, CaseIterable {
-        case small, medium, large, extraLarge
-        var label: String { ["Small", "Medium", "Large", "Extra large"][Self.allCases.firstIndex(of: self)!] }
-        var scale: Double { [0.8, 1.0, 1.25, 1.5][Self.allCases.firstIndex(of: self)!] }
-    }
-
-    enum Colour: String, CaseIterable {
-        case white, yellow
-        var label: String { self == .white ? "White" : "Yellow" }
-        var mpv: String { self == .white ? "#FFFFFF" : "#FFE14D" }
-    }
-
-    enum Background: String, CaseIterable {
-        case outline, box
-        var label: String { self == .outline ? "Outline" : "Dark box" }
-    }
-
-    enum Position: String, CaseIterable {
-        case bottom, raised
-        var label: String { self == .bottom ? "Bottom" : "Raised" }
-        var mpv: String { self == .bottom ? "100" : "88" }
-    }
-
-    var size = Size.medium
-    var colour = Colour.white
-    var background = Background.outline
-    var position = Position.bottom
-
-    private static let key = "mpvSubtitleStyle"
-
-    static func load() -> SubtitleStyle {
-        let parts = (UserDefaults.standard.string(forKey: key) ?? "").split(separator: ",").map(String.init)
-        var style = SubtitleStyle()
-        guard parts.count == 4 else { return style }
-        style.size = Size(rawValue: parts[0]) ?? style.size
-        style.colour = Colour(rawValue: parts[1]) ?? style.colour
-        style.background = Background(rawValue: parts[2]) ?? style.background
-        style.position = Position(rawValue: parts[3]) ?? style.position
-        return style
-    }
-
-    func save() {
-        UserDefaults.standard.set([size.rawValue, colour.rawValue, background.rawValue, position.rawValue].joined(separator: ","), forKey: Self.key)
-    }
-
-    /// mpv's properties for this style.
-    var properties: [(String, String)] {
-        var list: [(String, String)] = [
-            ("sub-scale", String(size.scale)),
-            ("sub-color", colour.mpv),
-            ("sub-pos", position.mpv),
-        ]
-        switch background {
-        case .outline:
-            list += [("sub-border-style", "outline-and-shadow"), ("sub-outline-size", "2.5"), ("sub-shadow-offset", "1")]
-        case .box:
-            list += [("sub-border-style", "background-box"), ("sub-back-color", "#B3000000"), ("sub-shadow-offset", "0")]
-        }
-        return list
-    }
 }
 
 extension CaseIterable where Self: Equatable, AllCases: BidirectionalCollection, AllCases.Index == Int {
@@ -1161,6 +1210,10 @@ private struct MPVSurface: UIViewControllerRepresentable {
     let title: String
     let resume: ResumePoint
     let audioDelayMs: Int
+    /// The subtitle style the file opens with.
+    let subtitleStyle: SubtitleStyleSummary
+    /// The profile's skip silence.
+    let skipSilence: Bool
     let onProgress: (Int64, Int64) -> Void
     let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     let onFailure: (String) -> Void
@@ -1169,6 +1222,7 @@ private struct MPVSurface: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> MPVViewController {
         let controller = MPVViewController(
             state: state, url: url, title: title, resume: resume, audioDelayMs: audioDelayMs,
+            subtitleStyle: subtitleStyle, skipSilence: skipSilence,
             onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure, onFinished: onFinished
         )
         state.controller = controller
@@ -1231,7 +1285,7 @@ final class MPVEngine {
 
     /// Starts mpv drawing into [layer] and loads [url], from [resume]: its seconds, else its
     /// percentage (mpv turns "42%" into a time once it knows the length).
-    func start(layer: CAMetalLayer, url: URL, title: String, resume: ResumePoint, style: SubtitleStyle, audioDelayMs: Int, hdrOutput: Bool) -> Bool {
+    func start(layer: CAMetalLayer, url: URL, title: String, resume: ResumePoint, subtitleProperties: [MpvProperty], audioDelayMs: Int, hdrOutput: Bool) -> Bool {
         guard let mpv = mpv_create() else { return false }
         handle = mpv
         var target = layer
@@ -1248,8 +1302,8 @@ final class MPVEngine {
         mpv_set_option_string(mpv, "force-media-title", title)
         mpv_set_option_string(mpv, "subs-match-os-language", "yes")
         mpv_set_option_string(mpv, "subs-fallback", "yes")
-        for (name, value) in style.properties {
-            mpv_set_option_string(mpv, name, value)
+        for property in subtitleProperties {
+            mpv_set_option_string(mpv, property.name, property.value)
         }
         if audioDelayMs != 0 {
             mpv_set_option_string(mpv, "audio-delay", String(format: "%.3f", Double(audioDelayMs) / 1000))
@@ -1332,6 +1386,14 @@ final class MPVEngine {
         }
     }
 
+    /// Reads a property on mpv's queue and hands it to [completion] on the main actor.
+    func read(_ name: String, completion: @escaping @MainActor (String?) -> Void) {
+        queue.async { [self] in
+            let value = get(name)
+            DispatchQueue.main.async { MainActor.assumeIsolated { completion(value) } }
+        }
+    }
+
     /// A property as text; nil when mpv doesn't have it. Blocks until mpv answers: only on [queue].
     private func get(_ name: String) -> String? {
         guard let handle, let value = mpv_get_property_string(handle, name) else { return nil }
@@ -1389,7 +1451,7 @@ final class MPVEngine {
         }
     }
 
-    private func command(_ args: [String], reply: UInt64 = 0) {
+    func command(_ args: [String], reply: UInt64 = 0) {
         guard let handle else { return }
         var cArgs: [UnsafeMutablePointer<CChar>?] = args.map { strdup($0) }
         cArgs.append(nil)
@@ -1477,6 +1539,18 @@ final class MPVViewController: UIViewController {
     private let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     private let onFailure: (String) -> Void
     private let onFinished: () -> Void
+    /// The subtitle style, drawn for the video playing: its HDR colours on HDR video, an ASS
+    /// track's outline on an ASS track (the Android TV's rules, [SubtitleStyleSummary.mpvProperties]).
+    private var subtitleStyle: SubtitleStyleSummary
+    private var isHdrVideo = false
+    private var assSelected = false
+    /// The profile's skip silence: quiet stretches play faster ([SilenceSkipperSession]).
+    private let skipSilence: Bool
+    private var silence: SilenceSkipperSession?
+    private var silenceTimer: Timer?
+    /// The speed chosen in the panel, and skip silence's hurry on top of it.
+    private var chosenSpeed = 1.0
+    private var silenceFactor = 1.0
 
     private var engine: MPVEngine?
     private let metalLayer = MPVMetalLayer()
@@ -1500,6 +1574,7 @@ final class MPVViewController: UIViewController {
 
     init(
         state: MPVState, url: URL, title: String, resume: ResumePoint, audioDelayMs: Int,
+        subtitleStyle: SubtitleStyleSummary, skipSilence: Bool,
         onProgress: @escaping (Int64, Int64) -> Void,
         onPlayback: @escaping (PlaybackEvent, Int64, Int64) -> Void,
         onFailure: @escaping (String) -> Void,
@@ -1510,6 +1585,8 @@ final class MPVViewController: UIViewController {
         self.titleText = title
         self.resume = resume
         self.audioDelayMs = audioDelayMs
+        self.subtitleStyle = subtitleStyle
+        self.skipSilence = skipSilence
         self.onProgress = onProgress
         self.onPlayback = onPlayback
         self.onFailure = onFailure
@@ -1534,10 +1611,12 @@ final class MPVViewController: UIViewController {
 
         let engine = MPVEngine { [weak self] event in self?.handle(event) }
         self.engine = engine
-        guard engine.start(layer: metalLayer, url: url, title: titleText, resume: resume, style: SubtitleStyle.load(), audioDelayMs: audioDelayMs, hdrOutput: MPVHDROutput.isOn) else {
+        let subtitles = subtitleStyle.mpvProperties(isHdr: false, assSelected: false)
+        guard engine.start(layer: metalLayer, url: url, title: titleText, resume: resume, subtitleProperties: subtitles, audioDelayMs: audioDelayMs, hdrOutput: MPVHDROutput.isOn) else {
             onFailure("The player couldn't start.")
             return
         }
+        if skipSilence { startSkippingSilence() }
         progressTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.saveProgress() }
         }
@@ -1574,7 +1653,11 @@ final class MPVViewController: UIViewController {
         state.onSwipe?(Double(moved / surface.bounds.width))
     }
 
-    func command(_ text: String) { engine?.command(text) }
+    func command(_ text: String) {
+        // A seek lands somewhere else: skip silence starts listening afresh.
+        if text.hasPrefix("seek") { resetSilence() }
+        engine?.command(text)
+    }
 
     func setPaused(_ paused: Bool) { engine?.set("pause", paused ? "yes" : "no") }
 
@@ -1583,8 +1666,13 @@ final class MPVViewController: UIViewController {
     /// Shows subtitle track [id], or none.
     func selectSubtitles(_ id: Int?) { engine?.set("sid", id.map(String.init) ?? "no") }
 
-    func apply(_ style: SubtitleStyle) {
-        style.properties.forEach { engine?.set($0.0, $0.1) }
+    func apply(_ style: SubtitleStyleSummary) {
+        subtitleStyle = style
+        applySubtitleStyle()
+    }
+
+    private func applySubtitleStyle() {
+        subtitleStyle.mpvProperties(isHdr: isHdrVideo, assSelected: assSelected).forEach { engine?.set($0.name, $0.value) }
     }
 
     func setSubtitleDelay(_ seconds: Double) { engine?.set("sub-delay", String(format: "%.2f", seconds)) }
@@ -1592,7 +1680,43 @@ final class MPVViewController: UIViewController {
     /// Audio [ms] milliseconds later (earlier below 0).
     func setAudioDelay(ms: Int) { engine?.set("audio-delay", String(format: "%.3f", Double(ms) / 1000)) }
 
-    func setSpeed(_ speed: Double) { engine?.set("speed", String(format: "%.2f", speed)) }
+    func setSpeed(_ speed: Double) {
+        chosenSpeed = speed
+        applySpeed()
+    }
+
+    private func applySpeed() {
+        engine?.set("speed", String(format: "%.2f", chosenSpeed * silenceFactor))
+    }
+
+    // MARK: Skip silence
+
+    /// The level meter goes on the audio, and its level is read a few times a second: a quiet
+    /// stretch that lasts plays faster until there's sound again, as the Android TV's skip silence.
+    private func startSkippingSilence() {
+        let session = SilenceSkipperSession()
+        silence = session
+        engine?.command(["af", "add", session.filter])
+        let interval = Double(session.pollMs) / 1000
+        silenceTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.readSilence() }
+        }
+    }
+
+    private func readSilence() {
+        guard let silence, let engine, !state.paused, state.started else { return }
+        engine.read(silence.metadataProperty) { [weak self] metadata in
+            guard let self, let factor = self.silence?.sample(metadata: metadata, nowSec: Date().timeIntervalSince1970) else { return }
+            self.silenceFactor = factor.doubleValue
+            self.applySpeed()
+        }
+    }
+
+    private func resetSilence() {
+        guard let factor = silence?.reset() else { return }
+        silenceFactor = factor.doubleValue
+        applySpeed()
+    }
 
     /// Loads a subtitle file from [url]; [MPVState.lastSubtitleLoad] says how it went.
     func addSubtitle(url: String, title: String, language: String) {
@@ -1605,6 +1729,9 @@ final class MPVViewController: UIViewController {
         if lastEvent != nil { report(.stopped) }
         progressTimer?.invalidate()
         progressTimer = nil
+        silenceTimer?.invalidate()
+        silenceTimer = nil
+        silence = nil
         swipeRecognizer.view?.removeGestureRecognizer(swipeRecognizer)
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
@@ -1621,26 +1748,39 @@ final class MPVViewController: UIViewController {
         case .position(let seconds):
             state.position = seconds
             hasPosition = true
-            if !state.paused && seconds > 0 { report(.started) }
+            if !state.paused && seconds > 0 {
+                // Playing: the loading screen goes, also for a channel with no length to report.
+                state.started = true
+                report(.started)
+            }
         case .duration(let seconds):
             state.duration = seconds
         case .paused(let paused):
             state.paused = paused
+            if paused { resetSilence() }
             report(paused ? .paused : .started)
         case .buffering(let buffering):
             state.buffering = buffering
         case .tracks(let tracks):
             state.tracks = tracks
+            followSubtitleTrack(tracks)
         case .fileLoaded(let tracks):
             // mpv lists tracks before the file is open too (an empty list): only now are they all known.
             state.tracks = tracks
             state.tracksLoaded = true
+            followSubtitleTrack(tracks)
         case .subtitleAdded(let url, let trackId):
             state.subtitleLoads += 1
             state.lastSubtitleLoad = MPVState.SubtitleLoad(id: state.subtitleLoads, url: url, trackId: trackId)
         case .chapters(let chapters):
             state.chapters = chapters
         case .videoFormat(let format):
+            // HDR video takes the profile's HDR subtitle colours.
+            let hdr = DisplayMatch.dynamicRange(of: format) != .sdr
+            if hdr != isHdrVideo {
+                isHdrVideo = hdr
+                applySubtitleStyle()
+            }
             guard !matchedDisplay, let criteria = DisplayMatch.criteria(for: format), let window = view.window else { return }
             // Switches only when Match Content is on (Settings › Video and Audio), as for Apple's player.
             window.avDisplayManager.preferredDisplayCriteria = criteria
@@ -1654,6 +1794,14 @@ final class MPVViewController: UIViewController {
         case .failed(let message):
             onFailure("The player couldn't open it (\(message)).")
         }
+    }
+
+    /// An ASS track gets a thicker outline, as on the Android TV: drawn again when that changes.
+    private func followSubtitleTrack(_ tracks: [MPVTrack]) {
+        let ass = tracks.contains { $0.kind == .subtitle && $0.selected && ["ass", "ssa"].contains($0.codec?.lowercased() ?? "") }
+        guard ass != assSelected else { return }
+        assSelected = ass
+        applySubtitleStyle()
     }
 
     /// Tells the app once per change: started (or carried on), paused, stopped.

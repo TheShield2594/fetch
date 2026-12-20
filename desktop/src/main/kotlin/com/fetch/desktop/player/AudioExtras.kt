@@ -3,6 +3,7 @@ package com.fetch.desktop.player
 import com.fetch.desktop.data.AppDirs
 import com.fetch.desktop.data.JsonFile
 import com.fetch.desktop.data.PlayerExtras
+import com.fetch.tv.core.player.SkipSilence
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import java.io.File
@@ -53,24 +54,19 @@ object AudioExtras {
         return c.contains('.') || c.removeSuffix("ch").toIntOrNull()?.let { it > 2 } == true
     }
 
-    // --- Skip silence ---
+    // --- Skip silence (shared with the Apple TV: [SkipSilence]) ---
 
     /** The label of the level meter the built-in player adds for skip silence. */
-    const val SILENCE_FILTER_LABEL = "fetch-silence"
+    const val SILENCE_FILTER_LABEL = SkipSilence.FILTER_LABEL
 
     /** A level meter that tags every audio frame with its loudness, read back through `af-metadata`. */
-    const val SILENCE_FILTER = "@$SILENCE_FILTER_LABEL:lavfi=[astats=metadata=1:reset=1:measure_overall=RMS_level:measure_perchannel=none]"
+    const val SILENCE_FILTER = SkipSilence.FILTER
 
     /** The loudness key `astats` writes. */
-    const val RMS_KEY = "lavfi.astats.Overall.RMS_level"
+    const val RMS_KEY = SkipSilence.RMS_KEY
 
     /** The RMS level in dBFS from mpv's `af-metadata/<label>` (a JSON object, or key=value pairs). */
-    fun rmsLevel(metadata: String?): Double? {
-        if (metadata.isNullOrBlank()) return null
-        val match = Regex("\"?" + Regex.escape(RMS_KEY) + "\"?\\s*[:=]\\s*\"?(-?[0-9.]+|-inf)").find(metadata) ?: return null
-        val raw = match.groupValues[1]
-        return if (raw == "-inf") Double.NEGATIVE_INFINITY else raw.toDoubleOrNull()
-    }
+    fun rmsLevel(metadata: String?): Double? = SkipSilence.rmsLevel(metadata)
 
     // --- Audio delay per output ---
 
@@ -116,46 +112,8 @@ object AudioExtras {
     }.getOrNull()
 }
 
-/**
- * Speeds through silence, as the TV's skip silence shortens it: once the sound has stayed below
- * [thresholdDb] for [minSilenceSec], playback runs at [fastSpeed] times the chosen speed until
- * there's sound again. [sample] returns the speed factor to switch to, or null to stay.
- */
-class SilenceSkipper(
-    private val thresholdDb: Double = -50.0,
-    private val minSilenceSec: Double = 0.6,
-    val fastSpeed: Double = 3.0
-) {
-    private var quietSince: Double? = null
-    var hurrying = false
-        private set
-
-    /** [levelDb] at wall time [nowSec]; null level (no reading) changes nothing. */
-    fun sample(levelDb: Double?, nowSec: Double): Double? {
-        if (levelDb == null) return null
-        val quiet = levelDb <= thresholdDb
-        if (!quiet) {
-            quietSince = null
-            if (hurrying) {
-                hurrying = false
-                return 1.0
-            }
-            return null
-        }
-        val since = quietSince ?: nowSec.also { quietSince = it }
-        if (!hurrying && nowSec - since >= minSilenceSec) {
-            hurrying = true
-            return fastSpeed
-        }
-        return null
-    }
-
-    /** Back to normal speed (a seek, a pause, the file changing). */
-    fun reset(): Double? {
-        quietSince = null
-        return if (hurrying) 1.0.also { hurrying = false } else null
-    }
-}
+/** Speeds through silence, as the TV's skip silence shortens it (shared with the Apple TV). */
+typealias SilenceSkipper = com.fetch.tv.core.player.SilenceSkipper
 
 /** The audio delay remembered for each output, in ms (the TV's AudioDelayRouteDataStore), in `audio-delays.json`. */
 class AudioDelayStore(file: File = File(AppDirs.config, "audio-delays.json")) {

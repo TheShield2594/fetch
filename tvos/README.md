@@ -360,15 +360,38 @@ In mpv:
   surface is a tenth of the video (one to ten minutes).
 - While scrubbing, a **thumbnail** of the scrub point shows above the bar, as the Android TV's
   seek thumbnails: a second, silent mpv opens the same link and draws the nearest keyframe
-  small. Not for live channels or HLS and DASH streams.
+  small. Not for live channels or HLS and DASH streams. The profile's **Seek thumbnails** setting
+  on the website turns them off.
 - Down (or up) opens **Audio & subtitles**: the audio track and its timing (earlier or later in
   25 ms steps, kept for each sound system: HDMI, an AirPlay speaker and Bluetooth headphones
   each keep their own, and switching between them mid-film switches the delay; plus any delay
   the addon gives the file),
-  subtitles (or off), the subtitle style (size, colour, outline or a dark box, position; kept
-  for every video) and timing (earlier or later by a quarter second, for this video), the
-  file's chapters when it has them, the playback speed (¼× to 3×, for this video) and the sleep
-  timer. ASS subtitles keep their own styling; only their size follows.
+  subtitles (or off), the subtitle style (size, colour, a dark box, position, bold, outline) and
+  timing (earlier or later by a quarter second, for this video), the file's chapters when it has
+  them, the playback speed (¼× to 3×, for this video) and the sleep timer. ASS subtitles keep
+  their own styling; only their size follows.
+- **The profile's player settings** on the website, as the Android TV's:
+  - **Subtitle style:** the style starts from the profile's (size, bold, outline, position, text
+    and background colour, "Remove hearing-impaired text", and the HDR style that dims subtitles
+    on HDR video), drawn as the Android TV's mpv draws it. Changing it in the panel saves it to the
+    profile, for the Android TV too; while this Apple TV isn't signed in, it keeps its own.
+    Apple's player takes the size, bold and colours.
+  - **Clock:** the time and when the video ends ("Ends at 22:41", at the chosen speed) at the top
+    right while the controls show; not for live channels.
+  - **Show time remaining:** the end of the bar shows the time left ("-12:34"); otherwise the
+    video's length.
+  - **Pause overlay:** a while after you pause (the profile's delay), "You're watching" with the
+    title's logo, the episode, its plot and the cast cover the video. Any button takes it away.
+  - **Parental guide:** as the video starts, IMDb's parents guide for the title (nudity,
+    violence, profanity, alcohol and drugs, frightening scenes, each with how much) shows at the
+    top left for five seconds. Off unless the profile turns it on.
+  - **Loading overlay:** until the first frame, the title's backdrop and logo, and with
+    **Show loading status** what the player is doing; turned off, a spinner on black.
+  - **Skip silence:** quiet stretches play three times faster until there's sound again.
+  - **Adaptive resolution cap:** Apple's player picks no HLS variant above it.
+
+  Apple's player draws its own controls, so the clock, time left, pause overlay, advisory,
+  loading screen and skip silence are mpv's only.
 - Up opens **Sources & episodes**, as the Android TV's side panels: this video's sources, best
   first by your Stream Selection rules (choosing another plays it from where you are), and a
   show's episodes by season (choosing one starts it as Up Next would). Menu closes it. Under

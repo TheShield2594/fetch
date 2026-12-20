@@ -1,5 +1,6 @@
 import AVKit
 import Combine
+import CoreMedia
 import FetchShared
 import SwiftUI
 
@@ -122,6 +123,12 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         titleItem.identifier = .commonIdentifierTitle
         titleItem.value = title as NSString
         item.externalMetadata = [titleItem]
+        // The profile's resolution cap for adaptive streams (an HLS stream's variants), as the Android TV's.
+        let maxHeight = Int(extras.display.maxVideoHeight)
+        if maxHeight > 0 {
+            item.preferredMaximumResolution = CGSize(width: (Double(maxHeight) * 16 / 9).rounded(.up), height: Double(maxHeight))
+        }
+        item.textStyleRules = SubtitleTextStyle.rules(for: extras.display.subtitles)
 
         let player = AVPlayer(playerItem: item)
         let controller = AVPlayerViewController()
@@ -384,5 +391,27 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             rateObservation = nil
             player = nil
         }
+    }
+}
+
+/// The profile's subtitle style for Apple's player, which draws subtitles itself: size, bold and
+/// the text and background colours (position and outline are mpv's only).
+enum SubtitleTextStyle {
+    static func rules(for style: SubtitleStyleSummary) -> [AVTextStyleRule] {
+        var attributes: [String: Any] = [
+            kCMTextMarkupAttribute_RelativeFontSize as String: Double(style.size),
+            kCMTextMarkupAttribute_BoldStyle as String: style.bold,
+            kCMTextMarkupAttribute_ForegroundColorARGB as String: argb(style.textColour),
+        ]
+        if (UInt32(bitPattern: style.backgroundColour) >> 24) > 0 {
+            attributes[kCMTextMarkupAttribute_CharacterBackgroundColorARGB as String] = argb(style.backgroundColour)
+        }
+        return AVTextStyleRule(textMarkupAttributes: attributes).map { [$0] } ?? []
+    }
+
+    /// AVFoundation's colour: alpha, red, green and blue from 0 to 1.
+    private static func argb(_ colour: Int32) -> [Double] {
+        let value = UInt32(bitPattern: colour)
+        return [24, 16, 8, 0].map { Double((value >> $0) & 0xFF) / 255 }
     }
 }

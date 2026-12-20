@@ -338,6 +338,18 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Saves the player's subtitle style in the profile's settings on the website; false while
+    /// this Apple TV isn't signed in (it keeps the style itself then).
+    func saveSubtitles(_ style: SubtitleStyleSummary) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.saveSubtitleStyle(style: style, completion: completion) }
+        return saved.boolValue
+    }
+
+    /// The content advisory for [imdbId] as a video starts; empty when there's none.
+    func loadParentalGuide(imdbId: String) async throws -> [ParentalLineSummary] {
+        try await bridge { completion in self.parentalGuide(imdbId: imdbId, completion: completion) }
+    }
+
     /// Saves a rule from a source's menu in the profile's Stream Selection rules on the website.
     func saveSourceRule(_ rule: SourceRuleSummary) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in self.addSourceRule(rule: rule, completion: completion) }

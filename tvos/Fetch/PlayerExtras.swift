@@ -135,6 +135,15 @@ final class PlayerExtrasModel: ObservableObject {
     @Published private(set) var addonSubtitlesLoaded = false
     /// The profile's subtitle languages and when subtitles turn on.
     let subtitles: SubtitleSession
+    /// What the player shows over the video, and the subtitle style: the profile's synced
+    /// player settings (clock, pause overlay, advisory, loading screen, skip silence, resolution cap).
+    let display: PlayerDisplaySummary
+    /// The title playing, for the loading screen, the pause overlay and the advisory; set by
+    /// whoever opened the player.
+    var info: PlayerInfo?
+    /// The content advisory, once looked up ([loadParentalGuide]).
+    @Published private(set) var parentalLines: [ParentalLineSummary] = []
+    private var parentalGuideAsked = false
 
     let next: EpisodeSummary?
     private let autoPlay: Bool
@@ -252,6 +261,7 @@ final class PlayerExtrasModel: ObservableObject {
         asksStillWatching = settings.autoPlayNextEpisode && !mayAutoplay
         countdownSeconds = Int(settings.countdownSeconds)
         subtitles = kit.subtitleSession(deviceLanguage: Self.deviceLanguage)
+        display = kit.playerDisplay(deviceSubtitleStyle: DeviceSubtitleStyle.encoded)
         SleepTimer.shared.clearIfExpired()
         Task { [weak self] in
             let session = try? await kit.playbackExtras(contentId: contentId, videoId: videoId)
@@ -275,6 +285,29 @@ final class PlayerExtrasModel: ObservableObject {
                     self.close()
                     return
                 }
+            }
+        }
+    }
+
+    /// Looks the content advisory up once, with the profile's "Parental guide" on and an IMDb id
+    /// known (not for a Live TV channel); [parentalLines] has it when it comes.
+    func loadParentalGuide() {
+        guard !parentalGuideAsked, display.parentalGuide, !isLive, let imdbId = info?.imdbId, !imdbId.isEmpty else { return }
+        parentalGuideAsked = true
+        let kit = self.kit
+        Task { [weak self] in
+            let lines = (try? await kit.loadParentalGuide(imdbId: imdbId)) ?? []
+            self?.parentalLines = lines
+        }
+    }
+
+    /// Saves the subtitle style: in the profile's settings on the website, or on this Apple TV
+    /// while it isn't signed in.
+    func saveSubtitleStyle(_ style: SubtitleStyleSummary) {
+        let kit = self.kit
+        Task {
+            if (try? await kit.saveSubtitles(style)) != true {
+                DeviceSubtitleStyle.save(style)
             }
         }
     }

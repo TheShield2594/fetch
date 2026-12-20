@@ -212,6 +212,7 @@ struct EpisodePlayback: View {
         )
         extras.seasons = meta.seasons
         extras.isLive = live
+        extras.info = PlayerInfo(meta: meta, videoId: videoId)
         let lineup = store.liveLineup
         if live, lineup.count > 1, let index = lineup.firstIndex(where: { $0.videoId == videoId }) {
             extras.zap = { step in

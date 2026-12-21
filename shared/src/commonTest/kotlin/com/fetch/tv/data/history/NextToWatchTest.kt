@@ -24,7 +24,7 @@ class NextToWatchTest {
         NextToWatch.pick(episodes, entry, watched, default, fromFurthest)
 
     @Test
-    fun `a show not started plays its first episode, not a special`() {
+    fun `a show not started plays its first episode - not a special`() {
         assertEquals(NextToWatch.Pick(ep(1, 1), Kind.PLAY), pick())
     }
 

@@ -58,7 +58,7 @@ class SyncedSettingRowsTest {
     }
 
     @Test
-    fun `the Layout and Details rows the Apple TV once only followed are editable, and read as the apps read them`() {
+    fun `the Layout and Details rows the Apple TV once only followed are editable - and read as the apps read them`() {
         var stored = settings("{}")
         stored = SyncedSettingRows.withToggle(stored, toggle("layout_settings", "hero_section_enabled"), false)
         stored = SyncedSettingRows.withToggle(stored, toggle("layout_settings", "modern_hero_full_screen_backdrop"), false)

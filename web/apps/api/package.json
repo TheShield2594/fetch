@@ -18,14 +18,14 @@
     "prisma:push": "prisma db push"
   },
   "dependencies": {
-    "@fastify/compress": "^9.3.1",
+    "@fastify/compress": "^9.4.2",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/swagger": "^9.10.0",
     "@fetch/shared": "workspace:*",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "fastify": "^5.12.8",
-    "lru-cache": "^11.6.0",
+    "fastify": "^5.12.10",
+    "lru-cache": "^11.6.2",
     "openid-client": "^6.9.1",
     "pg": "^8.23.1",
     "sharp": "^0.35.6",
@@ -36,7 +36,7 @@
     "@types/pg": "^8.23.1",
     "@types/web-push": "^3.6.4",
     "prisma": "^7.10.1",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "vitest": "^5.1.2"
   }
 }

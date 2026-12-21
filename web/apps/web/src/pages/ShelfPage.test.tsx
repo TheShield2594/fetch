@@ -97,7 +97,9 @@ const paused = (over: Partial<PlaybackProgress> = {}): PlaybackProgress => ({
   progress: 40,
   positionSeconds: 2_880,
   durationSeconds: 7_200,
-  pausedAt: "2026-10-20T20:15:00.000Z",
+  // Recent, by the clock the test runs on: Up next keeps only what was touched in the last two
+  // months, so a fixed date here stopped being "Up next" two months after it was written.
+  pausedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
   name: "Understudy",
   poster: null,
   ...over,

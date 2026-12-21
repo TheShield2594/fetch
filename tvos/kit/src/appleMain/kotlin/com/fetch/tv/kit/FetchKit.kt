@@ -1,5 +1,14 @@
 package com.fetch.tv.kit
 
+import platform.Foundation.NSBundle
+import kotlinx.datetime.LocalDate
+import com.fetch.tv.core.util.formatFixed
+import com.fetch.tv.core.util.releaseWatchedAt
+import com.fetch.tv.core.util.watchedAtFor
+import com.fetch.tv.core.util.WatchedWhen
+import com.fetch.tv.data.ratings.EpisodeRatingsClient
+import com.fetch.tv.data.home.HomeChartMemory
+import com.fetch.tv.data.history.NewEpisodes
 import com.fetch.tv.core.addon.AddonUrls
 import com.fetch.tv.core.detail.MoreLikeThisChoice
 import com.fetch.tv.core.streams.CompiledStreamBadgeFilter
@@ -6433,19 +6442,56 @@ class FetchKit internal constructor(
      * paired, which keeps a mark it doesn't take yet and sends it again), Trakt, Simkl and MDBList (when
      * connected). Needs the title's page opened through [meta]; that page with the new marks.
      */
-    fun setWatched(contentId: String, videoIds: List<String>, watched: Boolean): MetaDetail? {
+    fun setWatched(contentId: String, videoIds: List<String>, watched: Boolean): MetaDetail? =
+        mark(contentId, videoIds, watched, whenWatched = null)
+
+    /**
+     * [setWatched] with the watch logged at another time than now, as the Android TV's "Mark as
+     * watched on…": [choice] is [WatchedOnChoice.RELEASE] (each video's release date, now for one with
+     * none), [WatchedOnChoice.UNKNOWN] (watched, nobody knows when: now, and the website records it as
+     * unknown) or [WatchedOnChoice.DAY] with [day] (`yyyy-MM-dd`, at its local noon). Never in the
+     * future. The website, Trakt and Simkl get the time; MDBList, which takes none, gets now. Here
+     * it counts as watched now, as any mark made by hand does. Only marks; null as [setWatched].
+     */
+    fun setWatchedOn(contentId: String, videoIds: List<String>, choice: String, day: String?): MetaDetail? {
+        val whenWatched = when (choice) {
+            WatchedOnChoice.RELEASE -> WatchedWhen.ReleaseDate
+            WatchedOnChoice.DAY -> WatchedWhen.On(day?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() } ?: return null)
+            else -> WatchedWhen.Unknown
+        }
+        return mark(contentId, videoIds, watched = true, whenWatched = whenWatched)
+    }
+
+    /** Whether [videoId] of [contentId] (the title itself for a movie) has a release date before now, for "Release date". */
+    fun hasReleaseDate(contentId: String, videoId: String): Boolean {
+        val meta = metas[contentId] ?: return false
+        val released = meta.videos.firstOrNull { it.id == videoId }?.released ?: meta.released.takeIf { videoId == contentId }
+        return releaseWatchedAt(released, now()) != null
+    }
+
+    private fun mark(contentId: String, videoIds: List<String>, watched: Boolean, whenWatched: WatchedWhen?): MetaDetail? {
         val meta = metas[contentId] ?: return null
         val episodes = meta.videos.filter { it.season != null && it.episode != null }
         val base = PlaybackTarget(meta.id, meta.rawType, meta.name, meta.poster, meta.background, meta.logo, video = null, episodes = episodes)
         val targets = if (videoIds.isEmpty()) listOf(base) else episodes.filter { it.id in videoIds }.map { base.copy(video = it) }
         val before = progress.watched.toSet()
         val changed = targets.filter { (it.videoId in before) != watched }
+        // "Mark as watched on…": when each was watched; none for a plain mark, which is now.
+        val markedAt = now()
+        val times: Map<String, Long> = if (whenWatched == null) emptyMap() else changed.associate { target ->
+            target.videoId to watchedAtFor(whenWatched, target.video?.released ?: meta.released, markedAt)
+        }
+        val unknown = whenWatched == WatchedWhen.Unknown
         if (changed.isNotEmpty()) {
             update(WatchHistory.setWatched(progress, base, targets.map { it.videoId }, watched, now()))
             if (tracker.paired) {
                 // The profile marking now, even if another opens before this runs.
                 val active = tracker
-                scope.launch { changed.forEach { quietly { active.setWatched(it, watched) } } }
+                scope.launch {
+                    changed.forEach { target ->
+                        quietly { active.setWatched(target, watched, atMs = times[target.videoId], dateUnknown = unknown) }
+                    }
+                }
             }
             val slot = currentSlot
             // A title from a media server: its server hears the mark too, as on the Android TV
@@ -6455,7 +6501,9 @@ class FetchKit internal constructor(
             }
             // The trackers know the title by its IMDb id, which an addon's own id may not be.
             val imdb = imdbOf(contentId)
-            val items = changed.mapNotNull { target -> imdb?.let { trackedItem(target.copy(contentId = it)) }?.let { it to target.video?.id } }
+            val items = changed.mapNotNull { target ->
+                imdb?.let { trackedItem(target.copy(contentId = it)) }?.let { Triple(it, target.video?.id, times[target.videoId]) }
+            }
             val addonEpisodes = episodes.toEpisodeMappingEntries()
             for (sync in syncs) {
                 val link = sync.link
@@ -6465,10 +6513,21 @@ class FetchKit internal constructor(
                 val connection = link.revision(slot)
                 sync.queueWrite {
                     // One at a time, each on its own: one that fails doesn't stop the rest.
-                    for ((item, videoId) in items) {
+                    for ((addonItem, videoId, at) in items) {
                         if (link.revision(slot) != connection) break
-                        // Trakt hears an episode by its own numbering ([TraktLink.serviceItem]).
-                        quietly { link.withTokens(slot) { tokens -> link.setHistory(tokens, link.serviceItem(tokens, item, addonEpisodes, videoId), watched) } }
+                        quietly {
+                            link.withTokens(slot) { tokens ->
+                                // Trakt hears an episode by its own numbering ([TraktLink.serviceItem]).
+                                val item = link.serviceItem(tokens, addonItem, addonEpisodes, videoId)
+                                // A time other than now: Trakt and Simkl take it; MDBList takes none.
+                                when {
+                                    at == null || !watched -> link.setHistory(tokens, item, watched)
+                                    link === trakt -> trakt.client.addToHistory(tokens, item, at)
+                                    link === simkl -> simkl.client.addToHistory(tokens, item, at)
+                                    else -> link.setHistory(tokens, item, watched)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -6764,6 +6823,122 @@ class FetchKit internal constructor(
         FolderPage(shownTitles(visible, CustomPosterScreens.COLLECTIONS), loaded.hasMore)
     }
 
+    // --- Home's built-in rows and the episode menu (Apple TV parity) ---
+
+    /** Whether the open profile's Home may show personal rows (the Android TV's `personalRowsAllowed`). */
+    private fun personalRowsAllowed(): Boolean =
+        HomeChartMemory.personalRowsAllowed(isKidsProfile, limits().rules?.approvedTitlesOnly == true)
+
+    /** [items] as a personal row may show them on the open profile's Home (the Android TV's `personalRowItems`). */
+    private fun <T> personalRowItems(items: List<T>, ids: (T) -> List<String>): List<T> {
+        val rules = limits().rules
+        return HomeChartMemory.personalRowItems(items, isKidsProfile, rules?.approvedTitlesOnly == true) { rules?.isApproved(ids(it)) == true }
+    }
+
+    /**
+     * Home's built-in Watchlist row (the Android TV's `builtin_watchlist`, #815): the profile's
+     * watchlist, movies and shows, most recently added first, at most 40: Trakt's while connected,
+     * else MDBList's, else the website's. None on a Simple profile (its Home has its own) or a
+     * kids Home outside "approved titles only". Fails quietly: none.
+     */
+    fun homeWatchlist(completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (isSimpleProfile || !personalRowsAllowed()) return@run emptyList()
+        personalRowItems(watchlistTitles(moviesOnly = false, max = HOME_WATCHLIST_MAX, quiet = true)) { listOf(it.id) }
+    }
+
+    /**
+     * Home's built-in New episodes row (the Android TV's `builtin_new_episodes`): the Next Up
+     * card of each followed show whose episode came out in the last week ([NewEpisodes]), newest
+     * first. Read from Continue Watching, so it asks nothing. None where [homeWatchlist] has none.
+     */
+    fun newEpisodes(): List<ProgressSummary> {
+        if (isSimpleProfile || !personalRowsAllowed()) return emptyList()
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val cards = continueWatching().map { NewEpisodes.Candidate(it, it.contentId, it.airDate, it.upNext, it.shuffle, it.upcoming) }
+        return personalRowItems(NewEpisodes.pick(cards, today)) { listOf(it.contentId) }
+    }
+
+    /** When a New episodes card's episode aired ([airDate], `yyyy-MM-dd`): a [NewEpisodeAirDay]. */
+    fun newEpisodeAirDay(airDate: String?): Int = when (NewEpisodes.airDay(airDate, Clock.System.todayIn(TimeZone.currentSystemDefault()))) {
+        NewEpisodes.AirDay.Today -> NewEpisodeAirDay.TODAY
+        NewEpisodes.AirDay.Yesterday -> NewEpisodeAirDay.YESTERDAY
+        is NewEpisodes.AirDay.Weekday -> NewEpisodeAirDay.WEEKDAY
+        null -> NewEpisodeAirDay.UNKNOWN
+    }
+
+    private fun chartMemory(): HomeChartMemory =
+        HomeChartMemory.decode(files.read(DeviceProfile.folderOf(currentSlot) + HOME_CHARTS_FILE), bestMatchOwner(currentSlot))
+
+    private fun chartKey(catalog: CatalogSummary) = DeviceHomeRows.addonRowKey(catalog.addonId, catalog.type, catalog.id)
+
+    /**
+     * Whether Home shows [catalog]'s row as a Top 10 chart: its first ten titles, each with its
+     * place beside it, as the Android TV's chart rows (#815). Chosen per profile on this device
+     * ([setChartRow]), as the Android TV keeps it: the layout sync doesn't carry it. Never on a
+     * kids Home outside "approved titles only".
+     */
+    fun isChartRow(catalog: CatalogSummary): Boolean = personalRowsAllowed() && chartKey(catalog) in chartMemory().keys
+
+    /** Whether Home can show charts at all on the open profile, for the row's menu. */
+    val canChartRows: Boolean get() = !isSimpleProfile && personalRowsAllowed()
+
+    /** Shows [catalog]'s row on Home as a Top 10 chart ([chart]) or as a plain row again. */
+    fun setChartRow(catalog: CatalogSummary, chart: Boolean) {
+        val memory = chartMemory().with(chartKey(catalog), chart)
+        files.write(DeviceProfile.folderOf(currentSlot) + HOME_CHARTS_FILE, HomeChartMemory.encode(memory, bestMatchOwner(currentSlot)))
+    }
+
+    private val episodeRatingsClient by lazy {
+        EpisodeRatingsClient(http, buildSetting("FetchImdbRatingsBaseUrl"), buildSetting("FetchSeriesGraphBaseUrl"), now)
+    }
+
+    /** The app's Info.plist value [key] (from the build), blank or unset as null. */
+    private fun buildSetting(key: String): String? =
+        (NSBundle.mainBundle.objectForInfoDictionaryKey(key) as? String)?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("$") }
+
+    /** Whether this build can show episodes' IMDb ratings at all (the services' addresses came with it). */
+    val episodeRatingsAvailable: Boolean get() = episodeRatingsClient.available
+
+    /**
+     * Show [contentId]'s episodes' IMDb ratings, for its page's Ratings section, as the Android
+     * TV's `EpisodeRatingsSection`: by season and episode, specials left out, within the
+     * profile's synced "Episode ratings" choice (none, or only watched episodes'). Empty when
+     * the build has no ratings service, the page wasn't opened through [meta], or none is known.
+     */
+    fun episodeRatings(contentId: String, completion: (List<EpisodeRatingSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val meta = metas[contentId] ?: return@run emptyList()
+        val visibility = layout().detailRatings
+        if (!visibility.showEpisodeRatings || !episodeRatingsClient.available || ServerItemRef.isServerId(contentId)) return@run emptyList()
+        val imdb = imdbOf(contentId)
+        var ratings = if (imdb != null) episodeRatingsClient.ratings(imdb, null) else emptyMap()
+        if (ratings.isEmpty()) {
+            val tmdb = readQuietly { tmdbIdOf(contentId, meta.rawType) }
+            if (tmdb != null) ratings = episodeRatingsClient.ratings(null, tmdb)
+        }
+        val watched = progress.watched.toSet()
+        val episodeIds = meta.videos.mapNotNull { v -> v.season?.let { s -> v.episode?.let { e -> (s to e) to v.id } } }.toMap()
+        ratings.filterKeys { (season, _) -> season > 0 }
+            .filter { (key, _) -> visibility.showEpisodeRating(isWatched = episodeIds[key]?.let { it in watched } == true) }
+            .entries.sortedWith(compareBy({ it.key.first }, { it.key.second }))
+            .map { (key, value) ->
+                EpisodeRatingSummary(key.first, key.second, value, formatFixed(value, 1),
+                    EpisodeRatingsClient.chipColor(value), EpisodeRatingsClient.chipTextColor(value))
+            }
+    }
+
+    /**
+     * Trakt's most liked comments on one episode of show [id], as the Android TV's "Open episode
+     * comments"; none with the profile's "Show comments" off or for a show without an IMDb id.
+     */
+    fun traktEpisodeComments(id: String, season: Int, episode: Int, completion: (List<TraktCommentSummary>?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            if (!layout().showMetaComments) return@run emptyList()
+            val imdb = imdbOf(id)?.takeIf { trakt.available } ?: return@run emptyList()
+            trakt.client.episodeComments(null, imdb, season, episode).map {
+                TraktCommentSummary(it.author, it.text, it.spoiler, it.review, it.likes, it.rating ?: 0, it.createdAt?.take(10))
+            }
+        }
+
     // --- Internals ---
 
     private fun update(file: ProgressFile) {
@@ -6950,6 +7125,9 @@ class FetchKit internal constructor(
         /** The Android TV's `POST_PLAY_RECOMMENDATION_TRAILER_COUNTDOWN_SECONDS`. */
         const val POST_PLAY_TRAILER_DELAY_MS = 5_000L
         const val DISCOVER_FILE = "discover.json"
+        const val HOME_CHARTS_FILE = "home_charts.json"
+        /** The most titles Home's built-in Watchlist row shows (the Android TV's `HOME_WATCHLIST_MAX_ITEMS`). */
+        const val HOME_WATCHLIST_MAX = 40
         const val AMBIENT_FILE = "ambient.json"
 
         private const val CACHED_CHIP = "Cached"

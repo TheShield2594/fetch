@@ -914,8 +914,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   (shared `TraktClient.rating`/`setRating`, `SimklClient.rating`/`setRating`; `FetchKit.titleRating`,
   `rateTitle`); studio and network pages (`FetchKit.titleCompanies`, `companyPage`,
   `CompanyView.swift`); Read more; part-watched bars on episode rows; Play/Pause on a Home poster.
-  Not yet: Home's built-in Watchlist, New episodes and Top 10 rows; an episode's Mark watched on a
-  date, Play manually, episode ratings and comments.
+  Home's built-in Watchlist and New episodes rows and Top 10 charts (shared `NewEpisodes` and
+  `HomeChartMemory`, the Android TV's `HomePersonalRows`; `FetchKit.homeWatchlist`, `newEpisodes`,
+  `setChartRow`; kept per profile on the device, as the Android TV's local-only keys). The episode
+  menu's Mark as watched on… (`FetchKit.setWatchedOn`, shared `watchedAtFor`), Open episode comments
+  (`TraktClient.episodeComments`) and the Ratings section (shared `EpisodeRatingsClient`, the
+  desktop's; its addresses from the build as `FetchImdbRatingsBaseUrl`/`FetchSeriesGraphBaseUrl`).
+  Not applicable: Play manually (the Apple TV's sources list is always manual; it never auto-plays a
+  source outside a Simple profile). Not yet: turning the built-in rows off or moving them (the
+  Android TV's Customise Home; the Apple TV's Home rows settings list only the website's rows).
 - Play queue (done: the Android TV's `EpisodeQueueStore` rules as shared `EpisodeQueue`, synced
   as `episode_queue.items`; `FetchKit.queue` and its edits; the Queue column in mpv's Up panel
   and a Queue menu in Apple's player; Add to queue on Continue Watching; `Route.playVideo`).

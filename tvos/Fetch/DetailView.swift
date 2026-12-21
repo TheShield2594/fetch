@@ -50,6 +50,13 @@ struct DetailView: View {
     /// The service whose lists sheet is open.
     @State private var choosingLists: ListService?
     @State private var openComment: TraktCommentSummary?
+    /// "Mark as watched on…" open for a movie or an episode.
+    @State private var watchedOn: WatchedOnTarget?
+    /// The episode whose Trakt comments are open.
+    @State private var episodeComments: EpisodeSummary?
+    /// The show's episodes' IMDb ratings (the Android TV's Ratings section), once read.
+    @State private var episodeRatings: [EpisodeRatingSummary] = []
+    @State private var ratingsSeason: Int?
     /// A Trakt or MDBList change that didn't go through, and why.
     @State private var traktError: String?
     /// MDBList's ratings, in the profile's order; none while they load or when they're off.
@@ -187,6 +194,21 @@ struct DetailView: View {
             SourcesView(meta: movie, videoId: movie.id, title: movie.name, fromStart: startsOver)
                 .environment(\.openRoute, openRoute)
         }
+        .sheet(item: $watchedOn) { target in
+            if let meta {
+                WatchedOnSheet(target: target, hasReleaseDate: store.kit.hasReleaseDate(contentId: meta.id, videoId: target.videoId)) { choice, day in
+                    if let updated = store.kit.setWatchedOn(contentId: meta.id, videoIds: target.videoIds, choice: choice, day: day) {
+                        self.meta = updated
+                    }
+                    store.refreshProgress()
+                }
+            }
+        }
+        .sheet(item: Binding(get: { episodeComments.map(EpisodeItem.init) }, set: { episodeComments = $0?.episode })) { item in
+            if let meta {
+                EpisodeCommentsSheet(meta: meta, episode: item.episode)
+            }
+        }
         .sheet(isPresented: $rating) {
             if let meta {
                 RatingSheet(type: meta.type, id: meta.id, name: meta.name) { userRating = $0 }
@@ -298,6 +320,9 @@ struct DetailView: View {
                 }
                 if meta.isSeries {
                     seasons(meta)
+                    if !episodeRatings.isEmpty {
+                        ratingsSection(meta)
+                    }
                 }
                 if !meta.cast.isEmpty {
                     PosterRow(title: tr("Cast"), items: meta.cast) { person in
@@ -322,6 +347,7 @@ struct DetailView: View {
                                 PosterLabel(name: item.name, poster: item.poster, fallback: item.posterFallback)
                             }
                             .buttonStyle(.card)
+                            .posterActions(item)
                             Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
                         }
                     }
@@ -546,6 +572,14 @@ struct DetailView: View {
                     setWatched(meta, videoIds: [], watched: !meta.watched)
                 } label: {
                     Label(meta.watched ? tr("Watched") : tr("Mark watched"), systemImage: meta.watched ? "checkmark.circle.fill" : "checkmark.circle")
+                }
+                // Hold Select: "Mark as watched on…", as the Android TV's.
+                .contextMenu {
+                    if !meta.watched && !store.isSimple {
+                        Button(tr("Mark as watched on…")) {
+                            watchedOn = WatchedOnTarget(videoIds: [], videoId: meta.id, title: tr("When did you watch %@?", meta.name))
+                        }
+                    }
                 }
             }
             // TMDB's trailers, then the addon's, as on the Android TV (Settings > Layout turns it off).
@@ -782,6 +816,15 @@ struct DetailView: View {
                         Button(episode.watched ? tr("Mark unwatched") : tr("Mark watched")) {
                             setWatched(meta, videoIds: [episode.id], watched: !episode.watched)
                         }
+                        if !episode.watched {
+                            Button(tr("Mark as watched on…")) {
+                                watchedOn = WatchedOnTarget(videoIds: [episode.id], videoId: episode.id,
+                                                            title: tr("When did you watch S%@ E%@?", String(episode.season), String(episode.episode)))
+                            }
+                        }
+                        if !comments.isEmpty {
+                            Button(tr("Open episode comments")) { episodeComments = episode }
+                        }
                         Button("Mark watched up to here") {
                             // Every earlier episode, earlier seasons included; specials only up to a special.
                             let order = episode.season == 0 ? current.episodes : all.filter { $0.number > 0 }.flatMap(\.episodes)
@@ -789,6 +832,40 @@ struct DetailView: View {
                             setWatched(meta, videoIds: before + [episode.id], watched: true)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /// The show's episodes' IMDb ratings, a season at a time, as the Android TV's Ratings section:
+    /// each episode's chip in the Android TV grid's colours.
+    private func ratingsSection(_ meta: MetaDetail) -> some View {
+        let seasons = Array(Set(episodeRatings.map { Int($0.season) })).sorted()
+        let shown = ratingsSeason.flatMap { seasons.contains($0) ? $0 : nil } ?? seasons.first ?? 1
+        let chips = episodeRatings.filter { Int($0.season) == shown }
+        return VStack(alignment: .leading, spacing: 16) {
+            Text(tr("Ratings")).font(.headline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 16) {
+                    ForEach(seasons, id: \.self) { number in
+                        Button(tr("S%@", String(number))) { ratingsSeason = number }
+                            .buttonStyle(.bordered)
+                            .tint(number == shown ? .white : .gray)
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+            Text(tr("Season %@ - %@ episodes", String(shown), String(chips.count))).font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(130), spacing: 16), count: 10), alignment: .leading, spacing: 16) {
+                ForEach(chips, id: \.episode) { chip in
+                    VStack(spacing: 4) {
+                        Text(tr("E%@", String(chip.episode))).font(.caption2)
+                        Text(verbatim: chip.rating.formatted(.number.precision(.fractionLength(1)))).font(.headline)
+                    }
+                    .foregroundStyle(Color(argb: chip.textColor))
+                    .frame(width: 130, height: 80)
+                    .background(Color(argb: chip.color), in: RoundedRectangle(cornerRadius: 12))
+                    .focusable()
                 }
             }
         }
@@ -860,6 +937,10 @@ struct DetailView: View {
             }
             Task { await loadTrakt(loaded) }
             Task { await loadRating(loaded) }
+            if loaded.isSeries, store.kit.episodeRatingsAvailable {
+                // Fails quietly: no Ratings section.
+                Task { episodeRatings = (try? await store.kit.loadEpisodeRatings(loaded)) ?? [] }
+            }
             if store.isPaired {
                 // Fails quietly, as Trakt's: the page doesn't depend on it.
                 Task { fetchMembership = try? await store.kit.loadFetchMembership(loaded) }
@@ -1268,5 +1349,144 @@ final class BestMatchPreviewLookup: ObservableObject {
         dwell?.cancel()
         hold?.cancel()
         search?.cancel()
+    }
+}
+
+/// What "Mark as watched on…" marks: a movie (no video ids) or an episode.
+private struct WatchedOnTarget: Identifiable {
+    let videoIds: [String]
+    /// The video whose release date "Release date" uses (the movie's own id for a movie).
+    let videoId: String
+    let title: String
+    var id: String { videoId }
+}
+
+/// "Mark as watched on…", as the Android TV's dialog: the release date, a day picked (Left and
+/// Right change a value), or an unknown date. Logged here, on the website, Trakt and Simkl.
+private struct WatchedOnSheet: View {
+    let target: WatchedOnTarget
+    let hasReleaseDate: Bool
+    let mark: (String, String?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var picking = false
+    @State private var day = Calendar.current.startOfDay(for: Date())
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text(verbatim: target.title).font(.title2.bold())
+            Text(picking ? tr("Left and right change a value") : tr("Logs the watch on a date instead of today"))
+                .foregroundStyle(.secondary)
+            if picking {
+                stepper(tr("Day"), .day, Self.dayFormat)
+                stepper(tr("Month"), .month, Self.monthFormat)
+                stepper(tr("Year"), .year, Self.yearFormat)
+                Button(tr("Log watch")) { done(WatchedOnChoice.shared.DAY, Self.isoDay.string(from: day)) }
+            } else {
+                Button(hasReleaseDate ? tr("Release date") : tr("No release date")) { done(WatchedOnChoice.shared.RELEASE, nil) }
+                    .disabled(!hasReleaseDate)
+                Button(tr("Pick a date")) { picking = true }
+                Button(tr("Unknown date")) { done(WatchedOnChoice.shared.UNKNOWN, nil) }
+            }
+        }
+        .padding(80)
+        .frame(maxWidth: 1000)
+    }
+
+    /// One part of the date, changed with Left and Right; never past today.
+    private func stepper(_ label: String, _ unit: Calendar.Component, _ format: DateFormatter) -> some View {
+        HStack(spacing: 30) {
+            Text(verbatim: label).frame(width: 200, alignment: .leading)
+            Button { move(unit, by: -1) } label: { Image(systemName: "chevron.left") }
+            Text(verbatim: format.string(from: day)).font(.headline).frame(width: 260)
+            Button { move(unit, by: 1) } label: { Image(systemName: "chevron.right") }
+        }
+    }
+
+    private func move(_ unit: Calendar.Component, by step: Int) {
+        guard let moved = Calendar.current.date(byAdding: unit, value: step, to: day) else { return }
+        day = min(moved, Calendar.current.startOfDay(for: Date()))
+    }
+
+    private func done(_ choice: String, _ picked: String?) {
+        mark(choice, picked)
+        dismiss()
+    }
+
+    private static func formatter(_ template: String) -> DateFormatter {
+        let format = DateFormatter()
+        format.setLocalizedDateFormatFromTemplate(template)
+        return format
+    }
+
+    private static let dayFormat = formatter("d")
+    private static let monthFormat = formatter("MMMM")
+    private static let yearFormat = formatter("y")
+    private static let isoDay: DateFormatter = {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return format
+    }()
+}
+
+/// An episode whose comments are open.
+private struct EpisodeItem: Identifiable {
+    let episode: EpisodeSummary
+    var id: String { episode.id }
+}
+
+/// Trakt's most liked comments on one episode, as the Android TV's "Open episode comments".
+private struct EpisodeCommentsSheet: View {
+    let meta: MetaDetail
+    let episode: EpisodeSummary
+    @EnvironmentObject private var store: AddonStore
+    @State private var comments: [TraktCommentSummary]?
+    @State private var open: TraktCommentSummary?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                Text(verbatim: "\(meta.name) · S\(episode.season) E\(episode.episode)").font(.title2.bold())
+                if let comments {
+                    if comments.isEmpty {
+                        Text(tr("No comments")).foregroundStyle(.secondary)
+                    }
+                    ForEach(Array(comments.enumerated()), id: \.offset) { _, comment in
+                        Button { open = comment } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(verbatim: comment.author).font(.headline)
+                                Text(comment.spoiler ? tr("Contains spoilers. Open to read.") : comment.text)
+                                    .font(.callout).lineLimit(3)
+                                    .foregroundStyle(comment.spoiler ? .secondary : .primary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                } else {
+                    ProgressView()
+                }
+            }
+            .padding(80)
+        }
+        .task {
+            comments = (try? await store.kit.loadEpisodeComments(meta, season: Int(episode.season), episode: Int(episode.episode))) ?? []
+        }
+        .sheet(item: Binding(get: { open.map(CommentItem.init) }, set: { open = $0?.comment })) { item in
+            CommentSheet(comment: item.comment)
+        }
+    }
+}
+
+private extension Color {
+    /// `0xAARRGGBB`, as the kit gives the rating chips' colours.
+    init(argb: Int64) {
+        let value = UInt32(truncatingIfNeeded: argb)
+        self.init(
+            .sRGB,
+            red: Double((value >> 16) & 0xFF) / 255,
+            green: Double((value >> 8) & 0xFF) / 255,
+            blue: Double(value & 0xFF) / 255,
+            opacity: Double((value >> 24) & 0xFF) / 255
+        )
     }
 }

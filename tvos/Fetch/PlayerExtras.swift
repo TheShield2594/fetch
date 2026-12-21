@@ -178,6 +178,18 @@ final class PlayerExtrasModel: ObservableObject {
     @Published private(set) var qualityChoice = 0
     /// Set by Apple's player: hold the picture under this height; 0 is no limit.
     var applyMaxHeight: (Int) -> Void = { _ in }
+    /// Apple's player's aspect mode ([AspectModes]), chosen in its transport bar; mpv keeps its own.
+    @Published private(set) var aspectMode = "ORIGINAL"
+    /// Set by Apple's player: show the video in this aspect mode.
+    var applyAspect: (String) -> Void = { _ in }
+    /// Apple's player can do every aspect mode: false leaves only Fit, Crop and Stretch.
+    var aspectZooms = true
+
+    func chooseAspect(_ mode: String) {
+        aspectMode = mode
+        applyAspect(mode)
+    }
+
     /// Apple's player is behind the edge of a live stream's window: "Go live" shows.
     @Published var behindLive = false
     /// Set by Apple's player: back to the live edge.
@@ -406,6 +418,29 @@ final class PlayerExtrasModel: ObservableObject {
 
     func rememberSubtitle(_ subtitle: AddonSubtitleSummary) {
         kit.rememberAddonSubtitle(contentId: contentId, language: subtitle.language, url: subtitle.url)
+    }
+
+    /// An audio track chosen in Apple's player (its language and name; no codec to go by).
+    func rememberAudio(language: String, name: String) {
+        kit.rememberAudioTrack(contentId: contentId, language: language, name: name)
+    }
+
+    /// A subtitle track of the file chosen in Apple's player.
+    func rememberFileSubtitle(language: String, name: String, forced: Bool) {
+        kit.rememberFileSubtitle(contentId: contentId, language: language, name: name, forced: forced)
+    }
+
+    /// The audio track chosen for this title before, among Apple's player's (by language and
+    /// name); -1 for none.
+    func rememberedAudioIndex(languages: [String], names: [String]) -> Int {
+        Int(kit.rememberedAudioIndex(contentId: contentId, languages: languages, names: names, codecs: names.map { _ in "" }))
+    }
+
+    /// The file subtitle chosen for this title before, among Apple's player's; -1 for none.
+    func rememberedSubtitleIndex(languages: [String], names: [String], forced: [Bool]) -> Int {
+        Int(kit.rememberedFileSubtitleIndex(
+            contentId: contentId, languages: languages, names: names, forced: forced.map { KotlinBoolean(value: $0) }
+        ))
     }
 
     /// The audio track chosen for this title before, among [tracks]; -1 for none.

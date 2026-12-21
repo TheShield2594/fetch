@@ -179,6 +179,15 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         private var failedObserver: NSObjectProtocol?
         private var gaveUp = false
         private var onEnded: () -> Void = {}
+        private weak var extras: PlayerExtrasModel?
+        /// Track memory in Apple's player: the file's audio and subtitle groups, what was last
+        /// selected in them (by Fetch or by you), and the notice that a selection changed.
+        private var tracksRestored = false
+        private var audibleGroup: AVMediaSelectionGroup?
+        private var legibleGroup: AVMediaSelectionGroup?
+        private var lastAudio: AVMediaSelectionOption?
+        private var lastLegible: AVMediaSelectionOption?
+        private var selectionObserver: NSObjectProtocol?
 
         init(
             onProgress: @escaping (Int64, Int64) -> Void,
@@ -205,6 +214,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                             }
                         }
                         player.play()
+                        self?.restoreTracks(item)
                     case .failed:
                         self?.giveUp(item.error?.localizedDescription ?? "The player couldn't open it.")
                     default:
@@ -296,6 +306,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         /// actions); the sources, the show's episodes and the sleep timer in the transport bar's menus.
         func attach(extras: PlayerExtrasModel, to controller: AVPlayerViewController, onEnded: @escaping () -> Void) {
             self.onEnded = onEnded
+            self.extras = extras
             // Built on the main thread (makeUIViewController), as every callback below runs.
             MainActor.assumeIsolated {
                 extras.seek = { [weak self] seconds in
@@ -319,6 +330,13 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                           let edge = Self.liveEdge(item) else { return }
                     player.seek(to: edge)
                     player.play()
+                }
+                // Aspect modes: Fit, Crop and Stretch by the controller's video gravity; the zooms and
+                // the two fits scale its video layer, when one can be found, as mpv scales its own.
+                extras.aspectZooms = Self.playerLayer(in: controller.view.layer) != nil
+                extras.applyAspect = { [weak controller] mode in
+                    guard let controller else { return }
+                    MainActor.assumeIsolated { Self.applyAspect(mode, to: controller) }
                 }
                 // Video quality: the HLS master playlist's sizes, held as a cap on Apple's player.
                 extras.applyMaxHeight = { [weak self] height in
@@ -396,13 +414,20 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 SleepTimer.choices.map { choice in
                     UIAction(title: choice.label, state: timer.choice == choice ? .on : .off) { _ in timer.set(choice) }
                 }
-            let menu = UIMenu(title: timer.status ?? tr("Sleep timer"), image: UIImage(systemName: "moon.zzz"), options: .singleSelection, children: rows)
+            // The Android TV's "Custom…": any length, every 5 minutes up to four hours.
+            let custom = UIMenu(title: timer.isCustom ? timer.choice?.label ?? tr("Custom…") : tr("Custom…"), options: .singleSelection,
+                                children: SleepTimer.customMinutes.map { minutes in
+                                    let choice = SleepTimer.Choice.minutes(minutes)
+                                    return UIAction(title: choice.label, state: timer.choice == choice ? .on : .off) { _ in timer.set(choice) }
+                                })
+            let menu = UIMenu(title: timer.status ?? tr("Sleep timer"), image: UIImage(systemName: "moon.zzz"), options: .singleSelection, children: rows + [custom])
             var menus: [UIMenuElement] = []
             if let sources = sourcesMenu(extras, on: controller) { menus.append(sources) }
             if let episodes = episodesMenu(extras) { menus.append(episodes) }
             if let queue = queueMenu(extras) { menus.append(queue) }
             if let markers = SkipMarkerMenu.make(extras) { menus.append(markers) }
             if let quality = qualityMenu(extras) { menus.append(quality) }
+            menus.append(aspectMenu(extras))
             menus.append(menu)
             controller.transportBarCustomMenuItems = menus
         }
@@ -418,6 +443,140 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                     UIAction(title: "\(height)p", state: choice == height ? .on : .off) { _ in extras.chooseQuality(height) }
                 }
             return UIMenu(title: tr("Video quality"), image: UIImage(systemName: "slider.horizontal.3"), options: .singleSelection, children: rows)
+        }
+
+        /// The Android TV's aspect modes, as mpv offers them; without a video layer to scale, only
+        /// those the video gravity does.
+        @MainActor
+        private static func aspectMenu(_ extras: PlayerExtrasModel) -> UIMenu {
+            let gravityOnly: Set<String> = ["ORIGINAL", "FULL_SCREEN", "STRETCH"]
+            let modes = MPVViewController.aspectModes.modes.filter { extras.aspectZooms || gravityOnly.contains($0) }
+            let rows: [UIAction] = modes.map { mode in
+                UIAction(title: MPVPlayer.aspectLabel(mode), state: extras.aspectMode == mode ? .on : .off) { _ in extras.chooseAspect(mode) }
+            }
+            return UIMenu(title: tr("Aspect ratio"), image: UIImage(systemName: "aspectratio"), options: .singleSelection, children: rows)
+        }
+
+        @MainActor
+        static func applyAspect(_ mode: String, to controller: AVPlayerViewController) {
+            switch mode {
+            case "FULL_SCREEN": controller.videoGravity = .resizeAspectFill
+            case "STRETCH": controller.videoGravity = .resize
+            default: controller.videoGravity = .resizeAspect
+            }
+            guard let layer = playerLayer(in: controller.view.layer) else { return }
+            var transform = CGAffineTransform.identity
+            let bounds = controller.view.bounds.size
+            let video = controller.player?.currentItem?.presentationSize ?? .zero
+            if !["ORIGINAL", "FULL_SCREEN", "STRETCH"].contains(mode), bounds.height > 0, video.height > 0 {
+                let viewAspect = Double(bounds.width / bounds.height)
+                let videoAspect = Double(video.width / video.height)
+                let x = MPVViewController.aspectModes.scaleX(mode: mode, viewAspect: viewAspect, videoAspect: videoAspect)
+                let y = MPVViewController.aspectModes.scaleY(mode: mode, viewAspect: viewAspect, videoAspect: videoAspect)
+                transform = CGAffineTransform(scaleX: CGFloat(x), y: CGFloat(y))
+            }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.setAffineTransform(transform)
+            CATransaction.commit()
+        }
+
+        /// The layer Apple's player draws the video in, found among its view's layers.
+        static func playerLayer(in layer: CALayer) -> AVPlayerLayer? {
+            if let found = layer as? AVPlayerLayer { return found }
+            for sublayer in layer.sublayers ?? [] {
+                if let found = playerLayer(in: sublayer) { return found }
+            }
+            return nil
+        }
+
+        // MARK: Track memory (the Android TV's, per title, as mpv keeps it)
+
+        /// Once the file is open: the audio and subtitles chosen for this title before, found
+        /// again among its options; then each change you make is kept.
+        private func restoreTracks(_ item: AVPlayerItem) {
+            guard !tracksRestored, let extras else { return }
+            tracksRestored = true
+            let asset = item.asset
+            Task { @MainActor [weak self] in
+                let audible = try? await asset.loadMediaSelectionGroup(for: .audible)
+                let legible = try? await asset.loadMediaSelectionGroup(for: .legible)
+                guard let self else { return }
+                var chosenAudio: AVMediaSelectionOption?
+                var chosenLegible: AVMediaSelectionOption?
+                var legibleChosen = false
+                if let audible {
+                    let options = audible.options
+                    let index = extras.rememberedAudioIndex(languages: options.map(Self.language), names: options.map(\.displayName))
+                    if options.indices.contains(index) {
+                        chosenAudio = options[index]
+                        item.select(options[index], in: audible)
+                    }
+                }
+                if let legible {
+                    let options = legible.options
+                    switch extras.rememberedSubtitleKind {
+                    case "off" where legible.allowsEmptySelection:
+                        item.select(nil, in: legible)
+                        legibleChosen = true
+                    case "file":
+                        let index = extras.rememberedSubtitleIndex(
+                            languages: options.map(Self.language), names: options.map(\.displayName), forced: options.map(Self.isForced)
+                        )
+                        if options.indices.contains(index) {
+                            chosenLegible = options[index]
+                            legibleChosen = true
+                            item.select(options[index], in: legible)
+                        }
+                    default:
+                        break
+                    }
+                }
+                self.audibleGroup = audible
+                self.legibleGroup = legible
+                // What Fetch selected (or the file's own choice) isn't yours: only a change from it is kept.
+                self.lastAudio = chosenAudio ?? audible.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0) }
+                self.lastLegible = legibleChosen ? chosenLegible : legible.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0) }
+                self.selectionObserver = NotificationCenter.default.addObserver(
+                    forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: item, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.selectionChanged(item) }
+                }
+            }
+        }
+
+        /// A track picked in Apple's player: kept for this title, as mpv's panel keeps it.
+        @MainActor
+        private func selectionChanged(_ item: AVPlayerItem) {
+            guard let extras else { return }
+            if let audibleGroup {
+                let current = item.currentMediaSelection.selectedMediaOption(in: audibleGroup)
+                if current != lastAudio {
+                    lastAudio = current
+                    if let current { extras.rememberAudio(language: Self.language(current), name: current.displayName) }
+                }
+            }
+            if let legibleGroup {
+                let current = item.currentMediaSelection.selectedMediaOption(in: legibleGroup)
+                if current != lastLegible {
+                    lastLegible = current
+                    if let current {
+                        extras.rememberFileSubtitle(language: Self.language(current), name: current.displayName, forced: Self.isForced(current))
+                    } else {
+                        extras.rememberSubtitlesOff()
+                    }
+                }
+            }
+        }
+
+        /// An option's language as the track memory compares it ("en" of "en-US"); "" for none.
+        static func language(_ option: AVMediaSelectionOption) -> String {
+            let tag = option.extendedLanguageTag ?? option.locale?.identifier ?? ""
+            return String(tag.split(whereSeparator: { $0 == "-" || $0 == "_" }).first ?? "")
+        }
+
+        static func isForced(_ option: AVMediaSelectionOption) -> Bool {
+            option.hasMediaCharacteristic(.containsOnlyForcedSubtitles)
         }
 
         /// Closer to the live edge than this counts as live: Go live hides (the Android TV's 10 seconds).
@@ -536,6 +695,8 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             if let extrasObserver { player?.removeTimeObserver(extrasObserver) }
             extrasObserver = nil
             extrasChanges.removeAll()
+            if let selectionObserver { NotificationCenter.default.removeObserver(selectionObserver) }
+            selectionObserver = nil
             if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
             endObserver = nil
             if let timeObserver { player?.removeTimeObserver(timeObserver) }

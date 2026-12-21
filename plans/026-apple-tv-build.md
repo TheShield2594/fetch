@@ -879,8 +879,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   (`subtitleLines`) with the Android TV's parser and rules (`PlayerSubtitleCueParser`,
   `SubtitleSyncCue`, `selectAutoSyncVisibleCues` and the delay formula, `SubtitleLineSync`,
   moved to `:shared` in the same package).
-  Not done: Night mode in AVPlayer (no compressor to switch on; an `MTAudioProcessingTap` audio mix
-  doesn't reach HLS audio); a subtitle or start position for VLC (its x-callback `stream`
+  Then (done): Night mode in AVPlayer for files it reads itself (MP4, MOV), by an
+  `MTAudioProcessingTap` running the Android TV's `AudioDynamics` (moved to `:shared`; its numbers
+  reach the Swift tap through kit `NightModeDynamics`), attached only while it's on. A tap doesn't
+  reach HLS audio, so with Night mode on an HLS stream opens in mpv.
+  Not done: a subtitle or start position for VLC (its x-callback `stream`
   action documents only `url`, `x-success` and `x-error`).
 - Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in
   `tvos/README.md`). The addon's YouTube id goes to YouTube's visionOS and iOS InnerTube clients

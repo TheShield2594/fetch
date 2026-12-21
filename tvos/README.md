@@ -591,7 +591,11 @@ In both players:
   and Stretch always; the zooms and the two fits when its video layer can be scaled), and the
   sleep timer with its Custom lengths. **Go live** shows over a live stream more than 10 seconds
   behind its edge. The audio and subtitles you pick in its menus are kept for the title, as in
-  mpv. Night mode is mpv's only: Apple's player has no audio compressor to switch on.
+  mpv. **Night mode** is in its menu too, on a file it reads itself (MP4, MOV): an audio tap
+  runs the Android TV's compressor and limiter on the sound (the numbers from shared
+  `AudioDynamics`), only while Night mode is on, so with it off the sound (Atmos included) is
+  untouched. Apple's player gives an HLS stream's sound no way in, so while Night mode is on an
+  HLS stream opens in mpv, which compresses it.
 - **Audio language.** The file's audio track in the profile's Preferred audio language (the
   Apple TV's languages, the title's original one from TMDB, or a chosen one), else the
   Secondary one, else the file's default, as on the Android TV: mpv's `alang` and its track

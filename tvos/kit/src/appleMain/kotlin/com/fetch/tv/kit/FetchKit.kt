@@ -4716,20 +4716,19 @@ class FetchKit internal constructor(
     private val directAutoPlay = DirectAutoPlay(autoPlaySelection)
 
     private fun storedAutoPlaySettings(): StreamAutoPlaySettings =
-        if (account.isPaired) SyncedStreamAutoPlay.from(account.settings(currentSlot).settings) else StreamAutoPlaySettings()
+        syncedJson()?.let { SyncedStreamAutoPlay.from(it) } ?: StreamAutoPlaySettings()
 
-    /** Settings › Playback's "Auto stream selection": the profile's on the website, the Android TV's defaults while unpaired. */
+    /** Settings › Playback's "Auto stream selection": the profile's on the website, or this Apple TV's while unpaired. */
     fun autoPlaySettings(): AutoPlaySettingsSummary = AutoPlaySettingsSummary.of(storedAutoPlaySettings())
 
     /**
      * Saves "Auto stream selection" in the profile's settings on the website, where the Android TV
-     * and the phone hub edit it too. True once saved; false while unpaired. A Regex match pattern
-     * that can't run isn't saved (check it with [isUsableAutoPlayRegex] first).
+     * and the phone hub edit it too; while unpaired, on this Apple TV. True once saved. A Regex
+     * match pattern that can't run isn't saved (check it with [isUsableAutoPlayRegex] first).
      */
     fun saveAutoPlaySettings(summary: AutoPlaySettingsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!account.isPaired) return@run false
         if (summary.regex.isNotBlank() && !summary.regexUsable) return@run false
-        account.editSettings(currentSlot) { settings -> SyncedStreamAutoPlay.with(settings, summary.toSettings()) }
+        editSynced { settings -> SyncedStreamAutoPlay.with(settings, summary.toSettings()) }
     }
 
     /** Whether [pattern] is one Regex match can run (linear-time RE2, as on the other apps). */
@@ -4820,15 +4819,14 @@ class FetchKit internal constructor(
 
     // --- The player's controls and audio language, synced; Night mode, kept on this Apple TV ---
 
-    /** How the player's controls behave and which audio it asks for: the profile's synced settings, the Android TV's defaults while unpaired. */
+    /** How the player's controls behave and which audio it asks for: the profile's synced settings, or this Apple TV's while unpaired. */
     fun playerControls(): PlayerControlsSummary = PlayerControlsSummary.of(
-        if (account.isPaired) SyncedPlayerControls.from(account.settings(currentSlot).settings) else PlayerControlSettings()
+        syncedJson()?.let { SyncedPlayerControls.from(it) } ?: PlayerControlSettings()
     )
 
-    /** Saves [summary] in the profile's settings on the website. True once saved; false while unpaired. */
+    /** Saves [summary] in the profile's settings on the website, or on this Apple TV while unpaired. True once saved. */
     fun savePlayerControls(summary: PlayerControlsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!account.isPaired) return@run false
-        account.editSettings(currentSlot) { settings -> SyncedPlayerControls.with(settings, summary.toSettings()) }
+        editSynced { settings -> SyncedPlayerControls.with(settings, summary.toSettings()) }
     }
 
     // --- The tracks you chose for a title, kept on this Apple TV (the Android TV's track memory) ---

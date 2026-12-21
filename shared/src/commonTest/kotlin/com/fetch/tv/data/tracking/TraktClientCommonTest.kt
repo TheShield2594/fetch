@@ -74,6 +74,26 @@ class TraktClientCommonTest {
     }
 
     @Test
+    fun `the watched history for stats asks for full details and reads them`() = runTest {
+        val fake = Fake { request ->
+            if (request.url.contains("/movies")) {
+                HttpResponse(200, """[{"plays":2,"last_watched_at":"2026-11-01T20:00:00.000Z","movie":{"title":"One","ids":{"imdb":"tt1"},"runtime":110,"rating":7.9,"genres":["drama"],"images":{"poster":["walter-r2.trakt.tv/p.jpg"]}}}]""")
+            } else {
+                HttpResponse(200, """[{"show":{"title":"Two","ids":{"imdb":"tt2"},"genres":["comedy"]},"seasons":[{"number":1,"episodes":[{"number":1,"plays":1,"last_watched_at":"2026-10-01T20:00:00.000Z"}]}]}]""")
+            }
+        }
+        val history = client(fake).watchedHistory(tokens)
+        assertEquals(
+            listOf("https://api.trakt.tv/sync/watched/movies?extended=full,images", "https://api.trakt.tv/sync/watched/shows?extended=full,images"),
+            fake.sent.map { it.url }
+        )
+        assertEquals("https://walter-r2.trakt.tv/p.jpg", history.titles.getValue("tt1").poster)
+        assertEquals(listOf("comedy"), history.titles.getValue("tt2").genres)
+        assertEquals(2, history.watches.size)
+        assertTrue(history.watches.all { it.watchedAtMs > 0 })
+    }
+
+    @Test
     fun `an episode scrobbles under its show - and 409 counts as done`() = runTest {
         val fake = Fake { HttpResponse(409, "") }
         client(fake).scrobble(tokens, ScrobbleAction.STOP, TrackedItem("tt0903747", TrackedItem.TYPE_SERIES, 1, 2), 92.346f)

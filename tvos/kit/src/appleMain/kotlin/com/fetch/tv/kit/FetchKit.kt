@@ -168,6 +168,10 @@ import com.fetch.tv.data.tracking.playbackForSource
 import com.fetch.tv.data.tracking.toProgressEntry
 import com.fetch.tv.data.tracking.trackedItem
 import com.fetch.tv.data.tracking.videoIds
+import com.fetch.tv.data.stats.LocalTitle
+import com.fetch.tv.data.stats.LocalWatchHistories
+import com.fetch.tv.data.stats.LocalWatchHistory
+import com.fetch.tv.data.stats.LocalWatchStats
 import com.fetch.tv.data.website.PairingHubClient
 import com.fetch.tv.data.website.api.WebsiteRatedTitle
 import com.fetch.tv.data.website.api.FetchWebsiteException
@@ -4913,12 +4917,26 @@ class FetchKit internal constructor(
     // --- Stats ---
 
     /**
-     * The profile's watch statistics as the Fetch website works them out (totals, streaks,
-     * badges, the last twelve months, genres, top-rated titles), as the Android TV's Stats shows
-     * them; top-rated titles the profile may not see are left out. Needs the website.
+     * The profile's watch statistics (totals, streaks, badges, the last twelve months, genres,
+     * top-rated titles), as the Android TV's Stats shows them. From the Fetch website for a
+     * profile it has, top-rated titles the profile may not see left out; for any other, worked out
+     * here from the profile's watch history ([localStatsHistory]), as the Android TV's
+     * `LocalStatsSource` does.
      */
     fun stats(completion: (StatsSummary?, String?) -> Unit): FetchRequest = run(completion) {
-        val profileId = account.knownProfileId(currentSlot) ?: error(STATS_NOT_PAIRED)
+        val profileId = account.knownProfileId(currentSlot)
+        if (profileId == null) {
+            val history = localStatsHistory(fresh = true)
+            return@run statsSummary(
+                LocalWatchStats.totals(history, now()),
+                LocalWatchStats.detailed(history, localNow().date, TimeZone.currentSystemDefault()),
+                localNow().date.year,
+                allowed = { true },
+                fromWebsite = false,
+                detailsPartial = history.detailsPartial,
+                datesPartial = history.datesPartial
+            )
+        }
         val token = account.profileToken(profileId)
         val (totals, detailed) = coroutineScope {
             val totals = async { account.client.watchStats(profileId, token) }
@@ -4926,15 +4944,74 @@ class FetchKit internal constructor(
             totals.await() to detailed.await()
         }
         val allowed = statsAllowed(detailed.topRated)
-        statsSummary(totals, detailed, localNow().date.year) { it.imdbId in allowed }
+        statsSummary(totals, detailed, localNow().date.year, { it.imdbId in allowed })
     }
 
-    /** The profile's year in review for [year], from the Fetch website. */
+    /** The profile's year in review for [year]: from the Fetch website, or worked out here as [stats] is. */
     fun yearInReview(year: Int, completion: (YearReviewSummary?, String?) -> Unit): FetchRequest = run(completion) {
-        val profileId = account.knownProfileId(currentSlot) ?: error(STATS_NOT_PAIRED)
+        val profileId = account.knownProfileId(currentSlot)
+        if (profileId == null) {
+            val history = localStatsHistory(fresh = false)
+            return@run yearReviewSummary(LocalWatchStats.yearInReview(history, year, TimeZone.currentSystemDefault())) { true }
+        }
         val review = account.client.yearInReview(profileId, account.profileToken(profileId), year)
         val allowed = statsAllowed(review.topRated)
         yearReviewSummary(review) { it.imdbId in allowed }
+    }
+
+    /** Whether [stats] reads the Fetch website (a profile it has) rather than working them out here. */
+    val statsFromWebsite: Boolean get() = account.knownProfileId(currentSlot) != null
+
+    /** The history [stats] last worked from, by profile slot, so a year in review needn't read it again. */
+    private var statsHistory: Pair<Int, LocalWatchHistory>? = null
+
+    /**
+     * The open profile's watch history, for stats worked out here: read from the tracker it
+     * follows (its watch progress source when that is Trakt, Simkl or MDBList and connected, else
+     * the first of them connected), Trakt's with each title's genres, runtime and rating; with
+     * none, what this Apple TV keeps ([LocalWatchHistories.fromProgress]). Titles still without
+     * genres are looked up on TMDB when there is a key, the most recently watched first. Read
+     * again when [fresh]; otherwise the last read for this profile is kept.
+     */
+    private suspend fun localStatsHistory(fresh: Boolean): LocalWatchHistory {
+        val slot = currentSlot
+        if (!fresh) statsHistory?.takeIf { it.first == slot }?.let { return it.second }
+        val connected = syncs.map { it.link }.filter { it.account(slot) != null }
+        val chosen = effectiveProgressSource(trackingOptions().watchProgressSource, connected.mapTo(mutableSetOf()) { it.source })
+        val link = connected.firstOrNull { it.source == chosen } ?: connected.firstOrNull()
+        val read = when {
+            link == null -> LocalWatchHistories.fromProgress(progress)
+            link === trakt -> trakt.withTokens(slot) { trakt.client.watchedHistory(it) }
+            else -> link.withTokens(slot) { LocalWatchHistories.fromRemote(link.watched(it)) }
+        } ?: error(STATS_HISTORY_UNREADABLE)
+        val history = withStatsDetails(read)
+        // Another profile opened meanwhile: this is the last one's, and not kept.
+        if (slot == currentSlot) statsHistory = slot to history
+        return history
+    }
+
+    /** [history] with TMDB's genres, runtime, rating and poster for its titles that have none, when there is a TMDB key. */
+    private suspend fun withStatsDetails(history: LocalWatchHistory): LocalWatchHistory {
+        if (!tmdbMetadata.isConfigured) return history
+        val wanted = LocalWatchStats.titlesToLookUp(history)
+        if (wanted.isEmpty()) return history
+        val language = tmdbSettings().language.ifBlank { "en" }
+        val permits = Semaphore(STATS_LOOKUPS_AT_ONCE)
+        val found = coroutineScope {
+            wanted.map { title ->
+                async {
+                    permits.withPermit {
+                        tmdbOrNull {
+                            val series = title.type != "movie"
+                            val tmdbId = tmdbMetadata.tmdbId(title.id, series) ?: return@tmdbOrNull null
+                            val details = tmdbMetadata.title(tmdbId, series, language) ?: return@tmdbOrNull null
+                            LocalTitle(title.id, title.type, details.title ?: title.name, details.poster, details.genres, details.runtimeMinutes, details.rating)
+                        }
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        return LocalWatchStats.withDetails(history, found)
     }
 
     private suspend fun statsAllowed(titles: List<WebsiteRatedTitle>): Set<String> =
@@ -5900,7 +5977,10 @@ class FetchKit internal constructor(
         /** TMDB-to-IMDb lookups at once for a Discover page. */
         const val DISCOVER_LOOKUPS = 6
 
-        const val STATS_NOT_PAIRED = "Your stats live on the Fetch website"
+        const val STATS_HISTORY_UNREADABLE = "Couldn’t read your watch history."
+
+        /** TMDB lookups for stats worked out here, at once. */
+        const val STATS_LOOKUPS_AT_ONCE = 8
 
         const val LISTS_NOT_EDITABLE = "These lists can't be changed here"
         const val FETCH_NO_ID = "The Fetch website can't keep this title in a list: it has no id the website knows"

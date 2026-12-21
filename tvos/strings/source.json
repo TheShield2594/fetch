@@ -246,6 +246,7 @@
   "Sleep at the end": "Sleep timer status: sleeping when the title ends",
   "Sleep in %@ min": "Sleep timer status; %@ is minutes left",
   "Sleep timer": "",
+  "Some of it has no date on this Apple TV, so it counts in the totals but not by day.": "Watch statistics worked out on the Apple TV: some watched episodes have no date kept, so they count in the totals but not in the monthly chart, streaks or year in review",
   "Sources": "Button: the list of video sources",
   "Spotlight": "Home row of featured titles, shown first while Continue Watching is empty",
   "Stereo": "Audio channels",

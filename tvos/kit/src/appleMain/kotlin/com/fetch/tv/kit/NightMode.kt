@@ -10,7 +10,8 @@ import com.fetch.tv.ui.screens.player.AudioDynamics
 class NightModeCoefficients(
     val rms: Float,
     val attack: Float,
-    val release: Float,
+    // Not `release`, which Swift would see renamed (NSObject has a release method).
+    val releaseCoeff: Float,
     val limiterRelease: Float,
     val limiterHoldFrames: Int
 )

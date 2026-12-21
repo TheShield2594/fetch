@@ -117,7 +117,7 @@ final class NightModeProcessor {
         let coefficients = NightModeDynamics.shared.coefficients(sampleRate: Int32(format.mSampleRate.rounded()))
         rmsCoeff = coefficients.rms
         attackCoeff = coefficients.attack
-        releaseCoeff = coefficients.release
+        releaseCoeff = coefficients.releaseCoeff
         limiterReleaseCoeff = coefficients.limiterRelease
         limiterHoldFrames = Int(coefficients.limiterHoldFrames)
         meanSquare = 0

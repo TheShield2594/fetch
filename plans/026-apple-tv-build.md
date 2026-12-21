@@ -1028,6 +1028,16 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `FetchKit.syncedJson` by layout, TMDB, MDBList, trailers, hero, More like this and Anime Skip;
   Tracking isn't offered unpaired, so the watch-sync rules for an unpaired Apple TV are unchanged.
   Not yet: restoring shows hidden from Up Next, and MDBList's library lists.
+- Addon Configure: the kit's `addonConfigureUrl` (Stremio `behaviorHints.configurable`) and
+  `replaceAddon` (the new link in the old one's place, here and on the website);
+  `AddonConfigureView.swift` runs the phone setup server with a `ConfigureTarget`, whose page then
+  links the addon's `/configure` and whose proposals replace rather than install.
+- Catalog order: shared `DeviceHomeRows.withMoved` and the kit's `moveHomeRow` move an addon's
+  catalog among the catalogs on the website Home layout (not while `follow_addons_order`).
+  Android's catalog pins are device-local there and not ported.
+- Settings › Advanced (`AdvancedSettingsView.swift`): shared `AddonTimeout` (the Android TV's
+  `AddonTimeoutPreferences`), kept in `addon-timeout.json` by the kit and used for stream
+  requests; `clearContinueWatchingCache`. First run: `FirstRunSourcesView` in `PairingView.swift`.
 - Profile editor (Settings › Manage profiles, behind the parent-PIN gate): shared `ProfileEdit`
   builds `PUT devices/me/profiles/:slot`'s body (with `expectedProfileId`, the kids preset, and
   the kids rules stamped for the website's last-writer rule) and `DeviceAccount.saveProfile`,

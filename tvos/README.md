@@ -57,7 +57,10 @@ Once signed in, as on the Android TV app:
   **Settings › Home rows** lists Home's rows (the addons' catalogs and the profile's Home
   folders) with a switch for each, as the Android TV's Home rows list: a row turned off is hidden
   on the profile's Home layout on the website, so it stays off Home on the Android TV and the
-  website too, and one hidden there shows as off here.
+  website too, and one hidden there shows as off here. Holding Select on an addon's catalog
+  moves it up or down among the catalogs, on the same layout (unless the profile follows its
+  addons' order); folders and the website's own rows keep their places. Pinning a catalog above
+  the others, which the Android TV keeps on the device, isn't here yet.
   **View all** under an addon's row pages through the whole catalog, and its **Genre** menu
   narrows it to one of the genres the addon declares, as the Android TV's See all. **Year**,
   **Rating**, **Sort** and **Hide watched** narrow and reorder the titles loaded so far.
@@ -589,6 +592,18 @@ the phone opens a page served by this Apple TV, while that screen stays open:
 
 - **Addons:** the open profile's addons, each with Remove, and a box to paste an addon link
   (`https://…/manifest.json` or `stremio://…`). The Apple TV asks before it installs one.
+
+An addon with its own configuration page has **Configure** in Addons, as on the Android TV: one
+QR code opens that page on a phone, the other this page, where the install link the addon gives
+after saving is pasted. Once accepted on the Apple TV it takes the old addon's place. On first run
+without a website, the welcome screen's **Not now** shows the same page's QR code for adding
+sources from a phone, as the Android TV's first-run sources step.
+
+**Settings › Advanced** holds the Android TV's addon timeout (10 to 60 s, 25 s by default) and
+**Don't wait for slow addons** (8 s), which bound how long each addon's sources are waited for,
+and **Clear Continue Watching cache** (its TMDB art and the episode lists Next Up uses, read again;
+progress stays). Kept on this Apple TV. Catalog and detail requests keep the Apple TV's own 15 s
+limit; the Android TV's speed test, performance switches and Experience mode aren't here.
 - **Back up this Apple TV:** saves a file with every profile's watch progress and watched titles,
   and their synced settings when signed in to your website (and, if you tick it, each profile's addons, whose links can hold account keys).
   It's the Android TV app's backup file, so a backup made on either restores on the other.

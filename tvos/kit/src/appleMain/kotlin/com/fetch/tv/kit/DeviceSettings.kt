@@ -74,3 +74,27 @@ object ProviderKeyNames {
 
     internal val ALL = setOf(TMDB, MDBLIST, ANIME_SKIP)
 }
+
+/**
+ * Settings › Advanced's addon timeout, kept for the whole Apple TV as the Android TV keeps it
+ * for the whole device (`AddonTimeoutPreferences`).
+ */
+internal class AddonTimeoutStore(private val files: DeviceFiles) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun read(): com.fetch.tv.core.streams.AddonTimeout = files.read(FILE)?.let {
+        try {
+            json.decodeFromString(com.fetch.tv.core.streams.AddonTimeout.serializer(), it)
+        } catch (_: Exception) {
+            null
+        }
+    } ?: com.fetch.tv.core.streams.AddonTimeout()
+
+    fun write(value: com.fetch.tv.core.streams.AddonTimeout) {
+        files.write(FILE, json.encodeToString(com.fetch.tv.core.streams.AddonTimeout.serializer(), value))
+    }
+
+    companion object {
+        const val FILE = "addon-timeout.json"
+    }
+}

@@ -67,6 +67,27 @@ object DeviceHomeRows {
         return (rows + added).map { if (it.key == key) it.copy(hidden = !shown) else it }
     }
 
+    /**
+     * The layout to save with row [key] moved one place up ([by] -1) or down (+1) among
+     * [movable], over the website's [layout] as it is now, as the Android TV's catalog order
+     * moves a catalog: it swaps with the nearest row of [movable] that way, and every other row
+     * (the website's own lists, Continue Watching, folders) keeps its place. [shownHere] names
+     * the rows the layout doesn't yet, as [withShown] does. Unchanged at either end.
+     */
+    fun withMoved(layout: List<WebsiteHomeRow>, key: String, by: Int, shownHere: List<String>, movable: Set<String>): List<WebsiteHomeRow> {
+        val rows = withShown(layout, key, shown = !layout.any { it.key == key && it.hidden }, shownHere = shownHere).toMutableList()
+        val from = rows.indexOfFirst { it.key == key }
+        if (from < 0 || by == 0) return rows
+        val step = if (by < 0) -1 else 1
+        var to = from + step
+        while (to in rows.indices && rows[to].key !in movable) to += step
+        if (to !in rows.indices) return rows
+        val moved = rows[from]
+        rows[from] = rows[to]
+        rows[to] = moved
+        return rows
+    }
+
     /** `encodeURIComponent`, so a key built here is the same string the website builds. */
     fun encodeUriComponent(value: String): String {
         val out = StringBuilder()

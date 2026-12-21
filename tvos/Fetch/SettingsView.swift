@@ -50,6 +50,7 @@ struct SettingsView: View {
                         NavigationLink("Theme") { ThemeView() }
                         NavigationLink("App icon") { AppIconView() }
                         NavigationLink("Check everything") { CheckEverythingView() }
+                        NavigationLink("Advanced") { AdvancedSettingsView() }
                     } header: {
                         Text("This Apple TV")
                     } footer: {

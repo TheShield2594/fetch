@@ -1,6 +1,8 @@
 package com.fetch.tv.kit
 
 import com.fetch.tv.core.addon.AddonUrls
+import com.fetch.tv.core.addon.isConfigurable
+import com.fetch.tv.core.streams.AddonTimeout
 import com.fetch.tv.core.detail.MoreLikeThisChoice
 import com.fetch.tv.core.streams.CompiledStreamBadgeFilter
 import com.fetch.tv.core.streams.PlainSpecWords
@@ -425,6 +427,7 @@ class FetchKit internal constructor(
 
     /** Synced settings and API keys a profile changed on this Apple TV while it isn't signed in to a website. */
     private val deviceSettings = DeviceSettingsStore(files)
+    private val addonTimeouts = AddonTimeoutStore(files)
     private val deviceKeys = DeviceProviderKeys(secrets)
 
     /**
@@ -1105,6 +1108,36 @@ class FetchKit internal constructor(
     /** Goes up each time an unlocked gate locks again: guarded screens on show ask again. */
     val parentGateLocks: Int get() = parentGate.locks
 
+    // --- Settings › Advanced (the Android TV's Advanced page) ---
+
+    /** How long each addon's sources may take, in seconds, as chosen (see [skipSlowAddons]). */
+    val addonTimeoutSeconds: Int get() = AddonTimeout.normalized(addonTimeouts.read().timeoutSeconds)
+
+    /** The timeouts offered, in seconds. */
+    val addonTimeoutOptions: List<Int> get() = AddonTimeout.TIMEOUT_OPTIONS_SECONDS
+
+    val defaultAddonTimeoutSeconds: Int get() = AddonTimeout.DEFAULT_TIMEOUT_SECONDS
+
+    /** The timeout "Don't wait for slow addons" uses, in seconds. */
+    val fastAddonTimeoutSeconds: Int get() = AddonTimeout.FAST_TIMEOUT_SECONDS
+
+    /** "Don't wait for slow addons": give up on an addon after [fastAddonTimeoutSeconds]. */
+    val skipSlowAddons: Boolean get() = addonTimeouts.read().skipSlowAddons
+
+    fun chooseAddonTimeout(seconds: Int) = addonTimeouts.write(addonTimeouts.read().withTimeoutSeconds(seconds))
+
+    fun chooseSkipSlowAddons(skip: Boolean) = addonTimeouts.write(addonTimeouts.read().copy(skipSlowAddons = skip))
+
+    /**
+     * Clear Continue Watching cache: its TMDB art and the episode lists Next Up was worked out
+     * from are looked up again the next time Home loads. Progress and watched titles stay.
+     */
+    fun clearContinueWatchingCache() {
+        continueWatchingArt.clear()
+        airingChecked.clear()
+        showEpisodes.clear()
+    }
+
     // --- Profile editor (the Android TV's Manage profiles; signed in only) ---
 
     /** [slot]'s profile for the editor; null when there is none or this Apple TV isn't signed in. */
@@ -1444,6 +1477,43 @@ class FetchKit internal constructor(
             // In the list but switched off (on the website, say): installing it again switches it on.
             else -> list.map { if (DeviceAccount.addonKey(it.manifestUrl) == key) it.copy(enabled = true) else it }
         }
+        setAddons(next)
+        addon.toSummary(manifestUrl = url)
+    }
+
+    /** The page where [addonId] is set up (its `/configure`), when the addon has one; null otherwise. */
+    fun addonConfigureUrl(addonId: String): String? =
+        installed[addonId]?.takeIf { it.isConfigurable }?.let { com.fetch.tv.core.addon.addonConfigureUrl(it.baseUrl) }
+
+    /**
+     * Installs [link] in place of [addonId], as the Android TV's Configure does with the link
+     * a phone sends back: the new addon takes the old one's place in the list (and the
+     * website's), and the old one goes. Fails, changing nothing, when the link doesn't load.
+     */
+    fun replaceAddon(addonId: String, link: String, completion: (AddonSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val generation = profileGeneration
+        val addon = addons.fetchAddon(link)
+        if (generation != profileGeneration) error("Another profile was opened; configure it there again")
+        val url = AddonUrls.manifest(addon.baseUrl)
+        val oldUrl = installedUrls[addonId]
+        val oldKey = oldUrl?.let(DeviceAccount::addonKey)
+        val newKey = DeviceAccount.addonKey(url)
+        val entry = DeviceAddon(url, enabled = true, name = addon.displayName)
+        val list = account.addons(currentSlot)
+        val next = if (oldKey == null || list.none { DeviceAccount.addonKey(it.manifestUrl) == oldKey }) {
+            list.filter { DeviceAccount.addonKey(it.manifestUrl) != newKey } + entry
+        } else {
+            list.filter { DeviceAccount.addonKey(it.manifestUrl) != newKey || newKey == oldKey }
+                .map { if (DeviceAccount.addonKey(it.manifestUrl) == oldKey) entry else it }
+        }
+        // In the old one's place among the loaded addons too, so the order holds until the next load.
+        val ordered = installed.entries.map { (id, loaded) -> if (id == addonId) addon.id to addon else id to loaded }
+            .distinctBy { it.first }
+        installed.clear()
+        ordered.forEach { (id, loaded) -> installed[id] = loaded }
+        installedUrls.remove(addonId)
+        if (addon.id !in installed) installed[addon.id] = addon
+        installedUrls[addon.id] = url
         setAddons(next)
         addon.toSummary(manifestUrl = url)
     }
@@ -3370,7 +3440,7 @@ class FetchKit internal constructor(
                     answer(AddonStreams(servers.label(account), streams.map { it.toSummary(filters) }, error))
                 }
             }
-            addons.streamsAsAnswered(askable, type, videoId).collect { result ->
+            addons.streamsAsAnswered(askable, type, videoId, addonTimeouts.read().effectiveTimeoutMs).collect { result ->
                 answer(AddonStreams(result.addon.displayName, result.streams.map { it.toSummary(filters, result.addon.id) }, result.error))
             }
         }
@@ -5236,6 +5306,27 @@ class FetchKit internal constructor(
         val collections = collectionsBySlot[slot].orEmpty()
         val placedHere = homeRowChoices(slot, collections).map { it.key }
         if (!account.editHomeLayout(slot) { rows -> DeviceHomeRows.withShown(rows, key, shown, placedHere) }) error(HOME_ROWS_NOT_PAIRED)
+        homeRowChoices(slot, collections)
+    }
+
+    /** Whether Home keeps the addons' own catalog order (`follow_addons_order`): rows can't be moved then. */
+    fun homeRowsFollowAddons(): Boolean = layout().followAddonsOrder
+
+    /**
+     * Moves the addon catalog row [key] one place up ([by] -1) or down (+1) among the addons'
+     * catalogs on the profile's Home layout on the website, as the Android TV's catalog order:
+     * folders and the website's own rows keep their places. Answers the rows as they are now.
+     */
+    fun moveHomeRow(key: String, by: Int, completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        if (account.knownProfileId(slot) == null) error(HOME_ROWS_NOT_PAIRED)
+        val collections = collectionsBySlot[slot].orEmpty()
+        val choices = homeRowChoices(slot, collections)
+        val movable = choices.filter { it.addonName != null }.mapTo(HashSet()) { it.key }
+        if (key in movable && !layout().followAddonsOrder) {
+            val placedHere = choices.map { it.key }
+            if (!account.editHomeLayout(slot) { rows -> DeviceHomeRows.withMoved(rows, key, by, placedHere, movable) }) error(HOME_ROWS_NOT_PAIRED)
+        }
         homeRowChoices(slot, collections)
     }
 

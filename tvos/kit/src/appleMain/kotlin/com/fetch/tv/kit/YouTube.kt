@@ -546,7 +546,7 @@ internal class YouTubeKit(
         val start = YouTubeResume.startPositionMs(saved?.positionMs, percent, durationMs) ?: 0L
         val segments = if (settings.sponsorBlock) SponsorBlockApi.segments(http, videoId) else emptyList()
         // History goes only to a signed-in account, never from YouTube Kids.
-        val info = playerInfo(videoId, fresh = true)
+        val info = playerInfo(videoId, kids, fresh = true)
         if (!kids && settings.watchHistory && auth.load(slot()).signedIn) {
             scope.launch {
                 runCatching { client.newWatchSession(videoId, info.await(), start / 1000f)?.let { sessions[videoId] = it } }
@@ -572,14 +572,16 @@ internal class YouTubeKit(
     }
 
     /** The signed-in TV player's answer for [videoId], asked once per playback ([fresh] asks again). */
-    private fun playerInfo(videoId: String, fresh: Boolean = false): Deferred<YouTubePlayerInfo?> {
-        if (!fresh) playerInfos[videoId]?.let { return it }
-        // Only a signed-in profile can ask; signed out, captions are asked for on their own.
-        val signedIn = auth.load(slot()).signedIn
+    private fun playerInfo(videoId: String, kids: Boolean, fresh: Boolean = false): Deferred<YouTubePlayerInfo?> {
+        val key = if (kids) "kids:$videoId" else videoId
+        if (!fresh) playerInfos[key]?.let { return it }
+        // Only a signed-in profile can ask, and never for YouTube Kids: a kids profile may still
+        // hold a sign-in from before its rules, and Kids must never carry that account.
+        val signedIn = !kids && auth.load(slot()).signedIn
         val info = scope.async { if (signedIn) runCatching { client.loadPlayerInfo(videoId) }.getOrNull() else null }
-        playerInfos[videoId] = info
+        playerInfos[key] = info
         // Only the latest few: a long session watches many videos.
-        if (playerInfos.size > PLAYER_INFO_KEPT) playerInfos.remove(playerInfos.keys.first { it != videoId })
+        if (playerInfos.size > PLAYER_INFO_KEPT) playerInfos.remove(playerInfos.keys.first { it != key })
         return info
     }
 
@@ -597,7 +599,7 @@ internal class YouTubeKit(
         val rating = if (!kids && signedIn) async { runCatching { client.loadWatchNext(videoId).actions?.likeStatus }.getOrNull() } else null
         val languages = listOfNotNull(settings.captionLanguage) + subtitleLanguages
         // The signed-in answer's, else asked signed out (signed out, YouTube Kids, or it failed).
-        val captions = playerInfo(videoId).await()?.captions ?: client.loadSignedOutCaptions(videoId)
+        val captions = playerInfo(videoId, kids).await()?.captions ?: client.loadSignedOutCaptions(videoId)
         val tracks = YouTubeCaptions.tracks(listOf(captions), translateInto = languages.distinct())
         captionTracks[videoId] = tracks
         if (captionTracks.size > PLAYER_INFO_KEPT) captionTracks.remove(captionTracks.keys.first { it != videoId })

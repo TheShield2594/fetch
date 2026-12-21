@@ -475,6 +475,9 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
         let kit = kit
         let refresh = { [weak controller, weak extras] in
             guard let controller, let extras else { return }
+            // The time observer doesn't fire while paused: a track change, Off or a note shows now.
+            let now = controller.player?.currentTime().seconds ?? 0
+            captions.show(extras.note ?? extras.caption(at: Int64((now.isFinite ? now : 0) * 1000)))
             controller.transportBarCustomMenuItems = extras.menuItems { [weak controller] in
                 guard let controller, controller.presentedViewController == nil else { return }
                 let wasPlaying = controller.player?.timeControlStatus == .playing

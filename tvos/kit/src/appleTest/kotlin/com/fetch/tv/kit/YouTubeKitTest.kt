@@ -111,4 +111,28 @@ class YouTubeKitTest {
         assertTrue(youtube.captions("vid", null).isEmpty())
         assertNull(youtube.extras("vid", kids = false, subtitleLanguages = listOf("en")).defaultTrackId)
     }
+
+    @Test
+    fun youTubeKidsNeverAsksWithTheProfilesSignIn() = runTest {
+        val player = """{"captions":{"playerCaptionsTracklistRenderer":{"captionTracks":[
+            {"baseUrl":"https://www.youtube.com/api/timedtext?v=vid&lang=en","languageCode":"en","name":{"simpleText":"English"}}]}}}"""
+        val signedInPlayerCalls = mutableListOf<String>()
+        val youtube = YouTubeKit(
+            HttpTransport { request ->
+                if (request.url.contains("/player") && request.headers.keys.any { it.equals("Authorization", ignoreCase = true) }) {
+                    signedInPlayerCalls += request.url
+                }
+                if (request.url.contains("/player")) HttpResponse(200, player) else HttpResponse(404, "")
+            },
+            secrets, files, this, { slot }, { 1_000L }, { YouTubeLocale("en", "US") }
+        )
+        // A sign-in kept from before the profile's kids rules.
+        youtube.auth.save(1, StoredYouTubeAuth(accessToken = "at", refreshToken = "rt", accessTokenExpiresAt = Long.MAX_VALUE))
+
+        val extras = youtube.extras("vid", kids = true, subtitleLanguages = listOf("en"))
+
+        assertEquals(listOf("en"), extras.tracks.map { it.languageCode })
+        assertNull(extras.likeStatus)
+        assertTrue(signedInPlayerCalls.isEmpty(), "Kids asked with the sign-in: $signedInPlayerCalls")
+    }
 }

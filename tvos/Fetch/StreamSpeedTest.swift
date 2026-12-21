@@ -68,7 +68,6 @@ final class StreamSpeedMeasurement: NSObject, URLSessionDataDelegate {
                 return
             }
             self.continuation = continuation
-            meter = SpeedTests.shared.meter(startedAtMs: 0)
             let configuration = URLSessionConfiguration.ephemeral
             configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
             configuration.timeoutIntervalForRequest = 15
@@ -94,6 +93,8 @@ final class StreamSpeedMeasurement: NSObject, URLSessionDataDelegate {
             finish(0)
             return
         }
+        // The warm-up starts once the server answers, as the Android TV's: connecting isn't measured.
+        meter = SpeedTests.shared.meter(startedAtMs: nowMs)
         completionHandler(.allow)
     }
 

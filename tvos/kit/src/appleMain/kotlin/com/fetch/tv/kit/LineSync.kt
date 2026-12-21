@@ -18,12 +18,9 @@ object LineSyncs {
     fun anchorMs(captureMs: Long, currentDelayMs: Long): Long = SubtitleLineSync.anchorMs(captureMs, currentDelayMs)
 
     /** The lines within three minutes of [anchorMs], at most 90, nearest first when there are more. */
-    fun visibleLines(lines: List<SubtitleLineSummary>, anchorMs: Long): List<SubtitleLineSummary> {
-        val cues = lines.map { SubtitleSyncCue(it.startTimeMs, it.endTimeMs, it.text) }
-        val kept = selectAutoSyncVisibleCues(cues, anchorMs).toSet()
-        // The same lines, as the app passed them.
-        return lines.filterIndexed { index, _ -> cues[index] in kept }
-    }
+    fun visibleLines(lines: List<SubtitleLineSummary>, anchorMs: Long): List<SubtitleLineSummary> =
+        // In the shared helper's order and count, duplicates included.
+        selectAutoSyncVisibleCues(lines.map { SubtitleSyncCue(it.startTimeMs, it.endTimeMs, it.text) }, anchorMs).map { it.toSummary() }
 
     /** The subtitle delay in milliseconds that shows the line starting at [cueStartTimeMs] at [captureMs]. */
     fun delayForLine(captureMs: Long, cueStartTimeMs: Long): Int = SubtitleLineSync.delayForLine(captureMs, cueStartTimeMs)

@@ -19,6 +19,8 @@ final class YouTubeExtrasModel: ObservableObject {
     private(set) var cues: [YouTubeCaptionCueSummary] = []
     /// One of `YouTubeRatings`; nil when there's nothing to rate with.
     @Published private(set) var rating: String?
+    /// A rating is on its way to YouTube; the buttons wait for it, so an undo restores a confirmed one.
+    @Published private(set) var ratingPending = false
     /// A short message over the picture: a caption track or a rating that didn't work.
     @Published private(set) var note: String?
     private var captionTask: Task<Void, Never>?
@@ -78,17 +80,18 @@ final class YouTubeExtrasModel: ObservableObject {
 
     /// Likes or dislikes the video; the same again clears it. Shown at once, undone if YouTube refuses.
     func rate(_ status: String) {
-        guard let before = rating else { return }
+        guard let before = rating, !ratingPending else { return }
         let after = before == status ? YouTubeRatings.shared.NONE : status
         rating = after
+        ratingPending = true
         Task {
             do {
                 try await kit.rateYouTube(videoId: videoId, status: after)
             } catch {
-                // Only undone if nothing changed it since.
-                if rating == after { rating = before }
+                rating = before
                 show(note: error.localizedDescription)
             }
+            ratingPending = false
         }
     }
 
@@ -122,10 +125,11 @@ final class YouTubeExtrasModel: ObservableObject {
         if kids { return items }
         if let rating {
             let likes = YouTubeRatings.shared
+            let waiting: UIMenuElement.Attributes = ratingPending ? .disabled : []
             items.append(UIAction(title: tr("Like"), image: UIImage(systemName: rating == likes.LIKE ? "hand.thumbsup.fill" : "hand.thumbsup"),
-                                  state: rating == likes.LIKE ? .on : .off) { [weak self] _ in self?.rate(likes.LIKE) })
+                                  attributes: waiting, state: rating == likes.LIKE ? .on : .off) { [weak self] _ in self?.rate(likes.LIKE) })
             items.append(UIAction(title: tr("Dislike"), image: UIImage(systemName: rating == likes.DISLIKE ? "hand.thumbsdown.fill" : "hand.thumbsdown"),
-                                  state: rating == likes.DISLIKE ? .on : .off) { [weak self] _ in self?.rate(likes.DISLIKE) })
+                                  attributes: waiting, state: rating == likes.DISLIKE ? .on : .off) { [weak self] _ in self?.rate(likes.DISLIKE) })
         }
         items.append(UIAction(title: tr("About this video"), image: UIImage(systemName: "text.bubble")) { _ in onAbout() })
         return items

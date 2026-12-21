@@ -149,7 +149,8 @@ final class SpeedTestModel: ObservableObject {
         mbps = nil
         running = true
         task = Task {
-            if sizes[link] == nil { sizes[link] = await StreamSpeedMeasurement.contentLength(url) }
+            // Asked again after a failed lookup (0), so the bitrate can still show.
+            if (sizes[link] ?? 0) <= 0 { sizes[link] = await StreamSpeedMeasurement.contentLength(url) }
             let result = await StreamSpeedMeasurement.run(url)
             mbps = result
             running = false

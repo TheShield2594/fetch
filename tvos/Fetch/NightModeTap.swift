@@ -32,7 +32,8 @@ enum NightModeAudio {
             input.audioTapProcessor = tap
             return input
         }
-        guard !parameters.isEmpty else { return }
+        // Turned off while the tracks loaded: the off stands.
+        guard !parameters.isEmpty, isOn else { return }
         let mix = AVMutableAudioMix()
         mix.inputParameters = parameters
         item.audioMix = mix
@@ -56,8 +57,11 @@ enum NightModeAudio {
             unprepare: nil,
             process: { tap, frames, _, buffers, framesOut, flagsOut in
                 guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flagsOut, nil, framesOut) == noErr else { return }
+                // A seek or a new stream: the loudness measured before it no longer applies.
+                let startOfStream = UInt32(truncatingIfNeeded: flagsOut.pointee)
+                    & UInt32(truncatingIfNeeded: kMTAudioProcessingTapFlag_StartOfStream) != 0
                 Unmanaged<NightModeProcessor>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
-                    .process(UnsafeMutableAudioBufferListPointer(buffers), frames: Int(framesOut.pointee))
+                    .process(UnsafeMutableAudioBufferListPointer(buffers), frames: Int(framesOut.pointee), startOfStream: startOfStream)
             }
         )
         var tap: MTAudioProcessingTap?
@@ -120,13 +124,18 @@ final class NightModeProcessor {
         releaseCoeff = coefficients.releaseCoeff
         limiterReleaseCoeff = coefficients.limiterRelease
         limiterHoldFrames = Int(coefficients.limiterHoldFrames)
+        reset()
+    }
+
+    private func reset() {
         meanSquare = 0
         gainReductionDb = 0
         envelope = 0
         holdRemaining = 0
     }
 
-    func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
+    func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, startOfStream: Bool) {
+        if startOfStream { reset() }
         guard supported, channels > 0, frames > 0 else { return }
         if interleaved {
             guard let data = buffers.first?.mData?.assumingMemoryBound(to: Float.self) else { return }

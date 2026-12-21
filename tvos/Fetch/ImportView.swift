@@ -41,7 +41,7 @@ struct ImportView: View {
                 }
             }
         }
-        .navigationTitle("Import from another source")
+        .navigationTitle("Import")
         .onAppear { choices = store.kit.importChoices() }
         .alert(
             "Import finished",

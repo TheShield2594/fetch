@@ -13,7 +13,7 @@ struct SettingsSearchView: View {
     private enum Page: String {
         case ambient, theme, appIcon, check, playback, skipMarkers, layout, details, tmdb, mdbListRatings, animeSkip, tracking
         case homeRows, homeFolders, phone, filterRows, licenses, website, profile, hiddenTitles, mediaServers, liveTv
-        case trakt, simkl, mdbList, aniList, mal, advanced
+        case trakt, simkl, mdbList, aniList, mal, advanced, importHistory
     }
 
     /// Each page with its English title, and the English settings on it.
@@ -26,6 +26,10 @@ struct SettingsSearchView: View {
             "Skip intro", "Intro / Opening", "Recap", "Outro / Ending", "End Credits", "Auto-play next episode", "Countdown",
             "Are You Still Watching?", "Episode Threshold", "Next episode threshold mode", "Threshold percentage", "Threshold minutes",
             "Post-play recommendations", "Movie recommendation timing", "Show the pick on the Play button", "Check what’s ready in the background",
+            "Auto stream selection", "Best match", "Auto-play first source", "Auto-play regex match", "Regex pattern", "Allowed addons",
+            "Stream selection timeout", "Start without waiting for every addon", "Player interface", "Skip back", "Skip forward",
+            "Hide controls after", "Keep the seek time up for", "Audio", "Preferred audio language", "Secondary audio language",
+            "Night mode", "Number of channels",
         ]),
         (.skipMarkers, "Skip markers", ["IntroDB"]),
         (.layout, "Layout", []),
@@ -49,6 +53,7 @@ struct SettingsSearchView: View {
         (.phone, "Configure from phone", ["Backup", "Restore", "Addons"]),
         (.filterRows, "Filter rows", []),
         (.licenses, "Open-source licenses", []),
+        (.importHistory, "Import", ["Trakt", "Simkl", "MDBList", "AniList", "MyAnimeList"]),
         (.advanced, "Advanced", ["Addon timeout", "Don’t wait for slow addons", "Clear Continue Watching cache"]),
     ]
 
@@ -133,6 +138,7 @@ struct SettingsSearchView: View {
         case .playback: PlaybackSettingsView()
         case .skipMarkers: SkipMarkerSettingsView()
         case .advanced: AdvancedSettingsView()
+        case .importHistory: ImportView()
         case .layout: SyncedSettingsView(page: "home", title: "Layout")
         case .details: SyncedSettingsView(page: "details", title: "Details")
         case .tmdb: SyncedSettingsView(page: "tmdb", title: "TMDB")

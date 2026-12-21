@@ -55,6 +55,7 @@ struct SettingsView: View {
                     }
                     Section {
                         NavigationLink("Configure from phone") { PhoneSetupView() }
+                        NavigationLink("Import") { ImportView() }
                     } footer: {
                         Text("Add or remove this profile's addons, or back up and restore this Apple TV.")
                     }

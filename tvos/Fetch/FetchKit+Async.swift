@@ -324,6 +324,11 @@ extension FetchKit {
         try await bridge { completion in self.mediaServerRows(completion: completion) }
     }
 
+    /// The Servers page: a shelf for each picked library of the open profile's enabled servers.
+    func loadMediaServerShelves() async throws -> [ServerShelfSummary] {
+        try await bridge { completion in self.mediaServerShelves(completion: completion) }
+    }
+
     /// A Live TV source's channels, narrowed to `genre` (nil for all).
     func loadLiveTvChannels(sourceKey: String, genre: String?) async throws -> LiveChannelList {
         try await bridge { completion in self.liveTvChannels(sourceKey: sourceKey, genre: genre, completion: completion) }

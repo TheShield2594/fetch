@@ -106,6 +106,8 @@ import com.fetch.tv.data.youtube.SyncedTrailerButton
 import com.fetch.tv.data.youtube.TrailerAutoplay
 import com.fetch.tv.data.youtube.TrailerResult
 import com.fetch.tv.data.youtube.YouTubeTrailers
+import com.fetch.tv.data.mediaserver.ServerException
+import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.client.DeviceMediaServers
 import com.fetch.tv.data.mediaserver.client.ServerAccount
@@ -1581,6 +1583,39 @@ class FetchKit internal constructor(
                 }
             }.awaitAll().filterNotNull()
             FilterRows.placed(latest, extras.awaitAll().filterNotNull(), ::sourceOfRow)
+        }
+    }
+
+    /**
+     * The Servers page, as the Android TV's: a shelf for each picked library of the open
+     * profile's enabled servers, in their order, each its library's first page (newest first, as
+     * its View all) or what went wrong and what the shelf offers ([ServerShelfActions]). Empty
+     * when no library is picked.
+     */
+    fun mediaServerShelves(completion: (List<ServerShelfSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val limits = limits()
+        coroutineScope {
+            servers.enabled(slot).flatMap { account ->
+                account.libraries.filter { it.selected }.map { lib ->
+                    async {
+                        val key = "${account.id}|${lib.id}"
+                        val catalog = CatalogSummary(SERVER_CATALOG, lib.type, key, lib.name)
+                        fun shelf(items: List<MetaSummary>, hasMore: Boolean, failure: String?) =
+                            ServerShelfSummary(key, "${account.name} · ${lib.name}", catalog, account.id, items, hasMore, failure)
+                        try {
+                            val page = withTimeoutOrNull(ROW_TIMEOUT_MS) { servers.browse(slot, account.id, lib.id, 0, SERVER_PAGE) ?: throw ServerException(ServerFailure.NOT_FOUND) }
+                                ?: return@async shelf(emptyList(), false, serverShelfAction(ServerFailure.UNREACHABLE))
+                            val items = shownTitles(parental.filter(page, limits) { it.toRef() }, CustomPosterScreens.HOME)
+                            shelf(items, page.size >= SERVER_PAGE, null)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            shelf(emptyList(), false, serverShelfAction(serverShelfFailure(e)))
+                        }
+                    }
+                }
+            }.awaitAll()
         }
     }
 

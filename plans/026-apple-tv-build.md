@@ -983,6 +983,23 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `data/tmdb/PersonFilmography` (Known for, rows ordered released → announced → undated, roles
   merged, appearances left out, age), crew-first by department or `FetchKit.personPage(credits:
   "crew")` (`PersonView(credits:)`; the title page's crew row can pass it).
+- Servers (done, parity track E): the Android TV's Servers page as a **Servers** tab
+  (`ServersView.swift`), shown while one of the profile's media servers is enabled (Home takes its
+  place when the last one is turned off). `FetchKit.mediaServerShelves` gives a shelf per picked
+  library (its first page through `DeviceMediaServers.browse`, View all as Home's row opens it) or
+  what failed, sorted into the Android TV's actions by `ServerShelves.kt` (`serverShelfFailure`
+  reads the device clients' HTTP status as `ServerFailure`; Retry, Sign in again or Open server
+  settings). No library picked: "No libraries selected" with Choose libraries.
+- YouTube (not done, parity track E, checked December 2026): the Android TV's YouTube and YouTube
+  Kids tabs run on `YouTubeApiClient`, which is jvmMain (OkHttp, `java.util`), with the TV
+  client's OAuth device-code sign-in. Signed out, YouTube's TV home (`browse` "default") answers
+  only a "Make YouTube your own" sign-in nudge with no videos; only search answers signed out. A
+  tab worth having needs that client ported to commonMain over `HttpTransport` (InnerTube
+  requests, the device-code sign-in and token refresh, the youtube.com/tv client config), the
+  sign-in kept in the Keychain, and a player for any video (the trailer path,
+  `YouTubeTrailers.resolve`, plays one stream with no resume, chapters, captions, quality or
+  watch-time reports). The shared parser (`YouTubeResponseParser`), models and InnerTube
+  constants are already commonMain. Until then the Apple TV has no YouTube tab.
 - Kept on the device, never synced (#1644), each in Settings › This Apple TV:
   - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
     the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with

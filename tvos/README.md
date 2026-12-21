@@ -334,6 +334,12 @@ What you were watching on your servers joins Continue Watching as Home opens (a 
 point wins when it is newer than this Apple TV's, as on the desktop), and **View all** under a
 library's row browses the whole library.
 
+While one of the profile's servers is on, a **Servers** tab shows a shelf for each library you
+picked, as the Android TV's Servers page: its newest titles, with **View all** when it holds more.
+A library that couldn't be read says so with **Retry** (the server didn't answer), **Sign in
+again** (it turned the sign-in down) or **Open server settings** (the library is gone or not
+allowed). With no library picked, **Choose libraries** opens the server's settings.
+
 ### Filter rows
 
 **Settings › Filter rows** builds Home rows of your own, as on the Android TV: "unwatched sci-fi
@@ -530,6 +536,13 @@ does too). It plays once per visit to the page. The profile's trailer settings (
 on the website or the Android TV) turn it off, change the delay, or play it behind the page
 instead, where it keeps playing as you move about and pauses while the page is scrolled down
 (unless that's turned off too).
+
+## YouTube
+
+Not available yet. The Android TV's YouTube and YouTube Kids tabs (feeds, subscriptions,
+history, playlists, channels and the YouTube player) need a YouTube sign-in: signed out, YouTube's
+TV home has no videos, only search. The Apple TV doesn't have that sign-in or a YouTube player
+beyond trailers yet. Trailers play as described above.
 
 ## Because you watched
 

@@ -11,6 +11,8 @@ struct SourcesView: View {
     let meta: MetaDetail
     let videoId: String
     let title: String
+    /// Plays from the beginning rather than the saved resume point ("Start from beginning").
+    var fromStart = false
 
     @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
@@ -104,7 +106,8 @@ struct SourcesView: View {
             // With skip segments, Up Next and the sleep timer; it goes on to the next episodes itself.
             EpisodePlayback(meta: meta, stream: stream, videoId: videoId, title: title,
                             reusedSavedAtMs: playingReusedAt,
-                            note: playingNote)
+                            note: playingNote,
+                            resumeAt: fromStart ? ResumePoint(seconds: 0, percent: 0) : nil)
         }
     }
 

@@ -90,6 +90,9 @@ class PlexLiveTvClientTest {
         assertEquals((from / 1000).toString(), grid.query("endsAt>"))
         assertEquals(2, programs.size)
         val news = programs[0]
+        // Live Now finds games by these (#1675); blank and missing tags are left out.
+        assertEquals(listOf("News", "Sports"), news.genres)
+        assertEquals(emptyList<String>(), programs[1].genres)
         assertEquals("livetv:12:002", news.channelItemId)
         assertEquals("Evening News", news.title)
         assertEquals("The Long Night", news.episodeTitle)

@@ -9,6 +9,7 @@
         "title": "The Long Night",
         "grandparentTitle": "Evening News",
         "summary": "Headlines from around the bay.",
+        "Genre": [{ "id": 5, "tag": "News" }, { "id": 9, "tag": "Sports" }, { "tag": " " }, {}],
         "thumb": "/library/metadata/6155a1/evening-news-thumb",
         "art": "/library/metadata/6155a1/evening-news-art",
         "Media": [

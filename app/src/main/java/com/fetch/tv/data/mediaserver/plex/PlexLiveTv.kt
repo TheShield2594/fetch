@@ -79,6 +79,7 @@ internal object PlexLiveTv {
         // Wide art first, as it fills a card and the hero; a poster is better than nothing (#1676).
         val picture = listOf(item.art, item.grandparentArt, item.thumb, item.grandparentThumb)
             .firstOrNull { !it.isNullOrBlank() }?.let(image)
+        val genres = item.genres.mapNotNull { it.tag?.trim()?.takeIf(String::isNotEmpty) }.distinct()
         item.media.mapNotNull { airing ->
             val channel = airing.channelIdentifier?.takeIf { it in channels } ?: return@mapNotNull null
             val start = airing.beginsAt?.times(1_000L) ?: return@mapNotNull null
@@ -91,6 +92,7 @@ internal object PlexLiveTv {
                 endMs = end,
                 overview = item.summary,
                 episodeTitle = item.title?.takeIf { series != null && it.isNotBlank() && it != series },
+                genres = genres,
                 image = picture
             )
         }

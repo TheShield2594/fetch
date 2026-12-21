@@ -71,8 +71,13 @@ internal data class PlexGuideItem(
     val thumb: String? = null,
     val grandparentArt: String? = null,
     val grandparentThumb: String? = null,
+    /** The guide's genres ("Sports", "Football"), which Live Now finds games by (#1675). */
+    @SerialName("Genre") val genres: List<PlexGuideTag> = emptyList(),
     @SerialName("Media") val media: List<PlexAiring> = emptyList()
 )
+
+@Serializable
+internal data class PlexGuideTag(val tag: String? = null)
 
 /** One airing: on [channelIdentifier], from [beginsAt] to [endsAt] in epoch seconds. */
 @Serializable

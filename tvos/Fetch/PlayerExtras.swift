@@ -232,6 +232,12 @@ final class PlayerExtrasModel: ObservableObject {
     private var lastPosition: Double?
     private var advancing = false
     private let kit: FetchKit
+
+    /// The lines of an addon subtitle file, for the player's Sync Line.
+    func subtitleLines(url: String) async throws -> [SubtitleSyncCue] {
+        try await kit.subtitleLines(url: url)
+    }
+
     private let contentId: String
     private var recommendationsAsked = false
     /// Menu put the card away: it doesn't come back, nor show at the end (as on the Android TV).

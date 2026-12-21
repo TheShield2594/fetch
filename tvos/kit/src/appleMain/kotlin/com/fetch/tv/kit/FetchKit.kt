@@ -146,6 +146,8 @@ import com.fetch.tv.data.repository.toEpisodeMappingEntries
 import com.fetch.tv.data.website.FETCH_WEBSITE_PROVIDER_STORAGE_ID
 import com.fetch.tv.core.tracking.TrackingExternalIds
 import com.fetch.tv.core.tracking.buildStremioSnapshot
+import com.fetch.tv.ui.screens.player.PlayerSubtitleCueParser
+import com.fetch.tv.ui.screens.player.SubtitleSyncCue
 import com.fetch.tv.data.stremio.StremioAccountClient
 import com.fetch.tv.data.stremio.StremioLinkCode
 import com.fetch.tv.core.tracking.TrackingImportSnapshot
@@ -8283,6 +8285,18 @@ class FetchKit internal constructor(
         }.awaitAll().filterNotNull()
     }
 
+    /**
+     * The lines of the subtitle file at [url] (SRT, WebVTT or ASS), for the player's Sync Line,
+     * read by the Android TV's parser (shared [PlayerSubtitleCueParser]). Fails when the file
+     * can't be fetched or has no lines.
+     */
+    fun subtitleLines(url: String, completion: (List<SubtitleSyncCue>?, String?) -> Unit): FetchRequest = run(completion) {
+        val response = withTimeoutOrNull(SUBTITLE_LINES_TIMEOUT_MS) { http.execute(HttpRequest.get(url)) }
+            ?: error(SUBTITLE_LINES_FAILED)
+        if (!response.isSuccessful) error(SUBTITLE_LINES_FAILED)
+        PlayerSubtitleCueParser.parseFromText(response.body, url).ifEmpty { error(SUBTITLE_LINES_NONE) }
+    }
+
     private fun <T : Any> run(completion: (T?, String?) -> Unit, block: suspend () -> T): FetchRequest =
         FetchRequest(scope.launch {
             val result = try {
@@ -8301,6 +8315,11 @@ class FetchKit internal constructor(
 
         /** How long after a pick from the list "Prefer this next time?" still makes sense, as on the Android TV. */
         const val PREFER_NEXT_TIME_MAX_AGE_MS = 3 * 60_000L
+
+        /** How long Sync Line waits for a subtitle file, and why it has no lines, in the Android TV's words. */
+        const val SUBTITLE_LINES_TIMEOUT_MS = 25_000L
+        const val SUBTITLE_LINES_FAILED = "Failed to load subtitle lines."
+        const val SUBTITLE_LINES_NONE = "No subtitle lines were found in this file."
 
         /** Why a Stremio import stopped before writing anything, in the Android TV's words. */
         const val STREMIO_NETWORK = "Couldn’t reach Stremio. Check your connection and try again."

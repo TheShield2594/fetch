@@ -875,8 +875,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `recommendedTimeOffsetFromLive`), aspect modes (`videoGravity`, plus a transform on its
   `AVPlayerLayer` for the zooms and fits), track memory (`AVMediaSelectionGroup`) and the
   Custom sleep timer; Infuse gets `sub` and `position`, as its x-callback API documents.
-  Not done: subtitle "sync to a line" (mpv lists only the line on screen, not a file's cues);
-  Night mode in AVPlayer (no compressor to switch on; an `MTAudioProcessingTap` audio mix
+  Then (done): subtitle Sync Line in mpv, for an addon's subtitle file, read by the kit
+  (`subtitleLines`) with the Android TV's parser and rules (`PlayerSubtitleCueParser`,
+  `SubtitleSyncCue`, `selectAutoSyncVisibleCues` and the delay formula, `SubtitleLineSync`,
+  moved to `:shared` in the same package).
+  Not done: Night mode in AVPlayer (no compressor to switch on; an `MTAudioProcessingTap` audio mix
   doesn't reach HLS audio); a subtitle or start position for VLC (its x-callback `stream`
   action documents only `url`, `x-success` and `x-error`).
 - Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in

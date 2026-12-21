@@ -376,12 +376,6 @@ data class NextEpisodeInfo(
     val isOtherType: Boolean = false
 )
 
-data class SubtitleSyncCue(
-    val startTimeMs: Long,
-    val endTimeMs: Long,
-    val text: String
-)
-
 sealed class PlayerEvent {
     data object OnPlayPause : PlayerEvent()
     /** Resume only if not already set to play (MEDIA_PLAY); a no-op while buffering with play intent. */

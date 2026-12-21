@@ -192,6 +192,11 @@ extension FetchKit {
         try await bridge { completion in self.importHistory(source: source, completion: completion) }
     }
 
+    /// The lines of an addon's subtitle file, for the player's Sync Line.
+    func subtitleLines(url: String) async throws -> [SubtitleSyncCue] {
+        try await bridge { completion in self.subtitleLines(url: url, completion: completion) }
+    }
+
     /// A Stremio link code for `importFromStremio(code:)`, and the page a phone approves it on.
     func stremioLinkCode() async throws -> StremioLinkCode {
         try await bridge { completion in self.stremioLinkCode(completion: completion) }

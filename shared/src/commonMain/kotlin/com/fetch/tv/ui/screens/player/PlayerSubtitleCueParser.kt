@@ -1,6 +1,10 @@
 package com.fetch.tv.ui.screens.player
 
-internal object PlayerSubtitleCueParser {
+/**
+ * Reads a subtitle file (SRT, WebVTT or ASS/SSA) into its lines, for syncing subtitles to a line.
+ * Moved from the Android TV for the Apple TV (same package; the app uses it unchanged).
+ */
+object PlayerSubtitleCueParser {
     private val timestampRegex = Regex("""(?:(\d+):)?(\d{1,2}):(\d{2})([.,](\d+))?""")
 
     fun parseFromText(rawText: String, sourceUrl: String): List<SubtitleSyncCue> {
@@ -236,7 +240,7 @@ internal object PlayerSubtitleCueParser {
     }
 
     private fun normalizeCueText(text: String): String {
-        return SubtitleMojibakeSanitizer.sanitize(
+        return SubtitleMojibakeText.sanitize(
             text
                 .replace(assOverrideTagRegex, "")
                 .replace(Regex("""<(?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d+)?>"""), "")
@@ -250,6 +254,6 @@ internal object PlayerSubtitleCueParser {
                 .map { it.replace(Regex("""[ \t]+"""), " ").trim() }
                 .filter { it.isNotBlank() }
                 .joinToString("\n")
-        ).toString()
+        )
     }
 }

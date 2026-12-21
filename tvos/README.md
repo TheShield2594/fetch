@@ -495,7 +495,10 @@ In mpv:
   each keep their own, and switching between them mid-film switches the delay; plus any delay
   the addon gives the file),
   subtitles (or off), the subtitle style (size, colour, a dark box, position, bold, outline) and
-  timing (earlier or later by a quarter second, for this video), the file's chapters when it has
+  timing (earlier or later by a quarter second, for this video, or **Sync Line**: press Sync
+  when you hear a line, then pick that line from the addon subtitle's file, and the delay is set
+  to match, as on the Android TV; it reads the file, so it needs an addon's subtitles, not the
+  video's own), the file's chapters when it has
   them, the aspect ratio (the Android TV's Fit, Crop, Stretch, Slight and Cinema Zoom, Fit Height
   and Fit Width, for this video), the playback speed (¼× to 3×, for this video), the sleep timer,
   Night mode and **Stream info** (the video's and the audio's format, bitrate, buffer and decoder).

@@ -106,6 +106,7 @@ class HomeViewModel @Inject constructor(
     internal val becauseYouWatchedService: com.fetch.tv.core.recommendations.BecauseYouWatchedService,
     internal val readyChecker: HomeReadyChecker,
     internal val youTubeRow: HomeYouTubeRow,
+    internal val liveNowRow: HomeLiveNowRow,
     internal val connectivityMonitor: com.fetch.tv.core.network.ConnectivityMonitor,
     internal val metaPreviewEnricher: MetaPreviewEnricher = MetaPreviewEnricher(
         tmdbService,
@@ -1164,6 +1165,7 @@ class HomeViewModel @Inject constructor(
 
     fun refreshHomeCatalogsIfStale() {
         youTubeRow.onHomeVisible()
+        liveNowRow.onHomeVisible()
         if (addonsCache.isEmpty()) return
         // Failed rows are retried on every return, not only once the TTL has passed: there is
         // nothing on screen to refresh, so waiting would only keep the row missing (#799).

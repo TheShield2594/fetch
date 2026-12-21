@@ -181,7 +181,13 @@ internal class MediaBrowserMapper(
             startMs = start,
             endMs = end,
             overview = item.overview,
-            episodeTitle = item.episodeTitle
+            episodeTitle = item.episodeTitle,
+            genres = if (item.isSports == true && item.genres.none { it.equals(SPORTS_GENRE, ignoreCase = true) }) {
+                item.genres + SPORTS_GENRE
+            } else {
+                item.genres
+            },
+            isRepeat = item.isRepeat == true
         )
     }
 
@@ -268,6 +274,9 @@ internal fun libraryKind(collectionType: String?, type: String? = null): ServerM
 }
 
 internal const val TICKS_PER_MS = 10_000L
+
+/** The genre a programme the server flags as sports gets. */
+private const val SPORTS_GENRE = "Sports"
 
 private fun ticksToMinutes(ticks: Long): Int = (ticks / TICKS_PER_MS / 60_000L).toInt()
 

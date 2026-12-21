@@ -46,6 +46,8 @@ internal fun availableHomeContentFilters(input: ModernHomePresentationInput): Li
                 is HomeRow.BuiltIn -> when (row.kind) {
                     HomeBuiltInRow.WATCHLIST -> input.watchlistEntries.forEach { add(it.type) }
                     HomeBuiltInRow.NEW_EPISODES -> input.newEpisodeItems.forEach { add(it.contentType()) }
+                    // Live channels are neither films nor shows, so they offer no filter.
+                    HomeBuiltInRow.LIVE_NOW -> Unit
                 }
             }
         }
@@ -63,7 +65,8 @@ internal fun availableHomeContentFilters(input: ModernHomePresentationInput): Li
 
 /**
  * The input with only what [filter] keeps: catalog rows of its type, and Continue Watching,
- * Upcoming and Ready tonight titles of its type. Collection and YouTube rows show only under All.
+ * Upcoming and Ready tonight titles of its type. Collection, YouTube and Live Now rows show only
+ * under All.
  */
 internal fun ModernHomePresentationInput.filteredBy(filter: HomeContentFilter): ModernHomePresentationInput {
     if (filter == HomeContentFilter.ALL) return this
@@ -85,6 +88,8 @@ internal fun ModernHomePresentationInput.filteredBy(filter: HomeContentFilter): 
         continueWatchingItems = continueWatchingItems.filter { filter.matchesType(it.contentType()) },
         upcomingItems = upcomingItems.filter { filter.matchesType(it.contentType()) },
         readyWatchlistMovies = if (filter == HomeContentFilter.MOVIES) readyWatchlistMovies else emptyList(),
-        youTubeVideos = emptyList()
+        youTubeVideos = emptyList(),
+        // Games are neither films nor shows: like YouTube, they show only under All.
+        liveNowItems = emptyList()
     )
 }

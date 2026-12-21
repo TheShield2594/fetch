@@ -294,7 +294,8 @@ private fun ModernCatalogRowItem(
         is ModernPayload.Catalog -> payload.focusKey
         is ModernPayload.CollectionFolder -> payload.focusKey
         is ModernPayload.YouTubeVideo -> payload.focusKey
-        is ModernPayload.ContinueWatching -> error("Unsupported payload for ModernCatalogRowItem")
+        is ModernPayload.ContinueWatching, is ModernPayload.LiveProgram ->
+            error("Unsupported payload for ModernCatalogRowItem")
     }
     // A YouTube card always draws its title over the thumbnail, as Home's cards carry no labels.
     val useLandscapeOverlayTreatment = useLandscapePosters || payload is ModernPayload.YouTubeVideo
@@ -363,7 +364,7 @@ private fun ModernCatalogRowItem(
                     )
                 )
             }
-            is ModernPayload.ContinueWatching -> Unit
+            is ModernPayload.ContinueWatching, is ModernPayload.LiveProgram -> Unit
         }
     }
 
@@ -461,7 +462,7 @@ private fun ModernCatalogRowItem(
                     )
                 }
                 is ModernPayload.YouTubeVideo -> onYouTubeVideoClick(payload.video)
-                is ModernPayload.ContinueWatching -> Unit
+                is ModernPayload.ContinueWatching, is ModernPayload.LiveProgram -> Unit
             }
         },
         onLongPress = onLongPress,
@@ -523,6 +524,7 @@ internal fun ModernRowSection(
     onNavigateToFolderDetail: (String, String) -> Unit,
     onSeeAllRow: (HomeRowModel) -> Unit = {},
     onYouTubeVideoClick: (com.fetch.tv.data.youtube.YouTubeVideo) -> Unit = {},
+    onLiveNowClick: (com.fetch.tv.core.livetv.LiveSportsProgram, List<com.fetch.tv.core.livetv.LiveSportsProgram>) -> Unit = { _, _ -> },
     onLoadMoreCatalog: (String, String, String) -> Unit,
     onBackdropInteraction: () -> Unit,
     onExpandedCatalogFocusKeyChange: (String?) -> Unit,
@@ -712,6 +714,7 @@ internal fun ModernRowSection(
                 is ModernPayload.ContinueWatching -> cwWidthPx to cwHeightPx
                 is ModernPayload.Catalog,
                 is ModernPayload.YouTubeVideo,
+                is ModernPayload.LiveProgram,
                 is ModernPayload.CollectionFolder -> {
                     val metrics = item.catalogCardMetrics(
                         useLandscapePosters = useLandscapePosters,
@@ -744,6 +747,8 @@ internal fun ModernRowSection(
                         )
                         model to continueWatchingImageCacheKey(model, cwWidthPx, cwHeightPx, blur)
                     }
+                    // A channel logo is small and loaded by the card itself.
+                    is ModernPayload.LiveProgram -> null
                 }
             }
             fun enqueueIfNeeded(item: ModernCarouselItem, widthPx: Int, heightPx: Int) {
@@ -952,6 +957,21 @@ internal fun ModernRowSection(
                     }
 
                     when (val payload = item.payload) {
+                        is ModernPayload.LiveProgram -> {
+                            ModernLiveNowRowItem(
+                                payload = payload,
+                                requester = requester,
+                                isTargetItem = isTargetItem,
+                                cardWidth = landscapeCatalogCardWidth,
+                                cardHeight = landscapeCatalogCardHeight,
+                                cornerRadius = posterCardCornerRadius,
+                                onFocused = onFocused,
+                                onClick = { picked ->
+                                    val games = row.items.list.mapNotNull { (it.payload as? ModernPayload.LiveProgram)?.item }
+                                    onLiveNowClick(picked.item, games)
+                                }
+                            )
+                        }
                         is ModernPayload.ContinueWatching -> {
                             ModernContinueWatchingRowItem(
                                 payload = payload,

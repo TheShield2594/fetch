@@ -400,12 +400,14 @@ private enum class FirstControl { UP, DOWN, PIN }
 
 @Composable
 private fun builtInRowTitle(row: HomeBuiltInRow): String = when (row) {
+    HomeBuiltInRow.LIVE_NOW -> stringResource(R.string.home_row_live_now)
     HomeBuiltInRow.WATCHLIST -> stringResource(R.string.home_row_watchlist)
     HomeBuiltInRow.NEW_EPISODES -> stringResource(R.string.home_row_new_episodes)
 }
 
 @Composable
 private fun builtInRowDescription(row: HomeBuiltInRow): String = when (row) {
+    HomeBuiltInRow.LIVE_NOW -> stringResource(R.string.customise_home_builtin_live_now_sub)
     HomeBuiltInRow.WATCHLIST -> stringResource(R.string.customise_home_builtin_watchlist_sub)
     HomeBuiltInRow.NEW_EPISODES -> stringResource(R.string.customise_home_builtin_new_episodes_sub)
 }

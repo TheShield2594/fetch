@@ -18,7 +18,11 @@ data class XmltvProgramme(
     val title: String,
     val subTitle: String?,
     val startMs: Long,
-    val endMs: Long
+    val endMs: Long,
+    /** Its `<category>` values ("Sports", "Football"), for Live Now. */
+    val categories: List<String> = emptyList(),
+    /** It has `<previously-shown>`: a repeat. */
+    val previouslyShown: Boolean = false
 )
 
 /**
@@ -136,16 +140,23 @@ object XmltvParser {
         val stop = parseTime(parser.getAttributeValue(null, "stop"))
         var title: String? = null
         var subTitle: String? = null
+        val categories = mutableListOf<String>()
+        var previouslyShown = false
         readChildren(parser, "programme") { tag ->
             when (tag) {
                 // The first title is the main one; others are translations.
                 "title" -> parser.nextText().trim().let { if (title == null && it.isNotEmpty()) title = it }
                 "sub-title" -> parser.nextText().trim().let { if (subTitle == null && it.isNotEmpty()) subTitle = it }
+                "category" -> parser.nextText().trim().let { if (it.isNotEmpty() && it !in categories) categories += it }
+                "previously-shown" -> {
+                    previouslyShown = true
+                    skip(parser)
+                }
                 else -> skip(parser)
             }
         }
         if (channel.isNullOrEmpty() || title == null || start == null || stop == null || stop <= start) return null
-        return XmltvProgramme(channel, title!!, subTitle, start, stop)
+        return XmltvProgramme(channel, title!!, subTitle, start, stop, categories, previouslyShown)
     }
 
     /** Calls [onChild] at each child element's start tag until [tag] ends; [onChild] consumes the element. */

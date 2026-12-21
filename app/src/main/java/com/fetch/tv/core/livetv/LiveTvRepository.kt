@@ -88,7 +88,11 @@ data class LiveTvProgram(
     val startMs: Long,
     val endMs: Long,
     /** What it's about, when the source says (#751). */
-    val description: String? = null
+    val description: String? = null,
+    /** The guide's categories or genres ("Sports", "Football"), when it gives any (Live Now). */
+    val categories: List<String> = emptyList(),
+    /** The guide marks it as a repeat (XMLTV `<previously-shown>`). */
+    val previouslyShown: Boolean = false
 )
 
 /** A recording on a media server, played like a film. */
@@ -199,10 +203,13 @@ class LiveTvRepository @Inject constructor(
         source: LiveTvSource,
         channels: List<LiveTvChannel>,
         fromMs: Long,
-        toMs: Long
+        toMs: Long,
+        metaLookups: Boolean = true
     ): List<LiveTvProgram> {
         if (channels.isEmpty()) return emptyList()
-        if (source is LiveTvSource.AddonCatalog) return addonGuide.programs(source.addon, channels, fromMs, toMs)
+        if (source is LiveTvSource.AddonCatalog) {
+            return addonGuide.programs(source.addon, channels, fromMs, toMs, metaLookups)
+        }
         if (source !is LiveTvSource.MediaServer) return emptyList()
         val byItemId = channels.associateBy { ServerItemRef.parse(it.videoId)?.itemId }
         val programs = serverRepository.call(source.connectionId) { provider, session ->
@@ -215,10 +222,28 @@ class LiveTvRepository @Inject constructor(
                 title = program.episodeTitle?.takeIf { it.isNotBlank() }?.let { "${program.title}: $it" } ?: program.title,
                 startMs = program.startMs,
                 endMs = program.endMs,
-                description = program.overview
+                description = program.overview,
+                categories = program.genres,
+                previouslyShown = program.isRepeat
             )
         }
     }
+
+    /**
+     * How [source]'s guide can be read: from a whole guide (a server, or an addon with an XMLTV
+     * file set), one request per channel (an addon whose channel metas list programmes), or not
+     * at all. Live Now reads a whole guide for every channel, and the other kind only for a few.
+     */
+    suspend fun guideKind(source: LiveTvSource): GuideKind = when (source) {
+        is LiveTvSource.MediaServer -> GuideKind.WHOLE
+        is LiveTvSource.AddonCatalog -> when {
+            addonGuide.hasGuideFile(source.addon) -> GuideKind.WHOLE
+            AddonGuideSource.servesMeta(source.addon, source.catalog.apiType) -> GuideKind.PER_CHANNEL
+            else -> GuideKind.NONE
+        }
+    }
+
+    enum class GuideKind { WHOLE, PER_CHANNEL, NONE }
 
     /** Recordings from every server with Live TV, newest first per server. */
     suspend fun recordings(): List<LiveTvRecording> = coroutineScope {

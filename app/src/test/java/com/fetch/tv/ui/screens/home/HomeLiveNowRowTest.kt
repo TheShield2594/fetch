@@ -1,0 +1,154 @@
+package com.fetch.tv.ui.screens.home
+
+import com.fetch.tv.core.livetv.LiveSportsProgram
+import com.fetch.tv.core.livetv.LiveTvChannel
+import com.fetch.tv.core.livetv.LiveTvProgram
+import com.fetch.tv.core.livetv.LiveTvRepository
+import com.fetch.tv.core.livetv.LiveTvSource
+import com.fetch.tv.core.livetv.SportsLeague
+import com.fetch.tv.domain.model.Addon
+import com.fetch.tv.domain.model.CatalogDescriptor
+import com.fetch.tv.domain.model.CatalogExtra
+import com.fetch.tv.domain.model.ContentType
+import com.fetch.tv.domain.model.HomeBuiltInRow
+import com.fetch.tv.domain.model.withBuiltInHomeRows
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Home's Live Now row: where it looks for games, and when it shows. */
+class HomeLiveNowRowTest {
+    private val now = 1_800_000_000_000L
+    private val hour = 3_600_000L
+
+    private fun addonSource(id: String, genres: List<String> = emptyList(), genreRequired: Boolean = false): LiveTvSource.AddonCatalog {
+        val extras = if (genres.isEmpty()) emptyList() else listOf(CatalogExtra("genre", isRequired = genreRequired, options = genres))
+        val catalog = CatalogDescriptor(type = ContentType.fromString("tv"), rawType = "tv", id = "channels", name = "Channels", extra = extras)
+        val addon = Addon(
+            id = id, name = id, version = "1.0.0", description = null, logo = null, baseUrl = "https://$id.example",
+            catalogs = listOf(catalog), types = emptyList(), resources = emptyList()
+        )
+        return LiveTvSource.AddonCatalog(addon, catalog)
+    }
+
+    private fun channel(source: LiveTvSource, name: String) =
+        LiveTvChannel(sourceKey = source.key, videoId = "${source.key}:$name", type = "tv", name = name)
+
+    private fun onNow(channel: LiveTvChannel, title: String, categories: List<String> = emptyList()) =
+        LiveTvProgram(channel.key, title, now - hour, now + hour, categories = categories)
+
+    @Test
+    fun `a whole guide is read for every channel, without a request per channel`() = runTest {
+        val source = addonSource("iptv")
+        val espn = channel(source, "ESPN")
+        val bbc = channel(source, "BBC One")
+        val repository = mockk<LiveTvRepository> {
+            coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.WHOLE
+            coEvery { channels(source, null) } returns listOf(espn, bbc)
+            coEvery { programs(source, any(), any(), any(), any()) } returns listOf(
+                onNow(espn, "NFL: Bears at Packers"),
+                onNow(bbc, "EastEnders")
+            )
+        }
+
+        val candidates = liveNowCandidates(repository, listOf(source), now)
+
+        assertEquals(listOf("NFL: Bears at Packers", "EastEnders"), candidates.map { it.program.title })
+        coVerify { repository.programs(source, listOf(espn, bbc), now, now + 60_000L, false) }
+    }
+
+    @Test
+    fun `a guide per channel is only asked for sports channels, capped`() = runTest {
+        val source = addonSource("iptv", genres = listOf("News", "Sports"))
+        val inGenre = channel(source, "Channel 7")
+        val named = (1..60).map { channel(source, "Sky Sports $it") }
+        val other = channel(source, "BBC One")
+        val repository = mockk<LiveTvRepository> {
+            coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.PER_CHANNEL
+            coEvery { channels(source, "Sports") } returns listOf(inGenre)
+            coEvery { channels(source, null) } returns listOf(other) + named
+            coEvery { programs(source, any(), any(), any(), any()) } returns listOf(onNow(inGenre, "Duke @ UNC"))
+        }
+
+        val candidates = liveNowCandidates(repository, listOf(source), now)
+
+        val asked = listOf(inGenre) + named.take(LIVE_NOW_MAX_PER_CHANNEL_LOOKUPS - 1)
+        coVerify { repository.programs(source, asked, now, now + 60_000L, true) }
+        coVerify(exactly = 0) { repository.channels(source, "News") }
+        // The channel came from the sports genre, which lets a bare fixture count.
+        assertTrue(candidates.single().inSportsGenre)
+    }
+
+    @Test
+    fun `a catalog that needs a genre is only read in its sports genres`() = runTest {
+        val source = addonSource("iptv", genres = listOf("UK", "Sport"), genreRequired = true)
+        val sky = channel(source, "Sky Sports 1")
+        val repository = mockk<LiveTvRepository> {
+            coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.WHOLE
+            coEvery { channels(source, "Sport") } returns listOf(sky)
+            coEvery { programs(source, any(), any(), any(), any()) } returns emptyList()
+        }
+
+        liveNowCandidates(repository, listOf(source), now)
+
+        coVerify(exactly = 0) { repository.channels(source, null) }
+        coVerify { repository.programs(source, listOf(sky), any(), any(), false) }
+    }
+
+    @Test
+    fun `a source with no guide, a failing one and a slow one are left out`() = runTest {
+        val none = addonSource("noguide")
+        val failing = addonSource("failing")
+        val slow = addonSource("slow")
+        val good = LiveTvSource.MediaServer("jf", "Jellyfin")
+        val goodChannel = channel(good, "ESPN")
+        val repository = mockk<LiveTvRepository> {
+            coEvery { guideKind(none) } returns LiveTvRepository.GuideKind.NONE
+            coEvery { guideKind(failing) } returns LiveTvRepository.GuideKind.WHOLE
+            coEvery { channels(failing, null) } throws IllegalStateException("offline")
+            coEvery { guideKind(slow) } returns LiveTvRepository.GuideKind.WHOLE
+            coEvery { channels(slow, null) } coAnswers {
+                delay(10 * LIVE_NOW_SOURCE_TIMEOUT_MS)
+                emptyList()
+            }
+            coEvery { guideKind(good) } returns LiveTvRepository.GuideKind.WHOLE
+            coEvery { channels(good, null) } returns listOf(goodChannel)
+            coEvery { programs(good, any(), any(), any(), any()) } returns listOf(onNow(goodChannel, "NBA: Lakers vs. Celtics"))
+        }
+
+        val candidates = liveNowCandidates(repository, listOf(none, failing, slow, good), now)
+
+        assertEquals(listOf("NBA: Lakers vs. Celtics"), candidates.map { it.program.title })
+        coVerify(exactly = 0) { repository.channels(none, any()) }
+    }
+
+    @Test
+    fun `the row shows only with Live TV on and no profile limits`() {
+        assertTrue(liveNowRowAllowed(liveTvEnabled = true, restrictedProfile = false))
+        assertFalse(liveNowRowAllowed(liveTvEnabled = false, restrictedProfile = false))
+        assertFalse(liveNowRowAllowed(liveTvEnabled = true, restrictedProfile = true))
+    }
+
+    @Test
+    fun `Live Now is a built-in row that leads, and has content only while a game is on`() {
+        // A profile that already has the other built-in rows gets Live Now first, under Continue Watching.
+        val existing = listOf(HomeBuiltInRow.WATCHLIST.key, "addon_movie_top", HomeBuiltInRow.NEW_EPISODES.key)
+        assertEquals(listOf(HomeBuiltInRow.LIVE_NOW.key) + existing, withBuiltInHomeRows(existing))
+        assertEquals(HomeBuiltInRow.keys, withBuiltInHomeRows(emptyList()))
+        val source = LiveTvSource.MediaServer("jf", "Jellyfin")
+        val espn = channel(source, "ESPN")
+        val game = LiveSportsProgram(espn, onNow(espn, "NFL: Bears at Packers"), SportsLeague.NFL)
+        assertFalse(hasBuiltInContent(HomeBuiltInRow.LIVE_NOW, emptyList(), emptyList(), emptyList()))
+        assertTrue(hasBuiltInContent(HomeBuiltInRow.LIVE_NOW, emptyList(), emptyList(), listOf(game)))
+        assertEquals(
+            setOf(HomeBuiltInRow.LIVE_NOW),
+            builtInRowsWithContent(emptyList(), emptyList(), listOf(game))
+        )
+    }
+}

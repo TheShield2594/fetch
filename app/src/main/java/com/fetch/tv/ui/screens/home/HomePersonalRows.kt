@@ -28,6 +28,7 @@ internal const val TOP_TEN_SIZE = 10
 
 internal val MODERN_WATCHLIST_ROW_KEY: String = HomeBuiltInRow.WATCHLIST.key
 internal val MODERN_NEW_EPISODES_ROW_KEY: String = HomeBuiltInRow.NEW_EPISODES.key
+internal val MODERN_LIVE_NOW_ROW_KEY: String = HomeBuiltInRow.LIVE_NOW.key
 
 /**
  * The titles on the watchlist, in the same sense as [watchlistMovies]: with a tracking service

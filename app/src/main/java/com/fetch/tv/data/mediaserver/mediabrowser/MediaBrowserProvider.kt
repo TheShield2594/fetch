@@ -768,7 +768,7 @@ internal abstract class MediaBrowserProvider(
                     "sortBy" to "StartDate",
                     "enableImages" to "false",
                     "enableTotalRecordCount" to "false",
-                    "fields" to "Overview"
+                    "fields" to "Overview,Genres"
                 )
             ).items.mapNotNull { mapper.liveProgram(it) }
         }

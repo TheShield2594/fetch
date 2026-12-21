@@ -32,6 +32,8 @@ internal data class ModernHomePresentationInput(
     val watchlistEntries: List<com.fetch.tv.domain.model.LibraryEntry> = emptyList(),
     /** The New episodes row's cards (#815); see [newEpisodeItems]. */
     val newEpisodeItems: List<ContinueWatchingItem.NextUp> = emptyList(),
+    /** The Live Now row's games, as [HomeLiveNowRow] found them; empty leaves the row out. */
+    val liveNowItems: List<com.fetch.tv.core.livetv.LiveSportsProgram> = emptyList(),
     /** Order keys of catalog rows drawn as a Top 10 chart (#815); empty where none may show. */
     val chartRowKeys: Set<String> = emptySet(),
     /** The time New episodes' air days are told against. */
@@ -226,6 +228,10 @@ internal fun buildModernHomePresentation(
                             context = localizedContext,
                             airsDateTemplate = strAirsDate,
                             upcomingLabel = strUpcoming
+                        )
+                        com.fetch.tv.domain.model.HomeBuiltInRow.LIVE_NOW -> buildLiveNowRow(
+                            input = input,
+                            context = localizedContext
                         )
                     }?.let(::add)
                 }
@@ -566,6 +572,9 @@ internal fun buildCarouselRowLookups(carouselRows: List<HomeRowModel>): Carousel
                 is ModernPayload.YouTubeVideo -> {
                     itemIdentities += "youtube:${payload.video.videoId}"
                 }
+                is ModernPayload.LiveProgram -> {
+                    itemIdentities += "live:${payload.item.key}"
+                }
             }
         }
         itemIdentitiesByRow[row.key] = itemIdentities.asStable()
@@ -589,26 +598,29 @@ internal fun buildCarouselRowLookups(carouselRows: List<HomeRowModel>): Carousel
 internal fun hasBuiltInContent(
     kind: com.fetch.tv.domain.model.HomeBuiltInRow,
     watchlistEntries: List<com.fetch.tv.domain.model.LibraryEntry>,
-    newEpisodeItems: List<ContinueWatchingItem.NextUp>
+    newEpisodeItems: List<ContinueWatchingItem.NextUp>,
+    liveNowItems: List<com.fetch.tv.core.livetv.LiveSportsProgram> = emptyList()
 ): Boolean = when (kind) {
+    com.fetch.tv.domain.model.HomeBuiltInRow.LIVE_NOW -> liveNowItems.isNotEmpty()
     com.fetch.tv.domain.model.HomeBuiltInRow.WATCHLIST -> watchlistEntries.isNotEmpty()
     com.fetch.tv.domain.model.HomeBuiltInRow.NEW_EPISODES -> newEpisodeItems.isNotEmpty()
 }
 
 internal fun ModernHomePresentationInput.hasBuiltInContent(kind: com.fetch.tv.domain.model.HomeBuiltInRow): Boolean =
-    hasBuiltInContent(kind, watchlistEntries, newEpisodeItems)
+    hasBuiltInContent(kind, watchlistEntries, newEpisodeItems, liveNowItems)
 
 /** The built-in rows with titles to show, for [HomeUiState.builtInRowsWithContent]. */
 internal fun builtInRowsWithContent(
     watchlistEntries: List<com.fetch.tv.domain.model.LibraryEntry>,
-    newEpisodeItems: List<ContinueWatchingItem.NextUp>
+    newEpisodeItems: List<ContinueWatchingItem.NextUp>,
+    liveNowItems: List<com.fetch.tv.core.livetv.LiveSportsProgram> = emptyList()
 ): Set<com.fetch.tv.domain.model.HomeBuiltInRow> =
     com.fetch.tv.domain.model.HomeBuiltInRow.entries.filterTo(mutableSetOf()) {
-        hasBuiltInContent(it, watchlistEntries, newEpisodeItems)
+        hasBuiltInContent(it, watchlistEntries, newEpisodeItems, liveNowItems)
     }
 
 internal fun ModernHomePresentationInput.builtInRowsWithContent(): Set<com.fetch.tv.domain.model.HomeBuiltInRow> =
-    builtInRowsWithContent(watchlistEntries, newEpisodeItems)
+    builtInRowsWithContent(watchlistEntries, newEpisodeItems, liveNowItems)
 
 /**
  * Whether [this] Home order holds a built-in row with titles ([withContent]): such a row is
@@ -693,6 +705,32 @@ private fun buildNewEpisodesRow(
     )
 }
 
+/**
+ * The Live Now row: sports on now on the profile's Live TV channels, each card ending at its
+ * slot's end. A game whose slot ended since the games were found is left out here.
+ */
+private fun buildLiveNowRow(
+    input: ModernHomePresentationInput,
+    context: Context
+): HomeRowModel? {
+    val games = input.liveNowItems.filter { it.program.endMs > input.nowMs }
+    if (games.isEmpty()) return null
+    val timeFormat = android.text.format.DateFormat.getTimeFormat(context)
+    val liveTag = context.getString(R.string.home_row_live_now_tag)
+    return HomeRowModel(
+        key = MODERN_LIVE_NOW_ROW_KEY,
+        title = context.getString(R.string.home_row_live_now),
+        globalRowIndex = -1,
+        items = games.map { game ->
+            buildLiveNowItem(
+                item = game,
+                endsText = context.getString(R.string.home_row_live_now_ends, timeFormat.format(java.util.Date(game.program.endMs))),
+                liveTag = liveTag
+            )
+        }.asStable()
+    )
+}
+
 /** A stand-in catalog row so a watchlist title opens its detail page through its own addon. */
 private fun builtInWatchlistRow(entry: com.fetch.tv.domain.model.LibraryEntry): CatalogRow = CatalogRow(
     addonId = MODERN_WATCHLIST_ROW_KEY,
@@ -728,6 +766,7 @@ internal fun ModernHomePresentationInput.forSimpleHome(): ModernHomePresentation
     upcomingItems = emptyList(),
     readyWatchlistMovies = emptyList(),
     newEpisodeItems = emptyList(),
+    liveNowItems = emptyList(),
     chartRowKeys = emptySet(),
     youTubeVideos = emptyList(),
     simpleHome = true,

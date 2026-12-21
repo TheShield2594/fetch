@@ -318,8 +318,8 @@ class HomePersonalRowsTest {
     fun `built-in rows join an order at the top and keep a saved place`() {
         assertEquals(HomeBuiltInRow.keys + listOf("a", "b"), withBuiltInHomeRows(listOf("a", "b")))
         val saved = listOf("a", HomeBuiltInRow.NEW_EPISODES.key, "b")
-        assertEquals(listOf(HomeBuiltInRow.WATCHLIST.key) + saved, withBuiltInHomeRows(saved))
-        val all = listOf("a", HomeBuiltInRow.WATCHLIST.key, HomeBuiltInRow.NEW_EPISODES.key)
+        assertEquals(listOf(HomeBuiltInRow.LIVE_NOW.key, HomeBuiltInRow.WATCHLIST.key) + saved, withBuiltInHomeRows(saved))
+        val all = listOf("a", HomeBuiltInRow.WATCHLIST.key, HomeBuiltInRow.NEW_EPISODES.key, HomeBuiltInRow.LIVE_NOW.key)
         assertEquals(all, withBuiltInHomeRows(all))
         assertTrue(isFreeHomeRowKey(HomeBuiltInRow.WATCHLIST.key))
         assertTrue(isFreeHomeRowKey("collection_x"))

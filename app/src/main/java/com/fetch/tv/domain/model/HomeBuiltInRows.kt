@@ -11,6 +11,12 @@ package com.fetch.tv.domain.model
  * doesn't know simply skips it.
  */
 enum class HomeBuiltInRow(val key: String) {
+    /**
+     * Sports being played now on the profile's Live TV channels, found from their guides. Shown
+     * only while a game is on; first among the built-in rows, so it sits under Continue Watching.
+     */
+    LIVE_NOW("builtin_live_now"),
+
     /** The watch-progress source's watchlist (or the local library), most recently added first. */
     WATCHLIST("builtin_watchlist"),
 

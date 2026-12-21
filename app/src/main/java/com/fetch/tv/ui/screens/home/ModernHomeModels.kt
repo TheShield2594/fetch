@@ -126,6 +126,14 @@ sealed class ModernPayload {
         val focusKey: String,
         val video: com.fetch.tv.data.youtube.YouTubeVideo
     ) : ModernPayload()
+    /** A game on now on a Live TV channel; OK tunes to the channel. */
+    data class LiveProgram(
+        val focusKey: String,
+        val item: com.fetch.tv.core.livetv.LiveSportsProgram,
+        val channelName: String,
+        /** "Ends 4:30 PM", in the TV's own clock format. */
+        val endsText: String
+    ) : ModernPayload()
 }
 
 @Immutable
@@ -270,7 +278,9 @@ internal fun ModernCarouselItem.catalogCardMetrics(
     // Collection folders define their own tile shape — never override with
     // the global landscape-posters toggle.
     // YouTube thumbnails are 16:9, so their cards stay landscape whatever the poster setting.
-    if ((useLandscapePosters && payload !is ModernPayload.CollectionFolder) || payload is ModernPayload.YouTubeVideo) {
+    if ((useLandscapePosters && payload !is ModernPayload.CollectionFolder) ||
+        payload is ModernPayload.YouTubeVideo || payload is ModernPayload.LiveProgram
+    ) {
         return ModernCatalogCardMetrics(
             width = landscapeCardWidth,
             height = landscapeCardHeight
@@ -281,7 +291,7 @@ internal fun ModernCarouselItem.catalogCardMetrics(
         is ModernPayload.Catalog -> metaPreview?.posterShape ?: PosterShape.POSTER
         is ModernPayload.CollectionFolder -> payload.posterShape
         is ModernPayload.ContinueWatching -> PosterShape.POSTER
-        is ModernPayload.YouTubeVideo -> PosterShape.LANDSCAPE
+        is ModernPayload.YouTubeVideo, is ModernPayload.LiveProgram -> PosterShape.LANDSCAPE
     }
 
     return when (posterShape) {
@@ -705,6 +715,40 @@ internal fun buildYouTubeVideoItem(video: com.fetch.tv.data.youtube.YouTubeVideo
             frozenBackdropUrl = thumbnail
         ),
         payload = ModernPayload.YouTubeVideo(focusKey = key, video = video)
+    )
+}
+
+/**
+ * A Live Now card (Live TV sports on now). The hero names the game, the channel and when it
+ * ends; the channel's logo is the card's own art, as a guide has no pictures of the game.
+ */
+internal fun buildLiveNowItem(
+    item: com.fetch.tv.core.livetv.LiveSportsProgram,
+    endsText: String,
+    liveTag: String
+): ModernCarouselItem {
+    val key = "live_${item.key}"
+    val channelName = item.channel.name
+    return ModernCarouselItem(
+        key = key,
+        title = item.program.title,
+        subtitle = channelName,
+        imageUrl = item.channel.logo,
+        heroPreview = HeroPreview(
+            title = item.program.title,
+            logo = null,
+            description = item.program.description,
+            contentTypeText = channelName,
+            yearText = null,
+            runtimeText = endsText,
+            imdbText = null,
+            genres = listOfNotNull(item.league?.shortName).asStable(),
+            poster = null,
+            backdrop = null,
+            imageUrl = null,
+            eyebrowText = listOfNotNull(liveTag, item.league?.shortName).joinToString(" · ")
+        ),
+        payload = ModernPayload.LiveProgram(focusKey = key, item = item, channelName = channelName, endsText = endsText)
     )
 }
 

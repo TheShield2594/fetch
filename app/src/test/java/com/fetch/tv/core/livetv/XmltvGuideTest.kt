@@ -40,6 +40,10 @@ class XmltvGuideTest {
           <programme start="20261202190000 +0000" stop="20261202200000 +0000" channel="bbc1.uk">
             <title>EastEnders</title>
             <sub-title>Episode 7012</sub-title>
+            <category lang="en">Drama</category>
+            <category lang="en">Soap</category>
+            <category lang="fr">Drama</category>
+            <previously-shown start="20261201190000"/>
           </programme>
           <programme start="20261202170000 +0100" stop="20261202180000 +0100" channel="Channel4.uk">
             <title>Countdown</title>
@@ -75,6 +79,16 @@ class XmltvGuideTest {
 
         // +0100 is an hour ahead of UTC.
         assertEquals(Instant.parse("2026-12-02T16:00:00Z").toEpochMilli(), guide.programmesFor("Channel4.uk").single().startMs)
+    }
+
+    @Test
+    fun `categories and repeats are read for Live Now`() {
+        val bbc = parse(xml.toByteArray()).programmesFor("bbc1.uk")
+        assertEquals(listOf("News"), bbc[0].categories)
+        assertEquals(false, bbc[0].previouslyShown)
+        // Each category once, whatever languages repeat it.
+        assertEquals(listOf("Drama", "Soap"), bbc[1].categories)
+        assertTrue(bbc[1].previouslyShown)
     }
 
     @Test

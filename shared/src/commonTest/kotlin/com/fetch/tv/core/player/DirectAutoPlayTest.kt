@@ -44,7 +44,7 @@ class DirectAutoPlayTest {
     private val uhd = stream("Movie 2160p WEB-DL", "B")
 
     @Test
-    fun `best match waits for slower addons until the wait is up, then plays the best so far`() {
+    fun `best match waits for slower addons until the wait is up then plays the best so far`() {
         val waiting = StreamAutoPlaySettings(timeoutSeconds = 10, startEarly = false)
         assertEquals(DirectAutoPlay.Decision.Wait, decide(listOf(sd), waiting, elapsedMs = 2_000))
         assertEquals(DirectAutoPlay.Decision.Play(sd, false), decide(listOf(sd), waiting, elapsedMs = 10_000))
@@ -66,7 +66,7 @@ class DirectAutoPlayTest {
     }
 
     @Test
-    fun `regex match plays the first source its pattern allows, else the list shows`() {
+    fun `regex match plays the first source its pattern allows else the list shows`() {
         val regex = StreamAutoPlaySettings(mode = StreamAutoPlayMode.REGEX_MATCH, regex = "2160p")
         assertEquals(DirectAutoPlay.Decision.Play(uhd, false), decide(listOf(sd, uhd), regex, all = true))
         assertEquals(DirectAutoPlay.Decision.ShowList, decide(listOf(sd), regex, all = true))
@@ -98,7 +98,7 @@ class DirectAutoPlayTest {
     }
 
     @Test
-    fun `instant and bounded waits show the list when nothing fits, unlimited keeps waiting`() {
+    fun `instant and bounded waits show the list when nothing fits unlimited keeps waiting`() {
         val unplayable = stream("Movie 1080p", "A", url = null)
         val instant = StreamAutoPlaySettings(timeoutSeconds = 0)
         assertEquals(DirectAutoPlay.Decision.ShowList, decide(listOf(unplayable), instant))

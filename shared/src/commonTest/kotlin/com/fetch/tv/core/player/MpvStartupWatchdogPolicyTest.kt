@@ -94,7 +94,7 @@ class MpvStartupWatchdogPolicyTest {
     }
 
     @Test
-    fun `disabled, the watchdog never fires and forgets its counts`() {
+    fun `disabled the watchdog never fires and forgets its counts`() {
         val step = MpvStartupWatchdogPolicy.step(
             MpvStartupWatchdogPolicy.Input(false, false, true, false, MpvStartupWatchdogPolicy.Counters(idleTicks = 7))
         )

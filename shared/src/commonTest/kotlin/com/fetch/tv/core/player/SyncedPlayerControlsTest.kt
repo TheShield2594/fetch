@@ -35,7 +35,7 @@ class SyncedPlayerControlsTest {
     }
 
     @Test
-    fun `saving writes only what changed, and no secondary language removes the key`() {
+    fun `saving writes only what changed and no secondary language removes the key`() {
         val before = settings(
             """{"features":{"player_settings":{
               "secondary_preferred_audio_language":{"type":"string","value":"en"},

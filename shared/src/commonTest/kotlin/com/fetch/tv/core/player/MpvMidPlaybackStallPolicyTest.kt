@@ -59,7 +59,7 @@ class MpvMidPlaybackStallPolicyTest {
     }
 
     @Test
-    fun `a growing cache, a user pause or a disabled watchdog never fires`() {
+    fun `a growing cache a user pause or a disabled watchdog never fires`() {
         val ticks = MpvMidPlaybackStallPolicy.cacheStallTicksLimit * 2
         assertEquals(
             MpvMidPlaybackStallPolicy.Action.Continue,

@@ -8,13 +8,13 @@ class AudioLanguagePreferenceTest {
     private val device = listOf("en", "fr")
 
     @Test
-    fun `a chosen language comes first, then the secondary one`() {
+    fun `a chosen language comes first then the secondary one`() {
         assertEquals(listOf("ja", "en"), AudioLanguagePreference.resolve("ja", "en", device))
         assertEquals(listOf("ja"), AudioLanguagePreference.resolve("JA", "ja", device))
     }
 
     @Test
-    fun `device follows the device's languages, then the secondary one`() {
+    fun `device follows the device's languages then the secondary one`() {
         assertEquals(listOf("en", "fr", "de"), AudioLanguagePreference.resolve("device", "de", device))
     }
 
@@ -25,7 +25,7 @@ class AudioLanguagePreferenceTest {
     }
 
     @Test
-    fun `original uses the title's language, else falls back to the device's`() {
+    fun `original uses the title's language else falls back to the device's`() {
         assertEquals(listOf("ko", "en"), AudioLanguagePreference.resolve("original", "en", device, originalLanguage = "KO"))
         assertEquals(listOf("en", "fr", "es"), AudioLanguagePreference.resolve("original", "es", device, originalLanguage = null))
     }

@@ -1023,6 +1023,25 @@ class FetchKit internal constructor(
         account.unlock(slot, pin, trust = false).toSummary()
     }
 
+    /**
+     * The profile whose PIN lets the open profile's addons sync (#1547): the main profile, when
+     * the open one reads its addons and the main profile is locked. Null when none is needed:
+     * the list then syncs on its own.
+     */
+    fun addonsPinProfile(): ProfileSummary? {
+        val owner = account.addonsSlot(currentSlot)
+        if (owner == currentSlot || !account.isPaired || account.canSyncAddons(currentSlot)) return null
+        return account.profile(owner)?.toSummary()
+    }
+
+    /**
+     * Checks the main profile's PIN so the open profile, which reads its addons, can sync them:
+     * the main profile still asks for its PIN on the profile picker after. Then [sync].
+     */
+    fun unlockAddons(pin: String, completion: (UnlockResultSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        account.unlockAddons(currentSlot, pin).toSummary()
+    }
+
     private fun UnlockResult.toSummary() = when (this) {
         UnlockResult.Opened -> UnlockResultSummary(opened = true, wrongPin = false, retryAfterSeconds = 0, cantCheck = false)
         UnlockResult.WrongPin -> UnlockResultSummary(opened = false, wrongPin = true, retryAfterSeconds = 0, cantCheck = false)
@@ -1106,10 +1125,22 @@ class FetchKit internal constructor(
             // even when neither file did.
             addonsChanged = owner != ownerBefore
             // A profile that reads the primary's addons while the primary is locked keeps the
-            // list held here: the website shows it only with the primary's PIN.
-            if (owner == slot || account.canOpenWithoutPin(owner)) {
+            // list held here: the website shows it only with the primary's PIN, which the app
+            // asks for ([unlockAddons]) when this says so.
+            var addonsNeedPin = false
+            if (account.canSyncAddons(slot)) {
                 asking = account.profile(owner)?.websiteId
-                addonsChanged = account.syncAddons(slot) || addonsChanged
+                try {
+                    addonsChanged = account.syncAddons(slot) || addonsChanged
+                } catch (e: FetchWebsiteException) {
+                    if (!e.isProfileLocked || owner == slot || generation != profileGeneration) throw e
+                    // The primary's PIN changed or its token was revoked: it needs the PIN again,
+                    // but the profile open here isn't locked, so it stays open with its list.
+                    account.forgetProfileAccess(setOfNotNull(asking))
+                    addonsNeedPin = true
+                }
+            } else {
+                addonsNeedPin = true
             }
             asking = profile.websiteId
             val homeChanged = account.pullLayoutAndSettings(slot)
@@ -1119,7 +1150,13 @@ class FetchKit internal constructor(
             quietly { account.pullProviderKeys(slot) }
             if (generation != profileGeneration) return@run overtaken(before != after)
             account.report(appVersion, slot, null)
-            SyncSummary(profilesChanged = before != after, addonsChanged = addonsChanged, homeChanged = homeChanged, profileGone = false)
+            SyncSummary(
+                profilesChanged = before != after,
+                addonsChanged = addonsChanged,
+                homeChanged = homeChanged,
+                profileGone = false,
+                addonsNeedPin = addonsNeedPin
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: FetchWebsiteException) {

@@ -352,6 +352,7 @@
   "The TV’s clock is right.": "TVの時計は正確です。",
   "The TV’s clock looks badly wrong, so secure sites won’t open.": "TVの時計が大きくずれているため、安全なサイトを開けません。",
   "Theme": "テーマ",
+  "These are %@'s addons. They sync with the Fetch website after that profile's PIN is entered.": "これは%@のアドオンです。そのプロフィールのPINを入力すると、Fetchウェブサイトと同期されます。",
   "These lists can't be changed here": "これらのリストはここでは変更できません",
   "These lists can't be put in order": "これらのリストは並べ替えできません",
   "This Apple TV": "このApple TV",

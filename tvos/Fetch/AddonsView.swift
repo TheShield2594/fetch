@@ -7,6 +7,7 @@ struct AddonsView: View {
     @State private var path = NavigationPath()
     @State private var link = ""
     @State private var installing = false
+    @State private var askingPin: PinRequest?
     @AppStorage(SourcePlayerChoice.key) private var sourcePlayer = SourcePlayerChoice.ask.rawValue
     @AppStorage(MPVHDROutput.key) private var mpvHDROutput = false
 
@@ -15,6 +16,17 @@ struct AddonsView: View {
             List {
                 Section {
                     header
+                }
+                if let owner = store.addonsPinProfile, store.phase == .ready {
+                    // A profile that reads the main profile's addons, which are locked: the list
+                    // kept here shows until the main profile's PIN is entered for it.
+                    Section {
+                        Text(tr("These are %@'s addons. They sync with the Fetch website after that profile's PIN is entered.", owner.name))
+                            .foregroundStyle(.secondary)
+                        Button(tr("Enter %@'s PIN", owner.name)) {
+                            askingPin = PinRequest(profile: owner)
+                        }
+                    }
                 }
                 switch store.phase {
                 case .loading:
@@ -60,6 +72,12 @@ struct AddonsView: View {
                 }
             }
             .fetchRoutes($path)
+        }
+        .fullScreenCover(item: $askingPin) { request in
+            PinEntryView(profile: request.profile, purpose: .addons) {
+                askingPin = nil
+                Task { await store.syncAccount() }
+            }
         }
     }
 

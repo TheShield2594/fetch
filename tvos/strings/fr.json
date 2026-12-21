@@ -359,6 +359,7 @@
   "The TV’s clock is right.": "L’horloge de la TV est à l’heure.",
   "The TV’s clock looks badly wrong, so secure sites won’t open.": "L’horloge de la TV semble très décalée : les sites sécurisés ne s’ouvriront pas.",
   "Theme": "Thème",
+  "These are %@'s addons. They sync with the Fetch website after that profile's PIN is entered.": "Ce sont les extensions de %@. Elles se synchronisent avec le site Fetch une fois le code PIN de ce profil saisi.",
   "These lists can't be changed here": "Ces listes ne peuvent pas être modifiées ici",
   "These lists can't be put in order": "Ces listes ne peuvent pas être réorganisées",
   "This Apple TV": "Cet Apple TV",

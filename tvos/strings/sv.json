@@ -359,6 +359,7 @@
   "The TV’s clock is right.": "Tv:ns klocka går rätt.",
   "The TV’s clock looks badly wrong, so secure sites won’t open.": "Tv:ns klocka verkar gå mycket fel, så säkra webbplatser öppnas inte.",
   "Theme": "Tema",
+  "These are %@'s addons. They sync with the Fetch website after that profile's PIN is entered.": "Det här är %@s tillägg. De synkas med Fetch-webbplatsen när profilens pinkod har angetts.",
   "These lists can't be changed here": "De här listorna kan inte ändras här",
   "These lists can't be put in order": "De här listorna kan inte sorteras",
   "This Apple TV": "Den här Apple TV:n",

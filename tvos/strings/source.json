@@ -442,7 +442,13 @@
   "YouTube only plays this trailer when signed in.": "",
   "▲ Sources": "Player hint: Up opens the panel of this video's sources (a movie)",
   "▲ Sources & episodes": "Player hint: Up opens the panel of sources and the show's episodes",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "Player hint; keep the arrows, numbers and spacing",
   "Removed %@": "Home, after Remove from Continue Watching, next to Undo; %@ is the title removed",
-  "Removed from Continue Watching": "Home, after Remove from Continue Watching, next to Undo, for a card with no title"
+  "Removed from Continue Watching": "Home, after Remove from Continue Watching, next to Undo, for a card with no title",
+  "Choose libraries": "Servers tab button when no media server library is picked; opens the server's settings to pick its libraries",
+  "Open server settings": "Servers tab button under a media server library that couldn't be read (gone or not allowed); opens that server's settings",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "Player hint; keep the arrows and spacing. Each %@ is a number of seconds: how far Left and Right skip",
+  "Show all sources": "Button on the screen that waits for Play to pick a source: show the list of every source instead",
+  "The source took too long to respond.": "Player error: the stream stopped loading, or never started",
+  "This stream couldn't be played.": "Player error: the player gave up on the stream",
+  "Fetch couldn't reach the source.": "Player error: the connection to the stream dropped"
 }

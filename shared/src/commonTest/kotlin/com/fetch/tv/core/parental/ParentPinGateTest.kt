@@ -10,7 +10,7 @@ class ParentPinGateTest {
     private val gate = ParentPinGate { clock }
 
     @Test
-    fun `only a restricted profile other than the main one is guarded - and only when the main profile has a PIN`() {
+    fun `only a restricted profile other than the main one is guarded and only when the main profile has a PIN`() {
         assertTrue(ParentPinGate.guarded(profileSlot = 2, profileRestricted = true, parentHasPin = true))
         assertFalse(ParentPinGate.guarded(profileSlot = 2, profileRestricted = true, parentHasPin = false))
         assertFalse(ParentPinGate.guarded(profileSlot = 2, profileRestricted = false, parentHasPin = true))
@@ -27,7 +27,7 @@ class ParentPinGateTest {
     }
 
     @Test
-    fun `an unlock stays open past the window while a guarded screen is open - and locks when the last closes`() {
+    fun `an unlock stays open past the window while a guarded screen is open and locks when the last closes`() {
         gate.markUnlocked(2)
         gate.openScreen("settings")
         gate.openScreen("addons")

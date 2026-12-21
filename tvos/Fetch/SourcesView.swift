@@ -2,11 +2,16 @@ import FetchShared
 import SwiftUI
 
 /// Every addon's sources for one movie or episode, ranked best first as they answer, with
-/// "Play best match" on top: the same Stream Selection rules and chips as the other apps. With
-/// "Reuse last link", the link that last played it comes first, before any addon answers; with
-/// "Reuse binge group", Best match takes the release the show last played from. A Simple profile
+/// "Play best match" on top: the same Stream Selection rules and chips as the other apps.
+/// With "Reuse binge group", Best match takes the release the show last played from. A Simple profile
 /// never sees the list: "Getting it ready…", then the best match plays (or the last link), and
 /// leaving the player goes back to the title's page, as on the Android TV.
+///
+/// Play picks by itself as on the Android TV: with "Reuse last link" the link that last played it
+/// starts at once; with "Auto stream selection" set to First source, Best match or Regex match (or
+/// a show's remembered release), "Finding stream source" shows while the addons answer, up to the
+/// profile's wait, then the pick plays and leaving the player goes back to the title's page. "Play
+/// now" starts the best so far and "Show all sources" (or nothing fitting) shows the list.
 struct SourcesView: View {
     let meta: MetaDetail
     let videoId: String
@@ -43,10 +48,19 @@ struct SourcesView: View {
     /// A Simple profile's wait for slower addons is over: the next playable answer starts.
     @State private var simpleWaitOver = false
 
+    /// Play is picking a source by itself ("Auto stream selection"): "Finding stream source" shows.
+    @State private var autoPlaying = false
+    /// When Play was pressed, for the profile's wait.
+    @State private var autoStartedAt = Date()
+    /// What plays was picked by Play itself: leaving the player goes back to the title's page.
+    @State private var autoPicked = false
+
     var body: some View {
         Group {
             if store.isSimple {
                 simpleView
+            } else if autoPlaying {
+                autoPlayView
             } else {
                 sourcesList
             }
@@ -74,15 +88,39 @@ struct SourcesView: View {
             reusable = store.kit.reusableLink(videoId: videoId)
             if store.isSimple, let reusable {
                 startSimple(reusable.source, reusedAt: reusable.savedAtMs)
+            } else if let reusable {
+                // "Reuse last link": Play starts it at once, as on the Android TV.
+                autoPicked = true
+                select(reusable.source, reusedAt: reusable.savedAtMs)
+            } else if !store.isSimple, store.kit.autoPlayActive(contentId: meta.id, videoId: videoId) {
+                autoStartedAt = Date()
+                autoPlaying = true
             }
             for await answer in store.kit.sources(type: meta.type, videoId: videoId) {
                 answers.append(answer)
                 // Ranked by the profile's Stream Selection rules, synced from the website.
                 rank()
                 if simpleWaitOver { startSimpleBest() }
+                checkAutoPlay()
             }
             finished = true
             startSimpleBest()
+            checkAutoPlay()
+        }
+        // Play's own pick looks again when the profile's wait is up, and gives up on a pick after
+        // the Android TV's hard timeout, so the list shows whatever the addons do.
+        .task {
+            let wait = store.kit.autoPlayWaitMs
+            if wait > 0 {
+                try? await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000)
+                guard !Task.isCancelled else { return }
+                checkAutoPlay()
+            }
+            let hard = store.kit.autoPlayHardTimeoutMs - wait
+            guard hard > 0 else { return }
+            try? await Task.sleep(nanoseconds: UInt64(hard) * 1_000_000)
+            guard !Task.isCancelled else { return }
+            checkAutoPlay()
         }
         // A Simple profile doesn't wait on slow addons past the profile's auto-play timeout.
         .task {
@@ -101,6 +139,9 @@ struct SourcesView: View {
             if store.isSimple {
                 if let closeRoutes { closeRoutes() } else { dismiss() }
                 store.goHome()
+            } else if autoPicked {
+                // Play picked it: back to the title's page, as on the Android TV.
+                dismiss()
             }
         }) { stream in
             // With skip segments, Up Next and the sleep timer; it goes on to the next episodes itself.
@@ -122,6 +163,30 @@ struct SourcesView: View {
                 ProgressView()
                 Text("Getting it ready…").font(.title3)
                 Text(verbatim: title).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// "Finding stream source" while Play picks by itself: the title, how many addons answered,
+    /// and the Android TV's two ways out of the wait.
+    private var autoPlayView: some View {
+        VStack(spacing: 30) {
+            ProgressView()
+            Text("Finding stream source").font(.title3)
+            Text(verbatim: title).foregroundStyle(.secondary)
+            Text(tr("Asking your addons… %@ answered", String(answers.count)))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 30) {
+                if let bestPick {
+                    Button("Play now") {
+                        autoPlaying = false
+                        autoPicked = true
+                        select(bestPick.source, note: bestPick.note)
+                    }
+                }
+                Button("Show all sources") { autoPlaying = false }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -214,6 +279,24 @@ extension SourcesView {
         startSimple(bestPick.source, note: bestPick.note)
     }
 
+    /// Play's own pick for the answers so far: plays it, keeps waiting, or shows the list.
+    private func checkAutoPlay() {
+        guard autoPlaying else { return }
+        let elapsed = Int64(Date().timeIntervalSince(autoStartedAt) * 1000)
+        let decision = store.kit.autoPlayDecision(
+            type: meta.type, answers: answers, contentId: meta.id, videoId: videoId,
+            finished: finished, elapsedMs: elapsed
+        )
+        if let source = decision.source {
+            autoPlaying = false
+            autoPicked = true
+            select(source, note: decision.note)
+        } else if !decision.waiting {
+            // Nothing fits: the list, with whatever the addons gave.
+            autoPlaying = false
+        }
+    }
+
     /// Ranks the answers so far, and works out what Play best match starts.
     private func rank() {
         ranked = store.kit.rankSources(answers: answers)
@@ -230,16 +313,20 @@ extension SourcesView {
         case .fetch:
             playing = stream
         case .external(let player) where installed.contains(player):
-            openExternally(stream, in: player)
+            openExternally(stream, in: player, thenLeave: autoPicked)
         default:
             if installed.isEmpty { playing = stream } else { choosing = stream }
         }
     }
 
-    private func openExternally(_ stream: StreamSummary, in player: ExternalPlayer) {
+    /// Opens [stream] in another player; [thenLeave] goes back to the title's page once it has
+    /// (Play picked it, as the Android TV leaves its sources screen behind an external player).
+    private func openExternally(_ stream: StreamSummary, in player: ExternalPlayer, thenLeave: Bool = false) {
         guard let link = stream.url else { return }
         Task {
-            if !(await player.open(link)) {
+            if await player.open(link) {
+                if thenLeave { dismiss() }
+            } else {
                 openFailed = tr("%@ didn't open this source.", player.name)
             }
         }

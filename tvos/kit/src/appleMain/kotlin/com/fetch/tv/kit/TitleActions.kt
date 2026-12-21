@@ -55,3 +55,37 @@ class CompanySummary(val kind: String, val tmdbId: Int, val name: String, val lo
         const val KIND_COMPANY = "company"
     }
 }
+
+/** "Mark as watched on…" choices for [FetchKit.setWatchedOn]. */
+object WatchedOnChoice {
+    /** Each video's release date. */
+    const val RELEASE = "release"
+
+    /** Watched, nobody knows when. */
+    const val UNKNOWN = "unknown"
+
+    /** A day picked (`yyyy-MM-dd`). */
+    const val DAY = "day"
+}
+
+/**
+ * One episode's IMDb rating in a show's Ratings section ([FetchKit.episodeRatings]): [text] as
+ * the chip shows it ("8.4"), with the Android TV grid's chip colours ([color], [textColor], ARGB).
+ */
+class EpisodeRatingSummary(
+    val season: Int,
+    val episode: Int,
+    val rating: Double,
+    val text: String,
+    val color: Long,
+    val textColor: Long
+)
+
+/** How long ago a New episodes card's episode aired ([FetchKit.newEpisodeAirDay]). */
+object NewEpisodeAirDay {
+    const val UNKNOWN = 0
+    const val TODAY = 1
+    const val YESTERDAY = 2
+    /** Earlier this week: the card names the weekday. */
+    const val WEEKDAY = 3
+}

@@ -463,7 +463,13 @@
   "YouTube only plays this trailer when signed in.": "உள்நுழைந்திருந்தால் மட்டுமே YouTube இந்த ட்ரெய்லரை இயக்கும்.",
   "▲ Sources": "▲ மூலங்கள்",
   "▲ Sources & episodes": "▲ மூலங்கள் மற்றும் அத்தியாயங்கள்",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 வி  ▶︎ 30 வி  ▼ ஒலி, வசனங்கள் & உறக்க டைமர்",
   "Removed %@": "%@ அகற்றப்பட்டது",
-  "Removed from Continue Watching": "தொடர்ந்து பார்க்க என்பதிலிருந்து அகற்றப்பட்டது"
+  "Removed from Continue Watching": "தொடர்ந்து பார்க்க என்பதிலிருந்து அகற்றப்பட்டது",
+  "Choose libraries": "நூலகங்களைத் தேர்வுசெய்",
+  "Open server settings": "சர்வர் அமைப்புகளைத் திற",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ வி  ▶︎ %@ வி  ▼ ஒலி, வசனங்கள் & உறக்க டைமர்",
+  "Show all sources": "எல்லா மூலங்களையும் காட்டு",
+  "The source took too long to respond.": "மூலம் பதிலளிக்க அதிக நேரம் எடுத்தது.",
+  "This stream couldn't be played.": "இந்த ஸ்ட்ரீமை இயக்க முடியவில்லை.",
+  "Fetch couldn't reach the source.": "Fetch மூலத்தை அடைய முடியவில்லை."
 }

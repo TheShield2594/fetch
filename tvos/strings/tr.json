@@ -463,7 +463,13 @@
   "YouTube only plays this trailer when signed in.": "YouTube bu fragmanı yalnızca giriş yapılmışsa oynatır.",
   "▲ Sources": "▲ Kaynaklar",
   "▲ Sources & episodes": "▲ Kaynaklar ve bölümler",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ses, altyazılar ve uyku zamanlayıcısı",
   "Removed %@": "%@ kaldırıldı",
-  "Removed from Continue Watching": "İzlemeye Devam Et'ten kaldırıldı"
+  "Removed from Continue Watching": "İzlemeye Devam Et'ten kaldırıldı",
+  "Choose libraries": "Kitaplıkları seç",
+  "Open server settings": "Sunucu ayarlarını aç",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Ses, altyazılar ve uyku zamanlayıcısı",
+  "Show all sources": "Tüm kaynakları göster",
+  "The source took too long to respond.": "Kaynağın yanıt vermesi çok uzun sürdü.",
+  "This stream couldn't be played.": "Bu yayın oynatılamadı.",
+  "Fetch couldn't reach the source.": "Fetch kaynağa ulaşamadı."
 }

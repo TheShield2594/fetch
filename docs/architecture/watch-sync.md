@@ -241,6 +241,8 @@ resume point, as the TV's card does; **Start from beginning** (on the card, an e
 title page) starts that one playback at 0 and changes nothing else (the next report sends the new
 position as any playback does). **Remove** on a card waits six seconds for Undo before it calls the
 same `hideFromContinueWatching`; leaving Home in that time removes it at once.
+Home's New episodes row (`FetchKit.newEpisodes`, shared `NewEpisodes`) only reads Continue Watching's
+Next Up cards that aired in the last week; it holds nothing of its own and plays as the card does.
 A Continue Watching entry also keeps its episode's still (`episodeThumbnail`, from the episode
 list it was recorded with) for the card; a merge that replaces the entry may drop it, and the
 card then uses the open title's episode list or the show's art.
@@ -307,7 +309,8 @@ profile it was made for, and is dropped unsent if that profile has left the slot
 up one at a time, so a newer one to a title can't be overtaken by an older one already on its way.
 
 On the Apple TV a mark or unmark made by hand (a movie, an episode, a season, or every episode up
-to one) goes through `FetchKit.setWatched`: it shows at once from `WatchHistory.setWatched` (Next
+to one; from a title's page, or from the Library's menu and Select, which mark a show's aired
+episodes through `FetchKit.setLibraryWatched`) goes through `FetchKit.setWatched`: it shows at once from `WatchHistory.setWatched` (Next
 Up steps on as after a finish), then only the titles whose mark changed go to the website through
 the tracker of the profile that made it, the same `WebsiteWatchTracker.setWatched` as the desktop
 (and so its queue), and, with Trakt, Simkl or MDBList connected, to its history (`sync/history` or
@@ -320,6 +323,12 @@ that fails is dropped, as the desktop's is, and one still queued when its tracke
 now. While one is queued or on its way that tracker's read
 waits, and a read that a mark made by hand for it overtook isn't merged (the merge only adds
 watched marks, so it would bring an unmark back); it is read again on the next refresh.
+**Mark as watched on…** (a movie or an episode; `FetchKit.setWatchedOn`, the Android TV's) is the
+same path with a time: the shared `watchedAtFor` (each video's release date at noon UTC, a day
+picked at its local noon, or now with the website told the date is unknown; never in the future)
+goes to the website as the mark's `watchedAt` (`dateUnknown` for an unknown date) and to Trakt's
+and Simkl's `sync/history` as `watched_at`; MDBList, which takes no time, gets now. On the Apple TV
+itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatched` is unchanged.
 
 ## Known limits (accepted, not bugs)
 

@@ -1,5 +1,14 @@
 package com.fetch.tv.kit
 
+import platform.Foundation.NSBundle
+import kotlinx.datetime.LocalDate
+import com.fetch.tv.core.util.formatFixed
+import com.fetch.tv.core.util.releaseWatchedAt
+import com.fetch.tv.core.util.watchedAtFor
+import com.fetch.tv.core.util.WatchedWhen
+import com.fetch.tv.data.ratings.EpisodeRatingsClient
+import com.fetch.tv.data.home.HomeChartMemory
+import com.fetch.tv.data.history.NewEpisodes
 import com.fetch.tv.core.addon.AddonUrls
 import com.fetch.tv.core.addon.isConfigurable
 import com.fetch.tv.core.streams.AddonTimeout
@@ -46,6 +55,7 @@ import com.fetch.tv.domain.model.parseHexColor
 import com.fetch.tv.domain.model.resolveAppTheme
 import com.fetch.tv.domain.settings.SettingsSearchCandidate
 import com.fetch.tv.domain.settings.SettingsSearchMatcher
+import com.fetch.tv.domain.search.SearchHistory
 import com.fetch.tv.ui.brand.BrandPalette
 import com.fetch.tv.ui.brand.CustomThemeLook
 import kotlinx.serialization.Serializable
@@ -110,6 +120,8 @@ import com.fetch.tv.data.youtube.SyncedTrailerButton
 import com.fetch.tv.data.youtube.TrailerAutoplay
 import com.fetch.tv.data.youtube.TrailerResult
 import com.fetch.tv.data.youtube.YouTubeTrailers
+import com.fetch.tv.data.mediaserver.ServerException
+import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.client.DeviceMediaServers
 import com.fetch.tv.data.mediaserver.client.ServerAccount
@@ -164,6 +176,19 @@ import com.fetch.tv.data.parental.ParentalWarning
 import com.fetch.tv.core.player.NextSourceRules
 import com.fetch.tv.core.player.RememberedBingeGroup
 import com.fetch.tv.core.player.StreamAutoPlaySelection
+import com.fetch.tv.core.player.AudioLanguagePreference
+import com.fetch.tv.core.player.AutoPlayPattern
+import com.fetch.tv.core.player.RememberedTrackPick
+import com.fetch.tv.core.player.RememberedTrackStore
+import com.fetch.tv.core.player.RememberedTracks
+import com.fetch.tv.core.player.SubtitleLanguages
+import com.fetch.tv.core.player.TrackCandidate
+import com.fetch.tv.core.player.DirectAutoPlay
+import com.fetch.tv.core.player.MpvAudioDynamicsFilter
+import com.fetch.tv.core.player.PlayerControlSettings
+import com.fetch.tv.core.player.StreamAutoPlaySettings
+import com.fetch.tv.core.player.SyncedPlayerControls
+import com.fetch.tv.core.player.SyncedStreamAutoPlay
 import com.fetch.tv.core.player.StreamLinkMemory
 import com.fetch.tv.core.streams.ranking.RankedStream
 import com.fetch.tv.core.streams.ranking.StreamRanker
@@ -1846,6 +1871,39 @@ class FetchKit internal constructor(
     }
 
     /**
+     * The Servers page, as the Android TV's: a shelf for each picked library of the open
+     * profile's enabled servers, in their order, each its library's first page (newest first, as
+     * its View all) or what went wrong and what the shelf offers ([ServerShelfActions]). Empty
+     * when no library is picked.
+     */
+    fun mediaServerShelves(completion: (List<ServerShelfSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val limits = limits()
+        coroutineScope {
+            servers.enabled(slot).flatMap { account ->
+                account.libraries.filter { it.selected }.map { lib ->
+                    async {
+                        val key = "${account.id}|${lib.id}"
+                        val catalog = CatalogSummary(SERVER_CATALOG, lib.type, key, lib.name)
+                        fun shelf(items: List<MetaSummary>, hasMore: Boolean, failure: String?) =
+                            ServerShelfSummary(key, "${account.name} · ${lib.name}", catalog, account.id, items, hasMore, failure)
+                        try {
+                            val page = withTimeoutOrNull(ROW_TIMEOUT_MS) { servers.browse(slot, account.id, lib.id, 0, SERVER_PAGE) ?: throw ServerException(ServerFailure.NOT_FOUND) }
+                                ?: return@async shelf(emptyList(), false, serverShelfAction(ServerFailure.UNREACHABLE))
+                            val items = shownTitles(parental.filter(page, limits) { it.toRef() }, CustomPosterScreens.HOME)
+                            shelf(items, page.size >= SERVER_PAGE, null)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            shelf(emptyList(), false, serverShelfAction(serverShelfFailure(e)))
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    /**
      * Merges what the open profile was watching on its media servers into Continue Watching, as
      * the desktop does (`WatchHistory.mergeRemote`: a server's resume point wins when it is newer
      * than this Apple TV's, and never brings back something finished here). Titles listed by
@@ -3194,6 +3252,169 @@ class FetchKit internal constructor(
         rows(searchable, screen = CustomPosterScreens.SEARCH, search = true) { addon, descriptor -> addons.search(addon, descriptor, query.trim()) }
     }
 
+    // --- Search, as the Android TV's: merged results, people, suggestions, recent searches ---
+
+    /** Every installed addon catalog that takes a search, in addon order. */
+    private fun searchCatalogs(): List<Pair<Addon, CatalogDescriptor>> =
+        installed.values.flatMap { addon -> addon.catalogs.filter { it.supportsExtra("search") }.map { addon to it } }
+
+    /**
+     * [query] in every catalog that takes a search, kept for [arrangeSearch] to merge into the
+     * Android TV's Search: a top result and one row per type, each title once. A catalog that
+     * fails or is slow is left out. With the keys of the profile's saved titles (its lists on the
+     * website, Trakt, Simkl and MDBList, as last read) for "In my library".
+     */
+    fun searchResults(query: String, completion: (SearchResultsSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val text = query.trim()
+        val catalogs = searchCatalogs()
+        val limits = limits()
+        coroutineScope {
+            val library = async { savedTitleKeys() }
+            val rows = catalogs.map { (addon, descriptor) ->
+                async {
+                    val items = try {
+                        withTimeoutOrNull(ROW_TIMEOUT_MS) { addons.search(addon, descriptor, text) }.orEmpty()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    com.fetch.tv.domain.model.CatalogRow(
+                        addonId = addon.id,
+                        addonName = addon.displayName,
+                        addonBaseUrl = addon.baseUrl,
+                        catalogId = descriptor.id,
+                        catalogName = descriptor.name,
+                        type = descriptor.type,
+                        rawType = descriptor.apiType,
+                        items = parental.filter(items, limits) { item -> item.toRef() },
+                        hasMore = false
+                    )
+                }
+            }.awaitAll()
+            // A title several addons found opens from the first of them.
+            rows.asReversed().forEach { row -> row.items.forEach { titleOrigins[it.id] = row.addonId } }
+            SearchResultsSummary(text, rows, library.await(), catalogs.size)
+        }
+    }
+
+    /**
+     * [results] merged as the Android TV's Search shows them under [filter] ([SearchFilters]):
+     * the best match first, then a row each for movies, shows and any other type, ranked by how
+     * closely the title matches, how many addons found it and where they put it
+     * ([com.fetch.tv.domain.search.SearchResultMerger]). Titles as Search shows them (custom
+     * posters, unreleased ones hidden when the profile hides them).
+     */
+    fun arrangeSearch(results: SearchResultsSummary, filter: String): SearchArrangement {
+        val layout = layout()
+        val merger = com.fetch.tv.domain.search.SearchResultMerger
+        val isInLibrary = { item: com.fetch.tv.domain.model.MetaPreview -> com.fetch.tv.domain.search.isLibraryItem(item, results.libraryKeys) }
+        val all = merger.merge(results.rows, results.query, rowTitle = ::searchRowTitle)
+        val merged = if (filter == SearchFilters.ALL) all
+        else merger.merge(results.rows, results.query, SearchFilters.of(filter), isInLibrary, ::searchRowTitle)
+        val rows = merged.rows.mapNotNull { row ->
+            val items = shownTitles(row.items, CustomPosterScreens.SEARCH, layout)
+            if (items.isEmpty()) null
+            else CatalogRow(CatalogSummary(row.addonId, row.apiType, row.catalogId, row.catalogName), row.catalogName, items)
+        }
+        val top = merged.topResult?.let { shownTitles(listOf(it.item), CustomPosterScreens.SEARCH, layout).firstOrNull() }
+        val typeKeys = all.rows.mapTo(HashSet()) { it.catalogId }
+        return SearchArrangement(
+            topResult = top,
+            topSources = if (top == null) emptyList() else merged.topResult?.addonNames.orEmpty().filter { it.isNotBlank() }.distinct(),
+            rows = rows,
+            filters = com.fetch.tv.domain.search.availableTypeFilters(typeKeys, results.hasLibrary).map(SearchFilters::keyOf)
+        )
+    }
+
+    /**
+     * The keys ([com.fetch.tv.domain.search.libraryIdSet]) of the titles on the open profile's
+     * lists: the website's (while paired) and Trakt's, Simkl's and MDBList's (while connected), as
+     * last read. A source that can't be read in time is left out.
+     */
+    private suspend fun savedTitleKeys(): Set<String> = coroutineScope {
+        val slot = currentSlot
+        fun <T> soon(block: suspend () -> List<T>) = async { withTimeoutOrNull(LIBRARY_KEYS_TIMEOUT_MS) { orNone(block) }.orEmpty() }
+        val website = soon {
+            if (account.knownProfileId(slot) == null) emptyList()
+            else websiteShelf().second.lists.flatMap { (_, items) -> items.map { com.fetch.tv.domain.search.LibraryIds(it.imdbId, if (TmdbCertifications.isSeries(it.type)) "series" else "movie") } }
+        }
+        val trakt = soon {
+            traktShelf.get(force = false)?.let { shelf -> (shelf.watchlist + shelf.lists.flatMap { it.second }).map { it.libraryIds() } }.orEmpty()
+        }
+        val simkl = soon { simklShelf.get(force = false)?.byStatus?.values?.flatten()?.map { it.libraryIds() }.orEmpty() }
+        val mdb = soon {
+            mdbListShelf.get(force = false)?.let { shelf ->
+                (shelf.watchlist + shelf.lists.flatMap { it.second }).mapNotNull { item ->
+                    item.imdb?.let { com.fetch.tv.domain.search.LibraryIds(it, if (item.type == "movie") "movie" else "series", tmdbId = item.tmdb?.toInt()) }
+                }
+            }.orEmpty()
+        }
+        com.fetch.tv.domain.search.libraryIdSet(website.await() + trakt.await() + simkl.await() + mdb.await())
+    }
+
+    private fun com.fetch.tv.data.tracking.RemoteListItem.libraryIds() =
+        com.fetch.tv.domain.search.LibraryIds(imdbId, if (type == TrackedItem.TYPE_MOVIE) "movie" else "series")
+
+    /**
+     * People TMDB finds as [query], for Search's People row, each opening their cast page; none
+     * when the profile has no TMDB (it comes from the website) or has it off.
+     */
+    fun searchPeople(query: String, completion: (List<PersonHitSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val settings = tmdbSettings()
+        if (!people.isConfigured || !settings.enabled || query.trim().length < SearchHistory.MIN_QUERY_LENGTH) return@run emptyList()
+        people.search(query, settings.language.ifBlank { "en" }).map { hit ->
+            PersonHitSummary(hit.id, hit.name, hit.photo, hit.knownFor.joinToString(", ").ifEmpty { null }, hit.preferCrew)
+        }
+    }
+
+    /**
+     * Completions for what is typed, as the Android TV's search field offers them: titles from the
+     * first searchable addon's catalogs that match [query], best match first
+     * ([com.fetch.tv.domain.search.SearchSuggestions]), without what the profile may not see or
+     * said it isn't interested in.
+     */
+    fun searchSuggestions(query: String, completion: (List<String>?, String?) -> Unit): FetchRequest = run(completion) {
+        val text = query.trim()
+        if (text.length < SearchHistory.MIN_QUERY_LENGTH) return@run emptyList()
+        val catalogs = searchCatalogs()
+        val first = catalogs.firstOrNull()?.first?.id ?: return@run emptyList()
+        val limits = limits()
+        val names = coroutineScope {
+            catalogs.filter { it.first.id == first }.map { (addon, descriptor) ->
+                async {
+                    val items = try {
+                        withTimeoutOrNull(ROW_TIMEOUT_MS) { addons.search(addon, descriptor, text) }.orEmpty()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    visibleSuggestions(shownTitles(parental.filter(items, limits) { it.toRef() }, CustomPosterScreens.SEARCH)).map { it.name }
+                }
+            }.awaitAll()
+        }
+        com.fetch.tv.domain.search.SearchSuggestions.ranked(com.fetch.tv.domain.search.SearchSuggestions.interleaved(names), text)
+    }
+
+    private fun searchHistoryPath(slot: Int = currentSlot) = DeviceProfile.folderOf(slot) + SearchHistoryFile.FILE
+
+    /** The open profile's recent searches on this Apple TV, newest first. */
+    fun recentSearches(): List<String> = SearchHistoryFile.decode(files.read(searchHistoryPath()))
+
+    /** Puts [query] first in the open profile's recent searches (a longer form replaces an earlier one); the searches now. */
+    fun rememberSearch(query: String): List<String> {
+        if (query.trim().length < SearchHistory.MIN_QUERY_LENGTH) return recentSearches()
+        return SearchHistory.add(recentSearches(), query).also { files.write(searchHistoryPath(), SearchHistoryFile.encode(it)) }
+    }
+
+    /** Takes [query] out of the open profile's recent searches; the searches now. */
+    fun forgetSearch(query: String): List<String> =
+        SearchHistory.remove(recentSearches(), query).also { files.write(searchHistoryPath(), SearchHistoryFile.encode(it)) }
+
+    /** Clears the open profile's recent searches. */
+    fun clearRecentSearches() = files.write(searchHistoryPath(), null)
+
     /** The detail page for [id], from the first addon that has it, or from its media server for a title only there. */
     fun meta(type: String, id: String, completion: (MetaDetail?, String?) -> Unit): FetchRequest = run(completion) {
         val meta = withTmdb(loadMeta(type, id))
@@ -4490,6 +4711,217 @@ class FetchKit internal constructor(
     /** The profile's "Try the next stream when one fails" (on while unpaired, as on the Android TV). */
     val nextSourceOnFailure: Boolean get() = playerExtrasSettings().nextSourceOnFailure
 
+    // --- Play's own pick: "Auto stream selection" (the Android TV's direct auto-play) ---
+
+    private val directAutoPlay = DirectAutoPlay(autoPlaySelection)
+
+    private fun storedAutoPlaySettings(): StreamAutoPlaySettings =
+        if (account.isPaired) SyncedStreamAutoPlay.from(account.settings(currentSlot).settings) else StreamAutoPlaySettings()
+
+    /** Settings › Playback's "Auto stream selection": the profile's on the website, the Android TV's defaults while unpaired. */
+    fun autoPlaySettings(): AutoPlaySettingsSummary = AutoPlaySettingsSummary.of(storedAutoPlaySettings())
+
+    /**
+     * Saves "Auto stream selection" in the profile's settings on the website, where the Android TV
+     * and the phone hub edit it too. True once saved; false while unpaired. A Regex match pattern
+     * that can't run isn't saved (check it with [isUsableAutoPlayRegex] first).
+     */
+    fun saveAutoPlaySettings(summary: AutoPlaySettingsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!account.isPaired) return@run false
+        if (summary.regex.isNotBlank() && !summary.regexUsable) return@run false
+        account.editSettings(currentSlot) { settings -> SyncedStreamAutoPlay.with(settings, summary.toSettings()) }
+    }
+
+    /** Whether [pattern] is one Regex match can run (linear-time RE2, as on the other apps). */
+    fun isUsableAutoPlayRegex(pattern: String): Boolean = AutoPlayPattern.compile(pattern) != null
+
+    /** The Android TV's ready-made Regex match patterns. */
+    fun autoPlayRegexPresets(): List<RegexPresetSummary> = AutoPlaySettingsSummary.regexPresets
+
+    /** The installed addons that give sources, by name, for "Allowed addons". */
+    fun streamAddonNames(): List<String> =
+        installed.values.filter { addon -> addon.resources.any { it.name == "stream" } }.map { it.displayName }.distinct()
+
+    /**
+     * Whether Play on [videoId] (of [contentId]) picks a source by itself rather than showing the
+     * list: "Auto stream selection" isn't Manual (a Regex match pattern that runs), or, with
+     * "Reuse binge group", the show has a remembered release. A Simple profile has its own Play.
+     */
+    fun autoPlayActive(contentId: String, videoId: String): Boolean {
+        if (isSimpleProfile) return false
+        return directAutoPlay.isActive(storedAutoPlaySettings(), rememberedGroup(contentId, videoId) != null)
+    }
+
+    /** How long Play waits for slower addons before it picks, in ms; 0 for Instant or Unlimited. */
+    val autoPlayWaitMs: Long get() = storedAutoPlaySettings().timeoutSeconds.let {
+        if (StreamAutoPlaySettings.isBounded(it)) it * 1000L else 0L
+    }
+
+    /** However long the wait, the list shows after this long without a pick. */
+    val autoPlayHardTimeoutMs: Long get() = DirectAutoPlay.HARD_TIMEOUT_MS
+
+    private fun rememberedGroup(contentId: String, videoId: String): RememberedBingeGroup? {
+        if (videoId == contentId) return null
+        val settings = playerExtrasSettings()
+        if (!settings.reuseBingeGroup || !settings.preferBingeGroup) return null
+        return linkMemory().bingeGroups[contentId]
+    }
+
+    /**
+     * What Play on [videoId] does with [answers] so far ([finished] once every addon has answered),
+     * [elapsedMs] after it was pressed, by the profile's "Auto stream selection" as the Android TV
+     * decides it (shared [DirectAutoPlay]): play a source, keep waiting, or show the list.
+     */
+    fun autoPlayDecision(
+        type: String,
+        answers: List<AddonStreams>,
+        contentId: String,
+        videoId: String,
+        finished: Boolean,
+        elapsedMs: Long,
+    ): AutoPlayDecisionSummary {
+        val settings = storedAutoPlaySettings()
+        val rules = rankingRules()
+        // In the installed addons' order, as the Android TV lists them; media servers (not addons) first.
+        val order = installed.values.map { it.displayName }
+        val ordered = answers.sortedBy { answer -> order.indexOf(answer.addonName).let { if (it < 0) -1 else it } }
+        val summaries = ordered.flatMap { it.streams }.filter { it.stream != null }
+        val streams = summaries.map { it.stream!! }
+        val remembered = rememberedGroup(contentId, videoId)?.let { group ->
+            nextSources.rememberedGroup(
+                StreamRanker.rank(streams, rules, AppleTv4K, isPlayable = { it.playableUrl() != null }),
+                group, episodeOf(contentId, videoId), playerExtrasSettings(),
+            )
+        }
+        val streamAddons = if (ServerItemRef.isServerId(videoId)) emptyList()
+        else installed.values.filter { it.supportsResource("stream", type, videoId) }.map { it.displayName }
+        val decision = directAutoPlay.decide(
+            streams = streams,
+            settings = settings,
+            installedAddonNames = order.toSet(),
+            rememberedGroupMatch = remembered,
+            answeredNames = answers.mapTo(HashSet()) { it.addonName },
+            neededNames = autoPlaySelection.sourcesNeededForPick(settings.selectedAddons, streamAddons, emptyList()),
+            allAnswered = finished,
+            elapsedMs = elapsedMs,
+            rankingRules = rules,
+            device = AppleTv4K,
+        )
+        return when (decision) {
+            is DirectAutoPlay.Decision.Play -> AutoPlayDecisionSummary(
+                summaries.firstOrNull { it.stream === decision.stream },
+                "Same release as last episode".takeIf { decision.sameGroup },
+                waiting = false,
+            )
+            DirectAutoPlay.Decision.Wait -> AutoPlayDecisionSummary(null, null, waiting = true)
+            DirectAutoPlay.Decision.ShowList -> AutoPlayDecisionSummary(null, null, waiting = false)
+        }
+    }
+
+    // --- The player's controls and audio language, synced; Night mode, kept on this Apple TV ---
+
+    /** How the player's controls behave and which audio it asks for: the profile's synced settings, the Android TV's defaults while unpaired. */
+    fun playerControls(): PlayerControlsSummary = PlayerControlsSummary.of(
+        if (account.isPaired) SyncedPlayerControls.from(account.settings(currentSlot).settings) else PlayerControlSettings()
+    )
+
+    /** Saves [summary] in the profile's settings on the website. True once saved; false while unpaired. */
+    fun savePlayerControls(summary: PlayerControlsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!account.isPaired) return@run false
+        account.editSettings(currentSlot) { settings -> SyncedPlayerControls.with(settings, summary.toSettings()) }
+    }
+
+    // --- The tracks you chose for a title, kept on this Apple TV (the Android TV's track memory) ---
+
+    private fun trackMemoryPath(slot: Int = currentSlot) = DeviceProfile.folderOf(slot) + TRACK_MEMORY_FILE
+
+    private fun trackMemory(): RememberedTrackStore = RememberedTrackStore.decode(files.read(trackMemoryPath()))
+
+    private fun editTrackMemory(contentId: String, change: (RememberedTracks) -> RememberedTracks) {
+        files.write(trackMemoryPath(), trackMemory().with(contentId, change).encode())
+    }
+
+    /** The audio track chosen in the player for [contentId] (a show's episodes share it): its language and name. */
+    fun rememberAudioTrack(contentId: String, language: String, name: String) = editTrackMemory(contentId) {
+        it.copy(audioLanguage = language.ifBlank { null }, audioName = name.ifBlank { null })
+    }
+
+    /** Subtitles turned off in the player for [contentId]. */
+    fun rememberSubtitlesOff(contentId: String) = editTrackMemory(contentId) {
+        it.copy(subtitle = RememberedTracks.SUBTITLE_OFF, subtitleLanguage = null, subtitleName = null, subtitleForced = false, subtitleUrl = null)
+    }
+
+    /** One of the file's subtitle tracks chosen in the player for [contentId]. */
+    fun rememberFileSubtitle(contentId: String, language: String, name: String, forced: Boolean) = editTrackMemory(contentId) {
+        it.copy(subtitle = RememberedTracks.SUBTITLE_FILE, subtitleLanguage = language.ifBlank { null }, subtitleName = name.ifBlank { null }, subtitleForced = forced, subtitleUrl = null)
+    }
+
+    /** An addon's subtitle chosen in the player for [contentId]. */
+    fun rememberAddonSubtitle(contentId: String, language: String, url: String) = editTrackMemory(contentId) {
+        it.copy(subtitle = RememberedTracks.SUBTITLE_ADDON, subtitleLanguage = language.ifBlank { null }, subtitleName = null, subtitleForced = false, subtitleUrl = url)
+    }
+
+    /**
+     * The audio track chosen before for [contentId], found again among the file's (their
+     * [languages], [names] and [codecs] in the player's order, "" for none): its index, or -1.
+     */
+    fun rememberedAudioIndex(contentId: String, languages: List<String>, names: List<String>, codecs: List<String>): Int =
+        RememberedTrackPick.audio(trackMemory()[contentId], candidates(languages, names, codecs, emptyList())) ?: -1
+
+    /** What was chosen for subtitles for [contentId]: "off", "file", "addon", or "" for nothing. */
+    fun rememberedSubtitleKind(contentId: String): String = trackMemory()[contentId]?.subtitle.orEmpty()
+
+    /** The file subtitle chosen before for [contentId], found again among the file's; its index, or -1. */
+    fun rememberedFileSubtitleIndex(contentId: String, languages: List<String>, names: List<String>, forced: List<Boolean>): Int =
+        RememberedTrackPick.subtitle(trackMemory()[contentId], candidates(languages, names, emptyList(), forced)) ?: -1
+
+    /**
+     * The addon subtitle chosen before for [contentId], among the addons' ([urls] and their
+     * [languages]): the same link, else the first in the same language; its index, or -1.
+     */
+    fun rememberedAddonSubtitleIndex(contentId: String, urls: List<String>, languages: List<String>): Int {
+        val remembered = trackMemory()[contentId]?.takeIf { it.subtitle == RememberedTracks.SUBTITLE_ADDON } ?: return -1
+        urls.indexOf(remembered.subtitleUrl).takeIf { it >= 0 }?.let { return it }
+        return languages.indexOfFirst { SubtitleLanguages.matches(it, remembered.subtitleLanguage) }
+    }
+
+    private fun candidates(languages: List<String>, names: List<String>, codecs: List<String>, forced: List<Boolean>) =
+        languages.indices.map { i ->
+            TrackCandidate(
+                language = languages[i].ifBlank { null },
+                name = names.getOrNull(i)?.ifBlank { null },
+                codec = codecs.getOrNull(i)?.ifBlank { null },
+                forced = forced.getOrNull(i) ?: false,
+            )
+        }
+
+    /**
+     * Which of the file's audio tracks to start on, by their [trackLanguages] in the player's
+     * order ("" when a track names none): its index, or -1 to keep the file's default track.
+     * [languages] are the profile's, best first ([PlayerControlsSummary.audioLanguages]).
+     */
+    fun audioTrackIndex(languages: List<String>, trackLanguages: List<String>): Int =
+        AudioLanguagePreference.pickTrack(languages, trackLanguages.mapIndexed { index, language -> index to language.ifBlank { null } }) ?: -1
+
+    /**
+     * The title's original language from TMDB ("ja"), for "Original language" audio, as the
+     * Android TV takes it from TMDB enrichment; "" when TMDB is off or doesn't say.
+     */
+    fun originalLanguage(type: String, contentId: String, completion: (String?, String?) -> Unit): FetchRequest = run(completion) {
+        val settings = tmdbSettings()
+        if (!settings.enabled || !tmdbMetadata.isConfigured || ServerItemRef.isServerId(contentId)) return@run ""
+        val series = TmdbCertifications.isSeries(type)
+        tmdbOrNull { tmdbIdFor(contentId, null, series)?.let { tmdbMetadata.title(it, series, settings.language) } }
+            ?.language.orEmpty()
+    }
+
+    /**
+     * Night mode on mpv: the commands that put the Android TV's compressor in mpv's audio filters
+     * ([on]) or take it out ([MpvAudioDynamicsFilter]), each as one mpv command's words.
+     */
+    fun nightModeCommands(on: Boolean): List<List<String>> =
+        MpvAudioDynamicsFilter.commands(amplificationDb = 0, nightMode = on).map { it.toList() }
+
     /**
      * The source to try after [failedUrls] wouldn't open, out of [answers]: the next one Best
      * match would take (shared [StreamAutoPlaySelection.nextAfterFailure]); null when none is left.
@@ -4532,19 +4964,44 @@ class FetchKit internal constructor(
      * ("en", "pt-BR"), with what the profile may not see left out of their titles. The titles
      * have `tmdb:` ids, which [meta] opens. Needs the profile's TMDB key from the website.
      */
-    fun person(tmdbId: Int, name: String, language: String, completion: (PersonSummary?, String?) -> Unit): FetchRequest = run(completion) {
+    fun person(tmdbId: Int, name: String, language: String, completion: (PersonSummary?, String?) -> Unit): FetchRequest =
+        personPage(tmdbId, name, language, PersonCredits.AUTO, completion)
+
+    /**
+     * [person], with its rows as [credits] ([PersonCredits]) asks: the person's crew work first
+     * (opened from a title's directors and writers), their acting first, or by what they are known
+     * for ([PersonCredits.AUTO], as from Search's People row).
+     */
+    fun personPage(tmdbId: Int, name: String, language: String, credits: String, completion: (PersonSummary?, String?) -> Unit): FetchRequest = run(completion) {
         val id = tmdbId.takeIf { it > 0 } ?: people.find(name) ?: error("Something went wrong")
-        val person = people.person(id, language.ifBlank { "en" }) ?: error("Something went wrong")
-        val credits = person.credits.map { MetaSummary("tmdb:${it.id}", it.type, it.title, it.poster, it.year?.toString()) }
+        val today = localNow().date
+        val preferCrew = when (credits) {
+            PersonCredits.CREW -> true
+            PersonCredits.CAST -> false
+            else -> null
+        }
+        val person = people.person(id, language.ifBlank { "en" }, preferCrew, today) ?: error("Something went wrong")
+        fun summaries(list: List<com.fetch.tv.data.tmdb.TmdbCredit>, withRole: Boolean) =
+            list.map { MetaSummary("tmdb:${it.id}", it.type, it.title, it.poster, if (withRole) personCreditCaption(it.year, it.role) else it.year?.toString()) }
         val limits = limits()
         val approvedByImdb = approvedTmdbIds(limits)
+        suspend fun allowed(list: List<MetaSummary>) = parental.filter(list, limits) { credit ->
+            credit.toRef().copy(aliases = listOfNotNull(approvedByImdb[approvalTypeKey(credit.type, credit.id.removePrefix("tmdb:"))]))
+        }
         PersonSummary(
             name = person.name.ifBlank { name },
             photo = person.photo,
             biography = person.biography,
-            credits = parental.filter(credits, limits) { credit ->
-                credit.toRef().copy(aliases = listOfNotNull(approvedByImdb[approvalTypeKey(credit.type, credit.id.removePrefix("tmdb:"))]))
-            }
+            credits = allowed(summaries(person.credits, withRole = false)),
+            birthday = person.birthday,
+            deathday = person.deathday,
+            age = com.fetch.tv.data.tmdb.PersonFilmography.age(person.birthday, person.deathday, today) ?: -1,
+            placeOfBirth = person.placeOfBirth,
+            knownForDepartment = person.knownFor,
+            knownFor = allowed(summaries(person.knownForTitles, withRole = false)),
+            movies = allowed(summaries(person.movies, withRole = true)),
+            shows = allowed(summaries(person.shows, withRole = true)),
+            crewFirst = person.crewFirst
         )
     }
 
@@ -4680,19 +5137,21 @@ class FetchKit internal constructor(
             if (profileId != null) {
                 orNone { account.client.lists(profileId, account.profileToken(profileId)) }
                     .sortedBy { if (it.kind == "watchlist") 0 else 1 }
-                    .forEach { add(LibraryListSummary(LibrarySources.FETCH, it.id, it.name)) }
+                    .forEach { add(LibraryListSummary(LibrarySources.FETCH, it.id, it.name, watchlist = it.kind == "watchlist")) }
             }
             traktShelf.get(force = false)?.let { shelf ->
-                add(LibraryListSummary(LibrarySources.TRAKT, LibrarySources.WATCHLIST, "Trakt Watchlist"))
+                add(LibraryListSummary(LibrarySources.TRAKT, LibrarySources.WATCHLIST, "Trakt Watchlist", watchlist = true))
                 shelf.lists.forEach { (list, _) -> add(LibraryListSummary(LibrarySources.TRAKT, list.id.toString(), "${list.name} · Trakt")) }
             }
             // Simkl's lists show while it's connected, even when it couldn't be read just now:
             // opening one says why.
             if (simkl.account(slot) != null) {
-                SimklStatuses.ORDER.forEach { status -> add(LibraryListSummary(LibrarySources.SIMKL, status, SimklStatuses.name(status))) }
+                SimklStatuses.ORDER.forEach { status ->
+                    add(LibraryListSummary(LibrarySources.SIMKL, status, SimklStatuses.name(status), watchlist = status == SimklStatuses.PLAN_TO_WATCH))
+                }
             }
             mdbListShelf.get(force = false)?.let { shelf ->
-                add(LibraryListSummary(LibrarySources.MDBLIST, LibrarySources.WATCHLIST, "MDBList Watchlist"))
+                add(LibraryListSummary(LibrarySources.MDBLIST, LibrarySources.WATCHLIST, "MDBList Watchlist", watchlist = true))
                 shelf.lists.forEach { (list, _) -> add(LibraryListSummary(LibrarySources.MDBLIST, list.key, "${list.name} · MDBList")) }
             }
             add(LibraryListSummary(LibrarySources.HISTORY, LibrarySources.HISTORY, ""))
@@ -4937,9 +5396,75 @@ class FetchKit internal constructor(
                     libraryItem(imdb, if (item.type == "movie") "movie" else "series", item.title, item.poster, item.year, item.listedAt.takeIf { it > 0 })
                 }
             }
+            LibrarySources.IN_PROGRESS -> inProgressItems(progress) { id -> metahubPoster(id).takeIf { id.startsWith("tt") } }
             else -> watchHistory(progress) { id -> metahubPoster(id).takeIf { id.startsWith("tt") } }
         }
         parental.filter(items, limits()) { TitleRef(it.id, it.type) }
+    }
+
+    /**
+     * Takes [id] off Library list [listId] of [source] (its [LibraryListSummary]): the website's
+     * lists, Trakt's and MDBList's watchlist and own lists, as the title page's list buttons do;
+     * a title in progress off Continue Watching. Simkl's lists take a title off by clearing its
+     * history and rating there too, so the app asks first. Fails for a list that can't be changed
+     * (MDBList's dynamic lists, the watch history).
+     */
+    fun removeFromLibraryList(source: String, listId: String, type: String, id: String, name: String, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val kind = if (TmdbCertifications.isSeries(type)) "series" else "movie"
+            when (source) {
+                LibrarySources.FETCH -> setFetchListedIn(listId, kind, id, name, on = false)
+                LibrarySources.TRAKT -> {
+                    val (tracked, item) = traktItem(kind, id, name)
+                    if (listId == LibrarySources.WATCHLIST) {
+                        traktShelf.edit({ tokens -> trakt.client.setWatchlisted(tokens, tracked, false) }, TRAKT_UNKNOWN_TITLE) { it.withWatchlisted(item, false) }
+                    } else {
+                        val list = listId.toLongOrNull() ?: error(LIBRARY_LIST_FIXED)
+                        traktShelf.edit({ tokens -> trakt.client.setListed(tokens, list, tracked, false) }, TRAKT_UNKNOWN_TITLE) { it.withListed(list, item, false) }
+                    }
+                }
+                LibrarySources.MDBLIST -> {
+                    val item = mdbListItem(kind, id, name)
+                    if (listId == LibrarySources.WATCHLIST) {
+                        mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(MdbListList.WATCHLIST, item, false, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
+                            it.withWatchlisted(item, false)
+                        }
+                    } else {
+                        val shelf = mdbListShelf.require()
+                        val listed = shelf.lists.firstOrNull { it.first.key == listId }?.first ?: error(LIST_GONE)
+                        val list = shelf.list(listed.id) ?: error(LIBRARY_LIST_FIXED)
+                        mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(list, item, false, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
+                            it.withListed(listed.id, item, false)
+                        }
+                    }
+                }
+                LibrarySources.SIMKL -> {
+                    val imdb = imdbOf(id) ?: error(SIMKL_NO_IMDB)
+                    val trackedKind = if (kind == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES
+                    val ids = setOf(id, imdb)
+                    simklShelf.edit({ tokens -> simkl.client.setWatchlisted(tokens, TrackedItem(imdb, trackedKind, title = name), on = false); true }, SIMKL_NO_IMDB) {
+                        it.withStatus(RemoteListItem(imdb, trackedKind, name, null, now()), ids, null)
+                    }
+                }
+                LibrarySources.IN_PROGRESS -> if (!hideFromContinueWatching(id)) error(LIBRARY_LIST_FIXED)
+                else -> error(LIBRARY_LIST_FIXED)
+            }
+            true
+        }
+
+    /**
+     * Marks [id] watched or unwatched from the Library, as its page's "Mark as watched" does
+     * ([setWatched]: here at once, then the website and connected trackers): a movie, or every
+     * episode of a show that has aired. Reads the title's page first when it isn't open.
+     */
+    fun setLibraryWatched(type: String, id: String, watched: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val meta = metas[id] ?: loadMeta(type, id)
+        val episodes = if (TmdbCertifications.isSeries(meta.rawType)) {
+            (if (watched) meta.watchableEpisodes() else meta.videos.filter { it.season != null && it.episode != null }).map { it.id }
+        } else emptyList()
+        if (TmdbCertifications.isSeries(meta.rawType) && episodes.isEmpty()) error("Something went wrong")
+        setWatched(meta.id, episodes, watched) ?: error("Something went wrong")
+        true
     }
 
     /** [items] of [type] ("all", "movie", "series"), [watched] ("all", "watched", "unwatched"), sorted by [sort] ([LibrarySorts]). */
@@ -6595,19 +7120,56 @@ class FetchKit internal constructor(
      * paired, which keeps a mark it doesn't take yet and sends it again), Trakt, Simkl and MDBList (when
      * connected). Needs the title's page opened through [meta]; that page with the new marks.
      */
-    fun setWatched(contentId: String, videoIds: List<String>, watched: Boolean): MetaDetail? {
+    fun setWatched(contentId: String, videoIds: List<String>, watched: Boolean): MetaDetail? =
+        mark(contentId, videoIds, watched, whenWatched = null)
+
+    /**
+     * [setWatched] with the watch logged at another time than now, as the Android TV's "Mark as
+     * watched on…": [choice] is [WatchedOnChoice.RELEASE] (each video's release date, now for one with
+     * none), [WatchedOnChoice.UNKNOWN] (watched, nobody knows when: now, and the website records it as
+     * unknown) or [WatchedOnChoice.DAY] with [day] (`yyyy-MM-dd`, at its local noon). Never in the
+     * future. The website, Trakt and Simkl get the time; MDBList, which takes none, gets now. Here
+     * it counts as watched now, as any mark made by hand does. Only marks; null as [setWatched].
+     */
+    fun setWatchedOn(contentId: String, videoIds: List<String>, choice: String, day: String?): MetaDetail? {
+        val whenWatched = when (choice) {
+            WatchedOnChoice.RELEASE -> WatchedWhen.ReleaseDate
+            WatchedOnChoice.DAY -> WatchedWhen.On(day?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() } ?: return null)
+            else -> WatchedWhen.Unknown
+        }
+        return mark(contentId, videoIds, watched = true, whenWatched = whenWatched)
+    }
+
+    /** Whether [videoId] of [contentId] (the title itself for a movie) has a release date before now, for "Release date". */
+    fun hasReleaseDate(contentId: String, videoId: String): Boolean {
+        val meta = metas[contentId] ?: return false
+        val released = meta.videos.firstOrNull { it.id == videoId }?.released ?: meta.released.takeIf { videoId == contentId }
+        return releaseWatchedAt(released, now()) != null
+    }
+
+    private fun mark(contentId: String, videoIds: List<String>, watched: Boolean, whenWatched: WatchedWhen?): MetaDetail? {
         val meta = metas[contentId] ?: return null
         val episodes = meta.videos.filter { it.season != null && it.episode != null }
         val base = PlaybackTarget(meta.id, meta.rawType, meta.name, meta.poster, meta.background, meta.logo, video = null, episodes = episodes)
         val targets = if (videoIds.isEmpty()) listOf(base) else episodes.filter { it.id in videoIds }.map { base.copy(video = it) }
         val before = progress.watched.toSet()
         val changed = targets.filter { (it.videoId in before) != watched }
+        // "Mark as watched on…": when each was watched; none for a plain mark, which is now.
+        val markedAt = now()
+        val times: Map<String, Long> = if (whenWatched == null) emptyMap() else changed.associate { target ->
+            target.videoId to watchedAtFor(whenWatched, target.video?.released ?: meta.released, markedAt)
+        }
+        val unknown = whenWatched == WatchedWhen.Unknown
         if (changed.isNotEmpty()) {
             update(WatchHistory.setWatched(progress, base, targets.map { it.videoId }, watched, now()))
             if (tracker.paired) {
                 // The profile marking now, even if another opens before this runs.
                 val active = tracker
-                scope.launch { changed.forEach { quietly { active.setWatched(it, watched) } } }
+                scope.launch {
+                    changed.forEach { target ->
+                        quietly { active.setWatched(target, watched, atMs = times[target.videoId], dateUnknown = unknown) }
+                    }
+                }
             }
             val slot = currentSlot
             // A title from a media server: its server hears the mark too, as on the Android TV
@@ -6617,7 +7179,9 @@ class FetchKit internal constructor(
             }
             // The trackers know the title by its IMDb id, which an addon's own id may not be.
             val imdb = imdbOf(contentId)
-            val items = changed.mapNotNull { target -> imdb?.let { trackedItem(target.copy(contentId = it)) }?.let { it to target.video?.id } }
+            val items = changed.mapNotNull { target ->
+                imdb?.let { trackedItem(target.copy(contentId = it)) }?.let { Triple(it, target.video?.id, times[target.videoId]) }
+            }
             val addonEpisodes = episodes.toEpisodeMappingEntries()
             for (sync in syncs) {
                 val link = sync.link
@@ -6627,10 +7191,21 @@ class FetchKit internal constructor(
                 val connection = link.revision(slot)
                 sync.queueWrite {
                     // One at a time, each on its own: one that fails doesn't stop the rest.
-                    for ((item, videoId) in items) {
+                    for ((addonItem, videoId, at) in items) {
                         if (link.revision(slot) != connection) break
-                        // Trakt hears an episode by its own numbering ([TraktLink.serviceItem]).
-                        quietly { link.withTokens(slot) { tokens -> link.setHistory(tokens, link.serviceItem(tokens, item, addonEpisodes, videoId), watched) } }
+                        quietly {
+                            link.withTokens(slot) { tokens ->
+                                // Trakt hears an episode by its own numbering ([TraktLink.serviceItem]).
+                                val item = link.serviceItem(tokens, addonItem, addonEpisodes, videoId)
+                                // A time other than now: Trakt and Simkl take it; MDBList takes none.
+                                when {
+                                    at == null || !watched -> link.setHistory(tokens, item, watched)
+                                    link === trakt -> trakt.client.addToHistory(tokens, item, at)
+                                    link === simkl -> simkl.client.addToHistory(tokens, item, at)
+                                    else -> link.setHistory(tokens, item, watched)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -6926,6 +7501,122 @@ class FetchKit internal constructor(
         FolderPage(shownTitles(visible, CustomPosterScreens.COLLECTIONS), loaded.hasMore)
     }
 
+    // --- Home's built-in rows and the episode menu (Apple TV parity) ---
+
+    /** Whether the open profile's Home may show personal rows (the Android TV's `personalRowsAllowed`). */
+    private fun personalRowsAllowed(): Boolean =
+        HomeChartMemory.personalRowsAllowed(isKidsProfile, limits().rules?.approvedTitlesOnly == true)
+
+    /** [items] as a personal row may show them on the open profile's Home (the Android TV's `personalRowItems`). */
+    private fun <T> personalRowItems(items: List<T>, ids: (T) -> List<String>): List<T> {
+        val rules = limits().rules
+        return HomeChartMemory.personalRowItems(items, isKidsProfile, rules?.approvedTitlesOnly == true) { rules?.isApproved(ids(it)) == true }
+    }
+
+    /**
+     * Home's built-in Watchlist row (the Android TV's `builtin_watchlist`, #815): the profile's
+     * watchlist, movies and shows, most recently added first, at most 40: Trakt's while connected,
+     * else MDBList's, else the website's. None on a Simple profile (its Home has its own) or a
+     * kids Home outside "approved titles only". Fails quietly: none.
+     */
+    fun homeWatchlist(completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (isSimpleProfile || !personalRowsAllowed()) return@run emptyList()
+        personalRowItems(watchlistTitles(moviesOnly = false, max = HOME_WATCHLIST_MAX, quiet = true)) { listOf(it.id) }
+    }
+
+    /**
+     * Home's built-in New episodes row (the Android TV's `builtin_new_episodes`): the Next Up
+     * card of each followed show whose episode came out in the last week ([NewEpisodes]), newest
+     * first. Read from Continue Watching, so it asks nothing. None where [homeWatchlist] has none.
+     */
+    fun newEpisodes(): List<ProgressSummary> {
+        if (isSimpleProfile || !personalRowsAllowed()) return emptyList()
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val cards = continueWatching().map { NewEpisodes.Candidate(it, it.contentId, it.airDate, it.upNext, it.shuffle, it.upcoming) }
+        return personalRowItems(NewEpisodes.pick(cards, today)) { listOf(it.contentId) }
+    }
+
+    /** When a New episodes card's episode aired ([airDate], `yyyy-MM-dd`): a [NewEpisodeAirDay]. */
+    fun newEpisodeAirDay(airDate: String?): Int = when (NewEpisodes.airDay(airDate, Clock.System.todayIn(TimeZone.currentSystemDefault()))) {
+        NewEpisodes.AirDay.Today -> NewEpisodeAirDay.TODAY
+        NewEpisodes.AirDay.Yesterday -> NewEpisodeAirDay.YESTERDAY
+        is NewEpisodes.AirDay.Weekday -> NewEpisodeAirDay.WEEKDAY
+        null -> NewEpisodeAirDay.UNKNOWN
+    }
+
+    private fun chartMemory(): HomeChartMemory =
+        HomeChartMemory.decode(files.read(DeviceProfile.folderOf(currentSlot) + HOME_CHARTS_FILE), bestMatchOwner(currentSlot))
+
+    private fun chartKey(catalog: CatalogSummary) = DeviceHomeRows.addonRowKey(catalog.addonId, catalog.type, catalog.id)
+
+    /**
+     * Whether Home shows [catalog]'s row as a Top 10 chart: its first ten titles, each with its
+     * place beside it, as the Android TV's chart rows (#815). Chosen per profile on this device
+     * ([setChartRow]), as the Android TV keeps it: the layout sync doesn't carry it. Never on a
+     * kids Home outside "approved titles only".
+     */
+    fun isChartRow(catalog: CatalogSummary): Boolean = personalRowsAllowed() && chartKey(catalog) in chartMemory().keys
+
+    /** Whether Home can show charts at all on the open profile, for the row's menu. */
+    val canChartRows: Boolean get() = !isSimpleProfile && personalRowsAllowed()
+
+    /** Shows [catalog]'s row on Home as a Top 10 chart ([chart]) or as a plain row again. */
+    fun setChartRow(catalog: CatalogSummary, chart: Boolean) {
+        val memory = chartMemory().with(chartKey(catalog), chart)
+        files.write(DeviceProfile.folderOf(currentSlot) + HOME_CHARTS_FILE, HomeChartMemory.encode(memory, bestMatchOwner(currentSlot)))
+    }
+
+    private val episodeRatingsClient by lazy {
+        EpisodeRatingsClient(http, buildSetting("FetchImdbRatingsBaseUrl"), buildSetting("FetchSeriesGraphBaseUrl"), now)
+    }
+
+    /** The app's Info.plist value [key] (from the build), blank or unset as null. */
+    private fun buildSetting(key: String): String? =
+        (NSBundle.mainBundle.objectForInfoDictionaryKey(key) as? String)?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("$") }
+
+    /** Whether this build can show episodes' IMDb ratings at all (the services' addresses came with it). */
+    val episodeRatingsAvailable: Boolean get() = episodeRatingsClient.available
+
+    /**
+     * Show [contentId]'s episodes' IMDb ratings, for its page's Ratings section, as the Android
+     * TV's `EpisodeRatingsSection`: by season and episode, specials left out, within the
+     * profile's synced "Episode ratings" choice (none, or only watched episodes'). Empty when
+     * the build has no ratings service, the page wasn't opened through [meta], or none is known.
+     */
+    fun episodeRatings(contentId: String, completion: (List<EpisodeRatingSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val meta = metas[contentId] ?: return@run emptyList()
+        val visibility = layout().detailRatings
+        if (!visibility.showEpisodeRatings || !episodeRatingsClient.available || ServerItemRef.isServerId(contentId)) return@run emptyList()
+        val imdb = imdbOf(contentId)
+        var ratings = if (imdb != null) episodeRatingsClient.ratings(imdb, null) else emptyMap()
+        if (ratings.isEmpty()) {
+            val tmdb = readQuietly { tmdbIdOf(contentId, meta.rawType) }
+            if (tmdb != null) ratings = episodeRatingsClient.ratings(null, tmdb)
+        }
+        val watched = progress.watched.toSet()
+        val episodeIds = meta.videos.mapNotNull { v -> v.season?.let { s -> v.episode?.let { e -> (s to e) to v.id } } }.toMap()
+        ratings.filterKeys { (season, _) -> season > 0 }
+            .filter { (key, _) -> visibility.showEpisodeRating(isWatched = episodeIds[key]?.let { it in watched } == true) }
+            .entries.sortedWith(compareBy({ it.key.first }, { it.key.second }))
+            .map { (key, value) ->
+                EpisodeRatingSummary(key.first, key.second, value, formatFixed(value, 1),
+                    EpisodeRatingsClient.chipColor(value), EpisodeRatingsClient.chipTextColor(value))
+            }
+    }
+
+    /**
+     * Trakt's most liked comments on one episode of show [id], as the Android TV's "Open episode
+     * comments"; none with the profile's "Show comments" off or for a show without an IMDb id.
+     */
+    fun traktEpisodeComments(id: String, season: Int, episode: Int, completion: (List<TraktCommentSummary>?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            if (!layout().showMetaComments) return@run emptyList()
+            val imdb = imdbOf(id)?.takeIf { trakt.available } ?: return@run emptyList()
+            trakt.client.episodeComments(null, imdb, season, episode).map {
+                TraktCommentSummary(it.author, it.text, it.spoiler, it.review, it.likes, it.rating ?: 0, it.createdAt?.take(10))
+            }
+        }
+
     // --- Internals ---
 
     private fun update(file: ProgressFile) {
@@ -7003,6 +7694,12 @@ class FetchKit internal constructor(
 
     internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
+
+        /** A Library list titles can't be taken off from here. */
+        const val LIBRARY_LIST_FIXED = "This list can't be changed from here"
+
+        /** How long Search waits for the profile's lists, for "In my library". */
+        const val LIBRARY_KEYS_TIMEOUT_MS = 8_000L
 
         /** This Apple TV's IntroDB server and API key, in the Keychain (device-wide, as on the Android TV). */
         const val INTRODB_SERVER_SECRET = "introdb.server"
@@ -7112,6 +7809,9 @@ class FetchKit internal constructor(
         /** The Android TV's `POST_PLAY_RECOMMENDATION_TRAILER_COUNTDOWN_SECONDS`. */
         const val POST_PLAY_TRAILER_DELAY_MS = 5_000L
         const val DISCOVER_FILE = "discover.json"
+        const val HOME_CHARTS_FILE = "home_charts.json"
+        /** The most titles Home's built-in Watchlist row shows (the Android TV's `HOME_WATCHLIST_MAX_ITEMS`). */
+        const val HOME_WATCHLIST_MAX = 40
         const val AMBIENT_FILE = "ambient.json"
 
         private const val CACHED_CHIP = "Cached"
@@ -7358,6 +8058,8 @@ internal fun ServerResume.toProgressEntry(source: String): ProgressEntry {
 
 /** The profile's theme on this Apple TV, beside its other files. */
 internal const val THEME_FILE = "theme.json"
+/** The tracks chosen in the player, by title ([RememberedTrackStore]), in each profile's folder. */
+internal const val TRACK_MEMORY_FILE = "track-memory.json"
 
 @Serializable
 private data class StoredTheme(val theme: String, val custom: String? = null)

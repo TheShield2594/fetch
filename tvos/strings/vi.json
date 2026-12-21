@@ -456,7 +456,13 @@
   "YouTube only plays this trailer when signed in.": "YouTube chỉ phát trailer này khi đã đăng nhập.",
   "▲ Sources": "▲ Nguồn",
   "▲ Sources & episodes": "▲ Nguồn và tập",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Âm thanh, phụ đề & hẹn giờ tắt",
   "Removed %@": "Đã xóa %@",
-  "Removed from Continue Watching": "Đã xóa khỏi Tiếp tục xem"
+  "Removed from Continue Watching": "Đã xóa khỏi Tiếp tục xem",
+  "Choose libraries": "Chọn thư viện",
+  "Open server settings": "Mở cài đặt máy chủ",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Âm thanh, phụ đề & hẹn giờ tắt",
+  "Show all sources": "Hiện tất cả nguồn",
+  "The source took too long to respond.": "Nguồn phản hồi quá lâu.",
+  "This stream couldn't be played.": "Không thể phát luồng này.",
+  "Fetch couldn't reach the source.": "Fetch không thể kết nối tới nguồn."
 }

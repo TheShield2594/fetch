@@ -53,4 +53,22 @@ class LibraryTest {
         assertEquals(listOf("tt7", "tt5"), history.map { it.id })
         assertEquals(listOf(true, true), history.map { it.watched })
     }
+
+    @Test
+    fun `in progress lists what was started and not finished - once per title at its latest play`() {
+        val progress = ProgressFile(
+            entries = listOf(
+                ProgressEntry("tt5", "series", "Show", videoId = "tt5:1:2", season = 1, episode = 2, positionMs = 30, durationMs = 120, lastWatched = 50),
+                ProgressEntry("tt5", "series", "Show", videoId = "tt5:1:1", season = 1, episode = 1, positionMs = 90, durationMs = 100, lastWatched = 20),
+                ProgressEntry("tt6", "movie", "Hidden", videoId = "tt6", positionMs = 1, durationMs = 10, lastWatched = 70, hidden = true),
+                ProgressEntry("tt8", "series", "Next", videoId = "tt8:2:1", positionMs = 0, durationMs = 0, lastWatched = 80, upNext = true),
+                ProgressEntry("tt9", "movie", "Trakt", videoId = "tt9", positionMs = 0, durationMs = 0, lastWatched = 60, remotePercent = 40f)
+            )
+        )
+        val items = inProgressItems(progress) { "poster-$it" }
+        assertEquals(listOf("tt9", "tt5"), items.map { it.id })
+        assertEquals(listOf(0.4, 0.25), items.map { it.progress })
+        assertEquals(1 to 2, items[1].season to items[1].episode)
+        assertEquals("poster-tt9", items[0].poster)
+    }
 }

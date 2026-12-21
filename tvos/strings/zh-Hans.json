@@ -456,7 +456,13 @@
   "YouTube only plays this trailer when signed in.": "此预告片仅在登录后才能在 YouTube 上播放。",
   "▲ Sources": "▲ 片源",
   "▲ Sources & episodes": "▲ 片源和剧集",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 秒  ▶︎ 30 秒  ▼ 音频、字幕和睡眠定时器",
   "Removed %@": "已移除 %@",
-  "Removed from Continue Watching": "已从继续观看中移除"
+  "Removed from Continue Watching": "已从继续观看中移除",
+  "Choose libraries": "选择媒体库",
+  "Open server settings": "打开服务器设置",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ 秒  ▶︎ %@ 秒  ▼ 音频、字幕和睡眠定时器",
+  "Show all sources": "显示所有片源",
+  "The source took too long to respond.": "片源响应时间过长。",
+  "This stream couldn't be played.": "无法播放此串流。",
+  "Fetch couldn't reach the source.": "Fetch 无法连接到片源。"
 }

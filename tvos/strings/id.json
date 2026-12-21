@@ -456,7 +456,13 @@
   "YouTube only plays this trailer when signed in.": "YouTube hanya memutar trailer ini saat Anda masuk.",
   "▲ Sources": "▲ Sumber",
   "▲ Sources & episodes": "▲ Sumber & episode",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitle & timer tidur",
   "Removed %@": "%@ dihapus",
-  "Removed from Continue Watching": "Dihapus dari Lanjutkan Menonton"
+  "Removed from Continue Watching": "Dihapus dari Lanjutkan Menonton",
+  "Choose libraries": "Pilih perpustakaan",
+  "Open server settings": "Buka pengaturan server",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitle & timer tidur",
+  "Show all sources": "Tampilkan semua sumber",
+  "The source took too long to respond.": "Sumber terlalu lama merespons.",
+  "This stream couldn't be played.": "Stream ini tidak dapat diputar.",
+  "Fetch couldn't reach the source.": "Fetch tidak dapat menjangkau sumber."
 }

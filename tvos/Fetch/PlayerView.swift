@@ -133,6 +133,13 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         item.textStyleRules = SubtitleTextStyle.rules(for: extras.display.subtitles)
 
         let player = AVPlayer(playerItem: item)
+        // The profile's audio languages, best first ("Preferred" and "Secondary audio language"),
+        // as the Android TV asks its player for them; none leaves the file's default track.
+        let languages = extras.audioLanguages
+        if !languages.isEmpty {
+            let criteria = AVPlayerMediaSelectionCriteria(preferredLanguages: languages, preferredMediaCharacteristics: nil)
+            player.setMediaSelectionCriteria(criteria, forMediaCharacteristic: .audible)
+        }
         let controller = AVPlayerViewController()
         controller.player = player
         context.coordinator.attach(player: player, item: item, resume: resume)
@@ -165,6 +172,12 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         private var started = false
         private var extrasObserver: Any?
         private var extrasChanges: Set<AnyCancellable> = []
+        /// The Android TV's startup and stall watchdogs ([PlayerWatchdog]), on what Apple's player
+        /// has buffered ahead: a source that never starts, or stops mid-way and doesn't recover.
+        private let watchdog = PlayerWatchdog()
+        private var watchdogTimer: Timer?
+        private var failedObserver: NSObjectProtocol?
+        private var gaveUp = false
         private var onEnded: () -> Void = {}
 
         init(
@@ -193,7 +206,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                         }
                         player.play()
                     case .failed:
-                        self?.onFailure(item.error?.localizedDescription ?? "The player couldn't open it.", self?.started == true)
+                        self?.giveUp(item.error?.localizedDescription ?? "The player couldn't open it.")
                     default:
                         break
                     }
@@ -220,6 +233,63 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 10, preferredTimescale: 1), queue: .main) { [weak self] _ in
                 self?.saveNow()
             }
+            // Stopped mid-way (the connection dropped): Apple's player says so with this.
+            failedObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] note in
+                let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+                self?.giveUp(error?.localizedDescription ?? "Fetch couldn't reach the source.")
+            }
+            watchdogTimer = Timer.scheduledTimer(withTimeInterval: Double(watchdog.pollIntervalMs) / 1000, repeats: true) { [weak self] _ in
+                self?.checkWatchdog()
+            }
+        }
+
+        /// Every half second: before the first frame, a source that doesn't open or stops
+        /// loading; after it, a wait on the network that doesn't move (not a live stream, nor a
+        /// pause of yours). Not while the app is in the background.
+        private func checkWatchdog() {
+            guard !gaveUp, let player, let item = player.currentItem, item.status != .failed,
+                  UIApplication.shared.applicationState == .active else { return }
+            let ahead = Self.bufferedAhead(item, at: player.currentTime())
+            if !started {
+                // Paused by you before it started: nothing to time.
+                if item.status == .readyToPlay && player.timeControlStatus == .paused { return }
+                let ready = item.status == .readyToPlay
+                guard let reason = watchdog.startup(
+                    idleActive: false, cacheSec: ready ? ahead : -1,
+                    cacheIdle: item.isPlaybackBufferFull, fileLoaded: ready
+                ) else { return }
+                giveUp(reason == "idle" ? "This stream couldn't be played." : "The source took too long to respond.")
+            } else {
+                guard item.duration.isNumeric, let now = times() else { return }
+                guard let reason = watchdog.midPlayback(
+                    userPaused: player.timeControlStatus == .paused,
+                    pausedForCache: player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
+                    eofReached: false,
+                    cacheSec: ahead,
+                    positionMs: now.position,
+                    durationMs: now.duration
+                ) else { return }
+                giveUp(reason == "early-end" ? "Fetch couldn't reach the source." : "The source took too long to respond.")
+            }
+        }
+
+        /// Seconds loaded ahead of [time]; 0 when nothing past it is.
+        private static func bufferedAhead(_ item: AVPlayerItem, at time: CMTime) -> Double {
+            for value in item.loadedTimeRanges {
+                let range = value.timeRangeValue
+                if range.containsTime(time) { return max(range.end.seconds - time.seconds, 0) }
+            }
+            return 0
+        }
+
+        /// Gives up on this source once: the player shows why, or moves on to another.
+        private func giveUp(_ message: String) {
+            guard !gaveUp else { return }
+            gaveUp = true
+            watchdogTimer?.invalidate()
+            watchdogTimer = nil
+            saveNow()
+            onFailure(message, started)
         }
 
         /// Skip and Up Next as Apple's player offers them: buttons over the video (its contextual
@@ -395,6 +465,10 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         }
 
         func detach() {
+            watchdogTimer?.invalidate()
+            watchdogTimer = nil
+            if let failedObserver { NotificationCenter.default.removeObserver(failedObserver) }
+            failedObserver = nil
             if let extrasObserver { player?.removeTimeObserver(extrasObserver) }
             extrasObserver = nil
             extrasChanges.removeAll()

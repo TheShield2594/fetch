@@ -83,4 +83,38 @@ class SimklClientCommonTest {
         assertTrue(sent.url.startsWith("https://api.simkl.com/sync/history?"))
         assertTrue(sent.body!!.contains("2023-11-14T22:13:20"), sent.body)
     }
+
+    @Test
+    fun `ratings - read from the library, rate and remove`() = runTest {
+        val read = Fake { request ->
+            if (request.url.contains("/movies")) HttpResponse(200, """{"movies":[{"user_rating":9,"movie":{"title":"M","ids":{"imdb":"tt1"}}}]}""")
+            else HttpResponse(200, "null")
+        }
+        assertEquals(9, client(read).rating(tokens, "tt1", isMovie = true))
+        assertEquals(null, client(read).rating(tokens, "tt5", isMovie = true))
+
+        val write = Fake { HttpResponse(201, "{}") }
+        assertTrue(client(write).setRating(tokens, TrackedItem("tt1", TrackedItem.TYPE_MOVIE, title = "M"), 9, nowMs = 0))
+        assertTrue(write.sent.last().url.startsWith("https://api.simkl.com/sync/ratings?"))
+        assertEquals(
+            Json.parseToJsonElement("""{"movies":[{"title":"M","ids":{"imdb":"tt1"},"rating":9,"rated_at":"1970-01-01T00:00:00Z"}]}"""),
+            Json.parseToJsonElement(write.sent.last().body!!)
+        )
+        assertTrue(client(write).setRating(tokens, TrackedItem("tt2", TrackedItem.TYPE_SERIES), null, nowMs = 0))
+        assertTrue(write.sent.last().url.startsWith("https://api.simkl.com/sync/ratings/remove?"))
+        assertEquals(Json.parseToJsonElement("""{"shows":[{"ids":{"imdb":"tt2"}}]}"""), Json.parseToJsonElement(write.sent.last().body!!))
+    }
+
+    @Test
+    fun `a resume point keeps its id and is removed by it`() = runTest {
+        val read = client(Fake {
+            HttpResponse(200, """[{"id":7,"progress":40,"paused_at":"2026-11-01T20:00:00Z","movie":{"title":"One","ids":{"imdb":"tt1"}}}]""")
+        }).playback(tokens)
+        assertEquals(7L, read.single().playbackId)
+        val fake = Fake { HttpResponse(204, "") }
+        client(fake).deletePlayback(tokens, 7L)
+        assertEquals("DELETE", fake.sent.single().method)
+        assertTrue(fake.sent.single().url.startsWith("https://api.simkl.com/sync/playback/7?"))
+        client(Fake { HttpResponse(404, "") }).deletePlayback(tokens, 7L)
+    }
 }

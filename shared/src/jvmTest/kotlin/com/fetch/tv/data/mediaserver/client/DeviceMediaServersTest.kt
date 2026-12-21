@@ -167,6 +167,64 @@ class DeviceMediaServersTest {
     }
 
     @Test
+    fun `a playing stream is reported started, paused, resumed and every ten seconds`() = runBlocking {
+        var clock = 0L
+        val fake = FakeServerHttp(jellyfin())
+        val profiles = mapOf(0 to "p-ann")
+        val servers = DeviceMediaServers(fake.transport, testClient("dev-1"), ServerAccountStore(Secrets()) { profiles[it] }, now = { clock })
+        servers.signIn(0, ServerKind.JELLYFIN, "den", "bob", "pw")
+        val streams = mutableListOf<Stream>()
+        servers.streams(0, "movie", "tt0133093", "The Matrix", 1999) { _, s, _ -> streams += s }
+        val url = streams.single().url!!
+
+        // The first report opens the server's session ("now playing").
+        assertTrue(servers.reportPlaying(0, url, 0L))
+        assertEquals(1, fake.sentTo("/Sessions/Playing").size)
+        // Progress at most every ten seconds.
+        clock += 5_000
+        assertFalse(servers.reportPlaying(0, url, 5_000L))
+        clock += 5_000
+        assertTrue(servers.reportPlaying(0, url, 10_000L))
+        // A pause and a resume go at once.
+        assertTrue(servers.reportPlaying(0, url, 11_000L, paused = true))
+        assertTrue(servers.reportPlaying(0, url, 11_000L, paused = false))
+        val progress = fake.sentTo("/Sessions/Playing/Progress").map { it.body }
+        assertEquals(3, progress.size)
+        assertTrue(progress[0].contains("\"EventName\":\"TimeUpdate\""))
+        assertTrue(progress[1].contains("\"IsPaused\":true") && progress[1].contains("\"EventName\":\"Pause\""))
+        assertTrue(progress[2].contains("\"EventName\":\"Unpause\""))
+        // After the stop, playing it again opens a new session.
+        servers.reportStopped(0, url, 11_000L, 8_160_000L)
+        assertTrue(servers.reportPlaying(0, url, 0L))
+        assertEquals(2, fake.sentTo("/Sessions/Playing").size)
+        // Not one of the servers' links.
+        assertFalse(servers.reportPlaying(0, "https://cdn.example/1.mkv", 0L))
+    }
+
+    @Test
+    fun `marks made by hand reach the server and its played state is read back`() = runBlocking {
+        val setup = Setup { req ->
+            when (req.url.encodedPath) {
+                "/Items/show1" -> 200 to """{"Id":"show1","Name":"A Show","Type":"Series"}"""
+                "/Shows/show1/Episodes" -> 200 to """{"Items":[{"Id":"e1","Type":"Episode","ParentIndexNumber":1,"IndexNumber":1,"UserData":{"Played":true}},{"Id":"e2","Type":"Episode","ParentIndexNumber":1,"IndexNumber":2,"UserData":{"Played":false}}]}"""
+                else -> jellyfin()(req)
+            }
+        }
+        val account = setup.servers.signIn(0, ServerKind.JELLYFIN, "den", "bob", "pw")
+        assertTrue(setup.servers.setPlayed(0, "srv1:${account.id}:e2", played = true))
+        assertTrue(setup.servers.setPlayed(0, "srv1:${account.id}:e1", played = false))
+        assertEquals("POST", setup.fake.sentTo("/UserPlayedItems/e2").single().request.method)
+        assertEquals("DELETE", setup.fake.sentTo("/UserPlayedItems/e1").single().request.method)
+        // Not a server's title.
+        assertFalse(setup.servers.setPlayed(0, "tt0133093", played = true))
+
+        assertEquals(
+            mapOf("srv1:${account.id}:e1" to true, "srv1:${account.id}:e2" to false),
+            setup.servers.playedStates(0, "srv1:${account.id}:show1")
+        )
+    }
+
+    @Test
     fun `a server that refuses the token answers with how to fix it`() = runBlocking {
         var refuse = false
         val setup = Setup { req -> if (refuse) 401 to "" else jellyfin()(req) }

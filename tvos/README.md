@@ -98,6 +98,24 @@ Once signed in, as on the Android TV app:
   them. Both follow the profile through the website, as the Android TV's do.
 - **Watch progress:** what you play is sent as it plays, and finishing something records the
   watch. Continue Watching and Next Up take the website's state on start and every minute.
+- **Play on a title page:** a show with nothing to resume or continue still has Play, named for
+  the episode it starts ("Play S1 E1", "Next S2 E4"), picked as the Android TV picks it (the
+  shared `NextToWatch`): never an episode that hasn't aired. When a title or episode has a resume
+  point, hold Select on Play, the episode or the Continue Watching card for **Start from
+  beginning**. Episode rows show a bar for how far you got.
+- **Continue Watching cards** play their episode at once from where you stopped. Hold Select for
+  Go to details, Start from beginning, Add to queue and Remove; Remove can be undone for six
+  seconds.
+- **Poster menu:** hold Select on a poster on Home, View all, Discover or More like this for Go to
+  details, Manage lists (the website's watchlist and lists, Trakt's and MDBList's), Mark as watched
+  or unwatched, Rate and Not interested. Play/Pause on a Home poster starts it (Best match).
+  A Simple profile has no menu.
+- **Rating:** with Trakt or Simkl connected, **Rate** on a title's page (and in the poster menu)
+  gives it a score from 1 to 10 on both, or removes it; the button shows your rating. A profile
+  with an age limit or kids' rules can't rate.
+- **Studios and networks:** a title's page shows its networks and studios (with TMDB); each opens a
+  page of their popular and top rated movies and shows.
+- **Read more** opens a long synopsis in full.
 
 - **Parental controls:** a profile's age limit hides titles above it everywhere (Home, search,
   catalogs, lists, Continue Watching, and a title's page). A title's rating is its addon's, else
@@ -172,7 +190,12 @@ Android TV's settings with no Apple TV page (stream ranking and badges, card siz
 [trakt.tv/activate](https://trakt.tv/activate), or scan the QR code. Each profile connects its
 own Trakt account. While connected:
 
-- What you play scrobbles to Trakt as it plays; finishing it records the watch there.
+- What you play scrobbles to Trakt as it plays; finishing it records the watch there. An anime
+  episode an addon numbers its own way goes to Trakt by Trakt's numbering, as on the Android TV.
+  A finish Trakt (or Simkl, MDBList, AniList or MyAnimeList) couldn't take is kept on the Apple TV
+  and sent again later, even after the app quits.
+- **Remove from Continue Watching** also removes the title's resume points from the website and
+  Trakt, Simkl and MDBList, as on the Android TV; one that can't go now is sent again later.
 - Continue Watching takes Trakt's progress and Next Up when Trakt is the profile's watch
   progress source (Settings › Tracking here, on the Android TV app or the website; Trakt is the
   default). Trakt is read on start, after connecting, and every five minutes after that.
@@ -325,8 +348,10 @@ on the Android TV and desktop apps:
 
 A server's copies of a title then come first in its sources, labelled with the server's name
 ("Jellyfin · Den"), and Home shows what was added lately to each library you picked. Titles only
-on your server open from those rows and play from the server. When you stop, the server hears
-where you got to, and marks it played when you finished. Each profile keeps its own servers; the
+on your server open from those rows and play from the server. The server hears when you start,
+pause and resume, where you are as it plays, and where you got to when you stop, and marks it
+played when you finished. Marking a server title watched or unwatched here changes it on the
+server too, and opening one takes the server's watched marks. Each profile keeps its own servers; the
 sign-in is kept in the Keychain.
 
 What you were watching on your servers joins Continue Watching as Home opens (a server's resume

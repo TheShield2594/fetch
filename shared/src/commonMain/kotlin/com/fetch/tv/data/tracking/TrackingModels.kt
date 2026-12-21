@@ -72,6 +72,8 @@ data class RemotePlayback(
     val pausedAtEpochMs: Long,
     val showTitle: String?,
     val episodeTitle: String?,
+    /** The service's id for this resume point (Trakt's and Simkl's), to remove it by; null where it has none. */
+    val playbackId: Long? = null,
 )
 
 /** Everything a service has marked watched: movie IMDb ids, and (season, episode) pairs per series IMDb id. */

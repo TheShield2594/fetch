@@ -808,7 +808,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   pairing rules; the open profile's addons, each confirmed on the Apple TV, and the Android
   TV's `fetch-backup` file, written and read by the shared `TvBackupFormat` and the kit's
   `exportBackup`/`restoreBackup`. Not the Android TV's remote, keyboard, accounts or ranking pages).
-- Fetch Sync with the self-hosted website, Trakt, Simkl, MDBList, AniList, MyAnimeList.
+- Fetch Sync with the self-hosted website, Trakt, Simkl, MDBList, AniList, MyAnimeList. Parity
+  round (December 2026, watch-sync.md): Remove from Continue Watching removes the resume points on
+  the website, Trakt, Simkl and MDBList as the Android TV's `removeProgress` does; finishes those
+  trackers and AniList/MyAnimeList didn't take, and removals, wait in a per-profile outbox on disk
+  (kit `Outbox.kt` over shared `TrackingOutbox`, the Android TV's `ScrobbleOutbox` limits); Trakt
+  episode mapping moved to `:shared` (`TraktEpisodeMapping.kt`) for scrobbles, marks and reads;
+  Jellyfin, Emby and Plex hear start, pause, resume and progress, take manual marks both ways
+  (`DeviceMediaServers.setPlayed`, `playedStates`). Not yet: mirroring a catalog title's mark to a
+  server title by IMDb id (the Android TV's `ServerWatched.mirror`).
 - Jellyfin, Emby and Plex libraries (done: "Media servers" above).
 - Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:
   "Player extras" above).
@@ -896,6 +904,18 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   sources ("Torrentio · timed out"), in mpv's panel and in Apple's Sources menu. The chips filter
   the list to one addon (`PlayerExtrasModel.sourceFilter`), and Refresh asks every addon again
   (`refreshSources`); in Apple's player, a filter menu and Refresh head the Sources menu.
+- Title page and Home actions (done, #1544): a show's Play with nothing to continue starts the
+  Android TV's `nextToWatch` pick (shared `NextToWatch`, `FetchKit.nextToWatch`; "Play S1 E1",
+  no unaired episode); Start from beginning on Play, episode rows and Continue Watching
+  (`Route.playFromStart`, a 0 resume point for that playback); Continue Watching cards play
+  directly (`Route.playVideo`), with Go to details and a six-second Undo after Remove; the poster
+  menu (`posterActions` in `tvos/Fetch/PosterActions.swift`: Details, Manage lists, Mark watched,
+  Rate, Not interested) on Home, View all, Discover and More like this; rating on Trakt and Simkl
+  (shared `TraktClient.rating`/`setRating`, `SimklClient.rating`/`setRating`; `FetchKit.titleRating`,
+  `rateTitle`); studio and network pages (`FetchKit.titleCompanies`, `companyPage`,
+  `CompanyView.swift`); Read more; part-watched bars on episode rows; Play/Pause on a Home poster.
+  Not yet: Home's built-in Watchlist, New episodes and Top 10 rows; an episode's Mark watched on a
+  date, Play manually, episode ratings and comments.
 - Play queue (done: the Android TV's `EpisodeQueueStore` rules as shared `EpisodeQueue`, synced
   as `episode_queue.items`; `FetchKit.queue` and its edits; the Queue column in mpv's Up panel
   and a Queue menu in Apple's player; Add to queue on Continue Watching; `Route.playVideo`).

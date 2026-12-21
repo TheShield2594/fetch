@@ -431,5 +431,7 @@
   "YouTube only plays this trailer when signed in.": "",
   "▲ Sources": "Player hint: Up opens the panel of this video's sources (a movie)",
   "▲ Sources & episodes": "Player hint: Up opens the panel of sources and the show's episodes",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "Player hint; keep the arrows, numbers and spacing"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "Player hint; keep the arrows, numbers and spacing",
+  "Removed %@": "Home, after Remove from Continue Watching, next to Undo; %@ is the title removed",
+  "Removed from Continue Watching": "Home, after Remove from Continue Watching, next to Undo, for a card with no title"
 }

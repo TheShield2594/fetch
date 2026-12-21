@@ -509,6 +509,52 @@ class MediaBrowserServerClient(
         )
     }
 
+    override suspend fun setPlayed(account: ServerAccount, itemId: String, played: Boolean): Boolean = bestEffort {
+        val endpoint = if (emby) {
+            "/Users/${pathSegment(account.userId)}/PlayedItems/${pathSegment(itemId)}" to emptyMap()
+        } else {
+            "/UserPlayedItems/${pathSegment(itemId)}" to mapOf("userId" to account.userId)
+        }
+        http.send(kind.label, if (played) "POST" else "DELETE", buildUrl(account.address + apiPath, endpoint.first, endpoint.second), headers(account.token))
+    }
+
+    override suspend fun playedStates(account: ServerAccount, itemId: String): Map<String, Boolean> {
+        val item = item(account, itemId, "ProviderIds")
+        return if (item.contentType() == ContentType.SERIES) {
+            get(account, "/Shows/${pathSegment(item.id)}/Episodes", mapOf("userId" to account.userId, "enableUserData" to "true"), MbItems.serializer())
+                .items.filter { it.isEpisode }
+                .associate { ServerItemRef(account.id, it.id).encode() to (it.userData?.played == true) }
+        } else {
+            mapOf(ServerItemRef(account.id, item.id).encode() to (item.userData?.played == true))
+        }
+    }
+
+    override suspend fun reportPlaying(account: ServerAccount, stream: ServerStream, positionMs: Long, event: ServerPlayEvent): Boolean = bestEffort {
+        val report = MbPlaybackReport(
+            itemId = stream.itemId,
+            mediaSourceId = stream.mediaSourceId,
+            positionTicks = positionMs.coerceAtLeast(0L) * TICKS_PER_MS,
+            isPaused = event.paused,
+            eventName = when (event) {
+                ServerPlayEvent.START -> null
+                ServerPlayEvent.PAUSE -> "Pause"
+                ServerPlayEvent.RESUME -> "Unpause"
+                ServerPlayEvent.PROGRESS -> "TimeUpdate"
+            },
+            liveStreamId = stream.liveStreamId,
+            playSessionId = stream.playSessionId
+        )
+        // A start opens the server's playback session (its "now playing"); the rest move it on.
+        val path = if (event == ServerPlayEvent.START) "/Sessions/Playing" else "/Sessions/Playing/Progress"
+        http.send(
+            kind.label,
+            "POST",
+            buildUrl(account.address + apiPath, path),
+            headers(account.token),
+            serverJson.encodeToString(MbPlaybackReport.serializer(), report)
+        )
+    }
+
     // --- Live TV: Jellyfin and Emby share these routes. ---
 
     override suspend fun liveRecordings(account: ServerAccount, limit: Int): List<ServerRecording> {

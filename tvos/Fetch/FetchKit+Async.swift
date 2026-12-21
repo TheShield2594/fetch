@@ -619,3 +619,36 @@ private final class Pending<T>: @unchecked Sendable {
         continuation.resume(with: result)
     }
 }
+
+// MARK: - Title page and poster menus: ratings and watched marks
+
+extension FetchKit {
+    /// The profile's rating of the title (0 for none) and the trackers a rating goes to.
+    func loadTitleRating(type: String, id: String) async throws -> TitleRatingSummary {
+        try await bridge { completion in self.titleRating(type: type, id: id, completion: completion) }
+    }
+
+    /// Rates the title 1 to 10 on Trakt and Simkl, or takes the rating off (0).
+    func rate(type: String, id: String, name: String, rating: Int) async throws -> TitleRatingSummary {
+        try await bridge { completion in
+            self.rateTitle(type: type, id: id, name: name, rating: Int32(rating), completion: completion)
+        }
+    }
+
+    /// A page of a studio's or network's titles on TMDB: its movies or shows, popular or top rated.
+    func loadCompanyPage(_ company: CompanySummary, movies: Bool, topRated: Bool, page: Int) async throws -> FolderPage {
+        let language = Locale.preferredLanguages.first ?? "en"
+        return try await bridge { completion in
+            self.companyPage(kind: company.kind, tmdbId: company.tmdbId, movies: movies, topRated: topRated,
+                             page: Int32(page), language: language, completion: completion)
+        }
+    }
+
+    /// Marks a poster's movie, or every episode of its show, watched or unwatched.
+    func markTitleWatched(type: String, id: String, watched: Bool) async throws -> Bool {
+        let done: KotlinBoolean = try await bridge { completion in
+            self.setTitleWatched(type: type, id: id, watched: watched, completion: completion)
+        }
+        return done.boolValue
+    }
+}

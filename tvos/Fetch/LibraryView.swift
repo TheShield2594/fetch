@@ -494,7 +494,7 @@ struct LibraryView: View {
                     Button {
                         managing = ManagedSource(id: source)
                     } label: {
-                        Text(verbatim: source == "fetch" ? "Fetch" : source == "trakt" ? "Trakt" : "MDBList")
+                        Text(verbatim: source == "local" ? tr("This Apple TV") : source == "fetch" ? "Fetch" : source == "trakt" ? "Trakt" : "MDBList")
                     }
                 }
             } label: {
@@ -503,9 +503,12 @@ struct LibraryView: View {
         }
     }
 
-    /// The Library sources whose lists can be managed now: the website while paired, Trakt and MDBList while connected.
+    /// The Library sources whose lists can be managed now: this Apple TV's own lists for a profile with no website account,
+    /// the website while paired, Trakt and MDBList while connected.
     private var manageableSources: [String] {
         var sources: [String] = []
+        // A profile with no website account keeps its own lists here, as the Android TV's local library.
+        if store.kit.usesLocalLists() { sources.append("local") }
         if store.isPaired { sources.append("fetch") }
         if store.traktConnected { sources.append("trakt") }
         if store.mdbListConnected { sources.append("mdblist") }

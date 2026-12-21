@@ -53,6 +53,9 @@ struct DetailView: View {
     @State private var choosingSimkl = false
     /// The service whose lists sheet is open.
     @State private var choosingLists: ListService?
+    /// The profile's lists kept on this Apple TV (no website account), as the Android TV's local library.
+    @State private var localMembership: ListMembership?
+    @State private var choosingLocalLists = false
     @State private var openComment: TraktCommentSummary?
     /// "Mark as watched on…" open for a movie or an episode.
     @State private var watchedOn: WatchedOnTarget?
@@ -137,6 +140,16 @@ struct DetailView: View {
             // Back from the sources or a title further on: wait again for this page's video.
             if let meta, let videoId = playVideoId(meta) {
                 bestMatch.show(kit: store.kit, type: meta.type, contentId: meta.id, videoId: videoId)
+            }
+        }
+        .sheet(isPresented: $choosingLocalLists) {
+            if let meta, let localMembership {
+                ListsSheet(title: tr("Lists"), membership: localMembership, apply: { list in
+                    // A list deleted meanwhile: the sheet shows the lists as they are now.
+                    store.kit.setLocalListed(
+                        listId: list.key, type: meta.type, id: meta.id, name: meta.name, poster: meta.poster, on: !list.contains
+                    ) ?? store.kit.localListMembership(type: meta.type, id: meta.id)
+                }) { self.localMembership = $0 }
             }
         }
         .sheet(item: $choosingLists) { service in
@@ -659,6 +672,13 @@ struct DetailView: View {
             if let mdbListMembership {
                 listButtons(meta, service: .mdblist, membership: mdbListMembership)
             }
+            if let localMembership, !localMembership.lists.isEmpty {
+                Button {
+                    choosingLocalLists = true
+                } label: {
+                    Label(tr("Lists"), systemImage: "list.bullet.rectangle")
+                }
+            }
             if let simklPlacement {
                 Button {
                     choosingSimkl = true
@@ -988,6 +1008,7 @@ struct DetailView: View {
                 // Fails quietly, as Trakt's: the page doesn't depend on it.
                 Task { fetchMembership = try? await store.kit.loadFetchMembership(loaded) }
             }
+            localMembership = store.kit.usesLocalLists() ? store.kit.localListMembership(type: loaded.type, id: loaded.id) : nil
             if store.mdbListConnected, loaded.imdbId != nil {
                 // Fails quietly, as Trakt's: the page doesn't depend on it.
                 Task { mdbListMembership = try? await store.kit.loadMdbListMembership(loaded) }

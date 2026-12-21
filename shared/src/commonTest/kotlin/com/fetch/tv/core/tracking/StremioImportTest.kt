@@ -2,10 +2,11 @@ package com.fetch.tv.core.tracking
 
 import com.fetch.tv.domain.model.Video
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class StremioImportTest {
 
@@ -14,7 +15,7 @@ class StremioImportTest {
     private val allTwentyFour = "tt7767422:3:8:24:eJz7//8/AAX9Av4="
 
     @Test
-    fun `decodes Stremio's own bitfield`() {
+    fun decodesStremiosOwnBitfield() {
         val videos = (1..9).map { episode("tt2934286", 1, it) }
 
         val watched = decodeStremioWatchedVideoIds(firstFiveOfNine, videos)
@@ -23,14 +24,14 @@ class StremioImportTest {
     }
 
     @Test
-    fun `decodes every episode across seasons`() {
+    fun decodesEveryEpisodeAcrossSeasons() {
         val videos = (1..3).flatMap { season -> (1..8).map { episode("tt7767422", season, it) } }
 
         assertEquals(24, decodeStremioWatchedVideoIds(allTwentyFour, videos)?.size)
     }
 
     @Test
-    fun `bits are realigned on the anchor when episodes were added before it`() {
+    fun bitsAreRealignedOnTheAnchorWhenEpisodesWereAddedBeforeIt() {
         // A special added since the field was written sorts first and shifts every index by one.
         val videos = listOf(episode("tt2934286", 0, 1)) + (1..9).map { episode("tt2934286", 1, it) }
 
@@ -40,7 +41,7 @@ class StremioImportTest {
     }
 
     @Test
-    fun `episodes are put in Stremio's order whatever order the addon lists them in`() {
+    fun episodesArePutInStremiosOrderWhateverOrderTheAddonListsThemIn() {
         val videos = (1..9).map { episode("tt2934286", 1, it) }.reversed()
 
         val watched = decodeStremioWatchedVideoIds(firstFiveOfNine, videos)
@@ -49,14 +50,14 @@ class StremioImportTest {
     }
 
     @Test
-    fun `an anchor missing from the episode list can't be decoded`() {
+    fun anAnchorMissingFromTheEpisodeListCantBeDecoded() {
         assertNull(decodeStremioWatchedVideoIds(firstFiveOfNine, (6..9).map { episode("tt2934286", 1, it) }))
         assertNull(decodeStremioWatchedVideoIds("undefined:1:eJwDAAAAAAE=", emptyList()))
         assertNull(decodeStremioWatchedVideoIds("not a field", emptyList()))
     }
 
     @Test
-    fun `parses a datastoreGet response`() {
+    fun parsesADatastoreGetResponse() {
         val items = parseStremioLibrary(
             """
             {"result":[
@@ -75,13 +76,37 @@ class StremioImportTest {
         assertNull(film.watched)
     }
 
-    @Test(expected = StremioApiException::class)
-    fun `an error response throws`() {
-        parseStremioLibrary("""{"error":{"code":1,"message":"Session does not exist"}}""")
+    @Test
+    fun readsNumbersAndBooleansSentAsStringsAsTheAndroidTvDid() {
+        val item = parseStremioLibrary(
+            """
+            {"result":[{"_id":"tt1","type":"movie","name":null,"removed":"true","state":
+              {"timeOffset":"1200","duration":2400.9,"timesWatched":"2","video_id":null,"lastWatched":"2024-05-01T20:00:00+02:00"}}]}
+            """.trimIndent()
+        ).single()
+
+        assertTrue(item.removed)
+        assertEquals(1200L, item.timeOffset)
+        assertEquals(2400L, item.duration)
+        assertEquals(2, item.timesWatched)
+        assertNull(item.videoId)
+        assertEquals(1_714_586_400_000L, item.lastWatched)
     }
 
     @Test
-    fun `builds watched marks and resume points`() = runTest {
+    fun aBitfieldThatIsNotZlibIsUnreadable() {
+        // Base64 of plain bytes, not a zlib stream.
+        assertNull(parseStremioWatchedField("tt1:1:1:AAECAw=="))
+        assertNull(parseStremioWatchedField("tt1:1:1:not base64!"))
+    }
+
+    @Test
+    fun anErrorResponseThrows() {
+        assertFailsWith<StremioApiException> { parseStremioLibrary("""{"error":{"code":1,"message":"Session does not exist"}}""") }
+    }
+
+    @Test
+    fun buildsWatchedMarksAndResumePoints() = runTest {
         val items = listOf(
             item("tt1", "movie", timesWatched = 1, lastWatched = 100L),
             item("tt2", "movie", timeOffset = 600_000L, duration = 6_000_000L, lastWatched = 200L, videoId = "tt2"),
@@ -112,7 +137,7 @@ class StremioImportTest {
     }
 
     @Test
-    fun `without an episode list only the anchor episode and the resume point come through`() = runTest {
+    fun withoutAnEpisodeListOnlyTheAnchorEpisodeAndTheResumePointComeThrough() = runTest {
         val items = listOf(
             item(
                 "tt2934286", "series",
@@ -133,7 +158,7 @@ class StremioImportTest {
     }
 
     @Test
-    fun `a film watched before and being played again keeps its resume point`() = runTest {
+    fun aFilmWatchedBeforeAndBeingPlayedAgainKeepsItsResumePoint() = runTest {
         val snapshot = buildStremioSnapshot(
             listOf(item("tt5", "movie", timesWatched = 1, lastWatched = 900L, timeOffset = 3_000_000L, duration = 6_000_000L))
         ) { null }
@@ -146,7 +171,7 @@ class StremioImportTest {
     }
 
     @Test
-    fun `watched episodes without numbers are counted as unreadable`() = runTest {
+    fun watchedEpisodesWithoutNumbersAreCountedAsUnreadable() = runTest {
         // The episode list has the anchor but no season or episode numbers to file the marks under.
         val unnumbered = (1..9).map { episode("tt2934286", 1, it).copy(id = "x$it", season = null, episode = null) }
         val field = "x5:5:eJyTZwAAAEAAIA=="

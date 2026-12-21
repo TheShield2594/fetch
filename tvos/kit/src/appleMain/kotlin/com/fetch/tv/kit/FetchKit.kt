@@ -145,6 +145,9 @@ import com.fetch.tv.data.repository.remapTraktReads
 import com.fetch.tv.data.repository.toEpisodeMappingEntries
 import com.fetch.tv.data.website.FETCH_WEBSITE_PROVIDER_STORAGE_ID
 import com.fetch.tv.core.tracking.TrackingExternalIds
+import com.fetch.tv.core.tracking.buildStremioSnapshot
+import com.fetch.tv.data.stremio.StremioAccountClient
+import com.fetch.tv.data.stremio.StremioLinkCode
 import com.fetch.tv.core.tracking.TrackingImportSnapshot
 import com.fetch.tv.core.tracking.TrackingImportSnapshots
 import com.fetch.tv.core.tracking.parseTrackingExternalIds
@@ -263,6 +266,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
@@ -6591,8 +6596,22 @@ class FetchKit internal constructor(
         val generation = profileGeneration
         val choices = importChoices()
         val from = choices.sources.firstOrNull { it.id == source } ?: error("That source isn't connected")
-        val into = choices.target
-        val plan = planTrackingImport(importSnapshot(slot, from.id), importSnapshot(slot, into.id))
+        writeImport(slot, generation, from, choices.target, importSnapshot(slot, from.id))
+    }
+
+    /**
+     * Writes [source] (read from [from]) into [into], the profile's source of truth, by the
+     * rules [importHistory] describes; the profile is the one in [slot] when the import began
+     * ([generation]).
+     */
+    private suspend fun writeImport(
+        slot: Int,
+        generation: Int,
+        from: ImportPlace,
+        into: ImportPlace,
+        source: TrackingImportSnapshot
+    ): ImportSummary {
+        val plan = planTrackingImport(source, importSnapshot(slot, into.id))
         var changed = false
         fun still(): Boolean {
             if (generation != profileGeneration) changed = true
@@ -6658,7 +6677,7 @@ class FetchKit internal constructor(
                 sync.pulledAt = 0L
             }
         }
-        ImportSummary(
+        return ImportSummary(
             source = from,
             target = into,
             watchedImported = watchedDone,
@@ -6666,8 +6685,88 @@ class FetchKit internal constructor(
             progressImported = progressDone,
             progressSkipped = plan.progressSkipped,
             failed = if (changed) failed + (plan.watched.size + plan.progress.size - watchedDone - progressDone - failed) else failed,
-            profileChanged = changed
+            profileChanged = changed,
+            unreadable = source.unreadable
         )
+    }
+
+    private val stremio = StremioAccountClient(http)
+
+    /**
+     * A Stremio link code for [importFromStremio], and the page on stremio.com where a phone
+     * approves it, as the Android TV's Stremio import begins.
+     */
+    fun stremioLinkCode(completion: (StremioLinkCode?, String?) -> Unit): FetchRequest = run(completion) {
+        stremio.createLinkCode()
+    }
+
+    /**
+     * Imports a Stremio account's library into the profile's source of truth, as the Android
+     * TV's `startStremioLink` does: waits for [code] to be approved (every
+     * [StremioAccountClient.LINK_POLL_MS], for up to [StremioAccountClient.LINK_TIMEOUT_MS]),
+     * reads the library once, fetches each series' episodes from the addons to place its watched
+     * episodes (shared [buildStremioSnapshot]), writes it as [importHistory] does, then signs the
+     * session out again. Fails with [STREMIO_EXPIRED], [STREMIO_NETWORK] or
+     * [STREMIO_PROFILE_CHANGED] (the Android TV's three reasons) before anything is written.
+     */
+    fun importFromStremio(code: String, completion: (ImportSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val generation = profileGeneration
+        val authKey = awaitStremioApproval(code)
+        try {
+            // The import lands in the profile that asked for it, not whichever is open at approval.
+            if (generation != profileGeneration) error(STREMIO_PROFILE_CHANGED)
+            val items = stremio.library(authKey)
+            val lookups = Semaphore(StremioAccountClient.META_CONCURRENCY)
+            val videos = coroutineScope {
+                items.filter { it.isSeries && (!it.watched.isNullOrBlank() || it.timeOffset > 0L) }
+                    .map { item -> async { item.id to lookups.withPermit { stremioEpisodes(item.id) } } }
+                    .awaitAll()
+                    .toMap()
+            }
+            val snapshot = buildStremioSnapshot(items) { item -> videos[item.id] }
+            writeImport(slot, generation, ImportPlace(ImportPlaces.STREMIO, ImportPlaces.STREMIO_NAME), importChoices().target, snapshot)
+        } finally {
+            withContext(NonCancellable) {
+                try {
+                    stremio.logout(authKey)
+                } catch (_: Exception) {
+                    // Signed out by Stremio itself in time; nothing else to do.
+                }
+            }
+        }
+    }
+
+    /** The auth key once [code] is approved; fails when it expires or Stremio can't be reached. */
+    private suspend fun awaitStremioApproval(code: String): String {
+        val expiresAt = now() + StremioAccountClient.LINK_TIMEOUT_MS
+        var failures = 0
+        // Counted too, so a clock that stands still (or is set back) can't keep it waiting.
+        var polls = StremioAccountClient.LINK_TIMEOUT_MS / StremioAccountClient.LINK_POLL_MS
+        while (now() < expiresAt && polls-- > 0) {
+            delay(StremioAccountClient.LINK_POLL_MS)
+            val key = try {
+                stremio.readLinkCode(code).also { failures = 0 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (++failures >= StremioAccountClient.LINK_MAX_FAILURES) error(STREMIO_NETWORK)
+                null
+            }
+            if (key != null) return key
+        }
+        error(STREMIO_EXPIRED)
+    }
+
+    /** A series' episodes from the profile's addons, for placing Stremio's watched bits; null when none answered. */
+    private suspend fun stremioEpisodes(id: String): List<com.fetch.tv.domain.model.Video>? = try {
+        withTimeoutOrNull(StremioAccountClient.META_TIMEOUT_MS) {
+            addons.meta(installed.values.toList(), "series", id)?.videos?.takeIf { it.isNotEmpty() }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     /** What [place] holds for the profile in [slot] now, read fresh. */
@@ -8202,6 +8301,12 @@ class FetchKit internal constructor(
 
         /** How long after a pick from the list "Prefer this next time?" still makes sense, as on the Android TV. */
         const val PREFER_NEXT_TIME_MAX_AGE_MS = 3 * 60_000L
+
+        /** Why a Stremio import stopped before writing anything, in the Android TV's words. */
+        const val STREMIO_NETWORK = "Couldn’t reach Stremio. Check your connection and try again."
+        const val STREMIO_EXPIRED = "The code wasn’t approved in time. Try again for a new one."
+        const val STREMIO_PROFILE_CHANGED =
+            "The profile changed before the code was approved, so nothing was imported. Switch back and try again."
 
         /** A Library list titles can't be taken off from here. */
         const val LIBRARY_LIST_FIXED = "This list can't be changed from here"

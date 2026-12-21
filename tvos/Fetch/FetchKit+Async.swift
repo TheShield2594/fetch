@@ -192,6 +192,16 @@ extension FetchKit {
         try await bridge { completion in self.importHistory(source: source, completion: completion) }
     }
 
+    /// A Stremio link code for `importFromStremio(code:)`, and the page a phone approves it on.
+    func stremioLinkCode() async throws -> StremioLinkCode {
+        try await bridge { completion in self.stremioLinkCode(completion: completion) }
+    }
+
+    /// Waits for the Stremio link code to be approved, imports the account's library, then signs it out.
+    func importFromStremio(code: String) async throws -> ImportSummary {
+        try await bridge { completion in self.importFromStremio(code: code, completion: completion) }
+    }
+
     /// The skip segments and Up Next timing for one playback (see `PlayerExtrasModel`).
     func playbackExtras(contentId: String, videoId: String) async throws -> PlaybackExtrasSession {
         try await bridge { completion in self.playbackExtras(contentId: contentId, videoId: videoId, completion: completion) }

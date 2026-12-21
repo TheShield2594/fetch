@@ -356,8 +356,15 @@ from one place it has into its source of truth, as the Android TV's import does.
 truth is the watch progress source it uses (the Fetch website, Trakt, Simkl or MDBList) while
 that is connected, else this Apple TV; the others are offered as sources. Titles watched there are
 marked watched; a resume point is copied unless the target has a newer one; nothing is removed.
-Opening another profile while it runs stops the rest. Importing from a Stremio account isn't
-offered yet.
+Opening another profile while it runs stops the rest.
+
+**Stremio account** is always offered, as on the Android TV: the Apple TV shows a link code and a
+QR code of its page on stremio.com; approve it there from a phone (accounts made with Google,
+Facebook or Apple work too, and no password is typed on the TV). Fetch reads the library once,
+imports it as above and signs the session out again. A series' watched episodes are placed with
+the episode list from your addons; a series none of them knows brings only its last watched
+episode, and the summary says how many. The code is waited on for ten minutes; opening another
+profile before it is approved imports nothing.
 
 ## MyAnimeList
 

@@ -788,8 +788,12 @@ exists there.
   matching moved to `:shared` (`TrackingImportPlan.kt`, same package; the app uses it unchanged),
   and `TrackingImportSnapshots` reads and writes the snapshots. Marks are only added; a resume
   point is copied unless the target has a newer one; another profile opening stops the rest.
-  - Not done: importing from a Stremio account (its library needs a zlib inflate the shared code
-    doesn't have yet).
+  - Importing from a Stremio account (done): `StremioImport.kt` moved to `:shared` (same
+    package; the app uses it unchanged) with a common `zlibInflate` (the JDK's `Inflater`;
+    Foundation's DEFLATE on tvOS) for the watched bitfield, and `StremioAccountClient` (on
+    `HttpTransport`) for the link code, library and sign-out. Kit `stremioLinkCode` and
+    `importFromStremio` wait for approval, fetch series episodes from the addons and write as the
+    other imports do.
 
 ### Player
 

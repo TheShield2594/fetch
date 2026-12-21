@@ -6,6 +6,8 @@ import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.remote.http.HttpTransport
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -689,6 +691,42 @@ class DeviceAccountTest {
         account.signOut()
         assertNull(account.providerKey(1, "mdblist_api_key"))
         assertTrue(secrets.values.values.none { "mdb-key" in it })
+    }
+
+    @Test
+    fun anApiKeyTypedHereGoesToTheWebsiteWithTheProfilesOtherKeysKept() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"}]}"""
+        var stored = """{"keys":{"mdblist_api_key":"mdb-key"},"readable":true,"version":3}"""
+        var conflictOnce = true
+        val website = Website { method, path, request ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""")
+                "GET /profiles/p1/provider-keys" -> HttpResponse(200, stored)
+                "PUT /profiles/p1/provider-keys" -> if (conflictOnce) {
+                    conflictOnce = false
+                    HttpResponse(412, """{"error":"Changed"}""")
+                } else {
+                    val keys = Json.parseToJsonElement(request.body!!).jsonObject["keys"]!!.jsonObject
+                    stored = """{"keys":$keys,"readable":true,"version":4}"""
+                    HttpResponse(200, stored)
+                }
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.refreshProfiles()
+
+        assertTrue(account.setProviderKey(1, "tmdb_api_key", " tmdb-key "))
+        assertEquals("tmdb-key", account.providerKey(1, "tmdb_api_key"))
+        assertEquals("mdb-key", account.providerKey(1, "mdblist_api_key"))
+        assertTrue(account.setProviderKey(1, "mdblist_api_key", ""))
+        assertNull(account.providerKey(1, "mdblist_api_key"))
+        assertEquals("tmdb-key", account.providerKey(1, "tmdb_api_key"))
+
+        // Keys the website can't read aren't overwritten.
+        stored = """{"keys":{},"readable":false,"version":5}"""
+        assertFalse(account.setProviderKey(1, "tmdb_api_key", "other"))
     }
 
     @Test

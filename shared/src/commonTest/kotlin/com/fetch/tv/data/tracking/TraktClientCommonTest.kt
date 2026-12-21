@@ -154,4 +154,32 @@ class TraktClientCommonTest {
         assertEquals(true, client(Fake { HttpResponse(201, "") }).setWatchlisted(tokens, movie, on = true))
         assertEquals(true, client(Fake { HttpResponse(200, unknown) }).setWatchlisted(tokens, movie, on = false))
     }
+
+    @Test
+    fun `a resume point keeps its id and is removed by it`() = runTest {
+        val read = client(Fake {
+            HttpResponse(200, """[{"id":42,"progress":30.5,"paused_at":"2026-11-01T20:00:00.000Z","type":"movie","movie":{"title":"One","ids":{"imdb":"tt1"}}}]""")
+        }).playback(tokens)
+        assertEquals(42L, read.single().playbackId)
+
+        val fake = Fake { HttpResponse(204, "") }
+        client(fake).deletePlayback(tokens, 42L)
+        assertEquals("DELETE", fake.sent.single().method)
+        assertEquals("https://api.trakt.tv/sync/playback/42", fake.sent.single().url)
+        // Already gone is what was asked for; any other failure isn't.
+        client(Fake { HttpResponse(404, "") }).deletePlayback(tokens, 42L)
+        assertFailsWith<TrackingException> { client(Fake { HttpResponse(503, "") }).deletePlayback(tokens, 42L) }
+    }
+
+    @Test
+    fun `a show's episodes as Trakt numbers them leave specials out`() = runTest {
+        val fake = Fake {
+            HttpResponse(200, """[{"number":0,"episodes":[{"season":0,"number":1,"title":"Special"}]},{"number":1,"episodes":[{"season":1,"number":1,"title":"Pilot"},{"season":1,"number":2,"title":"Two"}]}]""")
+        }
+        assertEquals(
+            listOf(com.fetch.tv.data.repository.EpisodeMappingEntry(1, 1, "Pilot"), com.fetch.tv.data.repository.EpisodeMappingEntry(1, 2, "Two")),
+            client(fake).showEpisodes(tokens, "tt1")
+        )
+        assertEquals("https://api.trakt.tv/shows/tt1/seasons?extended=episodes", fake.sent.single().url)
+    }
 }

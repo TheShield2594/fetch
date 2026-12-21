@@ -147,6 +147,12 @@ class SimklClient(
             .sortedByDescending { it.pausedAtEpochMs }
     }
 
+    /** Removes one resume point (DELETE sync/playback/{id}), as the Android TV does; one already gone is fine. */
+    suspend fun deletePlayback(tokens: TrackingTokens, playbackId: Long) {
+        val result = send("DELETE", "sync/playback/$playbackId", tokens, emptyMap(), null)
+        if (result.code != 404) result.requireOk(SERVICE, "playback removal")
+    }
+
     /**
      * Everything watched, from `sync/all-items` for movies, shows and anime: movies Simkl lists
      * as completed (a movie being watched has a last-watched time too, so that alone isn't
@@ -443,6 +449,7 @@ private data class SimklPlaybackEpisodeDto(
 
 @Serializable
 private data class SimklPlaybackDto(
+    val id: Long? = null,
     val progress: Double = 0.0,
     @SerialName("paused_at") val pausedAt: String? = null,
     @SerialName("watched_at") val watchedAt: String? = null,
@@ -457,7 +464,7 @@ private data class SimklPlaybackDto(
             val imdb = movie.imdb() ?: return null
             return RemotePlayback(
                 TrackedItem(imdb, TrackedItem.TYPE_MOVIE, title = movie.title, year = movie.year),
-                progress.toFloat(), pausedAt, showTitle = null, episodeTitle = null,
+                progress.toFloat(), pausedAt, showTitle = null, episodeTitle = null, playbackId = id,
             )
         }
         val show = show ?: anime ?: return null
@@ -468,7 +475,7 @@ private data class SimklPlaybackDto(
         val number = episode.tvdbNumber ?: episode.number ?: return null
         return RemotePlayback(
             TrackedItem(imdb, TrackedItem.TYPE_SERIES, season, number, show.title, show.year),
-            progress.toFloat(), pausedAt, showTitle = show.title, episodeTitle = episode.title,
+            progress.toFloat(), pausedAt, showTitle = show.title, episodeTitle = episode.title, playbackId = id,
         )
     }
 }

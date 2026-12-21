@@ -149,6 +149,10 @@ struct EpisodePlayback: View {
                     store.kit.recordScreenTime(positionMs: position)
                 } else {
                     store.kit.recordProgress(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
+                    // A source from the profile's media server hears where it got to (every ten seconds at most).
+                    if let url = item.stream.url {
+                        store.kit.reportMediaServerProgress(streamUrl: url, positionMs: position)
+                    }
                 }
                 // A kids profile set to stop at its limit stops now, not at the end of the title.
                 if store.kit.screenTimeHardStop, let block = store.kit.screenTimeBlock() {
@@ -175,6 +179,10 @@ struct EpisodePlayback: View {
                 switch event {
                 case .started:
                     store.kit.playbackStarted(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
+                    // A source from the profile's media server: the server shows this Apple TV playing it.
+                    if let url = item.stream.url {
+                        store.kit.reportMediaServerPlaying(streamUrl: url, positionMs: position, paused: false)
+                    }
                     // The link to reuse next time, and the release the show plays from.
                     store.kit.sourceStarted(contentId: meta.id, videoId: item.videoId, source: item.stream, reusedSavedAtMs: item.reusedSavedAtMs)
                     // As on the Android TV: what starts leaves the queue, and the episode autoplay
@@ -188,6 +196,9 @@ struct EpisodePlayback: View {
                     if let next = extras.next { store.seedQueue(meta: meta, next: next) { extras.loadQueue() } }
                 case .paused:
                     store.kit.playbackPaused(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
+                    if let url = item.stream.url {
+                        store.kit.reportMediaServerPlaying(streamUrl: url, positionMs: position, paused: true)
+                    }
                 case .stopped:
                     store.kit.playbackStopped(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
                     // A source from the profile's media server hears where it stopped too.

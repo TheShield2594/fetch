@@ -671,8 +671,14 @@ exists there.
     resolve to IMDb for the addons, and are rated by TMDB id for parental limits.
   - Calendar tab: the website's calendar (shared `FetchWebsiteClient.calendar`) for the days
     ahead and the past week, grouped by local air day as on the Android TV (`groupCalendar`);
-    a mark goes through the detail page's `setWatched`. A profile only on this Apple TV has
-    none (the Android TV's watch-history calendar from TMDB isn't here yet).
+    a mark goes through the detail page's `setWatched`. A profile only on this Apple TV gets
+    the Android TV's watch-history calendar (shared `LocalCalendar` and `TmdbCalendar`: its
+    recent series from this Apple TV's history, each one's last and next episode from TMDB with
+    the build's `TMDB_API_KEY` or the profile's key). Not yet there: the week's other episodes
+    of a season, watchlist films and Trakt's air times, which the Android TV's adds.
+  - Local lists (shared `data/lists/LocalLists.kt`, the Android TV's `LocalListsReducer`; kit
+    `LibrarySources.LOCAL`, `local_lists.json` per profile) for a profile without the website:
+    Manage lists, the Library and `localListMembership`/`setLocalListed` for the title page.
   - Collections on Home (read-only): the desktop's `CollectionsCodec`, its TMDB sources
     (`TmdbCollectionSources`, now on a `TmdbRawSource`) and the source helpers it shares
     (`CollectionSources`) moved to shared `data/collections`; the kit reads folder sources as
@@ -775,6 +781,15 @@ exists there.
   watched marks on the profile, by the Android TV's rules (`buildAnimeListSnapshot`), shared as
   `animeListWatchedIds`; `AniListClient.animeLists` and `MalClient.animeList` read the lists.
   The marks stay on the Apple TV: the website, Trakt and Simkl take IMDb ids only.
+- [x] **Import from another source** (parity round, item 5). Settings › Import from another source
+  (`ImportView`) copies the watch history and resume points of the website, Trakt, Simkl,
+  MDBList or this Apple TV into the profile's source of truth (its watch progress source while
+  connected, else this Apple TV), by the Android TV's rules: `planTrackingImport` and its alias
+  matching moved to `:shared` (`TrackingImportPlan.kt`, same package; the app uses it unchanged),
+  and `TrackingImportSnapshots` reads and writes the snapshots. Marks are only added; a resume
+  point is copied unless the target has a newer one; another profile opening stops the rest.
+  - Not done: importing from a Stremio account (its library needs a zlib inflate the shared code
+    doesn't have yet).
 
 ### Player
 
@@ -827,8 +842,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   (kit `Outbox.kt` over shared `TrackingOutbox`, the Android TV's `ScrobbleOutbox` limits); Trakt
   episode mapping moved to `:shared` (`TraktEpisodeMapping.kt`) for scrobbles, marks and reads;
   Jellyfin, Emby and Plex hear start, pause, resume and progress, take manual marks both ways
-  (`DeviceMediaServers.setPlayed`, `playedStates`). Not yet: mirroring a catalog title's mark to a
-  server title by IMDb id (the Android TV's `ServerWatched.mirror`).
+  (`DeviceMediaServers.setPlayed`, `playedStates`), and a catalog title's mark reaches each
+  server's copy of it by IMDb id (`mirrorPlayed`, the Android TV's `ServerWatched.mirror`).
 - Jellyfin, Emby and Plex libraries (done: "Media servers" above).
 - Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:
   "Player extras" above).

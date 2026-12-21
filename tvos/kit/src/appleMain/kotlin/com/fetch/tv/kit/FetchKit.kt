@@ -142,6 +142,10 @@ import com.fetch.tv.data.repository.remapTraktReads
 import com.fetch.tv.data.repository.toEpisodeMappingEntries
 import com.fetch.tv.data.website.FETCH_WEBSITE_PROVIDER_STORAGE_ID
 import com.fetch.tv.core.tracking.TrackingExternalIds
+import com.fetch.tv.core.tracking.TrackingImportSnapshot
+import com.fetch.tv.core.tracking.TrackingImportSnapshots
+import com.fetch.tv.core.tracking.parseTrackingExternalIds
+import com.fetch.tv.core.tracking.planTrackingImport
 import com.fetch.tv.core.tracking.TrackingMediaReference
 import com.fetch.tv.core.tracking.buildTrackingMediaReference
 import com.fetch.tv.data.anime.ANIME_WATCHED_PERCENT
@@ -266,6 +270,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import com.fetch.tv.data.calendar.LocalCalendar
+import com.fetch.tv.data.calendar.TmdbCalendar
+import com.fetch.tv.data.lists.LocalList
+import com.fetch.tv.data.lists.LocalListItem
+import com.fetch.tv.data.lists.LocalLists
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
@@ -5143,6 +5152,7 @@ class FetchKit internal constructor(
                 add(LibraryListSummary(LibrarySources.MDBLIST, LibrarySources.WATCHLIST, "MDBList Watchlist", watchlist = true))
                 shelf.lists.forEach { (list, _) -> add(LibraryListSummary(LibrarySources.MDBLIST, list.key, "${list.name} · MDBList")) }
             }
+            localLists(slot).forEach { add(LibraryListSummary(LibrarySources.LOCAL, it.id, it.name)) }
             add(LibraryListSummary(LibrarySources.HISTORY, LibrarySources.HISTORY, ""))
         }
     }
@@ -5190,6 +5200,10 @@ class FetchKit internal constructor(
                     return@websiteListChange { lists: List<WebsiteList> -> lists.filterNot { it.id == made.id } + made }
                 }
             }
+            LibrarySources.LOCAL -> {
+                checkPrivacy(privacy, ListPrivacy.WEBSITE)
+                changeLocalLists { LocalLists.create(it, WebsiteWatchTracker.newClientWriteId(), clean, description, now()) }
+            }
             else -> error(LISTS_NOT_EDITABLE)
         }
         managementAfterChange(source)
@@ -5234,6 +5248,10 @@ class FetchKit internal constructor(
                     }
                 }
             }
+            LibrarySources.LOCAL -> {
+                checkPrivacy(privacy, ListPrivacy.WEBSITE)
+                changeLocalLists { LocalLists.update(it, id, clean, description, now()) }
+            }
             else -> error(LISTS_NOT_EDITABLE)
         }
         managementAfterChange(source)
@@ -5256,6 +5274,7 @@ class FetchKit internal constructor(
                 account.client.deleteList(profileId, token, list.id)
                 return@websiteListChange { lists: List<WebsiteList> -> lists.filterNot { it.id == list.id } }
             }
+            LibrarySources.LOCAL -> changeLocalLists { LocalLists.delete(it, id) }
             else -> error(LISTS_NOT_EDITABLE)
         }
         managementAfterChange(source)
@@ -5266,6 +5285,10 @@ class FetchKit internal constructor(
      * shows only the first [MAX_TRAKT_LISTS]). MDBList's lists have no order of their own.
      */
     fun moveLibraryList(source: String, id: String, up: Boolean, completion: (ListManagement?, String?) -> Unit): FetchRequest = run(completion) {
+        if (source == LibrarySources.LOCAL) {
+            changeLocalLists { LocalLists.move(it, id, up) }
+            return@run management(source)
+        }
         if (source != LibrarySources.TRAKT) error("These lists can't be put in order")
         val list = traktShelf.require().list(id) ?: error(LIST_GONE)
         var order = emptyList<Long>()
@@ -5289,7 +5312,58 @@ class FetchKit internal constructor(
             if (generation == profileGeneration) websiteManagedRead = WebsiteManagedRead(profileId, generation, lists)
             websiteManagement(lists)
         }
+        LibrarySources.LOCAL -> localManagement(localLists(currentSlot))
         else -> error(LISTS_NOT_EDITABLE)
+    }
+
+    // --- Local lists ---
+
+    /** The open profile's lists kept on this Apple TV ([LocalLists]), in the order they show. */
+    private fun localLists(slot: Int): List<LocalList> = LocalLists.decode(files.read(DeviceProfile.folderOf(slot) + LocalLists.FILE))
+
+    /** Changes the open profile's local lists with [change]; a change that fails (a list gone, no name) saves nothing. */
+    private fun changeLocalLists(change: (List<LocalList>) -> List<LocalList>) {
+        val slot = currentSlot
+        val changed = try {
+            LocalLists.sanitize(change(localLists(slot)))
+        } catch (e: IllegalArgumentException) {
+            error(e.message ?: LIST_GONE)
+        }
+        files.write(DeviceProfile.folderOf(slot) + LocalLists.FILE, if (changed.isEmpty()) null else LocalLists.encode(changed))
+        localListsRevision++
+    }
+
+    /** Bumped with each change to a profile's local lists, for screens showing them to read them again. */
+    var localListsRevision: Int = 0
+        private set
+
+    /**
+     * Whether the open profile keeps its lists on this Apple TV, as the Android TV's local
+     * library does for a profile with no Fetch website account: Library › Manage lists offers
+     * "This Apple TV" ([LibrarySources.LOCAL]) then. Lists made before pairing still show after it.
+     */
+    fun usesLocalLists(): Boolean = account.knownProfileId(currentSlot) == null
+
+    /**
+     * Where a title is among the open profile's local lists, for the title page's Lists button:
+     * each list ([ListChoice.key] is its id). There is no watchlist of its own.
+     */
+    fun localListMembership(type: String, id: String): ListMembership {
+        val lists = localLists(currentSlot)
+        val on = LocalLists.membership(lists, id, type)
+        return ListMembership(false, lists.mapIndexed { index, list -> ListChoice(index.toLong(), list.name, on[list.id] == true, key = list.id) })
+    }
+
+    /**
+     * Puts the title on local list [listId] or takes it off, and says where it is now; null when
+     * that list isn't there any more (nothing changes then).
+     */
+    fun setLocalListed(listId: String, type: String, id: String, name: String, poster: String?, on: Boolean): ListMembership? {
+        val lists = localLists(currentSlot)
+        if (lists.none { it.id == listId }) return null
+        val item = LocalListItem(id = id, type = type, name = name, poster = poster ?: metas[id]?.poster, releaseInfo = metas[id]?.releaseInfo)
+        changeLocalLists { LocalLists.applyMembership(it, item, mapOf(listId to on), now()) }
+        return localListMembership(type, id)
     }
 
     /** The website's lists as Manage lists last read them, with its own changes since edited in. */
@@ -5383,6 +5457,13 @@ class FetchKit internal constructor(
                 listed.mapNotNull { item ->
                     val imdb = item.imdb ?: return@mapNotNull null
                     libraryItem(imdb, if (item.type == "movie") "movie" else "series", item.title, item.poster, item.year, item.listedAt.takeIf { it > 0 })
+                }
+            }
+            LibrarySources.LOCAL -> {
+                val list = localLists(slot).firstOrNull { it.id == listId } ?: error(LIST_GONE)
+                list.items.map { item ->
+                    val type = if (TmdbCertifications.isSeries(item.type)) "series" else "movie"
+                    libraryItem(item.id, type, item.name.ifBlank { null }, item.poster, item.releaseInfo?.take(4)?.toIntOrNull(), item.addedAt.takeIf { it > 0 })
                 }
             }
             LibrarySources.IN_PROGRESS -> inProgressItems(progress) { id -> metahubPoster(id).takeIf { id.startsWith("tt") } }
@@ -6262,6 +6343,163 @@ class FetchKit internal constructor(
     private suspend fun statsAllowed(titles: List<WebsiteRatedTitle>): Set<String> =
         parental.filter(titles, limits()) { TitleRef(it.imdbId, if (it.type == "movie") "movie" else "series") }.map { it.imdbId }.toSet()
 
+    // --- Import from another source ---
+
+    private fun importPlace(id: String): ImportPlace = ImportPlace(
+        id,
+        when (id) {
+            ImportPlaces.FETCH -> WatchProgressSourceOption.FETCH_WEBSITE.label
+            ImportPlaces.DEVICE -> ImportPlaces.DEVICE_NAME
+            else -> WatchProgressSourceOption.entries.firstOrNull { it.key == id }?.label ?: id
+        }
+    )
+
+    /**
+     * Where the open profile can import watch history from, and into, now: into its source of
+     * truth (the watch progress source it uses while that is connected, else this Apple TV),
+     * from every other place it has. As the Android TV's `TrackingImportService.importSources`.
+     */
+    fun importChoices(): ImportChoices {
+        val available = progressSources()
+        val source = effectiveProgressSource(trackingOptions().watchProgressSource, available)
+        val target = if (source in available) source.key.let { if (source == WatchProgressSourceOption.FETCH_WEBSITE) ImportPlaces.FETCH else it } else ImportPlaces.DEVICE
+        val places = buildList {
+            if (WatchProgressSourceOption.FETCH_WEBSITE in available) add(ImportPlaces.FETCH)
+            for (option in listOf(WatchProgressSourceOption.TRAKT, WatchProgressSourceOption.SIMKL, WatchProgressSourceOption.MDBLIST)) {
+                if (option in available) add(option.key)
+            }
+            add(ImportPlaces.DEVICE)
+        }
+        return ImportChoices(importPlace(target), places.filter { it != target }.map(::importPlace))
+    }
+
+    /**
+     * Copies [source]'s watch history into the profile's source of truth ([importChoices]), as
+     * the Android TV's import does (shared [planTrackingImport]): every title watched there is
+     * marked watched (marks are only added), and every resume point is copied unless the target
+     * has something at least as recent for it. Written one at a time, for the profile open when
+     * it began: another profile opening stops the rest ([ImportSummary.profileChanged]).
+     */
+    fun importHistory(source: String, completion: (ImportSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val generation = profileGeneration
+        val choices = importChoices()
+        val from = choices.sources.firstOrNull { it.id == source } ?: error("That source isn't connected")
+        val into = choices.target
+        val plan = planTrackingImport(importSnapshot(slot, from.id), importSnapshot(slot, into.id))
+        var changed = false
+        fun still(): Boolean {
+            if (generation != profileGeneration) changed = true
+            return !changed
+        }
+        if (!still()) error("Another profile was opened while this was imported")
+        var watchedDone = 0
+        var progressDone = 0
+        var failed = 0
+        when (into.id) {
+            ImportPlaces.DEVICE -> {
+                val (after, marked, resumed) = TrackingImportSnapshots.intoProgress(progress, plan.watched, plan.progress)
+                update(after)
+                watchedDone = marked
+                progressDone = resumed
+                failed = plan.watched.size + plan.progress.size - marked - resumed
+            }
+            ImportPlaces.FETCH -> {
+                val active = tracker
+                for (item in plan.watched) {
+                    if (!still()) break
+                    val target = importTarget(item.contentId, item.contentType, item.title, item.poster, item.season, item.episode)
+                    val sent = target != null && quietlyTrue {
+                        active.setWatched(target, true, item.watchedAt.takeIf { it > 0 }, dateUnknown = item.watchedAt <= 0)
+                        true
+                    }
+                    if (sent) watchedDone++ else failed++
+                }
+                for (point in plan.progress) {
+                    if (!still()) break
+                    val target = importTarget(point.contentId, point.contentType, point.name, point.poster, point.season, point.episode)
+                    // A pause leaves a resume point at this percentage, as it does from the player.
+                    val sent = target != null && quietlyTrue {
+                        active.scrobble(target, WebsiteScrobbleAction.PAUSE, point.progressPercentage * 100f)
+                        true
+                    }
+                    if (sent) progressDone++ else failed++
+                }
+                quietlyTrue { active.refresh(force = true); true }
+            }
+            else -> {
+                val sync = syncs.firstOrNull { it.link.source.key == into.id } ?: error("That service isn't connected")
+                val link = sync.link
+                for (item in plan.watched) {
+                    if (!still()) break
+                    val tracked = TrackingImportSnapshots.trackedItem(item)
+                    val sent = tracked != null && quietlyTrue {
+                        link.withTokens(slot) { tokens ->
+                            if (item.watchedAt > 0) link.recordPlay(tokens, tracked, item.watchedAt) else link.setHistory(tokens, tracked, true)
+                        } != null
+                    }
+                    if (sent) watchedDone++ else failed++
+                }
+                for (point in plan.progress) {
+                    if (!still()) break
+                    val tracked = TrackingImportSnapshots.trackedItem(point)
+                    val sent = tracked != null && quietlyTrue {
+                        link.withTokens(slot) { tokens -> link.scrobble(tokens, ScrobbleAction.PAUSE, tracked, point.progressPercentage * 100f) } != null
+                    }
+                    if (sent) progressDone++ else failed++
+                }
+                // Read again at the next refresh, with what was written.
+                sync.pulledAt = 0L
+            }
+        }
+        ImportSummary(
+            source = from,
+            target = into,
+            watchedImported = watchedDone,
+            watchedSkipped = plan.watchedSkipped,
+            progressImported = progressDone,
+            progressSkipped = plan.progressSkipped,
+            failed = if (changed) failed + (plan.watched.size + plan.progress.size - watchedDone - progressDone - failed) else failed,
+            profileChanged = changed
+        )
+    }
+
+    /** What [place] holds for the profile in [slot] now, read fresh. */
+    private suspend fun importSnapshot(slot: Int, place: String): TrackingImportSnapshot = when (place) {
+        ImportPlaces.DEVICE -> TrackingImportSnapshots.fromProgress(progress)
+        ImportPlaces.FETCH -> {
+            tracker.refresh(force = true)
+            val snapshot = tracker.snapshot ?: error("The Fetch website couldn't be read")
+            if (snapshot.locked) error("Enter the profile's PIN to read its history on the Fetch website")
+            TrackingImportSnapshots.fromWebsite(snapshot)
+        }
+        else -> {
+            val link = syncs.map { it.link }.firstOrNull { it.source.key == place } ?: error("That service isn't connected")
+            link.withTokens(slot) { tokens -> TrackingImportSnapshots.fromRemote(link.playback(tokens), link.watched(tokens), place) }
+                ?: error("${importPlace(place).name} isn't connected")
+        }
+    }
+
+    /** A title the import writes to the website, by its IMDb id; null without one. */
+    private fun importTarget(contentId: String, type: String, name: String, poster: String?, season: Int?, episode: Int?): PlaybackTarget? {
+        val imdb = parseTrackingExternalIds(contentId).imdb ?: contentId.substringBefore(':').takeIf { it.startsWith("tt") } ?: return null
+        val isMovie = type.lowercase().let { it == "movie" || it == "film" }
+        val video = if (!isMovie && season != null && episode != null) {
+            com.fetch.tv.domain.model.Video("$imdb:$season:$episode", "", null, null, season = season, episode = episode, overview = null)
+        } else null
+        if (!isMovie && video == null) return null
+        return PlaybackTarget(imdb, if (isMovie) "movie" else "series", name.ifBlank { imdb }, poster, null, null, video)
+    }
+
+    /** [block]'s answer, false for any failure but a cancellation. */
+    private suspend fun quietlyTrue(block: suspend () -> Boolean): Boolean = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
     // --- Calendar ---
 
     /**
@@ -6271,7 +6509,7 @@ class FetchKit internal constructor(
      * profile may not see is left out.
      */
     fun calendar(days: Int, completion: (List<CalendarDaySummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        val profileId = account.knownProfileId(currentSlot) ?: error(CALENDAR_NOT_PAIRED)
+        val profileId = account.knownProfileId(currentSlot) ?: return@run localCalendar(days)
         val token = account.profileToken(profileId)
         val today = localNow().date
         val upcoming = account.client.calendar(profileId, token, days)
@@ -6302,6 +6540,76 @@ class FetchKit internal constructor(
             listOf(meta.videos.firstOrNull { it.season == season && it.episode == episode }?.id ?: return@run false)
         }
         setWatched(meta.id, videoIds, watched) != null
+    }
+
+    /** The profile's TMDB key (the website's, or the one typed here while unpaired), else this build's ([buildTmdbKey]). */
+    private fun calendarTmdbKey(): String? = providerKey(FetchProviderKeys.TMDB)?.takeIf { it.isNotBlank() }
+        ?: buildTmdbKey.trim().takeIf { it.isNotEmpty() }
+
+    /**
+     * This build's TMDB key (`TMDB_API_KEY` when it was built, as the Android TV's
+     * `BuildConfig.TMDB_API_KEY`), for what a profile without the Fetch website works out from
+     * TMDB itself: its calendar. Blank: no such calendar.
+     */
+    var buildTmdbKey: String = ""
+
+    private val localCalendarTmdb = TmdbCalendar(http, ::calendarTmdbKey)
+    private val localCalendarPeople = TmdbPeople(http, ::calendarTmdbKey)
+
+    /** TMDB's answers for the calendar, by show and language, for an hour: reopening it doesn't ask again. */
+    private val localCalendarShows = HashMap<String, Pair<Long, com.fetch.tv.data.calendar.TmdbCalendarShow?>>()
+
+    /**
+     * The calendar of a profile the Fetch website doesn't have, worked out here as the Android
+     * TV's `WatchHistoryCalendarSource` does: the [LocalCalendar.SERIES_LIMIT] series it watched
+     * most recently on this Apple TV, each one's episode of the past week and next episode from
+     * TMDB. Needs a TMDB key; fails when TMDB answered for none of them.
+     */
+    private suspend fun localCalendar(days: Int): List<CalendarDaySummary> {
+        if (!localCalendarTmdb.isConfigured) error(CALENDAR_NOT_PAIRED)
+        val series = LocalCalendar.startedSeries(progress)
+        if (series.isEmpty()) return emptyList()
+        val today = localNow().date
+        // A profile without the website has the TMDB settings' defaults: TMDB's English.
+        val language = "en"
+        val semaphore = Semaphore(CALENDAR_LOOKUPS)
+        val looked = coroutineScope {
+            series.map { show ->
+                async {
+                    semaphore.withPermit {
+                        show to try {
+                            Result.success(localCalendarShow(show.id, language))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Result.failure(e)
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        if (looked.none { it.second.isSuccess }) {
+            throw looked.firstNotNullOfOrNull { it.second.exceptionOrNull() } ?: IllegalStateException("TMDB didn't answer")
+        }
+        val watched = LocalCalendar.watchedEpisodeKeys(progress)
+        val hideStills = layout().blurUnwatchedEpisodes
+        val entries = looked.flatMap { (show, result) ->
+            val details = result.getOrNull() ?: return@flatMap emptyList()
+            LocalCalendar.entries(show, details, today, days, watched, hideStills)
+        }
+        val allowed = parental.filter(entries, limits()) { TitleRef(it.seriesImdbId, "series") }
+        return groupCalendar(allowed, today, TimeZone.currentSystemDefault())
+    }
+
+    private suspend fun localCalendarShow(id: String, language: String): com.fetch.tv.data.calendar.TmdbCalendarShow? {
+        val key = "$id:$language"
+        localCalendarShows[key]?.takeIf { now() - it.first in 0 until CALENDAR_CACHE_MS }?.let { return it.second }
+        // By the key the calendar has, which may be the build's alone (the cast pages' needs the website's).
+        val tmdbId = if (id.startsWith("tmdb:")) id.removePrefix("tmdb:").toIntOrNull() else localCalendarPeople.tmdbId(id, "series")
+        val show = localCalendarTmdb.show(tmdbId ?: return null, language)
+        // Only an answer is kept: a show TMDB doesn't have is asked about again next time.
+        if (show != null) localCalendarShows[key] = now() to show
+        return show
     }
 
     private fun localNow() = Instant.fromEpochMilliseconds(now()).toLocalDateTime(TimeZone.currentSystemDefault())
@@ -7155,11 +7463,21 @@ class FetchKit internal constructor(
             val slot = currentSlot
             // A title from a media server: its server hears the mark too, as on the Android TV
             // (`ServerWatched`); a write it doesn't take is dropped, its next read here shows what it holds.
-            if (ServerItemRef.isServerId(contentId)) {
-                scope.launch { changed.forEach { target -> quietly { servers.setPlayed(slot, target.videoId, watched) } } }
-            }
             // The trackers know the title by its IMDb id, which an addon's own id may not be.
             val imdb = imdbOf(contentId)
+            if (ServerItemRef.isServerId(contentId)) {
+                scope.launch { changed.forEach { target -> quietly { servers.setPlayed(slot, target.videoId, watched) } } }
+            } else if (imdb != null && servers.enabled(slot).isNotEmpty()) {
+                // A catalog title: each server's copy of it, found by IMDb id as its sources are,
+                // hears the mark too (`ServerWatched.mirror`). One that fails is left as it is.
+                scope.launch {
+                    changed.forEach { target ->
+                        val video = target.video
+                        val serverId = if (video == null) imdb else "$imdb:${video.season}:${video.episode}"
+                        quietly { servers.mirrorPlayed(slot, base.contentType, serverId, watched) }
+                    }
+                }
+            }
             val items = changed.mapNotNull { target ->
                 imdb?.let { trackedItem(target.copy(contentId = it)) }?.let { Triple(it, target.video?.id, times[target.videoId]) }
             }
@@ -7705,7 +8023,11 @@ class FetchKit internal constructor(
         const val COLLECTION_ADDON_MISSING =
             "This catalog's addon isn't installed. Install it from Addons, or remove this source from the folder."
 
-        /** Shown where the calendar would be, for a profile the Fetch website doesn't have. */
+        /** TMDB lookups the calendar of a profile without the website makes at once. */
+        private const val CALENDAR_LOOKUPS = 6
+        private const val CALENDAR_CACHE_MS = 60 * 60_000L
+
+        /** Shown where the calendar would be, for a profile the Fetch website doesn't have (and no TMDB key). */
         const val CALENDAR_NOT_PAIRED = "Your calendar lives on the Fetch website"
 
         const val NOT_ON_PROFILE = "This title isn't available on this profile."

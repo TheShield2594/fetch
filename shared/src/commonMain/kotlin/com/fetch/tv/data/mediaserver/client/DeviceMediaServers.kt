@@ -319,6 +319,39 @@ class DeviceMediaServers(
     }
 
     /**
+     * Copies a watched mark made on a catalog title ([videoId]: an IMDb id, or `tt…:season:episode`)
+     * to each enabled server's copies of it, found as its sources are, as the Android TV's
+     * `ServerWatched.mirror` does: a title a server lists under its IMDb id shows as that catalog
+     * title here, so its server should say played too. True when every copy found took it (none
+     * found counts); false when a server couldn't be asked or refused one.
+     */
+    suspend fun mirrorPlayed(slot: Int, type: String, videoId: String, played: Boolean): Boolean {
+        val imdb = videoId.substringBefore(':').takeIf { it.startsWith("tt") } ?: return true
+        val parts = videoId.split(':')
+        val season = parts.getOrNull(1)?.toIntOrNull()
+        val episode = parts.getOrNull(2)?.toIntOrNull()
+        val kind = if (type == "movie") "movie" else "series"
+        // A show's mark without an episode would need every episode: the Android TV leaves those too.
+        if (kind == "series" && (season == null || episode == null)) return true
+        return coroutineScope {
+            enabled(slot).map { account ->
+                async {
+                    try {
+                        val copies = withTimeoutOrNull(STREAM_TIMEOUT_MS) {
+                            client(account.kind).streams(account, imdb, kind, season, episode, null, null)
+                        } ?: return@async false
+                        copies.map { it.itemId }.distinct().all { client(account.kind).setPlayed(account, it, played) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+            }.awaitAll().all { it }
+        }
+    }
+
+    /**
      * The server title [id]'s played state, by movie or episode id; null when its server is gone
      * or can't be read now.
      */

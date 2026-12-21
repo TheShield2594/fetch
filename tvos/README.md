@@ -159,6 +159,9 @@ Once signed in, as on the Android TV app:
   profile; Trakt: private, anyone with the link, friends or public; MDBList: private or public).
   Only MDBList's own static lists can be changed, and the website keeps its watchlist and
   collection. Home and the Library show each change at once.
+  A profile without the Fetch website keeps lists of its own on this Apple TV, as the Android
+  TV's local lists: Manage lists makes, edits, orders and deletes them (private, with a
+  description), the Library shows them, and a title's page puts titles on them.
   While paired, a title's page has **Watchlist** and **Lists** buttons for the website's own
   watchlist and lists too (named "Fetch Watchlist", "Fetch Lists" when Trakt or MDBList show
   theirs): titles go on and off them as on the Android TV. Smart lists fill themselves on the
@@ -195,7 +198,10 @@ Once signed in, as on the Android TV app:
 - **Calendar** (its own tab) shows the upcoming episodes of the series the profile follows, by
   the day they air (14, 30, 60 or 90 days ahead), and what aired in the past week, from the
   Fetch website's calendar as on the Android TV: air times, premiere and finale badges, and a
-  button to mark what has aired watched or not, as the title's page would.
+  button to mark what has aired watched or not, as the title's page would. A profile without
+  the website gets one worked out here, as on the Android TV: the 30 series it watched most
+  recently on this Apple TV, each one's next episode and the past week's from TMDB (with the
+  build's TMDB key, `TMDB_API_KEY`, or the profile's).
 
 - **Collections** from the website show on Home as the Android TV shows them: each a row of
   its folders' tiles (cover, emoji or name, in the folder's shape), pinned ones above the
@@ -334,6 +340,16 @@ a film you've completed or started is marked. Planned entries are skipped. Marks
 so running it again is safe. They stay on this Apple TV's profile: the website, Trakt and Simkl
 know titles by IMDb id, so they aren't sent there.
 
+## Import from another source
+
+**Settings › Import from another source** copies a profile's watch history and resume points
+from one place it has into its source of truth, as the Android TV's import does. The source of
+truth is the watch progress source it uses (the Fetch website, Trakt, Simkl or MDBList) while
+that is connected, else this Apple TV; the others are offered as sources. Titles watched there are
+marked watched; a resume point is copied unless the target has a newer one; nothing is removed.
+Opening another profile while it runs stops the rest. Importing from a Stremio account isn't
+offered yet.
+
 ## MyAnimeList
 
 MyAnimeList works as AniList does: finishing an anime episode moves its entry forward, by the
@@ -384,8 +400,9 @@ A server's copies of a title then come first in its sources, labelled with the s
 ("Jellyfin · Den"), and Home shows what was added lately to each library you picked. Titles only
 on your server open from those rows and play from the server. The server hears when you start,
 pause and resume, where you are as it plays, and where you got to when you stop, and marks it
-played when you finished. Marking a server title watched or unwatched here changes it on the
-server too, and opening one takes the server's watched marks. Each profile keeps its own servers; the
+played when you finished. Marking a title watched or unwatched here changes it on the server
+too (a catalog title's copy on your server included), and opening a server title takes the
+server's watched marks. Each profile keeps its own servers; the
 sign-in is kept in the Keychain.
 
 What you were watching on your servers joins Continue Watching as Home opens (a server's resume

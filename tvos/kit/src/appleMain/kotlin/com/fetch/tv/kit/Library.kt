@@ -45,6 +45,9 @@ object LibrarySources {
     const val MDBLIST = "mdblist"
     const val HISTORY = "history"
 
+    /** The profile's own lists kept on this Apple TV, for a profile without the Fetch website. */
+    const val LOCAL = "local"
+
     /** What this profile has started and not finished, as the Android TV's In progress tab. */
     const val IN_PROGRESS = "in_progress"
 

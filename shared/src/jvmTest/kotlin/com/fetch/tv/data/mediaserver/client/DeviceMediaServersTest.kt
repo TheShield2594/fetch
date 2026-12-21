@@ -225,6 +225,20 @@ class DeviceMediaServersTest {
     }
 
     @Test
+    fun `a catalog title's mark reaches each server's copy of it by IMDb id`() = runBlocking {
+        val setup = Setup(jellyfin())
+        setup.servers.signIn(0, ServerKind.JELLYFIN, "den", "bob", "pw")
+        assertTrue(setup.servers.mirrorPlayed(0, "movie", "tt0133093", played = true))
+        assertEquals("POST", setup.fake.sentTo("/UserPlayedItems/m1").single().request.method)
+        assertTrue(setup.servers.mirrorPlayed(0, "movie", "tt0133093", played = false))
+        assertEquals("DELETE", setup.fake.sentTo("/UserPlayedItems/m1").last().request.method)
+        // Nothing to look up: no IMDb id, or a whole show.
+        assertTrue(setup.servers.mirrorPlayed(0, "movie", "kitsu:1", played = true))
+        assertTrue(setup.servers.mirrorPlayed(0, "series", "tt0903747", played = true))
+        assertEquals(2, setup.fake.sentTo("/UserPlayedItems/m1").size)
+    }
+
+    @Test
     fun `a server that refuses the token answers with how to fix it`() = runBlocking {
         var refuse = false
         val setup = Setup { req -> if (refuse) 401 to "" else jellyfin()(req) }

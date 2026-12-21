@@ -175,4 +175,14 @@ class TraktClientCommonTest {
         val unknown = Fake { HttpResponse(201, """{"added":{"movies":0},"not_found":{"movies":[{"ids":{"imdb":"tt1"}}]}}""") }
         assertEquals(false, client(unknown).setRating(tokens, TrackedItem("tt1", TrackedItem.TYPE_MOVIE), 7))
     }
+
+    @Test
+    fun `an episode's comments come from its own page - none when Trakt doesn't know it`() = runTest {
+        val fake = Fake { HttpResponse(200, """[{"id":5,"comment":"Great one","spoiler":true,"likes":3,"user":{"username":"ann"}}]""") }
+        val comments = client(fake).episodeComments(null, "tt2", season = 1, episode = 4)
+        assertEquals("https://api.trakt.tv/shows/tt2/seasons/1/episodes/4/comments/likes?limit=20&extended=full", fake.sent.single().url)
+        assertEquals("Great one", comments.single().text)
+        assertTrue(comments.single().spoiler)
+        assertTrue(client(Fake { HttpResponse(404, "") }).episodeComments(null, "tt2", 9, 9).isEmpty())
+    }
 }

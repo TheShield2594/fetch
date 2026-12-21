@@ -350,8 +350,9 @@ A server's copies of a title then come first in its sources, labelled with the s
 ("Jellyfin · Den"), and Home shows what was added lately to each library you picked. Titles only
 on your server open from those rows and play from the server. The server hears when you start,
 pause and resume, where you are as it plays, and where you got to when you stop, and marks it
-played when you finished. Marking a server title watched or unwatched here changes it on the
-server too, and opening one takes the server's watched marks. Each profile keeps its own servers; the
+played when you finished. Marking a title watched or unwatched here changes it on the server
+too (a catalog title's copy on your server included), and opening a server title takes the
+server's watched marks. Each profile keeps its own servers; the
 sign-in is kept in the Keychain.
 
 What you were watching on your servers joins Continue Watching as Home opens (a server's resume

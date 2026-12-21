@@ -332,8 +332,9 @@ watched marks, so it would bring an unmark back); it is read again on the next r
 - Media-server items (`srv1` ids) never reach the website; they stay on the device. On the Apple
   TV a mark made by hand on one goes to its server (Jellyfin and Emby `PlayedItems`, Plex
   `/:/scrobble` and `/:/unscrobble`), and opening one takes the server's played state into the
-  marks (`ServerUserStateProjection` on the TV); a catalog title's mark isn't mirrored to a server
-  title by its IMDb id, as the TV's `ServerWatched.mirror` does.
+  marks (`ServerUserStateProjection` on the TV). A mark made by hand on a catalog title goes to
+  each server's copy of it too, found by IMDb id as its sources are (`DeviceMediaServers.mirrorPlayed`,
+  the TV's `ServerWatched.mirror`); one a server doesn't take is left as it is there.
 - The website's profile PIN token lives 11 h in memory on the TV; after it expires a locked
   profile shows nothing until the PIN is entered again.
 - The desktop's and the Apple TV's queue of unsent website finishes, marks and unmarks is in

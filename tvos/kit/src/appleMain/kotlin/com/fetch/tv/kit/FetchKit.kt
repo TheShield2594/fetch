@@ -6597,11 +6597,21 @@ class FetchKit internal constructor(
             val slot = currentSlot
             // A title from a media server: its server hears the mark too, as on the Android TV
             // (`ServerWatched`); a write it doesn't take is dropped, its next read here shows what it holds.
-            if (ServerItemRef.isServerId(contentId)) {
-                scope.launch { changed.forEach { target -> quietly { servers.setPlayed(slot, target.videoId, watched) } } }
-            }
             // The trackers know the title by its IMDb id, which an addon's own id may not be.
             val imdb = imdbOf(contentId)
+            if (ServerItemRef.isServerId(contentId)) {
+                scope.launch { changed.forEach { target -> quietly { servers.setPlayed(slot, target.videoId, watched) } } }
+            } else if (imdb != null && servers.enabled(slot).isNotEmpty()) {
+                // A catalog title: each server's copy of it, found by IMDb id as its sources are,
+                // hears the mark too (`ServerWatched.mirror`). One that fails is left as it is.
+                scope.launch {
+                    changed.forEach { target ->
+                        val video = target.video
+                        val serverId = if (video == null) imdb else "$imdb:${video.season}:${video.episode}"
+                        quietly { servers.mirrorPlayed(slot, base.contentType, serverId, watched) }
+                    }
+                }
+            }
             val items = changed.mapNotNull { target -> imdb?.let { trackedItem(target.copy(contentId = it)) }?.let { it to target.video?.id } }
             val addonEpisodes = episodes.toEpisodeMappingEntries()
             for (sync in syncs) {

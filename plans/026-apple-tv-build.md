@@ -821,8 +821,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   (kit `Outbox.kt` over shared `TrackingOutbox`, the Android TV's `ScrobbleOutbox` limits); Trakt
   episode mapping moved to `:shared` (`TraktEpisodeMapping.kt`) for scrobbles, marks and reads;
   Jellyfin, Emby and Plex hear start, pause, resume and progress, take manual marks both ways
-  (`DeviceMediaServers.setPlayed`, `playedStates`). Not yet: mirroring a catalog title's mark to a
-  server title by IMDb id (the Android TV's `ServerWatched.mirror`).
+  (`DeviceMediaServers.setPlayed`, `playedStates`), and a catalog title's mark reaches each
+  server's copy of it by IMDb id (`mirrorPlayed`, the Android TV's `ServerWatched.mirror`).
 - Jellyfin, Emby and Plex libraries (done: "Media servers" above).
 - Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:
   "Player extras" above).

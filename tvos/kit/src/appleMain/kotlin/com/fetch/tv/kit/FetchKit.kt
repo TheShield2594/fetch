@@ -33,6 +33,7 @@ import com.fetch.tv.data.website.api.WebsiteHelpReportRow
 import com.fetch.tv.domain.checks.DeviceChecks
 import com.fetch.tv.domain.checks.SkewUnit
 import com.fetch.tv.domain.model.AppTheme
+import com.fetch.tv.domain.model.PROFILE_AVATAR_COLORS
 import com.fetch.tv.domain.model.CustomThemeColors
 import com.fetch.tv.domain.model.DEFAULT_APP_THEME
 import com.fetch.tv.domain.model.ThemeSelection
@@ -212,6 +213,7 @@ import com.fetch.tv.data.website.device.DeviceProfile
 import com.fetch.tv.data.website.device.DeviceSecrets
 import com.fetch.tv.data.website.device.PairingOutcome
 import com.fetch.tv.data.website.device.PairingStep
+import com.fetch.tv.data.website.device.ProfileEdit
 import com.fetch.tv.data.website.device.UnlockResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -1078,6 +1080,78 @@ class FetchKit internal constructor(
 
     /** Goes up each time an unlocked gate locks again: guarded screens on show ask again. */
     val parentGateLocks: Int get() = parentGate.locks
+
+    // --- Profile editor (the Android TV's Manage profiles; signed in only) ---
+
+    /** [slot]'s profile for the editor; null when there is none or this Apple TV isn't signed in. */
+    fun profileEditor(slot: Int): ProfileEditorSummary? =
+        account.profile(slot)?.takeIf { account.isPaired }?.let { ProfileEditorSummary.of(it, isOpen = it.slot == currentSlot) }
+
+    /** A new profile in the first free slot, with the first colour no profile has; null when all are taken or unpaired. */
+    fun newProfileEditor(): ProfileEditorSummary? {
+        if (!account.isPaired) return null
+        val slot = account.freeProfileSlot() ?: return null
+        val used = account.profiles.mapNotNull { it.avatarColorHex?.uppercase() }.toSet()
+        val color = PROFILE_AVATAR_COLORS.firstOrNull { it.uppercase() !in used }
+            ?: PROFILE_AVATAR_COLORS[account.profiles.size % PROFILE_AVATAR_COLORS.size]
+        return ProfileEditorSummary(
+            slot = slot, isNew = true, isPrimary = false, isOpen = false, hasPin = false, name = "",
+            avatarColorHex = color, usesPrimaryAddons = false, isKidsProfile = false, maxRating = null,
+            allowUnrated = true, dailyMinutes = 0, bedtimeStartMinute = -1, hardStop = false
+        )
+    }
+
+    /** The colours a profile can pick, as on the Android TV and the website. */
+    val profileAvatarColors: List<String> get() = PROFILE_AVATAR_COLORS
+
+    /** Age limits offered, strictest first (`CertificationLevel` names); "No limit" is null, not listed. */
+    val profileRatingChoices: List<String> get() = ProfileEdit.RATING_CHOICES.filterNotNull()
+
+    /** Daily screen time offered, in minutes; "No limit" (0) isn't listed. */
+    val profileDailyMinuteChoices: List<Int> get() = ProfileEdit.DAILY_MINUTE_CHOICES.filterNotNull()
+
+    /** Bedtime starts offered, in minutes after midnight; none (-1) isn't listed. Bedtime ends at 7:00. */
+    val profileBedtimeChoices: List<Int> get() = ProfileEdit.BEDTIME_START_CHOICES.filterNotNull()
+
+    /** What turning kids mode on sets the age limit to (the kids preset). */
+    val kidsPresetRating: String get() = ProfileEdit.KIDS_MAX_RATING
+
+    /**
+     * Saves the editor's profile to the website, the open profile asking. Answers a
+     * `ProfileChange` name: SAVED, PIN_NEEDED, NEEDS_GROWN_UP, LAST_GROWN_UP, SLOT_CHANGED, FAILED.
+     */
+    fun saveProfile(
+        slot: Int, name: String, avatarColorHex: String?, usesPrimaryAddons: Boolean, isKidsProfile: Boolean,
+        maxRating: String?, allowUnrated: Boolean, dailyMinutes: Int, bedtimeStartMinute: Int, hardStop: Boolean,
+        completion: (String?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val edit = ProfileEdit(
+            name = name,
+            avatarColorHex = avatarColorHex,
+            usesPrimaryAddons = usesPrimaryAddons && slot != DeviceProfile.PRIMARY_SLOT,
+            isKidsProfile = isKidsProfile,
+            maxRating = maxRating?.takeIf { it in ProfileEdit.RATING_CHOICES },
+            allowUnrated = allowUnrated,
+            dailyMinutes = dailyMinutes.takeIf { it > 0 },
+            bedtimeStartMinute = bedtimeStartMinute.takeIf { it >= 0 },
+            hardStop = hardStop
+        )
+        account.saveProfile(slot, edit, currentSlot).name
+    }
+
+    /**
+     * Deletes [slot]'s profile, with [currentPin] when it has a PIN not entered here. Never the
+     * main profile or the open one. Answers a `ProfileChange` name, as [saveProfile].
+     */
+    fun deleteProfile(slot: Int, currentPin: String?, completion: (String?, String?) -> Unit): FetchRequest = run(completion) {
+        require(slot != DeviceProfile.PRIMARY_SLOT && slot != currentSlot) { "This profile can't be deleted here" }
+        account.deleteProfile(slot, currentPin).name
+    }
+
+    /** Sets [slot]'s PIN, or with null removes it; [currentPin] when it has one. Answers a `ProfileChange` name. */
+    fun setProfilePin(slot: Int, pin: String?, currentPin: String?, completion: (String?, String?) -> Unit): FetchRequest = run(completion) {
+        account.setProfilePin(slot, pin, currentPin).name
+    }
 
     /** The main profile, whose PIN the gate asks for. */
     fun parentGateProfile(): ProfileSummary? = account.profile(DeviceProfile.PRIMARY_SLOT)?.toSummary()

@@ -100,6 +100,9 @@ struct ProfileSettingsSection: View {
             if store.profiles.count > 1 {
                 Button("Switch profile") { store.runGuarded { store.switchProfile() } }
             }
+            if store.isPaired {
+                NavigationLink("Manage profiles") { ManageProfilesView() }
+            }
         }
     }
 }

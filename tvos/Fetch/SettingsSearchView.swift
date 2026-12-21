@@ -35,7 +35,7 @@ struct SettingsSearchView: View {
         (.animeSkip, "Anime Skip", ["Client ID"]),
         (.tracking, "Tracking", []),
         (.website, "Fetch website", ["Sign in to your Fetch website", "Sync now", "Sign out"]),
-        (.profile, "Profile", ["Switch profile"]),
+        (.profile, "Profile", ["Switch profile", "Manage profiles", "Add profile", "Parental limits", "Set PIN"]),
         (.hiddenTitles, "Hidden titles", ["Hide watched titles"]),
         (.mediaServers, "Media servers", ["Add Jellyfin server", "Add Emby server", "Connect Plex"]),
         (.liveTv, "Live TV", []),
@@ -66,7 +66,7 @@ struct SettingsSearchView: View {
         // Playback holds the skip markers while paired; unpaired they're on Settings itself.
         case .skipMarkers: return !store.isPaired
         case .liveTv: return store.kit.liveTvAllowed()
-        case .profile: return store.profiles.count > 1
+        case .profile: return store.profiles.count > 1 || store.isPaired
         default: return true
         }
     }

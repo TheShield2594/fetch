@@ -1008,6 +1008,12 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `FetchKit.syncedJson` by layout, TMDB, MDBList, trailers, hero, More like this and Anime Skip;
   Tracking isn't offered unpaired, so the watch-sync rules for an unpaired Apple TV are unchanged.
   Not yet: restoring shows hidden from Up Next, and MDBList's library lists.
+- Profile editor (Settings › Manage profiles, behind the parent-PIN gate): shared `ProfileEdit`
+  builds `PUT devices/me/profiles/:slot`'s body (with `expectedProfileId`, the kids preset, and
+  the kids rules stamped for the website's last-writer rule) and `DeviceAccount.saveProfile`,
+  `deleteProfile` (now sending `currentPin`) and `setProfilePin` send it as the open profile,
+  answering a `ProfileChange`. Swift: `ProfileEditorView.swift`. Approved titles, the autoplay
+  cap and YouTube Kids stay the website's to change.
 - Addons can be disabled and enabled again (the Android TV's addon switch): the kit's
   `disableAddon`/`enableAddon` flip `DeviceAddon.enabled` in the profile's list, which syncs with
   the website as the order does; `disabledAddons` lists them under Addons › Disabled.

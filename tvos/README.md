@@ -41,6 +41,12 @@ Once signed in, as on the Android TV app:
 
 - **Profiles** are your website's, with their PINs. The PIN is checked by the website, then
   trusted on this Apple TV for 11 hours; offline, the last PIN entered here still works.
+  **Settings › Manage profiles** adds, edits and deletes them on the website, as the Android
+  TV's Manage profiles: name, colour, whose addons it reads, kids mode, the age limit and unrated
+  titles, a kids profile's daily screen time, bedtime and what happens at the limit, and its PIN
+  (set from the profile itself; changed, removed or the profile deleted with the current PIN).
+  The website decides who may: a kids profile can't add a profile or loosen a limit, and the
+  last grown-up profile stays one.
 - **Addons** are each profile's list on the website (a profile set to use the main profile's
   addons uses those). Adding, removing, reordering or disabling them here goes back to the
   website; a disabled addon stays in the list under **Disabled**, to enable again. When

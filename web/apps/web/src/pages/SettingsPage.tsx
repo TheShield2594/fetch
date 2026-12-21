@@ -21,6 +21,7 @@ import { AddonSettings } from "../components/settings/AddonSettings";
 import { MdbListSettings, SimklSettings } from "../components/settings/TrackerSignInSettings";
 import { MdbListRatingsSettings } from "../components/settings/MdbListRatingsSettings";
 import { AiSettings } from "../components/settings/AiSettings";
+import { ImageGenerationSettings } from "../components/settings/ImageGenerationSettings";
 import { DataSettings } from "../components/settings/DataSettings";
 import { PreferencesSettings } from "../components/settings/PreferencesSettings";
 import { PushSettings } from "../components/settings/PushSettings";
@@ -124,7 +125,10 @@ const SECTION_PARTS: Record<string, { icon: ReactNode; content: ReactNode }> = {
   profile: { icon: <Users size={20} />, content: <ProfileSettings /> },
   account: { icon: <UserCircle size={20} />, content: <AccountSettings /> },
   "single-sign-on": { icon: <LogIn size={20} />, content: <SingleSignOnSettings /> },
-  ai: { icon: <Sparkles size={20} />, content: <AiSettings /> },
+  ai: {
+    icon: <Sparkles size={20} />,
+    content: <TwoParts first={<AiSettings />} title="Image generation" second={<ImageGenerationSettings />} />,
+  },
   "job-status": {
     icon: <Activity size={20} />,
     content: <TwoParts first={<JobStatusSettings />} title="Metadata" second={<MetadataSyncSettings />} />,

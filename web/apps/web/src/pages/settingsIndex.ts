@@ -314,10 +314,10 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     advanced: true,
     group: "account",
     scope: "account",
-    what: "Picks on Discover from an AI model you choose. On once a provider is saved; Remove turns them off.",
+    what: "Picks on Discover from an AI model you choose, and an image provider for Home folder covers. On once a provider is saved; Remove turns them off.",
     title: "AI recommendations",
-    keywords: "llm openai gemini groq nvidia ollama openrouter model provider suggestions extras ai picks on off",
-    settings: ["AI provider", "Model", "Test connection", "Raw JSON configuration"],
+    keywords: "llm openai gemini groq nvidia ollama openrouter model provider suggestions extras ai picks on off image generation cover dall-e gpt-image",
+    settings: ["AI provider", "Model", "Test connection", "Raw JSON configuration", "Image generation"],
   },
   // This server: what it offers and to whom, and how its own work is going.
   {

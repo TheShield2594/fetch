@@ -11,7 +11,7 @@
 // script-src hashes are here for a related reason: they describe the built
 // HTML, which the template cannot know either.
 import { readFileSync, writeFileSync } from "node:fs";
-import { buildConnectSrc, buildScriptSrc, renderServeConfig } from "./csp.mjs";
+import { buildConnectSrc, buildImgSrc, buildScriptSrc, renderServeConfig } from "./csp.mjs";
 
 const [
   templatePath = "/app/serve.template.json",
@@ -42,7 +42,12 @@ const scriptSrc = buildScriptSrc(html);
 
 writeFileSync(
   outputPath,
-  renderServeConfig(readFileSync(templatePath, "utf8"), connectSrc, scriptSrc)
+  renderServeConfig(
+    readFileSync(templatePath, "utf8"),
+    connectSrc,
+    scriptSrc,
+    buildImgSrc({ apiBase: process.env.VITE_API_BASE })
+  )
 );
 
 console.log(`Rendered ${outputPath} with connect-src ${connectSrc}`);

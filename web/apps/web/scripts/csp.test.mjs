@@ -118,6 +118,13 @@ describe("img-src", () => {
     }
   });
 
+  // Home folder covers the website keeps are served by the API (#1647).
+  it("names the API's origin when it is elsewhere, and nothing for an unset or bad one", () => {
+    expect(buildImgSrc({ apiBase: "https://api.example.com/v1" }).split(" ")).toContain("https://api.example.com");
+    expect(buildImgSrc({ apiBase: "" })).toBe(buildImgSrc());
+    expect(buildImgSrc({ apiBase: "not a url" })).toBe(buildImgSrc());
+  });
+
   it("keeps 'self' and data: — the shipped icons and the inline placeholders", () => {
     expect(buildImgSrc().split(" ")).toContain("'self'");
     expect(buildImgSrc().split(" ")).toContain("data:");

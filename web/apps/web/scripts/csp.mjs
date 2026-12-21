@@ -96,9 +96,19 @@ export const buildConnectSrc = ({ apiBase, addonBase, sentryDsn, extra } = {}) =
  * costs nothing. `data:` stays for the inline placeholders; `'self'` for the
  * icons and the logo shipped with the build.
  *
+ * The API's origin too, when it is configured elsewhere: it serves the Home
+ * folder covers the website keeps (#1647, `/images/covers/<id>.jpg`). It is in
+ * `connect-src` already, so naming it opens no new channel.
+ *
+ * @param {{ apiBase?: string }} [env]
  * @returns {string} the `img-src` value
  */
-export const buildImgSrc = () => ["'self'", "data:", ...IMAGE_CDN_ORIGINS].join(" ");
+export const buildImgSrc = ({ apiBase } = {}) => {
+  const sources = ["'self'", "data:", ...IMAGE_CDN_ORIGINS];
+  const api = originOf(apiBase);
+  if (api && !sources.includes(api)) sources.push(api);
+  return sources.join(" ");
+};
 
 // Comment or inline script, whichever comes first, in one left-to-right pass.
 //
@@ -162,9 +172,10 @@ export const buildScriptSrc = (html) => {
  * @param {string} template raw contents of serve.template.json
  * @param {string} connectSrc value returned by `buildConnectSrc`
  * @param {string} [scriptSrc] value returned by `buildScriptSrc`
+ * @param {string} [imgSrc] value returned by `buildImgSrc`
  * @returns {string} serve.json contents
  */
-export const renderServeConfig = (template, connectSrc, scriptSrc = "'self'") => {
+export const renderServeConfig = (template, connectSrc, scriptSrc = "'self'", imgSrc = buildImgSrc()) => {
   for (const placeholder of [
     CONNECT_SRC_PLACEHOLDER,
     SCRIPT_SRC_PLACEHOLDER,
@@ -177,7 +188,7 @@ export const renderServeConfig = (template, connectSrc, scriptSrc = "'self'") =>
   const rendered = template
     .replaceAll(CONNECT_SRC_PLACEHOLDER, connectSrc)
     .replaceAll(SCRIPT_SRC_PLACEHOLDER, scriptSrc)
-    .replaceAll(IMG_SRC_PLACEHOLDER, buildImgSrc());
+    .replaceAll(IMG_SRC_PLACEHOLDER, imgSrc);
   // Fail here rather than serving a file `serve` would refuse to parse.
   JSON.parse(rendered);
   return rendered;

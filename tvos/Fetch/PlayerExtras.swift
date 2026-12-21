@@ -420,6 +420,13 @@ final class PlayerExtrasModel: ObservableObject {
         kit.rememberAddonSubtitle(contentId: contentId, language: subtitle.language, url: subtitle.url)
     }
 
+    /// The addon subtitle the profile's rules would show, handed to another player (Infuse);
+    /// nil while the addons are answering, or when the rules say none or a track in the file.
+    var externalSubtitleUrl: String? {
+        guard addonSubtitlesLoaded else { return nil }
+        return subtitles.decide(fileTracks: [], audioLanguage: nil, addons: addonSubtitles, addonsLoaded: true).addon?.url
+    }
+
     /// An audio track chosen in Apple's player (its language and name; no codec to go by).
     func rememberAudio(language: String, name: String) {
         kit.rememberAudioTrack(contentId: contentId, language: language, name: name)
@@ -487,7 +494,7 @@ final class PlayerExtrasModel: ObservableObject {
 
     /// This Apple TV's language, for the profile's "Same as the TV" ("pt-BR" kept apart from "pt",
     /// as the website's list does).
-    private static var deviceLanguage: String {
+    nonisolated static var deviceLanguage: String {
         let locale = Locale(identifier: Locale.preferredLanguages.first ?? "en")
         let code = locale.language.languageCode?.identifier ?? "en"
         if code == "pt", locale.region?.identifier == "BR" { return "pt-BR" }

@@ -48,7 +48,7 @@ struct PlayerView: View {
                         ForEach(ExternalPlayer.installed) { player in
                             Button(tr("Open in %@", player.name)) {
                                 Task {
-                                    if await player.open(link) { dismiss() }
+                                    if await player.open(link, subtitle: extras.externalSubtitleUrl) { dismiss() }
                                 }
                             }
                         }

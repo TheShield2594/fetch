@@ -326,7 +326,16 @@ extension SourcesView {
     private func openExternally(_ stream: StreamSummary, in player: ExternalPlayer, thenLeave: Bool = false) {
         guard let link = stream.url else { return }
         Task {
-            if await player.open(link) {
+            // Infuse takes the profile's addon subtitle and the resume point, as Fetch's player would start.
+            var subtitle: String?
+            var start = 0.0
+            if player.takesSubtitleAndPosition {
+                start = fromStart ? 0 : store.kit.resumePoint(videoId: videoId).seconds
+                let session = store.kit.subtitleSession(deviceLanguage: PlayerExtrasModel.deviceLanguage)
+                let found = (try? await store.kit.loadAddonSubtitles(contentId: meta.id, videoId: videoId, session: session)) ?? []
+                subtitle = session.decide(fileTracks: [], audioLanguage: nil, addons: found, addonsLoaded: true).addon?.url
+            }
+            if await player.open(link, subtitle: subtitle, startSeconds: start) {
                 // Another player doesn't ask "Prefer this next time?": the next one here mustn't either.
                 _ = store.kit.takePreferenceSuggestions()
                 if thenLeave { dismiss() }

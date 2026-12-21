@@ -264,7 +264,8 @@ profile it was made for, and is dropped unsent if that profile has left the slot
 up one at a time, so a newer one to a title can't be overtaken by an older one already on its way.
 
 On the Apple TV a mark or unmark made by hand (a movie, an episode, a season, or every episode up
-to one) goes through `FetchKit.setWatched`: it shows at once from `WatchHistory.setWatched` (Next
+to one; from a title's page, or from the Library's menu and Select, which mark a show's aired
+episodes through `FetchKit.setLibraryWatched`) goes through `FetchKit.setWatched`: it shows at once from `WatchHistory.setWatched` (Next
 Up steps on as after a finish), then only the titles whose mark changed go to the website through
 the tracker of the profile that made it, the same `WebsiteWatchTracker.setWatched` as the desktop
 (and so its queue), and, with Trakt, Simkl or MDBList connected, to its history (`sync/history` or

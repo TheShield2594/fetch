@@ -960,7 +960,29 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   genres, runtime and rating), Simkl or MDBList watched list, or with none of them what this
   Apple TV keeps (`LocalWatchHistories.fromProgress`: every video watched to the end, dated where
   `progress.json` still says when; the rest count in the totals only, and the screen says so).
-  Titles without genres are looked up on TMDB when there is a key.
+  Titles without genres are looked up on TMDB when there is a key. Library's Stats link shows
+  whether paired or not (it was hidden while unpaired, so local stats couldn't be reached).
+- Search (done, parity track E): the Android TV's `SearchResultMerger` as shared
+  `domain/search/SearchResultMerger` (top result, a row per type, the type filters and "In my
+  library" through `libraryIdSet`), its recent-search and suggestion rules as shared
+  `SearchHistory`/`SearchSuggestions`, its `TmdbPeopleSearch` as shared `TmdbPeople.search`.
+  `FetchKit.searchResults`/`arrangeSearch`/`searchPeople`/`searchSuggestions` and
+  `recentSearches`/`rememberSearch`/`forgetSearch`/`clearRecentSearches` (kept per profile in
+  `search_history.json`); `SearchView.swift` keeps tvOS's `.searchable` field (dictation) and puts
+  the suggestions in `.searchSuggestions`. The Android TV's own copy of the merger is unchanged
+  (no Android SDK in the container this was written in); it can switch to the shared one. Media
+  server search results aren't merged in yet (the Apple TV's servers have no search call).
+- Library tabs (done, parity track E): Watchlist / In progress / History / Lists as the Android
+  TV's `LibraryTab` (`LibraryListSummary.watchlist`, `LibrarySources.IN_PROGRESS` from
+  `inProgressItems`), per-title menu (details, mark watched or unwatched through
+  `FetchKit.setLibraryWatched` → `setWatched`, remove through `FetchKit.removeFromLibraryList`)
+  and Select for several. The lists are read again on appear and whenever pairing, the profile or
+  a tracker connection changes. Not yet: the Android TV's Move to list / Add to list bulk
+  actions, its History grouped by month, and its Upcoming tab (the Calendar tab has it).
+- Cast pages (done, parity track E): the Android TV's `PersonFilmography` as shared
+  `data/tmdb/PersonFilmography` (Known for, rows ordered released → announced → undated, roles
+  merged, appearances left out, age), crew-first by department or `FetchKit.personPage(credits:
+  "crew")` (`PersonView(credits:)`; the title page's crew row can pass it).
 - Kept on the device, never synced (#1644), each in Settings › This Apple TV:
   - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
     the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with

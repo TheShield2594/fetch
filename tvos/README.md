@@ -101,10 +101,19 @@ Once signed in, as on the Android TV app:
   the title, and the cap on episodes autoplayed in a row. At the limit, a parent (with the main
   profile's PIN, when it has one) can add 15 or 30 minutes or lift the limits until midnight.
 
-- **Library** (its own tab) has the profile's lists on the website (its watchlist first), its
-  Trakt and MDBList watchlists and lists and Simkl's lists (Watching, Plan to watch, On hold,
-  Completed, Dropped) while connected, and its watch history on this Apple TV. A list shows as a poster grid, by type (all, movies, shows), watched or not, in the list's
-  own order or sorted by when added, release year or title, as on the Android TV.
+- **Library** (its own tab) has the Android TV's tabs. **Watchlist**: the profile's watchlist on
+  the website, its Trakt and MDBList watchlists and Simkl's Plan to watch (a choice of them when
+  there are several). **In progress**: what it started on this Apple TV and didn't finish, with
+  how far in. **History**: what it watched here, newest first. **Lists**: its other lists on the
+  website, Trakt, MDBList and Simkl (Watching, On hold, Completed, Dropped) while connected. A
+  tab shows as a poster grid, by type (all, movies, shows), watched or not, in the list's own
+  order or sorted by when added, release year or title, as on the Android TV. Hold Select on a
+  poster for **Go to details**, **Mark as watched** (or unwatched: a show's aired episodes, as
+  its page does) and **Remove** (off the list, or off Continue Watching for a title in
+  progress; Simkl asks first, as taking a title off its lists clears its history there).
+  **Select** chooses several titles at once to remove or mark watched. The Library reads its
+  lists again when you come back to it, so a change made on a title's page, pairing, another
+  profile or a tracker connecting shows at once.
   **Manage lists** (while paired, or while Trakt or MDBList is connected) creates the
   profile's lists there, and edits, deletes or (Trakt's) puts them in order: a name, a
   description on the website and Trakt, and who can see it (the website's are private to the
@@ -117,8 +126,23 @@ Once signed in, as on the Android TV app:
   website, so they aren't offered.
 
 - **Cast pages.** A title's page lists its directors, writers and cast; each opens their page
-  from TMDB (photo, biography, their movies and TV shows, most popular first), with the
-  profile's TMDB key from the website. A title opened from there is found by its IMDb id.
+  from TMDB, with the profile's TMDB key from the website, as on the Android TV: photo, when and
+  where they were born (and died) and their age, biography, then **Known for** (their best-known
+  released titles), their movies and their TV shows (released newest first, then announced,
+  each with the year and their role; appearances as themselves and on talk shows left out).
+  For someone known for directing or writing the rows are their work behind the camera. A title
+  opened from there is found by its IMDb id.
+
+- **Search** asks every addon catalog that takes a search and merges the answers, as on the
+  Android TV: a **Top result**, then one row each for movies, series and any other type, each
+  title once however many addons found it, best match first (how closely its name matches, how
+  many addons found it, where they put it). **All / Movies / Series / In my library** narrow
+  them ("In my library": titles on the profile's website, Trakt, Simkl or MDBList lists). A
+  **People** row (with the profile's TMDB key and TMDB on) opens cast pages. While you type,
+  tvOS's search field offers titles to complete it with, from the first addon that searches;
+  before you type, **Recent searches** (kept for each profile on this Apple TV, at most eight;
+  hold Select on one to remove it, or **Clear history**) search again. Dictation works as in any
+  tvOS search field.
 
 - **Shuffle.** When the profile's Layout settings turn on the Shuffle button for shows, a show's
   page has **Shuffle**: it picks an episode from those not watched yet, or from all of them,
@@ -528,11 +552,12 @@ that type's filters as you left them, kept on this Apple TV for each profile.
 
 ## Stats
 
-Library's **Stats** opens the profile's watch statistics from the Fetch website, as on the Android
-TV and the website's own stats page: movies and episodes watched, the current and longest streak,
-badges earned and the next of each, the last twelve months, top genres, top-rated titles watched,
-and a year in review for this year and the five before it. It needs the Apple TV signed in to the
-website.
+Library's **Stats** opens the profile's watch statistics, as on the Android TV and the website's
+own stats page: movies and episodes watched, the current and longest streak, badges earned and
+the next of each, the last twelve months, top genres, top-rated titles watched, and a year in
+review for this year and the five before it. For a profile the Fetch website has they are the
+website's; for any other (an Apple TV not signed in, say) they are worked out here from its
+watch history (its Trakt, Simkl or MDBList, or what this Apple TV keeps), and the page says so.
 
 ## Configure from phone
 

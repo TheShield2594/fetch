@@ -5304,47 +5304,60 @@ class FetchKit internal constructor(
      * (MDBList's dynamic lists, the watch history).
      */
     fun removeFromLibraryList(source: String, listId: String, type: String, id: String, name: String, completion: (Boolean?, String?) -> Unit): FetchRequest =
-        run(completion) {
-            val kind = if (TmdbCertifications.isSeries(type)) "series" else "movie"
-            when (source) {
-                LibrarySources.FETCH -> setFetchListedIn(listId, kind, id, name, on = false)
-                LibrarySources.TRAKT -> {
-                    val (tracked, item) = traktItem(kind, id, name)
-                    if (listId == LibrarySources.WATCHLIST) {
-                        traktShelf.edit({ tokens -> trakt.client.setWatchlisted(tokens, tracked, false) }, TRAKT_UNKNOWN_TITLE) { it.withWatchlisted(item, false) }
-                    } else {
-                        val list = listId.toLongOrNull() ?: error(LIBRARY_LIST_FIXED)
-                        traktShelf.edit({ tokens -> trakt.client.setListed(tokens, list, tracked, false) }, TRAKT_UNKNOWN_TITLE) { it.withListed(list, item, false) }
-                    }
+        run(completion) { setLibraryListed(source, listId, type, id, name, on = false) }
+
+    /**
+     * Puts [id] on Library list [listId] of [source], as the Android TV's selection-mode Add to
+     * list and Move to list do (Move then takes it off the list it was on with
+     * [removeFromLibraryList]): the website's lists, Trakt's and MDBList's watchlist and own
+     * lists, Simkl's Plan to watch. Fails for a list that can't take titles (Simkl's other
+     * lists, MDBList's dynamic lists, In progress, the watch history).
+     */
+    fun addToLibraryList(source: String, listId: String, type: String, id: String, name: String, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { setLibraryListed(source, listId, type, id, name, on = true) }
+
+    private suspend fun setLibraryListed(source: String, listId: String, type: String, id: String, name: String, on: Boolean): Boolean {
+        val kind = if (TmdbCertifications.isSeries(type)) "series" else "movie"
+        when (source) {
+            LibrarySources.FETCH -> setFetchListedIn(listId, kind, id, name, on = on)
+            LibrarySources.TRAKT -> {
+                val (tracked, item) = traktItem(kind, id, name)
+                if (listId == LibrarySources.WATCHLIST) {
+                    traktShelf.edit({ tokens -> trakt.client.setWatchlisted(tokens, tracked, on) }, TRAKT_UNKNOWN_TITLE) { it.withWatchlisted(item, on) }
+                } else {
+                    val list = listId.toLongOrNull() ?: error(LIBRARY_LIST_FIXED)
+                    traktShelf.edit({ tokens -> trakt.client.setListed(tokens, list, tracked, on) }, TRAKT_UNKNOWN_TITLE) { it.withListed(list, item, on) }
                 }
-                LibrarySources.MDBLIST -> {
-                    val item = mdbListItem(kind, id, name)
-                    if (listId == LibrarySources.WATCHLIST) {
-                        mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(MdbListList.WATCHLIST, item, false, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
-                            it.withWatchlisted(item, false)
-                        }
-                    } else {
-                        val shelf = mdbListShelf.require()
-                        val listed = shelf.lists.firstOrNull { it.first.key == listId }?.first ?: error(LIST_GONE)
-                        val list = shelf.list(listed.id) ?: error(LIBRARY_LIST_FIXED)
-                        mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(list, item, false, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
-                            it.withListed(listed.id, item, false)
-                        }
-                    }
-                }
-                LibrarySources.SIMKL -> {
-                    val imdb = imdbOf(id) ?: error(SIMKL_NO_IMDB)
-                    val trackedKind = if (kind == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES
-                    val ids = setOf(id, imdb)
-                    simklShelf.edit({ tokens -> simkl.client.setWatchlisted(tokens, TrackedItem(imdb, trackedKind, title = name), on = false); true }, SIMKL_NO_IMDB) {
-                        it.withStatus(RemoteListItem(imdb, trackedKind, name, null, now()), ids, null)
-                    }
-                }
-                LibrarySources.IN_PROGRESS -> if (!hideFromContinueWatching(id)) error(LIBRARY_LIST_FIXED)
-                else -> error(LIBRARY_LIST_FIXED)
             }
-            true
+            LibrarySources.MDBLIST -> {
+                val item = mdbListItem(kind, id, name)
+                if (listId == LibrarySources.WATCHLIST) {
+                    mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(MdbListList.WATCHLIST, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
+                        it.withWatchlisted(item, on)
+                    }
+                } else {
+                    val shelf = mdbListShelf.require()
+                    val listed = shelf.lists.firstOrNull { it.first.key == listId }?.first ?: error(LIST_GONE)
+                    val list = shelf.list(listed.id) ?: error(LIBRARY_LIST_FIXED)
+                    mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(list, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
+                        it.withListed(listed.id, item, on)
+                    }
+                }
+            }
+            LibrarySources.SIMKL -> {
+                if (on && listId != SimklStatuses.PLAN_TO_WATCH) error(LIBRARY_LIST_FIXED)
+                val imdb = imdbOf(id) ?: error(SIMKL_NO_IMDB)
+                val trackedKind = if (kind == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES
+                val ids = setOf(id, imdb)
+                simklShelf.edit({ tokens -> simkl.client.setWatchlisted(tokens, TrackedItem(imdb, trackedKind, title = name), on = on); true }, SIMKL_NO_IMDB) {
+                    it.withStatus(RemoteListItem(imdb, trackedKind, name, null, now()), ids, if (on) SimklStatuses.PLAN_TO_WATCH else null)
+                }
+            }
+            LibrarySources.IN_PROGRESS -> if (on || !hideFromContinueWatching(id)) error(LIBRARY_LIST_FIXED)
+            else -> error(LIBRARY_LIST_FIXED)
         }
+        return true
+    }
 
     /**
      * Marks [id] watched or unwatched from the Library, as its page's "Mark as watched" does

@@ -29,6 +29,8 @@ struct LibraryView: View {
     @State private var confirmingRemoval: [LibraryItemSummary] = []
     @State private var actionError: String?
     @State private var busy = false
+    /// Select's Add to list or Move to list, waiting for the list to be picked.
+    @State private var listAction: ListAction?
 
     private let columns = Array(repeating: GridItem(.fixed(220), spacing: 48), count: 6)
 
@@ -103,6 +105,23 @@ struct LibraryView: View {
         .sheet(item: $managing) { managed in
             ManageListsView(source: managed.id) { Task { await loadLists() } }
         }
+        .confirmationDialog(
+            tr(listAction == .move ? "Move to list" : "Add to list"),
+            isPresented: Binding(get: { listAction != nil }, set: { if !$0 { listAction = nil } }),
+            titleVisibility: .visible
+        ) {
+            ForEach(targetLists, id: \.key) { target in
+                Button {
+                    let action = listAction
+                    let titles = arranged.filter { selection.contains($0.key) }
+                    listAction = nil
+                    Task { await put(titles, on: target, moving: action == .move) }
+                } label: {
+                    Text(verbatim: name(of: target))
+                }
+            }
+            Button(tr("Cancel"), role: .cancel) {}
+        }
         .alert(
             removalTitle,
             isPresented: Binding(get: { !confirmingRemoval.isEmpty }, set: { if !$0 { confirmingRemoval = [] } })
@@ -129,6 +148,8 @@ struct LibraryView: View {
                     Text(tr(candidate.title)).fontWeight(candidate == tab ? .bold : .regular)
                 }
             }
+            // Upcoming opens its own page on the Android TV; here that is the Calendar tab.
+            Button("Upcoming") { store.tab = .calendar }
             Spacer(minLength: 24)
             manageButton
             // The profile's watch statistics: the website's while paired, else worked out here
@@ -184,6 +205,14 @@ struct LibraryView: View {
             }
             Button("Mark watched") { Task { await mark(chosenItems, watched: true) } }
                 .disabled(chosenItems.isEmpty || busy)
+            if !targetLists.isEmpty {
+                if canMove {
+                    Button("Move to list") { listAction = .move }
+                        .disabled(chosenItems.isEmpty || busy)
+                }
+                Button("Add to list") { listAction = .add }
+                    .disabled(chosenItems.isEmpty || busy)
+            }
             Button("Done") {
                 selecting = false
                 selection = []
@@ -206,6 +235,18 @@ struct LibraryView: View {
             MessageView(message: error) { Task { await loadItems() } }
         } else if shown.isEmpty {
             emptyState
+        } else if tab == .history && (sort == "added_desc" || sort == "default") {
+            // The history by month, newest first, as the Android TV's History tab.
+            VStack(alignment: .leading, spacing: 40) {
+                ForEach(Self.months(of: shown), id: \.start) { month in
+                    Text(verbatim: Self.monthFormatter.string(from: month.start)).font(.title3)
+                    LazyVGrid(columns: columns, spacing: 56) {
+                        ForEach(month.items, id: \.key) { item in
+                            card(item)
+                        }
+                    }
+                }
+            }
         } else {
             LazyVGrid(columns: columns, spacing: 56) {
                 ForEach(shown, id: \.key) { item in
@@ -214,6 +255,29 @@ struct LibraryView: View {
             }
         }
     }
+
+    /// [items] (newest first) in runs by the month they were watched, in this Apple TV's time zone.
+    static func months(of items: [LibraryItemSummary]) -> [(start: Date, items: [LibraryItemSummary])] {
+        let calendar = Calendar.current
+        var months: [(start: Date, items: [LibraryItemSummary])] = []
+        for item in items {
+            let date = Date(timeIntervalSince1970: TimeInterval(item.addedAt) / 1000)
+            let start = calendar.dateInterval(of: .month, for: date)?.start ?? date
+            if let last = months.indices.last, months[last].start == start {
+                months[last].items.append(item)
+            } else {
+                months.append((start, [item]))
+            }
+        }
+        return months
+    }
+
+    /// "December 2026", in the app's language.
+    private static let monthFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("yMMMM")
+        return formatter
+    }()
 
     @ViewBuilder
     private var emptyState: some View {
@@ -311,6 +375,21 @@ struct LibraryView: View {
         return current.source != "history"
     }
 
+    /// Whether Move to list can take titles off the open list: not In progress or the history,
+    /// nor Simkl's lists, whose removal asks first one title at a time (as the Android TV skips it).
+    private var canMove: Bool {
+        guard let current else { return false }
+        return !["history", "in_progress", "simkl"].contains(current.source)
+    }
+
+    /// The lists Add to list and Move to list can put titles on: the website's, Trakt's and
+    /// MDBList's, and Simkl's Plan to watch; not the open one.
+    private var targetLists: [LibraryListSummary] {
+        lists.filter { list in
+            list.key != current?.key && (["fetch", "trakt", "mdblist"].contains(list.source) || (list.source == "simkl" && list.id == "plantowatch"))
+        }
+    }
+
     private var removalTitle: String {
         if confirmingRemoval.count == 1, let only = confirmingRemoval.first { return tr("Remove %@?", only.name) }
         return tr("Remove")
@@ -346,6 +425,31 @@ struct LibraryView: View {
         actionError = failureMessage(failures, of: titles.count)
         selection.subtract(titles.map(\.key))
         if list.source == "in_progress" { store.refreshProgress() }
+        await loadItems()
+    }
+
+    /// Puts [titles] on [target], then takes them off the open list when [moving], one at a time.
+    private func put(_ titles: [LibraryItemSummary], on target: LibraryListSummary, moving: Bool) async {
+        guard !titles.isEmpty else { return }
+        let from = current
+        busy = true
+        actionError = nil
+        defer { busy = false }
+        var failures: [String] = []
+        for title in titles {
+            do {
+                try await store.kit.addToLibrary(source: target.source, listId: target.id, type: title.type, id: title.id, name: title.name)
+                if moving, let from {
+                    try await store.kit.removeFromLibrary(source: from.source, listId: from.id, type: title.type, id: title.id, name: title.name)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                failures.append(error.localizedDescription)
+            }
+        }
+        actionError = failureMessage(failures, of: titles.count)
+        if moving { selection.subtract(titles.map(\.key)) }
         await loadItems()
     }
 
@@ -486,6 +590,11 @@ enum LibraryTab: CaseIterable {
         case .lists: "Lists"
         }
     }
+}
+
+/// Select's list actions.
+private enum ListAction {
+    case add, move
 }
 
 /// A service whose lists Manage lists shows, by its Library source ("fetch", "trakt", "mdblist").

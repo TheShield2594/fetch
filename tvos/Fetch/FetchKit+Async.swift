@@ -392,6 +392,13 @@ extension FetchKit {
         }
     }
 
+    /// Puts a title on a Library list, for Select's Add to list and Move to list.
+    func addToLibrary(source: String, listId: String, type: String, id: String, name: String) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.addToLibraryList(source: source, listId: listId, type: type, id: id, name: name, completion: completion)
+        }
+    }
+
     /// Marks a Library title watched or unwatched, as its page's "Mark as watched" does.
     func markLibraryWatched(type: String, id: String, watched: Bool) async throws {
         let _: KotlinBoolean = try await bridge { completion in

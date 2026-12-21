@@ -27,7 +27,11 @@ private const val TAG = "YouTubeService"
 @Singleton
 class YouTubeService @Inject constructor(
     private val authDataStore: YouTubeAuthDataStore
-) : YouTubeApiClient(youTubeHttpClient(), authDataStore.storage) {
+) : YouTubeApiClient(
+    com.fetch.tv.data.remote.http.OkHttpTransport(youTubeHttpClient()),
+    authDataStore.storage,
+    locale = { java.util.Locale.getDefault().toYouTubeLocale() }
+) {
 
     override fun log(message: String, error: Throwable?) {
         Log.w(TAG, message, error)

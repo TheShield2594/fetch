@@ -2,7 +2,9 @@ package com.fetch.desktop.youtube
 
 import com.fetch.tv.data.tracking.TokenPoll
 import com.fetch.tv.data.youtube.YouTubeAccount
+import com.fetch.tv.data.remote.http.OkHttpTransport
 import com.fetch.tv.data.youtube.YouTubeApiClient
+import com.fetch.tv.data.youtube.toYouTubeLocale
 import com.fetch.tv.data.youtube.YouTubeAuthStorage
 import com.fetch.tv.data.youtube.YouTubeDeviceCode
 import com.fetch.tv.data.youtube.YouTubeLinkKind
@@ -28,7 +30,7 @@ class YouTubeClient(
     private val auth: YouTubeAuthStore,
     locale: () -> Locale = { Locale.getDefault() },
     private val now: () -> Long = System::currentTimeMillis
-) : YouTubeApiClient(http, AuthStoreStorage(auth), locale, now) {
+) : YouTubeApiClient(OkHttpTransport(http), AuthStoreStorage(auth), { locale().toYouTubeLocale() }, now) {
 
     val signedIn: Boolean get() = auth.load().isSignedIn
 

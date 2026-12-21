@@ -5357,7 +5357,7 @@ class FetchKit internal constructor(
     /** TMDB's movie collections, companies or people ([kind]: "collection", "company", "person") named like [query]. */
     fun searchTmdbSources(kind: String, query: String, completion: (List<TmdbSourceHit>?, String?) -> Unit): FetchRequest = run(completion) {
         val language = tmdbSettings().language
-        if (providerKey(FetchProviderKeys.TMDB).isNullOrBlank()) error("Add a TMDB API key on the Fetch website to use TMDB sources.")
+        if (providerKey(FetchProviderKeys.TMDB).isNullOrBlank()) error("Add a TMDB API key in Settings › TMDB to use TMDB sources.")
         val hits = when (kind) {
             "collection" -> tmdbCollections.searchCollections(query, language)
             "company" -> tmdbCollections.searchCompanies(query)

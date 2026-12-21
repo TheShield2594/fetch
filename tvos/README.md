@@ -100,6 +100,11 @@ Once signed in, as on the Android TV app:
   the daily screen time and bedtime (counted on this Apple TV), stopping at the limit or after
   the title, and the cap on episodes autoplayed in a row. At the limit, a parent (with the main
   profile's PIN, when it has one) can add 15 or 30 minutes or lift the limits until midnight.
+  When the main profile has a PIN, a kids profile or one with an age limit needs that PIN to open
+  the **Settings** and **Addons** tabs, and so to switch profile, sign out, connect or disconnect
+  a tracker or configure from a phone, as on the Android TV. The tab shows **Enter <main
+  profile>'s PIN**; once entered, it stays open while you're on Settings or Addons, and locks
+  again when you go to another tab, open another profile, or leave the app.
 
 - **Library** (its own tab) has the profile's lists on the website (its watchlist first), its
   Trakt and MDBList watchlists and lists and Simkl's lists (Watching, Plan to watch, On hold,
@@ -142,8 +147,17 @@ Once signed in, as on the Android TV app:
   read here, and an addon switched off for the profile isn't read. Home reads the collections
   again when the app comes back to the foreground, so an edit on the website shows then.
 
-Not yet on Apple TV: editing collections and lists here, and changing
-the synced settings here.
+The synced settings pages (**Settings › Layout, Details, TMDB, MDBList ratings, Anime Skip,
+Tracking**, and Playback) change the profile's settings on the website, as the Android TV's do.
+Without a website, Layout, Details, TMDB, MDBList ratings and Anime Skip are kept on this Apple TV
+for the profile (once signed in, the website's are used instead); Playback then has only this Apple
+TV's skip-marker server (**Settings › Skip markers**), and Tracking isn't offered. TMDB, MDBList
+ratings and Anime Skip each take an API key (or Client ID) typed here: signed in, it's saved for
+the profile on the website, where its other devices read it; without a website it stays on this
+Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
+
+Not yet on Apple TV: restoring shows hidden from Up Next, MDBList's library lists, and the
+Android TV's settings with no Apple TV page (stream ranking and badges, card sizes, the sidebar).
 
 ## Trakt
 
@@ -153,7 +167,7 @@ own Trakt account. While connected:
 
 - What you play scrobbles to Trakt as it plays; finishing it records the watch there.
 - Continue Watching takes Trakt's progress and Next Up when Trakt is the profile's watch
-  progress source (Settings › Tracking on the Android TV app or the website; Trakt is the
+  progress source (Settings › Tracking here, on the Android TV app or the website; Trakt is the
   default). Trakt is read on start, after connecting, and every five minutes after that.
 - Home shows the profile's Trakt watchlist and its lists (up to 20) as rows, before the addons'.
   They're read at most every five minutes (a minute after Trakt couldn't be reached).
@@ -192,9 +206,11 @@ The IPA has Simkl only when it was built with a Simkl client id (`SIMKL_CLIENT_I
 ## MDBList ratings
 
 A title's page shows MDBList's ratings (IMDb, Rotten Tomatoes, Metacritic and the rest) under its
-details when the profile has them on, with nothing to set up on the Apple TV: the MDBList API key
-and the choice of providers and their order come from your Fetch website (typed on the Android TV
-app or the desktop app; the key syncs encrypted). Ratings are read once per title per session; a
+details when the profile has them on. **Settings › MDBList ratings** turns them on, picks the
+providers (hold Select on one to move it up or down; the first three that are on show in Home's
+hero with **Use ratings on hero**) and takes the MDBList API key, as on the Android TV; signed in,
+they're the profile's on your Fetch website (the key syncs encrypted), so a change on the Android
+TV or desktop app shows here too. Ratings are read once per title per session; a
 title without an IMDb id, or MDBList being unreachable, just shows none.
 
 ## MDBList lists

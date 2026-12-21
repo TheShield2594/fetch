@@ -12,6 +12,11 @@ struct AddonsView: View {
     @AppStorage(MPVHDROutput.key) private var mpvHDROutput = false
 
     var body: some View {
+        // A kids profile, or one with an age limit, manages addons with the parent PIN, as on the Android TV.
+        ParentGated(tab: .addons) { addonsList }
+    }
+
+    private var addonsList: some View {
         NavigationStack(path: $path) {
             List {
                 Section {

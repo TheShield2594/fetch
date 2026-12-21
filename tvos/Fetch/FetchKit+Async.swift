@@ -581,7 +581,8 @@ extension FetchKit {
 
     /// Starts a call and waits for its completion. FetchKit completes on the main queue, and a
     /// cancelled call never completes, so cancelling ends the wait here instead.
-    private func bridge<T>(_ start: (@escaping (T?, String?) -> Void) -> FetchRequest) async throws -> T {
+    /// Internal so feature files can add their own `async` wrappers beside their screens.
+    func bridge<T>(_ start: (@escaping (T?, String?) -> Void) -> FetchRequest) async throws -> T {
         let pending = Pending<T>()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in

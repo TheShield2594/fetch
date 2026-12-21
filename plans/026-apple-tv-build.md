@@ -678,8 +678,9 @@ exists there.
     can't put it back (`websiteListRevision`). When the website takes a list change but the read
     after it fails, Manage lists shows its last read with the change edited in, so the change
     isn't made twice.
-  - Not yet: editing collections and editing other synced settings. (Website lists are created,
-    renamed and deleted in Library › Manage lists.)
+  - Collections are edited in Settings › Home folders, website lists in Library › Manage lists,
+    and the synced settings in Settings › Layout, Details, TMDB, MDBList ratings, Anime Skip,
+    Tracking and Playback (below).
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
   slot and website profile, and refreshed before they expire.
@@ -983,7 +984,30 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
     helper is connected and a sync whenever they change something.
   - Settings search (`SettingsSearchView.swift`): the app's own pages and settings, the synced
     ones as the website has them, ranked by the shared `SettingsSearchMatcher` through
-    `FetchKit.searchSettings`.
+    `FetchKit.searchSettings`. It also opens Settings' sections on a page of their own (the
+    website sign-in, Switch profile, hidden titles, media servers, Live TV, and each tracker).
+- Parent-PIN gate (the Android TV's `ParentalGate` and `ParentalControls.guardPinProfileId`):
+  shared `ParentPinGate` holds the rules (a kids profile or one with an age limit, when the main
+  profile has a PIN; an unlock lasts 5 minutes for the profile it was entered on, and while a
+  guarded screen is open; leaving the last one, opening another profile or leaving the app locks
+  it). The kit's `parentGateNeeded`/`unlockParentGate` check the main profile's PIN with the
+  website, as `checkParentPin` does. `ParentalGate.swift`'s `ParentGated` covers the Settings and
+  Addons tabs, which hold the gate open while on screen (`AddonStore.tabChanged`), and
+  `runGuarded` covers one-off actions (Switch profile, Sign out, a tracker's Connect and
+  Disconnect).
+- Synced settings editable on the Apple TV (shared `SyncedSettingRows`, `SyncedSettingsView`):
+  Layout's hero, full-screen backdrop, Up Next from furthest episode and trailer crop; Details'
+  Shuffle, episode ratings and trailer button; MDBList ratings (on, hero, providers and their
+  order, `withMdbListRatingMoved`); Anime Skip; and Tracking's watch progress source, library
+  source (each clearing the Android TV's remembered source, as `TrackingSourceController` does),
+  More like this source, Continue Watching window and Simkl's anime id. API keys (TMDB, MDBList,
+  Anime Skip) are typed in `ProviderKeyRow`: paired, `DeviceAccount.setProviderKey` saves them
+  on the website (read again after a 412, never over keys it can't read); unpaired, the kit's
+  `DeviceProviderKeys` keeps them in the Keychain. Unpaired, the settings themselves go to the
+  kit's `DeviceSettingsStore` (`device-settings.json` per profile), read through
+  `FetchKit.syncedJson` by layout, TMDB, MDBList, trailers, hero, More like this and Anime Skip;
+  Tracking isn't offered unpaired, so the watch-sync rules for an unpaired Apple TV are unchanged.
+  Not yet: restoring shows hidden from Up Next, and MDBList's library lists.
   - Not repeated, as tvOS has its own: the update channel (a sideloaded app updates by
     reinstalling).
 - Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global

@@ -43,8 +43,14 @@ final class AddonStore: ObservableObject {
     /// Bumped each time the app comes back to the foreground with a profile open: what the website
     /// doesn't version for the sync (the profile's collections) is read again then.
     @Published private(set) var resumeCount = 0
-    /// The tab on screen.
-    @Published var tab: AppTab = .home
+    /// The tab on screen. Settings and Addons hold the parent-PIN gate open while they show.
+    @Published var tab: AppTab = .home {
+        didSet { if tab != oldValue { tabChanged(from: oldValue) } }
+    }
+    /// Goes up when the parent-PIN gate opens or locks ([parentGateOpen]).
+    @Published var gateVersion = 0
+    /// A one-off action waiting for the parent PIN ([runGuarded]).
+    @Published var gateRequest: ParentGateRequest?
     /// Goes up each time a screen asks for Home itself ([goHome]): Home's tab closes what it has open.
     @Published private(set) var homeRequests = 0
 
@@ -335,6 +341,9 @@ final class AddonStore: ObservableObject {
 
     /// Back in the foreground: the website may have changed meanwhile.
     func resumed() async {
+        // Leaving the app ends a parent's unlock on a restricted profile, as on the Android TV.
+        kit.lockParentGate()
+        parentGateChanged()
         guard phase == .ready, kit.isPaired || anyTrackerConnected else { return }
         if kit.isPaired {
             await syncAccount()

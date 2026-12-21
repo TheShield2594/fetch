@@ -114,7 +114,7 @@ struct TrackerSection: View {
                 }
                 Button(tr("Disconnect %@", name), role: .destructive) { confirmSignOut = true }
             } else {
-                Button(tr("Connect %@", name)) { connecting = true }
+                Button(tr("Connect %@", name)) { store.runGuarded { connecting = true } }
             }
         } header: {
             Text(name)
@@ -122,7 +122,7 @@ struct TrackerSection: View {
             Text(tracker.footer(connected: connected))
         }
         .alert(tr("Disconnect %@?", name), isPresented: $confirmSignOut) {
-            Button("Disconnect", role: .destructive) { store.signOut(of: tracker) }
+            Button("Disconnect", role: .destructive) { store.runGuarded { store.signOut(of: tracker) } }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(tracker.disconnectMessage)

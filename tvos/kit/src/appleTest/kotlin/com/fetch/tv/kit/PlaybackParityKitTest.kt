@@ -24,7 +24,7 @@ class PlaybackParityKitTest {
     )
 
     @Test
-    fun `unpaired - Play picks the best match after three seconds - and nothing can be saved`() {
+    fun `unpaired - Play picks the best match after three seconds - and a change is kept on this Apple TV`() {
         val scope = TestScope()
         val kit = kit(scope)
         val settings = kit.autoPlaySettings()
@@ -36,7 +36,10 @@ class PlaybackParityKitTest {
         var saved: Boolean? = null
         kit.saveAutoPlaySettings(settings.copy(mode = AutoPlaySettingsSummary.MANUAL)) { result, _ -> saved = result }
         scope.testScheduler.advanceUntilIdle()
-        assertEquals(false, saved)
+        // Not signed in, the Apple TV keeps its own settings (DeviceSettings), as the Android TV does.
+        assertEquals(true, saved)
+        assertEquals(AutoPlaySettingsSummary.MANUAL, kit.autoPlaySettings().mode)
+        assertFalse(kit.autoPlayActive("tt1", "tt1"))
     }
 
     @Test

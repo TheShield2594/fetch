@@ -449,9 +449,13 @@
   "YouTube only plays this trailer when signed in.": "YouTube afspiller kun denne trailer, når du er logget ind.",
   "▲ Sources": "▲ Kilder",
   "▲ Sources & episodes": "▲ Kilder og afsnit",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Lyd, undertekster og sovetimer",
   "Removed %@": "Fjernede %@",
   "Removed from Continue Watching": "Fjernet fra Fortsæt med at se",
   "Choose libraries": "Vælg biblioteker",
-  "Open server settings": "Åbn serverindstillinger"
+  "Open server settings": "Åbn serverindstillinger",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Lyd, undertekster og sovetimer",
+  "Show all sources": "Vis alle kilder",
+  "The source took too long to respond.": "Kilden var for længe om at svare.",
+  "This stream couldn't be played.": "Denne stream kunne ikke afspilles.",
+  "Fetch couldn't reach the source.": "Fetch kunne ikke nå kilden."
 }

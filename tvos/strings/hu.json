@@ -449,9 +449,13 @@
   "YouTube only plays this trailer when signed in.": "A YouTube csak bejelentkezve játssza le ezt az előzetest.",
   "▲ Sources": "▲ Források",
   "▲ Sources & episodes": "▲ Források és epizódok",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Hang, feliratok és alvásidőzítő",
   "Removed %@": "Eltávolítva: %@",
   "Removed from Continue Watching": "Eltávolítva a Folytatás listából",
   "Choose libraries": "Könyvtárak kiválasztása",
-  "Open server settings": "Szerverbeállítások megnyitása"
+  "Open server settings": "Szerverbeállítások megnyitása",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Hang, feliratok és alvásidőzítő",
+  "Show all sources": "Összes forrás megjelenítése",
+  "The source took too long to respond.": "A forrás túl sokáig nem válaszolt.",
+  "This stream couldn't be played.": "Ezt a streamet nem sikerült lejátszani.",
+  "Fetch couldn't reach the source.": "A Fetch nem érte el a forrást."
 }

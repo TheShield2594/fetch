@@ -460,8 +460,12 @@ In mpv:
   the addon gives the file),
   subtitles (or off), the subtitle style (size, colour, a dark box, position, bold, outline) and
   timing (earlier or later by a quarter second, for this video), the file's chapters when it has
-  them, the playback speed (¼× to 3×, for this video) and the sleep timer. ASS subtitles keep
-  their own styling; only their size follows.
+  them, the aspect ratio (the Android TV's Fit, Crop, Stretch, Slight and Cinema Zoom, Fit Height
+  and Fit Width, for this video), the playback speed (¼× to 3×, for this video), the sleep timer,
+  Night mode and **Stream info** (the video's and the audio's format, bitrate, buffer and decoder).
+  ASS subtitles keep their own styling; only their size follows. The audio and subtitles chosen
+  there are kept for the title on this Apple TV, as the Android TV keeps them, and found again in
+  the next episode or another release (same language, then the name, channels and codec).
 - **The profile's player settings** on the website, as the Android TV's:
   - **Subtitle style:** the style starts from the profile's (size, bold, outline, position, text
     and background colour, "Remove hearing-impaired text", and the HDR style that dims subtitles
@@ -520,11 +524,28 @@ In both players:
 
 - **Settings › Playback** (once signed in to the website) changes the profile's switches for
   what follows, as the Android TV's settings do: Skip intro, what skips automatically, Auto-play
-  next episode and its countdown, Are You Still Watching? and after how many episodes,
-  Post-play recommendations, the Play button's pick and the ready check. They are saved in the
-  profile's settings on the website, so the Android TV and the phone hub see the change. The
-  Up Next threshold, the movie recommendation timing and Anime-Skip are still set on another
-  device.
+  next episode and its countdown, Are You Still Watching? and after how many episodes, the next
+  episode threshold (a percentage or minutes before the end), Post-play recommendations and the
+  movie recommendation timing, the Play button's pick and the ready check, Auto stream
+  selection, the skip steps and control timings, and the preferred and secondary audio
+  language. They are saved in the profile's settings on the website, so the Android TV and the
+  phone hub see the change. Night mode and Number of channels are kept on this Apple TV, as each
+  Android TV keeps its own. Anime-Skip is still set on another device.
+- **Play picks a source itself**, as on the Android TV, unless Auto stream selection is Manual:
+  "Finding stream source" shows while the addons answer, up to the profile's wait (3 s unless
+  changed; Instant or Unlimited too, and only the allowed addons count), then First source,
+  Best match or the first Regex match plays. **Play now** starts the best so far and **Show all
+  sources** shows the list; nothing fitting shows the list too, and after a minute it shows
+  whatever came. A show's remembered release (Reuse binge group) plays at once, and so does the
+  last link with Reuse last link. Leaving a player Play picked goes back to the title's page.
+- **Audio language.** The file's audio track in the profile's Preferred audio language (the
+  Apple TV's languages, the title's original one from TMDB, or a chosen one), else the
+  Secondary one, else the file's default, as on the Android TV: mpv's `alang` and its track
+  list, AVPlayer's media selection. Subtitles are only ever chosen by Fetch, never by mpv first.
+- **Stalls.** The Android TV's watchdogs: a source that mpv gives up on, that stops loading or
+  doesn't start within its limits is left for the next one (with "Try the next stream when one
+  fails"); one that stops mid-way, or ends well short of its length, is reopened where it was
+  once, then left. Apple's player gives up the same way on what it has buffered.
 - **Skip Intro, Recap, Ending and Credits.** The times come from
   [IntroDB](https://introdb.app) for anything with an IMDb id and, for anime, also
   [Anime-Skip](https://anime-skip.com) and [AniSkip](https://aniskip.com), merged as on the
@@ -562,7 +583,8 @@ In both players:
   the website; off there turns it off), the episode plays to its end and then asks: Select plays
   the next one, Menu stops, and the player closes by itself after a minute. A kids profile's cap
   on episodes in a row asks the same way, even with the setting off.
-- **Sleep timer**: 15 to 90 minutes, or the end of what's playing, and it carries on into the
+- **Sleep timer**: 15 to 90 minutes, any length from 5 minutes to four hours (**Custom…**, in
+  mpv's panel), or the end of what's playing, and it carries on into the
   next episode. It closes the player when it runs out. In Apple's player it is in the
   transport bar's menu, beside **Sources** and a show's **Episodes**, and Skip and Up Next are
   buttons over the video.

@@ -12,9 +12,19 @@ struct PlaybackSettingsView: View {
     @State private var saveFailed = false
     /// Counts saves, so only the last one's answer puts the page back after a failure.
     @State private var saves = 0
+    /// "Auto stream selection" and the player's controls and audio, synced as the switches above.
+    @State private var autoPlay = AutoPlayChoices()
+    @State private var controls = ControlsChoices()
+    /// The Regex match pattern as typed, saved once it can run.
+    @State private var regexDraft = ""
+    @State private var regexInvalid = false
+    /// Night mode and the speaker layout are this Apple TV's own, as they are each Android TV's.
+    @AppStorage(MPVAudioOutput.nightModeKey) private var nightMode = false
+    @AppStorage(MPVAudioOutput.channelsKey) private var outputChannels = MPVAudioOutput.defaultChannels
 
     var body: some View {
         List {
+            autoPlaySection
             Section {
                 Toggle("Skip intro", isOn: bind(\.skipButton))
             } footer: {
@@ -102,11 +112,16 @@ struct PlaybackSettingsView: View {
             } footer: {
                 Text("Asks your stream addons about a title when you stay on it, so the Play button can name the file. The addons learn which title it is, and debrid services count the requests. Turn off to only ask after you press Play.")
             }
+            controlsSection
+            audioSection
         }
         .navigationTitle("Playback")
         .onAppear {
             guard !loaded else { return }
             choices = PlaybackChoices(store.kit.playbackSettings())
+            autoPlay = AutoPlayChoices(store.kit.autoPlaySettings())
+            regexDraft = autoPlay.regex
+            controls = ControlsChoices(store.kit.playerControls())
             loaded = true
         }
         .alert("Couldn’t save. Try again.", isPresented: $saveFailed) {
@@ -124,6 +139,196 @@ struct PlaybackSettingsView: View {
                 save()
             }
         )
+    }
+
+    // MARK: Auto stream selection
+
+    /// What Play does: show the sources, or start one by itself (the Android TV's direct auto-play).
+    private var autoPlaySection: some View {
+        Section {
+            Picker("Auto stream selection", selection: autoBind(\.mode)) {
+                Text("Manual (choose stream)").tag(AutoPlayChoices.manualMode)
+                Text("Auto-play first source").tag(AutoPlayChoices.firstMode)
+                Text("Best match").tag(AutoPlayChoices.bestMode)
+                Text("Auto-play regex match").tag(AutoPlayChoices.regexMode)
+            }
+            if autoPlay.mode == AutoPlayChoices.bestMode {
+                Toggle("Start without waiting for every addon", isOn: autoBind(\.startEarly))
+            }
+            if autoPlay.mode == AutoPlayChoices.regexMode {
+                TextField("Regex pattern", text: $regexDraft, prompt: Text("No pattern set. Example: 4K|2160p|Remux"))
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .onSubmit { saveRegex(regexDraft) }
+                Menu("Presets") {
+                    ForEach(store.kit.autoPlayRegexPresets(), id: \.pattern) { preset in
+                        Button(tr(preset.name)) {
+                            regexDraft = preset.pattern
+                            saveRegex(preset.pattern)
+                        }
+                    }
+                }
+            }
+            if autoPlay.mode != AutoPlayChoices.manualMode {
+                Picker("Stream selection timeout", selection: autoBind(\.timeoutSeconds)) {
+                    ForEach(AutoPlayChoices.timeoutValues, id: \.self) { seconds in
+                        Text(AutoPlayChoices.timeoutLabel(seconds)).tag(seconds)
+                    }
+                }
+                NavigationLink {
+                    AllowedAddonsView(names: store.kit.streamAddonNames(), selected: autoBind(\.selectedAddons))
+                } label: {
+                    HStack {
+                        Text("Allowed addons")
+                        Spacer()
+                        Text(autoPlay.selectedAddons.isEmpty ? tr("All installed addons") : tr("%@ selected", String(autoPlay.selectedAddons.count)))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                switch autoPlay.mode {
+                case AutoPlayChoices.manualMode: Text("Always show source list and let me choose.")
+                case AutoPlayChoices.firstMode: Text("Play the first available source automatically.")
+                case AutoPlayChoices.regexMode:
+                    Text("Matches against stream name/title/description/addon/url. Example: 4K|2160p|Remux")
+                    if regexInvalid {
+                        Text("That pattern can’t be used. Check it, and leave out lookbehind, backreferences and any lookahead other than a leading “not these words” one.")
+                            .foregroundStyle(.red)
+                    }
+                default:
+                    Text("Ranks every result by quality, your rules and what this device can play, then starts the winner. Other sources stay one press away.")
+                    if autoPlay.startEarly {
+                        Text("Plays the best stream so far as soon as it reaches your preferred quality, and is cached when you prefer cached streams. A slower addon may have had a better one. Peer-to-peer torrents never start early.")
+                    }
+                }
+                if autoPlay.mode != AutoPlayChoices.manualMode {
+                    Text("Wait time for addons before selecting.")
+                }
+            }
+        }
+    }
+
+    /// Saves a typed or picked pattern, once it is one Regex match can run.
+    private func saveRegex(_ pattern: String) {
+        let trimmed = pattern.trimmingCharacters(in: .whitespacesAndNewlines)
+        regexInvalid = !trimmed.isEmpty && !store.kit.isUsableAutoPlayRegex(pattern: trimmed)
+        guard !regexInvalid, trimmed != autoPlay.regex else { return }
+        autoPlay.regex = trimmed
+        saveAutoPlay()
+    }
+
+    private func autoBind<Value: Equatable>(_ path: WritableKeyPath<AutoPlayChoices, Value>) -> Binding<Value> {
+        Binding(
+            get: { autoPlay[keyPath: path] },
+            set: { value in
+                guard autoPlay[keyPath: path] != value else { return }
+                autoPlay[keyPath: path] = value
+                saveAutoPlay()
+            }
+        )
+    }
+
+    private func saveAutoPlay() {
+        saves += 1
+        let attempt = saves
+        let wanted = autoPlay.summary
+        Task {
+            let saved = (try? await store.kit.saveAutoPlay(wanted)) ?? false
+            guard attempt == saves else { return }
+            autoPlay = AutoPlayChoices(store.kit.autoPlaySettings())
+            if !saved { saveFailed = true }
+        }
+    }
+
+    // MARK: The player's controls
+
+    private var controlsSection: some View {
+        Section {
+            Picker("Skip back", selection: controlsBind(\.seekBackSeconds)) {
+                ForEach(ControlsChoices.seekBackValues, id: \.self) { Text(tr("%@ s", String($0))).tag($0) }
+            }
+            Picker("Skip forward", selection: controlsBind(\.seekForwardSeconds)) {
+                ForEach(ControlsChoices.seekForwardValues, id: \.self) { Text(tr("%@ s", String($0))).tag($0) }
+            }
+            Picker("Hide controls after", selection: controlsBind(\.controlsAutoHideSeconds)) {
+                ForEach(ControlsChoices.autoHideValues, id: \.self) { Text(tr("%@ s", String($0))).tag($0) }
+            }
+            Picker("Keep the seek time up for", selection: controlsBind(\.seekFeedbackLingerMs)) {
+                ForEach(ControlsChoices.lingerValues, id: \.self) { ms in
+                    Text(tr("%@ s", PlaybackChoices.format(Float(ms) / 1000))).tag(ms)
+                }
+            }
+        } header: {
+            Text("Player interface")
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("One press of the remote's arrows, its rewind and fast-forward keys, or the on-screen buttons.")
+                Text("How long the player's controls stay on screen with no button pressed.")
+                Text("How long the time bubble stays on screen after a seek lands.")
+            }
+        }
+    }
+
+    // MARK: Audio
+
+    private var audioSection: some View {
+        Section {
+            Picker("Preferred audio language", selection: controlsBind(\.preferredAudioLanguage)) {
+                Text("Device language").tag(ControlsChoices.audioDevice)
+                Text("Default (media file)").tag(ControlsChoices.audioDefault)
+                Text("Original language").tag(ControlsChoices.audioOriginal)
+                ForEach(AudioLanguages.codes, id: \.self) { code in
+                    Text(AudioLanguages.name(code)).tag(code)
+                }
+            }
+            Picker("Secondary audio language", selection: controlsBind(\.secondaryAudioLanguage)) {
+                Text("None").tag(String?.none)
+                Text("Original language").tag(String?.some(ControlsChoices.audioOriginal))
+                ForEach(AudioLanguages.codes, id: \.self) { code in
+                    Text(AudioLanguages.name(code)).tag(String?.some(code))
+                }
+            }
+            Toggle("Night mode", isOn: $nightMode)
+            Picker("Number of channels", selection: $outputChannels) {
+                ForEach(MPVAudioOutput.channelChoices, id: \.self) { Text(verbatim: $0).tag($0) }
+            }
+        } header: {
+            Text("Audio")
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                if controls.preferredAudioLanguage == ControlsChoices.audioOriginal
+                    || controls.secondaryAudioLanguage == ControlsChoices.audioOriginal {
+                    Text("Requires TMDB enrichment to be enabled")
+                }
+                Text("Evens out loud and quiet scenes so dialogue stays clear and explosions stay down. Also in the player's Audio panel.")
+                Text("Sets the speaker layout used for FFmpeg downmix.")
+            }
+        }
+    }
+
+    private func controlsBind<Value: Equatable>(_ path: WritableKeyPath<ControlsChoices, Value>) -> Binding<Value> {
+        Binding(
+            get: { controls[keyPath: path] },
+            set: { value in
+                guard controls[keyPath: path] != value else { return }
+                controls[keyPath: path] = value
+                saveControls()
+            }
+        )
+    }
+
+    private func saveControls() {
+        saves += 1
+        let attempt = saves
+        let wanted = controls.summary
+        Task {
+            let saved = (try? await store.kit.saveControls(wanted)) ?? false
+            guard attempt == saves else { return }
+            controls = ControlsChoices(store.kit.playerControls())
+            if !saved { saveFailed = true }
+        }
     }
 
     private func save() {
@@ -212,5 +417,144 @@ struct PlaybackChoices: Equatable {
             thresholdMinutes: thresholdMinutes,
             postPlayMovieThresholdPercent: Int32(postPlayMovieThresholdPercent)
         )
+    }
+}
+
+/// "Auto stream selection" as Swift values, so a binding can change one at a time.
+struct AutoPlayChoices: Equatable {
+    /// The Android TV's stops: Instant, 1 to 10 s, then 15 to 30 s, and Unlimited.
+    static let timeoutValues: [Int] = Array(0...10) + [15, 20, 25, 30, Int(Int32.max)]
+
+    static func timeoutLabel(_ seconds: Int) -> String {
+        if seconds == 0 { return tr("Instant") }
+        if seconds == Int(Int32.max) { return tr("Unlimited") }
+        return tr("%@ s", String(seconds))
+    }
+
+    /// The kit's names for the modes (`AutoPlaySettingsSummary.mode`).
+    static let manualMode = "manual"
+    static let firstMode = "first"
+    static let bestMode = "best"
+    static let regexMode = "regex"
+
+    var mode = AutoPlayChoices.bestMode
+    var regex = ""
+    var selectedAddons: Set<String> = []
+    var timeoutSeconds = 3
+    var startEarly = false
+
+    init() {}
+
+    init(_ summary: AutoPlaySettingsSummary) {
+        mode = summary.mode
+        regex = summary.regex
+        selectedAddons = Set(summary.selectedAddons)
+        timeoutSeconds = Int(summary.timeoutSeconds)
+        startEarly = summary.startEarly
+    }
+
+    var summary: AutoPlaySettingsSummary {
+        AutoPlaySettingsSummary(
+            mode: mode,
+            regex: regex,
+            selectedAddons: selectedAddons.sorted(),
+            timeoutSeconds: Int32(clamping: timeoutSeconds),
+            startEarly: startEarly
+        )
+    }
+}
+
+/// The player's controls and audio languages as Swift values.
+struct ControlsChoices: Equatable {
+    /// The Android TV's choices (`PlayerControlSettings`).
+    static let seekBackValues = [5, 10, 15, 20, 30, 45, 60]
+    static let seekForwardValues = [5, 10, 15, 20, 30, 45, 60, 90, 120]
+    static let autoHideValues = [2, 3, 4, 5, 6, 8, 10, 15, 20, 30]
+    static let lingerValues = [500, 1000, 1500, 2000, 3000, 5000]
+
+    /// The kit's names for the special audio choices (`PlayerControlsSummary.preferredAudioLanguage`).
+    static let audioDevice = "device"
+    static let audioDefault = "default"
+    static let audioOriginal = "original"
+
+    var seekBackSeconds = 10
+    var seekForwardSeconds = 30
+    var controlsAutoHideSeconds = 4
+    var seekFeedbackLingerMs = 1500
+    var preferredAudioLanguage = "device"
+    var secondaryAudioLanguage: String?
+
+    init() {}
+
+    init(_ summary: PlayerControlsSummary) {
+        seekBackSeconds = Int(summary.seekBackSeconds)
+        seekForwardSeconds = Int(summary.seekForwardSeconds)
+        controlsAutoHideSeconds = Int(summary.controlsAutoHideSeconds)
+        seekFeedbackLingerMs = Int(summary.seekFeedbackLingerMs)
+        preferredAudioLanguage = summary.preferredAudioLanguage
+        secondaryAudioLanguage = summary.secondaryAudioLanguage
+    }
+
+    var summary: PlayerControlsSummary {
+        PlayerControlsSummary(
+            seekBackSeconds: Int32(seekBackSeconds),
+            seekForwardSeconds: Int32(seekForwardSeconds),
+            controlsAutoHideSeconds: Int32(controlsAutoHideSeconds),
+            seekFeedbackLingerMs: Int32(seekFeedbackLingerMs),
+            preferredAudioLanguage: preferredAudioLanguage,
+            secondaryAudioLanguage: secondaryAudioLanguage
+        )
+    }
+}
+
+/// The languages the Android TV offers for audio (`AVAILABLE_SUBTITLE_LANGUAGES`), named in the
+/// Apple TV's own language.
+enum AudioLanguages {
+    static let codes = [
+        "af", "sq", "am", "ar", "hy", "az", "eu", "be", "bn", "bs", "bg", "my", "ca", "zh", "zh-CN", "zh-TW",
+        "hr", "cs", "da", "nl", "en", "et", "tl", "fi", "fr", "gl", "ka", "de", "el", "gu", "he", "hi", "hu",
+        "is", "id", "ga", "it", "ja", "kn", "kk", "km", "ko", "lo", "lv", "lt", "mk", "ms", "ml", "mt", "mr",
+        "mn", "ne", "no", "pa", "fa", "pl", "pt", "pt-br", "ro", "ru", "sr", "si", "sk", "sl", "es", "es-419",
+        "sw", "sv", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "cy", "zu", "en-AU", "en-CA", "en-GB",
+    ]
+
+    static func name(_ code: String) -> String {
+        Locale.current.localizedString(forIdentifier: code.replacingOccurrences(of: "-", with: "_")) ?? code
+    }
+}
+
+/// "Allowed addons": the stream addons Play may pick from; none ticked is every installed addon.
+private struct AllowedAddonsView: View {
+    let names: [String]
+    @Binding var selected: Set<String>
+
+    var body: some View {
+        List {
+            Section {
+                Button {
+                    selected = []
+                } label: {
+                    HStack {
+                        Text("All installed addons")
+                        Spacer()
+                        if selected.isEmpty { Image(systemName: "checkmark") }
+                    }
+                }
+                ForEach(names, id: \.self) { name in
+                    Button {
+                        if selected.contains(name) { selected.remove(name) } else { selected.insert(name) }
+                    } label: {
+                        HStack {
+                            Text(verbatim: name)
+                            Spacer()
+                            if selected.contains(name) { Image(systemName: "checkmark") }
+                        }
+                    }
+                }
+            } footer: {
+                Text("Auto-play starts as soon as these addons answer instead of waiting for every addon.")
+            }
+        }
+        .navigationTitle("Allowed addons")
     }
 }

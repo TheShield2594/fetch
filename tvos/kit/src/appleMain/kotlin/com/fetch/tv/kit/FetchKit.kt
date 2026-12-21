@@ -173,6 +173,19 @@ import com.fetch.tv.data.parental.ParentalWarning
 import com.fetch.tv.core.player.NextSourceRules
 import com.fetch.tv.core.player.RememberedBingeGroup
 import com.fetch.tv.core.player.StreamAutoPlaySelection
+import com.fetch.tv.core.player.AudioLanguagePreference
+import com.fetch.tv.core.player.AutoPlayPattern
+import com.fetch.tv.core.player.RememberedTrackPick
+import com.fetch.tv.core.player.RememberedTrackStore
+import com.fetch.tv.core.player.RememberedTracks
+import com.fetch.tv.core.player.SubtitleLanguages
+import com.fetch.tv.core.player.TrackCandidate
+import com.fetch.tv.core.player.DirectAutoPlay
+import com.fetch.tv.core.player.MpvAudioDynamicsFilter
+import com.fetch.tv.core.player.PlayerControlSettings
+import com.fetch.tv.core.player.StreamAutoPlaySettings
+import com.fetch.tv.core.player.SyncedPlayerControls
+import com.fetch.tv.core.player.SyncedStreamAutoPlay
 import com.fetch.tv.core.player.StreamLinkMemory
 import com.fetch.tv.core.streams.ranking.RankedStream
 import com.fetch.tv.core.streams.ranking.StreamRanker
@@ -4557,6 +4570,217 @@ class FetchKit internal constructor(
     /** The profile's "Try the next stream when one fails" (on while unpaired, as on the Android TV). */
     val nextSourceOnFailure: Boolean get() = playerExtrasSettings().nextSourceOnFailure
 
+    // --- Play's own pick: "Auto stream selection" (the Android TV's direct auto-play) ---
+
+    private val directAutoPlay = DirectAutoPlay(autoPlaySelection)
+
+    private fun storedAutoPlaySettings(): StreamAutoPlaySettings =
+        if (account.isPaired) SyncedStreamAutoPlay.from(account.settings(currentSlot).settings) else StreamAutoPlaySettings()
+
+    /** Settings › Playback's "Auto stream selection": the profile's on the website, the Android TV's defaults while unpaired. */
+    fun autoPlaySettings(): AutoPlaySettingsSummary = AutoPlaySettingsSummary.of(storedAutoPlaySettings())
+
+    /**
+     * Saves "Auto stream selection" in the profile's settings on the website, where the Android TV
+     * and the phone hub edit it too. True once saved; false while unpaired. A Regex match pattern
+     * that can't run isn't saved (check it with [isUsableAutoPlayRegex] first).
+     */
+    fun saveAutoPlaySettings(summary: AutoPlaySettingsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!account.isPaired) return@run false
+        if (summary.regex.isNotBlank() && !summary.regexUsable) return@run false
+        account.editSettings(currentSlot) { settings -> SyncedStreamAutoPlay.with(settings, summary.toSettings()) }
+    }
+
+    /** Whether [pattern] is one Regex match can run (linear-time RE2, as on the other apps). */
+    fun isUsableAutoPlayRegex(pattern: String): Boolean = AutoPlayPattern.compile(pattern) != null
+
+    /** The Android TV's ready-made Regex match patterns. */
+    fun autoPlayRegexPresets(): List<RegexPresetSummary> = AutoPlaySettingsSummary.regexPresets
+
+    /** The installed addons that give sources, by name, for "Allowed addons". */
+    fun streamAddonNames(): List<String> =
+        installed.values.filter { addon -> addon.resources.any { it.name == "stream" } }.map { it.displayName }.distinct()
+
+    /**
+     * Whether Play on [videoId] (of [contentId]) picks a source by itself rather than showing the
+     * list: "Auto stream selection" isn't Manual (a Regex match pattern that runs), or, with
+     * "Reuse binge group", the show has a remembered release. A Simple profile has its own Play.
+     */
+    fun autoPlayActive(contentId: String, videoId: String): Boolean {
+        if (isSimpleProfile) return false
+        return directAutoPlay.isActive(storedAutoPlaySettings(), rememberedGroup(contentId, videoId) != null)
+    }
+
+    /** How long Play waits for slower addons before it picks, in ms; 0 for Instant or Unlimited. */
+    val autoPlayWaitMs: Long get() = storedAutoPlaySettings().timeoutSeconds.let {
+        if (StreamAutoPlaySettings.isBounded(it)) it * 1000L else 0L
+    }
+
+    /** However long the wait, the list shows after this long without a pick. */
+    val autoPlayHardTimeoutMs: Long get() = DirectAutoPlay.HARD_TIMEOUT_MS
+
+    private fun rememberedGroup(contentId: String, videoId: String): RememberedBingeGroup? {
+        if (videoId == contentId) return null
+        val settings = playerExtrasSettings()
+        if (!settings.reuseBingeGroup || !settings.preferBingeGroup) return null
+        return linkMemory().bingeGroups[contentId]
+    }
+
+    /**
+     * What Play on [videoId] does with [answers] so far ([finished] once every addon has answered),
+     * [elapsedMs] after it was pressed, by the profile's "Auto stream selection" as the Android TV
+     * decides it (shared [DirectAutoPlay]): play a source, keep waiting, or show the list.
+     */
+    fun autoPlayDecision(
+        type: String,
+        answers: List<AddonStreams>,
+        contentId: String,
+        videoId: String,
+        finished: Boolean,
+        elapsedMs: Long,
+    ): AutoPlayDecisionSummary {
+        val settings = storedAutoPlaySettings()
+        val rules = rankingRules()
+        // In the installed addons' order, as the Android TV lists them; media servers (not addons) first.
+        val order = installed.values.map { it.displayName }
+        val ordered = answers.sortedBy { answer -> order.indexOf(answer.addonName).let { if (it < 0) -1 else it } }
+        val summaries = ordered.flatMap { it.streams }.filter { it.stream != null }
+        val streams = summaries.map { it.stream!! }
+        val remembered = rememberedGroup(contentId, videoId)?.let { group ->
+            nextSources.rememberedGroup(
+                StreamRanker.rank(streams, rules, AppleTv4K, isPlayable = { it.playableUrl() != null }),
+                group, episodeOf(contentId, videoId), playerExtrasSettings(),
+            )
+        }
+        val streamAddons = if (ServerItemRef.isServerId(videoId)) emptyList()
+        else installed.values.filter { it.supportsResource("stream", type, videoId) }.map { it.displayName }
+        val decision = directAutoPlay.decide(
+            streams = streams,
+            settings = settings,
+            installedAddonNames = order.toSet(),
+            rememberedGroupMatch = remembered,
+            answeredNames = answers.mapTo(HashSet()) { it.addonName },
+            neededNames = autoPlaySelection.sourcesNeededForPick(settings.selectedAddons, streamAddons, emptyList()),
+            allAnswered = finished,
+            elapsedMs = elapsedMs,
+            rankingRules = rules,
+            device = AppleTv4K,
+        )
+        return when (decision) {
+            is DirectAutoPlay.Decision.Play -> AutoPlayDecisionSummary(
+                summaries.firstOrNull { it.stream === decision.stream },
+                "Same release as last episode".takeIf { decision.sameGroup },
+                waiting = false,
+            )
+            DirectAutoPlay.Decision.Wait -> AutoPlayDecisionSummary(null, null, waiting = true)
+            DirectAutoPlay.Decision.ShowList -> AutoPlayDecisionSummary(null, null, waiting = false)
+        }
+    }
+
+    // --- The player's controls and audio language, synced; Night mode, kept on this Apple TV ---
+
+    /** How the player's controls behave and which audio it asks for: the profile's synced settings, the Android TV's defaults while unpaired. */
+    fun playerControls(): PlayerControlsSummary = PlayerControlsSummary.of(
+        if (account.isPaired) SyncedPlayerControls.from(account.settings(currentSlot).settings) else PlayerControlSettings()
+    )
+
+    /** Saves [summary] in the profile's settings on the website. True once saved; false while unpaired. */
+    fun savePlayerControls(summary: PlayerControlsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!account.isPaired) return@run false
+        account.editSettings(currentSlot) { settings -> SyncedPlayerControls.with(settings, summary.toSettings()) }
+    }
+
+    // --- The tracks you chose for a title, kept on this Apple TV (the Android TV's track memory) ---
+
+    private fun trackMemoryPath(slot: Int = currentSlot) = DeviceProfile.folderOf(slot) + TRACK_MEMORY_FILE
+
+    private fun trackMemory(): RememberedTrackStore = RememberedTrackStore.decode(files.read(trackMemoryPath()))
+
+    private fun editTrackMemory(contentId: String, change: (RememberedTracks) -> RememberedTracks) {
+        files.write(trackMemoryPath(), trackMemory().with(contentId, change).encode())
+    }
+
+    /** The audio track chosen in the player for [contentId] (a show's episodes share it): its language and name. */
+    fun rememberAudioTrack(contentId: String, language: String, name: String) = editTrackMemory(contentId) {
+        it.copy(audioLanguage = language.ifBlank { null }, audioName = name.ifBlank { null })
+    }
+
+    /** Subtitles turned off in the player for [contentId]. */
+    fun rememberSubtitlesOff(contentId: String) = editTrackMemory(contentId) {
+        it.copy(subtitle = RememberedTracks.SUBTITLE_OFF, subtitleLanguage = null, subtitleName = null, subtitleForced = false, subtitleUrl = null)
+    }
+
+    /** One of the file's subtitle tracks chosen in the player for [contentId]. */
+    fun rememberFileSubtitle(contentId: String, language: String, name: String, forced: Boolean) = editTrackMemory(contentId) {
+        it.copy(subtitle = RememberedTracks.SUBTITLE_FILE, subtitleLanguage = language.ifBlank { null }, subtitleName = name.ifBlank { null }, subtitleForced = forced, subtitleUrl = null)
+    }
+
+    /** An addon's subtitle chosen in the player for [contentId]. */
+    fun rememberAddonSubtitle(contentId: String, language: String, url: String) = editTrackMemory(contentId) {
+        it.copy(subtitle = RememberedTracks.SUBTITLE_ADDON, subtitleLanguage = language.ifBlank { null }, subtitleName = null, subtitleForced = false, subtitleUrl = url)
+    }
+
+    /**
+     * The audio track chosen before for [contentId], found again among the file's (their
+     * [languages], [names] and [codecs] in the player's order, "" for none): its index, or -1.
+     */
+    fun rememberedAudioIndex(contentId: String, languages: List<String>, names: List<String>, codecs: List<String>): Int =
+        RememberedTrackPick.audio(trackMemory()[contentId], candidates(languages, names, codecs, emptyList())) ?: -1
+
+    /** What was chosen for subtitles for [contentId]: "off", "file", "addon", or "" for nothing. */
+    fun rememberedSubtitleKind(contentId: String): String = trackMemory()[contentId]?.subtitle.orEmpty()
+
+    /** The file subtitle chosen before for [contentId], found again among the file's; its index, or -1. */
+    fun rememberedFileSubtitleIndex(contentId: String, languages: List<String>, names: List<String>, forced: List<Boolean>): Int =
+        RememberedTrackPick.subtitle(trackMemory()[contentId], candidates(languages, names, emptyList(), forced)) ?: -1
+
+    /**
+     * The addon subtitle chosen before for [contentId], among the addons' ([urls] and their
+     * [languages]): the same link, else the first in the same language; its index, or -1.
+     */
+    fun rememberedAddonSubtitleIndex(contentId: String, urls: List<String>, languages: List<String>): Int {
+        val remembered = trackMemory()[contentId]?.takeIf { it.subtitle == RememberedTracks.SUBTITLE_ADDON } ?: return -1
+        urls.indexOf(remembered.subtitleUrl).takeIf { it >= 0 }?.let { return it }
+        return languages.indexOfFirst { SubtitleLanguages.matches(it, remembered.subtitleLanguage) }
+    }
+
+    private fun candidates(languages: List<String>, names: List<String>, codecs: List<String>, forced: List<Boolean>) =
+        languages.indices.map { i ->
+            TrackCandidate(
+                language = languages[i].ifBlank { null },
+                name = names.getOrNull(i)?.ifBlank { null },
+                codec = codecs.getOrNull(i)?.ifBlank { null },
+                forced = forced.getOrNull(i) ?: false,
+            )
+        }
+
+    /**
+     * Which of the file's audio tracks to start on, by their [trackLanguages] in the player's
+     * order ("" when a track names none): its index, or -1 to keep the file's default track.
+     * [languages] are the profile's, best first ([PlayerControlsSummary.audioLanguages]).
+     */
+    fun audioTrackIndex(languages: List<String>, trackLanguages: List<String>): Int =
+        AudioLanguagePreference.pickTrack(languages, trackLanguages.mapIndexed { index, language -> index to language.ifBlank { null } }) ?: -1
+
+    /**
+     * The title's original language from TMDB ("ja"), for "Original language" audio, as the
+     * Android TV takes it from TMDB enrichment; "" when TMDB is off or doesn't say.
+     */
+    fun originalLanguage(type: String, contentId: String, completion: (String?, String?) -> Unit): FetchRequest = run(completion) {
+        val settings = tmdbSettings()
+        if (!settings.enabled || !tmdbMetadata.isConfigured || ServerItemRef.isServerId(contentId)) return@run ""
+        val series = TmdbCertifications.isSeries(type)
+        tmdbOrNull { tmdbIdFor(contentId, null, series)?.let { tmdbMetadata.title(it, series, settings.language) } }
+            ?.language.orEmpty()
+    }
+
+    /**
+     * Night mode on mpv: the commands that put the Android TV's compressor in mpv's audio filters
+     * ([on]) or take it out ([MpvAudioDynamicsFilter]), each as one mpv command's words.
+     */
+    fun nightModeCommands(on: Boolean): List<List<String>> =
+        MpvAudioDynamicsFilter.commands(amplificationDb = 0, nightMode = on).map { it.toList() }
+
     /**
      * The source to try after [failedUrls] wouldn't open, out of [answers]: the next one Best
      * match would take (shared [StreamAutoPlaySelection.nextAfterFailure]); null when none is left.
@@ -7672,6 +7896,8 @@ internal fun ServerResume.toProgressEntry(source: String): ProgressEntry {
 
 /** The profile's theme on this Apple TV, beside its other files. */
 internal const val THEME_FILE = "theme.json"
+/** The tracks chosen in the player, by title ([RememberedTrackStore]), in each profile's folder. */
+internal const val TRACK_MEMORY_FILE = "track-memory.json"
 
 @Serializable
 private data class StoredTheme(val theme: String, val custom: String? = null)

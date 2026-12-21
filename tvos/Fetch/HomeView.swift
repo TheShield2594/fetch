@@ -442,6 +442,13 @@ struct HomeView: View {
             Button(tr("Go to details")) {
                 path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
             }
+            // Only when the card would start a source by itself, as the Android TV offers it.
+            if !store.isSimple, !item.upcoming, !(item.shuffle && item.upNext && !item.shufflePick),
+               store.kit.autoPlayActive(contentId: item.contentId, videoId: item.videoId) {
+                Button(tr("Play manually")) {
+                    path.append(Route.playVideoManually(type: item.contentType, id: item.contentId, name: item.name, videoId: item.videoId))
+                }
+            }
             if !item.upcoming && !item.upNext && !(item.shuffle && item.upNext) {
                 Button(tr("Start from beginning")) {
                     path.append(Route.playFromStart(type: item.contentType, id: item.contentId, name: item.name, videoId: item.videoId))

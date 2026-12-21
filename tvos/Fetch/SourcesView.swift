@@ -18,6 +18,8 @@ struct SourcesView: View {
     let title: String
     /// Plays from the beginning rather than the saved resume point ("Start from beginning").
     var fromStart = false
+    /// "Play manually": the list, without Play's own pick or the last link starting by itself.
+    var manual = false
 
     @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
@@ -88,11 +90,11 @@ struct SourcesView: View {
             reusable = store.kit.reusableLink(videoId: videoId)
             if store.isSimple, let reusable {
                 startSimple(reusable.source, reusedAt: reusable.savedAtMs)
-            } else if let reusable {
+            } else if let reusable, !manual {
                 // "Reuse last link": Play starts it at once, as on the Android TV.
                 autoPicked = true
                 select(reusable.source, reusedAt: reusable.savedAtMs)
-            } else if !store.isSimple, store.kit.autoPlayActive(contentId: meta.id, videoId: videoId) {
+            } else if !store.isSimple, !manual, store.kit.autoPlayActive(contentId: meta.id, videoId: videoId) {
                 autoStartedAt = Date()
                 autoPlaying = true
             }

@@ -250,11 +250,16 @@ Both merge their media servers' resume points (Jellyfin, Emby, Plex) into Contin
 `WatchHistory.mergeRemote` (the Apple TV with `FetchKit.refreshServerResume`, as Home opens): a
 server's resume point wins only when newer, never brings back something finished here, and is
 kept by `dropRemoteSources`, as the website's rules above don't cover servers.
-A channel played from the Apple TV's Live TV tab (`FetchKit.isLiveChannel`, by the type and id
-its channel lists handed out, so a movie under the same id is still a movie) keeps no resume point
+A channel played on the Apple TV (`FetchKit.isLiveChannel`: one its Live TV tab listed, by the type
+and id its channel lists handed out, so a movie under the same id is still a movie; or one opened
+from anywhere else, Search, Home or after a restart, by the type it plays as: `channel`, or `tv`
+playing the title itself, as a show under `tv` always plays an episode) keeps no resume point
 and reaches none of the hooks above: `EpisodePlayback` doesn't record its progress or report its
 start, pause or stop, so it is never scrobbled, queued, marked or put in Continue Watching, as the
-TV skips a channel from its guide (`LiveTvChannels`). Only its screen time is counted
+TV skips a channel from its guide (`LiveTvChannels`). The TV's player checks it at each scrobble
+(`emitScrobbleStart`, `emitScrobblePause`, `emitScrobbleStop`) as well as at each save, so a channel
+whose addon calls it a movie isn't scrobbled as one, and an end of a live stream is a dropped stream
+it reopens (`reconnectEndedLiveStream`), never a finished title. Only its screen time is counted
 (`FetchKit.recordScreenTime`), which isn't watch state. A Jellyfin, Emby or Plex channel's stop is
 also reported to its server (`reportToMediaServer`), only so the server closes the live stream it
 opened; a stream with a `liveStreamId` is never marked played (`DeviceMediaServers.reportStopped`),

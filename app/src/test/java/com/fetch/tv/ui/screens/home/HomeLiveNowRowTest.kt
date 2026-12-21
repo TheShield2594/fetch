@@ -44,6 +44,42 @@ class HomeLiveNowRowTest {
         LiveTvProgram(channel.key, title, now - hour, now + hour, categories = categories)
 
     @Test
+    fun `a game opened from Home zaps through its source's channels with their guide`() = runTest {
+        val source = addonSource("iptv")
+        val espn = channel(source, "ESPN")
+        val bbc = channel(source, "BBC One")
+        val later = LiveTvProgram(espn.key, "SportsCenter", now + hour, now + 2 * hour)
+        val repository = mockk<LiveTvRepository> {
+            coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.WHOLE
+            coEvery { channels(source, null) } returns listOf(espn, bbc)
+            coEvery { programs(source, any(), any(), any(), any()) } returns listOf(
+                onNow(espn, "NFL: Bears at Packers"), later, onNow(bbc, "EastEnders")
+            )
+        }
+
+        val look = liveNowLook(repository, listOf(source), now)
+        val game = LiveSportsProgram(espn, onNow(espn, "NFL: Bears at Packers"), SportsLeague.NFL)
+        val (channels, programs) = liveNowZapLineup(game, listOf(game), look.lineups[source.key])
+
+        // Every channel of the source, not only the row's, and what comes next.
+        assertEquals(listOf(espn, bbc), channels)
+        assertTrue(later in programs[espn.key].orEmpty())
+        assertEquals(listOf("EastEnders"), programs[bbc.key].orEmpty().map { it.title })
+    }
+
+    @Test
+    fun `without its source's channels a game zaps through the row`() {
+        val source = addonSource("iptv")
+        val espn = channel(source, "ESPN")
+        val fox = channel(source, "FOX")
+        val one = LiveSportsProgram(espn, onNow(espn, "NFL: Bears at Packers"), SportsLeague.NFL)
+        val two = LiveSportsProgram(fox, onNow(fox, "NFL: Jets at Bills"), SportsLeague.NFL)
+        val (channels, programs) = liveNowZapLineup(one, listOf(one, two), kept = null)
+        assertEquals(listOf(espn, fox), channels)
+        assertEquals(listOf(one.program), programs[espn.key])
+    }
+
+    @Test
     fun `a whole guide is read for every channel, without a request per channel`() = runTest {
         val source = addonSource("iptv")
         val espn = channel(source, "ESPN")
@@ -60,7 +96,7 @@ class HomeLiveNowRowTest {
         val candidates = liveNowCandidates(repository, listOf(source), now)
 
         assertEquals(listOf("NFL: Bears at Packers", "EastEnders"), candidates.map { it.program.title })
-        coVerify { repository.programs(source, listOf(espn, bbc), now, now + 60_000L, false) }
+        coVerify { repository.programs(source, listOf(espn, bbc), now, now + LIVE_NOW_GUIDE_WINDOW_MS, false) }
     }
 
     @Test
@@ -79,7 +115,7 @@ class HomeLiveNowRowTest {
         val candidates = liveNowCandidates(repository, listOf(source), now)
 
         val asked = listOf(inGenre) + named.take(LIVE_NOW_MAX_PER_CHANNEL_LOOKUPS - 1)
-        coVerify { repository.programs(source, asked, now, now + 60_000L, true) }
+        coVerify { repository.programs(source, asked, now, now + LIVE_NOW_GUIDE_WINDOW_MS, true) }
         coVerify(exactly = 0) { repository.channels(source, "News") }
         // The channel came from the sports genre, which lets a bare fixture count.
         assertTrue(candidates.single().inSportsGenre)

@@ -64,12 +64,18 @@ object LiveChannelZapKeys {
     fun isLastChannel(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_LAST_CHANNEL
 
     fun isGuide(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_GUIDE || keyCode == KeyEvent.KEYCODE_TV
+
+    /** OK, which tunes a number being typed at once instead of waiting for another digit. */
+    fun isCommit(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+        keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
 }
 
 /** What the banner shows, and the number being typed. */
 @Stable
 class LiveChannelZapState {
     var digits by mutableStateOf("")
+    /** OK was pressed while typing: the number tunes now. */
+    var commitNow by mutableStateOf(false)
     /** The channel the banner is about; null hides it. */
     var bannerChannel by mutableStateOf<LiveTvChannel?>(null)
     /** A typed number that matched no channel. */
@@ -105,6 +111,10 @@ fun handleLiveZapKey(
         }
         return true
     }
+    if (state.digits.isNotEmpty() && LiveChannelZapKeys.isCommit(keyCode)) {
+        if (repeatCount == 0) state.commitNow = true
+        return true
+    }
     if (LiveChannelZapKeys.isLastChannel(keyCode)) {
         if (repeatCount == 0) lineup.previous?.let(onZap)
         return true
@@ -136,10 +146,12 @@ fun LiveChannelBanner(
 ) {
     val currentOnZap by rememberUpdatedState(onZap)
     // A typed number tunes once no digit follows for a moment.
-    LaunchedEffect(state.digits) {
+    LaunchedEffect(state.digits, state.commitNow) {
         val typed = state.digits
         if (typed.isEmpty()) return@LaunchedEffect
-        delay(LiveChannelZapKeys.DIGIT_COMMIT_MS)
+        // OK tunes at once; otherwise the number waits a moment for another digit.
+        if (!state.commitNow) delay(LiveChannelZapKeys.DIGIT_COMMIT_MS)
+        state.commitNow = false
         state.digits = ""
         val channel = lineup.byNumber(typed)
         if (channel == null) {
@@ -178,15 +190,18 @@ fun LiveChannelBanner(
                 horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = when {
-                        state.digits.isNotEmpty() -> stringResource(R.string.live_tv_banner_entry, state.digits)
-                        state.missingNumber != null -> stringResource(R.string.live_tv_banner_no_channel, state.missingNumber!!)
-                        else -> lineup.numberOf(shown)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = FetchTheme.colors.Secondary
-                )
+                val label = when {
+                    state.digits.isNotEmpty() -> stringResource(R.string.live_tv_banner_entry, state.digits)
+                    state.missingNumber != null -> stringResource(R.string.live_tv_banner_no_channel, state.missingNumber!!)
+                    else -> lineup.numberOf(shown)
+                }
+                if (label != null) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = FetchTheme.colors.Secondary
+                    )
+                }
                 Text(
                     text = shown.name,
                     style = MaterialTheme.typography.titleMedium,

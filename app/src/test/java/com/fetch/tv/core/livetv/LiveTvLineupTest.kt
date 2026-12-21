@@ -23,13 +23,35 @@ class LiveTvLineupTest {
     }
 
     @Test
-    fun `a typed number is the channel's own number, else its place in the list`() {
+    fun `a typed number is the channel's own number among numbered channels`() {
         assertEquals(two, lineup.byNumber("102"))
         assertEquals(two, lineup.byNumber("0102"))
-        assertEquals(three, lineup.byNumber("3"))
+        // No place in the list among numbered channels: "3" isn't Three, and Three shows no number.
+        assertNull(lineup.byNumber("3"))
         assertNull(lineup.byNumber("9"))
-        assertEquals("3", lineup.numberOf(three))
+        assertNull(lineup.numberOf(three))
         assertEquals("101", lineup.numberOf(one))
+    }
+
+    @Test
+    fun `channels without numbers go by their place in the list`() {
+        val a = LiveTvChannel("s", "a", "tv", "A")
+        val b = LiveTvChannel("s", "b", "tv", "B")
+        val unnumbered = LiveTvLineup(listOf(a, b), currentKey = a.key)
+        assertEquals(b, unnumbered.byNumber("2"))
+        assertEquals("2", unnumbered.numberOf(b))
+        assertNull(unnumbered.byNumber("3"))
+    }
+
+    @Test
+    fun `the number the banner shows tunes that channel`() {
+        // A channel numbered 2 and an unnumbered one second in the list: typing 2 can only mean one.
+        val numbered = LiveTvChannel("s", "n", "tv", "Numbered", number = "2")
+        val plain = LiveTvChannel("s", "p", "tv", "Plain")
+        val mixed = LiveTvLineup(listOf(numbered, plain), currentKey = numbered.key)
+        mixed.channels.forEach { channel ->
+            mixed.numberOf(channel)?.let { shown -> assertEquals(channel, mixed.byNumber(shown)) }
+        }
     }
 
     @Test

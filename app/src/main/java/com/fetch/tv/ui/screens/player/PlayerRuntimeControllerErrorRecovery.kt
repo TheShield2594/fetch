@@ -285,6 +285,7 @@ internal fun PlayerRuntimeController.scheduleStableProgressReset() {
         val player = _exoPlayer ?: return@launch
         if (player.playbackState == Player.STATE_READY && player.isPlaying) {
             playbackItem.attemptFor(currentStreamUrl).behindLiveWindowRecoveries = 0
+            playbackItem.attemptFor(currentStreamUrl).liveEndReconnects = 0
             resetErrorRetryState()
             clearMidPlaybackRecovery()
             showPendingRecoveryNote()
@@ -549,4 +550,47 @@ internal fun PlayerRuntimeController.tryRecoverBehindLiveWindow(error: PlaybackE
     player.seekToDefaultPosition()
     player.prepare()
     return true
+}
+
+/**
+ * ExoPlayer reached the end of a live channel. That isn't a finished title (no watched mark, no
+ * next episode, no leaving the player): the channel is opened again at its live edge, keeping the
+ * player and its surface, a few times with a growing wait, and then fails over to another source
+ * or shows that the channel stopped.
+ */
+internal fun PlayerRuntimeController.reconnectEndedLiveStream() {
+    val player = _exoPlayer ?: return
+    val attempt = playbackItem.attemptFor(currentStreamUrl)
+    if (!LiveStreamTuning.reconnectsEndedLiveStream(attempt.liveEndReconnects)) {
+        Log.i(PlayerRuntimeController.TAG, "LIVE_ENDED: reconnects used up, failing over")
+        val message = context.getString(R.string.player_live_stream_stopped)
+        val showError = {
+            _uiState.update {
+                it.copy(
+                    error = message,
+                    errorTag = PlayerErrorTag(message, PlayerErrorKind.SERVER_UNAVAILABLE),
+                    isBuffering = false,
+                    showLoadingOverlay = false,
+                    showPauseOverlay = false
+                )
+            }
+        }
+        if (!tryNextSourceAfterFailure(showError)) showError()
+        return
+    }
+    val waitMs = LiveStreamTuning.liveEndReconnectDelayMs(attempt.liveEndReconnects)
+    attempt.liveEndReconnects += 1
+    Log.i(
+        PlayerRuntimeController.TAG,
+        "LIVE_ENDED: reopening at the live edge in ${waitMs}ms " +
+            "(${attempt.liveEndReconnects}/${LiveStreamTuning.MAX_LIVE_END_RECONNECTS})"
+    )
+    _uiState.update { it.copy(isBuffering = true, playbackEnded = false) }
+    itemScope.launch {
+        delay(waitMs)
+        if (_exoPlayer !== player || player.playbackState != Player.STATE_ENDED) return@launch
+        player.seekToDefaultPosition()
+        player.prepare()
+        player.playWhenReady = true
+    }
 }

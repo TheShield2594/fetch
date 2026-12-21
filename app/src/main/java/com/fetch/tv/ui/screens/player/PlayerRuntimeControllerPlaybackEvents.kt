@@ -359,7 +359,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                         pos >= (effectiveDuration - PlayerNextEpisodeRules.NEAR_END_MS)
                     if (!eofNow) mpvEofSeenClear = true
                     val mpvEofReached = mpvEofSeenClear && eofNow
-                    val naturalEnded = !view.isLiveStreamNow() && (nearEnd || mpvEofReached) && shouldTreatAsNaturalPlaybackCompletion(
+                    val naturalEnded = !view.isLiveStreamNow() && !isLiveForWatchProgress() && (nearEnd || mpvEofReached) && shouldTreatAsNaturalPlaybackCompletion(
                         hasRenderedFirstFrame = firstFrameReady,
                         hasFatalError = !_uiState.value.error.isNullOrBlank(),
                         durationMs = effectiveDuration,
@@ -565,6 +565,8 @@ private fun PlayerRuntimeController.isShortPlaceholderStream(): Boolean {
  * watched or trigger auto-play next.
  */
 internal fun PlayerRuntimeController.handleNaturalPlaybackEnded() {
+    // A live channel never finishes: an end there is a dropped stream (see reconnectEndedLiveStream).
+    if (isLiveForWatchProgress()) return
     val position = currentPlaybackPositionMs() ?: 0L
     val duration = getEffectiveDuration(position)
     val hasFatalError = !_uiState.value.error.isNullOrBlank()
@@ -815,6 +817,12 @@ internal fun PlayerRuntimeController.maybeRestartScrobbleAfterSeekBack(isPlaying
 
 internal fun PlayerRuntimeController.emitScrobbleStart() {
     logScrobbleDiagnostic("start_evaluated")
+    // A live channel is never scrobbled (docs/architecture/watch-sync.md), whatever type its addon
+    // gave it: today a channel is only left out because it has no episode to report.
+    if (isLiveForWatchProgress()) {
+        logScrobbleDiagnostic("start_skipped", "reason=live")
+        return
+    }
     if (isShortPlaceholderStream()) {
         logScrobbleDiagnostic("start_skipped", "reason=short_placeholder")
         return
@@ -872,6 +880,12 @@ internal fun PlayerRuntimeController.emitScrobbleStart() {
 
 internal fun PlayerRuntimeController.emitScrobbleStop(progressPercent: Float? = null) {
     logScrobbleDiagnostic("stop_evaluated", "providedProgress=${progressPercent ?: "none"}")
+    // A live channel is never scrobbled (docs/architecture/watch-sync.md), whatever type its addon
+    // gave it: today a channel is only left out because it has no episode to report.
+    if (isLiveForWatchProgress()) {
+        logScrobbleDiagnostic("stop_skipped", "reason=live")
+        return
+    }
     if (isShortPlaceholderStream()) {
         logScrobbleDiagnostic("stop_skipped", "reason=short_placeholder")
         return
@@ -906,6 +920,12 @@ internal fun PlayerRuntimeController.emitScrobbleStop(progressPercent: Float? = 
 
 internal fun PlayerRuntimeController.emitScrobblePause(progressPercent: Float? = null) {
     logScrobbleDiagnostic("pause_evaluated", "providedProgress=${progressPercent ?: "none"}")
+    // A live channel is never scrobbled (docs/architecture/watch-sync.md), whatever type its addon
+    // gave it: today a channel is only left out because it has no episode to report.
+    if (isLiveForWatchProgress()) {
+        logScrobbleDiagnostic("pause_skipped", "reason=live")
+        return
+    }
     if (isShortPlaceholderStream()) {
         logScrobbleDiagnostic("pause_skipped", "reason=short_placeholder")
         return

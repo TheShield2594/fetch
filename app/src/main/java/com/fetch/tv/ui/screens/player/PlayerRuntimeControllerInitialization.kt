@@ -1491,7 +1491,9 @@ private fun PlayerRuntimeController.exoPlayerListener(
                 updatePlaybackTimeline(duration = playerDuration.coerceAtLeast(0L))
                 // Only mark playbackEnded for real finishes so PlayerScreen does not
                 // dispatch next-episode navigation for short debrid/error placeholders.
-                val naturalEnded = playbackState == Player.STATE_ENDED &&
+                // A live channel has no end to watch to: one that ends dropped, and is reopened below.
+                val liveEnded = playbackState == Player.STATE_ENDED && isLiveForWatchProgress()
+                val naturalEnded = playbackState == Player.STATE_ENDED && !liveEnded &&
                     shouldTreatAsNaturalPlaybackCompletion(
                         hasRenderedFirstFrame = hasRenderedFirstFrame,
                         hasFatalError = !_uiState.value.error.isNullOrBlank(),
@@ -1508,6 +1510,7 @@ private fun PlayerRuntimeController.exoPlayerListener(
                         playbackEnded = naturalEnded
                     )
                 }
+                if (liveEnded) reconnectEndedLiveStream()
                 updateAudioControlAvailability()
 
                 // Rebuffer telemetry: a rebuffer is STATE_BUFFERING entered

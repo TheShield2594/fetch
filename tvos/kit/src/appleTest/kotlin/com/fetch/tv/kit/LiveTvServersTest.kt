@@ -126,6 +126,34 @@ class LiveTvServersTest {
     }
 
     @Test
+    fun `guide rows asking at once share one read of the server's guide`() {
+        val scope = TestScope()
+        val server = Jellyfin(
+            """{"Id":"c1","Name":"BBC One","Type":"TvChannel"},{"Id":"c2","Name":"BBC Two","Type":"TvChannel"}"""
+        )
+        val kit = kit(scope, server)
+        val account = signIn(scope, kit)
+        probe(scope, kit)
+        var list: LiveChannelList? = null
+        kit.liveTvChannels("server:${account.id}", null) { result, error -> assertNull(error); list = result }
+        scope.testScheduler.advanceUntilIdle()
+        val (one, two) = list!!.channels
+
+        val guides = mutableMapOf<String, List<String>>()
+        kit.liveTvProgrammes(one.key) { result, error -> assertNull(error); guides[one.key] = result!!.map { it.title } }
+        kit.liveTvProgrammes(two.key) { result, error -> assertNull(error); guides[two.key] = result!!.map { it.title } }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("News"), guides[one.key])
+        assertEquals(emptyList(), guides[two.key])
+        assertEquals(1, server.sentTo("/LiveTv/Programs").size)
+
+        // Both were read then, so asking again within the half hour asks the server nothing.
+        kit.liveTvProgrammes(two.key) { _, error -> assertNull(error) }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(1, server.sentTo("/LiveTv/Programs").size)
+    }
+
+    @Test
     fun `a server without channels isn't a source`() {
         val scope = TestScope()
         val kit = kit(scope, Jellyfin(""))

@@ -44,4 +44,21 @@ object LiveStreamTuning {
     fun recoversBehindLiveWindow(errorCode: Int, recoveriesSoFar: Int): Boolean =
         errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW &&
             recoveriesSoFar < MAX_BEHIND_LIVE_WINDOW_RECOVERIES
+
+    /**
+     * A live channel that reaches its end (a plain MPEG-TS feed that drops, an HLS playlist that
+     * stops updating) didn't finish: a live stream has no end to watch to. It is opened again at the
+     * live edge this many times in a row, waiting a little longer each time, before it fails over to
+     * another source or shows the error. The count starts again once playback has been steady.
+     */
+    const val MAX_LIVE_END_RECONNECTS = 3
+
+    /** Whether a live stream that ended after [reconnectsSoFar] reconnects in a row is opened again. */
+    fun reconnectsEndedLiveStream(reconnectsSoFar: Int): Boolean = reconnectsSoFar < MAX_LIVE_END_RECONNECTS
+
+    /** How long to wait before reconnect [reconnectsSoFar] + 1: 1 s, then 2 s, then 4 s. */
+    fun liveEndReconnectDelayMs(reconnectsSoFar: Int): Long =
+        LIVE_END_RECONNECT_BASE_DELAY_MS shl reconnectsSoFar.coerceIn(0, MAX_LIVE_END_RECONNECTS)
+
+    private const val LIVE_END_RECONNECT_BASE_DELAY_MS = 1_000L
 }

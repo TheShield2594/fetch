@@ -83,6 +83,12 @@ struct FetchApp: App {
             .environment(\.posterLabels, store.layout.posterLabels)
             .environmentObject(store)
             .task { await store.start() }
+            // A Top Shelf item: its title, on Home.
+            .onOpenURL { url in
+                guard let route = TopShelfFeed.route(for: url) else { return }
+                store.tab = .home
+                store.openRequest = route
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await store.resumed() } }
             }

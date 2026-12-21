@@ -192,6 +192,21 @@ extension FetchKit {
         try await bridge { completion in self.importHistory(source: source, completion: completion) }
     }
 
+    /// The lines of an addon's subtitle file, for the player's Sync Line.
+    func subtitleLines(url: String) async throws -> [SubtitleLineSummary] {
+        try await bridge { completion in self.subtitleLines(url: url, completion: completion) }
+    }
+
+    /// A Stremio link code for `importFromStremio(code:)`, and the page a phone approves it on.
+    func stremioLinkCode() async throws -> StremioCodeSummary {
+        try await bridge { completion in self.stremioLinkCode(completion: completion) }
+    }
+
+    /// Waits for the Stremio link code to be approved, imports the account's library, then signs it out.
+    func importFromStremio(code: String) async throws -> ImportSummary {
+        try await bridge { completion in self.importFromStremio(code: code, completion: completion) }
+    }
+
     /// The skip segments and Up Next timing for one playback (see `PlayerExtrasModel`).
     func playbackExtras(contentId: String, videoId: String) async throws -> PlaybackExtrasSession {
         try await bridge { completion in self.playbackExtras(contentId: contentId, videoId: videoId, completion: completion) }
@@ -384,6 +399,30 @@ extension FetchKit {
                 completion: completion
             )
         }
+    }
+
+    /// Captions, the signed-in channel's rating: what the YouTube player offers beside the video.
+    func loadYouTubeExtras(videoId: String, kids: Bool) async throws -> YouTubeExtrasSummary {
+        try await bridge { completion in
+            self.youTubeExtras(videoId: videoId, kids: kids, deviceLanguage: PlayerExtrasModel.deviceLanguage, completion: completion)
+        }
+    }
+
+    /// The cues of a YouTube caption track; nil turns captions off (and is remembered).
+    func loadYouTubeCaptions(videoId: String, trackId: String?) async throws -> [YouTubeCaptionCueSummary] {
+        try await bridge { completion in self.youTubeCaptions(videoId: videoId, trackId: trackId, completion: completion) }
+    }
+
+    func rateYouTube(videoId: String, status: String) async throws {
+        let _: KotlinBoolean = try await bridge { completion in self.youTubeRate(videoId: videoId, status: status, completion: completion) }
+    }
+
+    func loadYouTubeDetails(videoId: String) async throws -> YouTubeDetailsSummary {
+        try await bridge { completion in self.youTubeDetails(videoId: videoId, completion: completion) }
+    }
+
+    func loadYouTubeComments(token: String) async throws -> YouTubeCommentsPageSummary {
+        try await bridge { completion in self.youTubeComments(token: token, completion: completion) }
     }
 
     /// The Servers page: a shelf for each picked library of the open profile's enabled servers.

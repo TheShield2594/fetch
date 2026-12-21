@@ -476,5 +476,13 @@
   "Channel": "Kanal",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Oturum açıkken YouTube sekmesi ana akışınızı, aboneliklerinizi, geçmişinizi ve oynatma listelerinizi gösterir.",
   "YouTube row on Home": "Ana sayfada YouTube satırı",
-  "The sign-in was turned down.": "Oturum açma reddedildi."
+  "The sign-in was turned down.": "Oturum açma reddedildi.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Stremio'ya ulaşılamadı. Bağlantını kontrol edip tekrar dene.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Telefonunda kodu tara veya bağlantıyı aç, Stremio'da oturum açıp onayla. Fetch, Stremio kitaplığını bir kez okur, ardından oturumu kapatır.",
+  "Stremio account": "Stremio hesabı",
+  "Stremio sign-in QR code": "Stremio oturum açma QR kodu",
+  "Waiting for you to approve on your phone…": "Telefonunda onaylaman bekleniyor…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Her iki oynatıcıda da çalışır. Açıkken bir HLS yayını mpv'de oynatılır: Apple'ın oynatıcısı sesini sıkıştıramaz.",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio oturumun kapatıldığını onaylamadı. İçe aktarma yine de tamamlandı."
 }

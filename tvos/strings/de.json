@@ -476,5 +476,13 @@
   "Channel": "Kanal",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Angemeldet zeigt der YouTube-Tab deinen Startfeed, deine Abos, deinen Verlauf und deine Playlists.",
   "YouTube row on Home": "YouTube-Zeile auf der Startseite",
-  "The sign-in was turned down.": "Die Anmeldung wurde abgelehnt."
+  "The sign-in was turned down.": "Die Anmeldung wurde abgelehnt.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Stremio ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Scanne den Code oder öffne den Link auf deinem Handy, melde dich bei Stremio an und bestätige. Fetch liest deine Stremio-Mediathek einmal und meldet sich dann ab.",
+  "Stremio account": "Stremio-Konto",
+  "Stremio sign-in QR code": "QR-Code für die Stremio-Anmeldung",
+  "Waiting for you to approve on your phone…": "Warte auf deine Bestätigung auf dem Handy …",
+  "%@ Mbps": "%@ Mbit/s",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funktioniert in beiden Playern. Ist er an, läuft ein HLS-Stream in mpv: Apples Player kann dessen Ton nicht komprimieren.",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio hat die Abmeldung nicht bestätigt. Der Import wurde trotzdem abgeschlossen."
 }

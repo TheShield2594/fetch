@@ -303,6 +303,7 @@ struct PlaybackSettingsView: View {
                     Text("Requires TMDB enrichment to be enabled")
                 }
                 Text("Evens out loud and quiet scenes so dialogue stays clear and explosions stay down. Also in the player's Audio panel.")
+                Text("Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.")
                 Text("Sets the speaker layout used for FFmpeg downmix.")
             }
         }

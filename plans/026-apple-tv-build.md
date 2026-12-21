@@ -230,8 +230,8 @@ no code; replacing an API is a separate step from the move.
     - `ServerAddress`, `FetchServerAddress`, `PendingWebsiteWatches`
     - `YouTubeDetails`, `YouTubeResponseParser`, `SettingsSearchMatcher`, `EpisodeShuffle`
   - What stays in `jvmMain`, on purpose:
-    - Code that does HTTP, for phase 3 to put on a common client: the YouTube API, captions
-      and community clients, `FetchPairingHub`, and Retrofit's `AddonApi`.
+    - Code that does HTTP, for phase 3 to put on a common client: the YouTube API and
+      community clients (captions are common now), `FetchPairingHub`, and Retrofit's `AddonApi`.
     - The java.time wrappers.
 - [x] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`). 49 of the 80 test files moved.
   `:shared:jvmTest` still runs them on JUnit, so CI runs the same 631 tests as before. Once CI
@@ -788,8 +788,12 @@ exists there.
   matching moved to `:shared` (`TrackingImportPlan.kt`, same package; the app uses it unchanged),
   and `TrackingImportSnapshots` reads and writes the snapshots. Marks are only added; a resume
   point is copied unless the target has a newer one; another profile opening stops the rest.
-  - Not done: importing from a Stremio account (its library needs a zlib inflate the shared code
-    doesn't have yet).
+  - Importing from a Stremio account (done): `StremioImport.kt` moved to `:shared` (same
+    package; the app uses it unchanged) with a common `zlibInflate` (the JDK's `Inflater`;
+    Foundation's DEFLATE on tvOS) for the watched bitfield, and `StremioAccountClient` (on
+    `HttpTransport`) for the link code, library and sign-out. Kit `stremioLinkCode` and
+    `importFromStremio` wait for approval, fetch series episodes from the addons and write as the
+    other imports do.
 
 ### Player
 
@@ -871,9 +875,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `recommendedTimeOffsetFromLive`), aspect modes (`videoGravity`, plus a transform on its
   `AVPlayerLayer` for the zooms and fits), track memory (`AVMediaSelectionGroup`) and the
   Custom sleep timer; Infuse gets `sub` and `position`, as its x-callback API documents.
-  Not done: subtitle "sync to a line" (mpv lists only the line on screen, not a file's cues);
-  Night mode in AVPlayer (no compressor to switch on; an `MTAudioProcessingTap` audio mix
-  doesn't reach HLS audio); a subtitle or start position for VLC (its x-callback `stream`
+  Then (done): subtitle Sync Line in mpv, for an addon's subtitle file, read by the kit
+  (`subtitleLines`) with the Android TV's parser and rules (`PlayerSubtitleCueParser`,
+  `SubtitleSyncCue`, `selectAutoSyncVisibleCues` and the delay formula, `SubtitleLineSync`,
+  moved to `:shared` in the same package).
+  Then (done): Night mode in AVPlayer for files it reads itself (MP4, MOV), by an
+  `MTAudioProcessingTap` running the Android TV's `AudioDynamics` (moved to `:shared`; its numbers
+  reach the Swift tap through kit `NightModeDynamics`), attached only while it's on. A tap doesn't
+  reach HLS audio, so with Night mode on an HLS stream opens in mpv.
+  Not done: a subtitle or start position for VLC (its x-callback `stream`
   action documents only `url`, `x-success` and `x-error`).
 - Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in
   `tvos/README.md`). The addon's YouTube id goes to YouTube's visionOS and iOS InnerTube clients
@@ -884,9 +894,20 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   TV's `TrailerService` picks them (shared `TmdbTrailers`: the synced `tmdb_settings` language
   and Trailers switch, its best three, then the addon's; `FetchKit.trailerIds`). The Android TV's
   4K cap is a setting of that device alone, so it isn't followed here.
-- Top Shelf extension in place of Android's Watch Next row. A second target needs its own App
-  ID and an App Group, which free Apple IDs handle poorly (few App IDs per 7 days). Make it
-  optional in `project.yml` so the default IPA stays one target.
+- Top Shelf extension in place of Android's Watch Next row (done). A second target needs its
+  own App ID and an App Group, which free Apple IDs handle poorly (few App IDs per 7 days), so
+  it is optional and the default IPA stays one target.
+  - `project.yml` includes `topshelf.yml` when `FETCH_TOP_SHELF=true`. That file adds:
+    - the `FetchTopShelf` tv-app-extension (`TopShelf/ContentProvider.swift`);
+    - the App Group entitlement on both targets (`FETCH_APP_GROUP`, default `group.com.fetch.tv`);
+    - the `fetchtv://` URL scheme.
+  - The app writes Continue Watching to the group's UserDefaults when it changes
+    (`TopShelfFeed.swift`, from `AddonStore.continueWatching`) and calls
+    `topShelfContentDidChange`.
+  - The extension shows one sectioned row of those cards. An item's display action opens the
+    title's page; Play starts it, as a Home card does.
+  - The app handles the links in `onOpenURL` (`AddonStore.openRequest`, opened on Home).
+  - CI builds both IPAs: `-tvos.ipa` and `-tvos-topshelf.ipa`.
 - Translations from `app/src/main/res/values-*/strings.xml` (done: "Language" in
   `tvos/README.md`). `tvos/scripts/make_strings.py` runs before XcodeGen and writes
   `Fetch/Localization/<lang>.lproj/Localizable.strings`: each English literal in the Swift app
@@ -1073,8 +1094,25 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   feeds, browse, search suggestions, YouTube Kids (kids rules' `youTubeKids`), SponsorBlock (shared
   `SponsorBlockApi`), watch-history reports, playback through `YouTubeTrailers.resolve`.
   `YouTubeView.swift` (tab, pages, player, Kids, Home's subscriptions row) and
-  `YouTubeSettingsView.swift`. Not yet: captions, quality choice, Up next/autoplay, like,
-  subscribe, save to playlist, comments, DeArrow, Return YouTube Dislike.
+  `YouTubeSettingsView.swift`.
+  Then (done): captions, like/dislike, description and comments.
+  - `YouTubeCaptions.kt` moved from jvmMain to commonMain:
+    - `withFormat` is plain string work instead of OkHttp's URL builder.
+    - The language name comes from `expect youTubeLanguageName` (Java's `Locale` on the JVM,
+      `NSLocale` on Apple).
+    - New suspending `loadCues` for the Apple TV.
+  - The kit asks for the signed-in TV player response once per playback (`playerInfo`) and
+    uses it for history and captions. When the profile is signed out (YouTube Kids always is),
+    or that answer has no captions, the new shared `YouTubeApiClient.loadSignedOutCaptions`
+    asks signed out.
+  - `FetchKit.youTubeExtras` returns the tracks in menu order, the default track while captions
+    are on, and the rating from `loadWatchNext().actions`.
+  - Also new: `youTubeCaptions` (remembers the pick, or that captions are off, in `youtube.json`),
+    `youTubeRate`, `youTubeDetails` and `youTubeComments`.
+  - Swift: `YouTubePlayerExtras.swift` draws captions in `contentOverlayView` and adds the
+    transport bar menu items and the About this video page.
+  - Not yet: quality choice, Up next/autoplay, subscribe, save to playlist, DeArrow, Return
+    YouTube Dislike.
 - Kept on the device, never synced (#1644), each in Settings › This Apple TV:
   - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
     the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with

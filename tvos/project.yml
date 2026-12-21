@@ -5,6 +5,10 @@
 # ${FETCH_*} values come from the environment; generate.sh reads them from
 # app/build.gradle.kts, so the app carries the Android app's version.
 name: Fetch
+# The Top Shelf extension, when FETCH_TOP_SHELF=true (topshelf.yml says why it is optional).
+include:
+  - path: topshelf.yml
+    enable: ${FETCH_TOP_SHELF}
 options:
   bundleIdPrefix: com.fetch
   deploymentTarget:

@@ -80,6 +80,8 @@ struct HomeView: View {
             }
             .fetchRoutes($path)
         }
+        .onAppear(perform: openRequested)
+        .onChange(of: store.openRequest) { _, _ in openRequested() }
         .task(id: "\(store.addonsVersion)-\(store.filterRowsVersion)-\(store.layoutVersion)") { await load() }
         .alert(tr("Couldn't save the queue. Try again."), isPresented: $store.queueSaveFailed) {
             Button("OK") {}
@@ -464,6 +466,14 @@ struct HomeView: View {
             }
             Button("Remove from Continue Watching", role: .destructive) { remove(item) }
         }
+    }
+
+    /// A title a Top Shelf item asked for, on top of a fresh Home.
+    private func openRequested() {
+        guard let route = store.openRequest else { return }
+        store.openRequest = nil
+        path = NavigationPath()
+        path.append(route)
     }
 
     /// A Continue Watching card plays its episode or movie from where it was stopped, as the

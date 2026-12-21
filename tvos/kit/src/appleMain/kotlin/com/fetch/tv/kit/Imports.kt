@@ -19,6 +19,9 @@ class ImportChoices(val target: ImportPlace, val sources: List<ImportPlace>)
  * skipped (already there, or older than what the target has), and not accepted by the target.
  * [profileChanged]: another profile opened partway, so the rest wasn't written.
  */
+/** A Stremio link code: approve [code] at [link] (the QR opens it) for [FetchKit.importFromStremio]. */
+class StremioCodeSummary(val code: String, val link: String)
+
 class ImportSummary(
     val source: ImportPlace,
     val target: ImportPlace,
@@ -27,14 +30,30 @@ class ImportSummary(
     val progressImported: Int,
     val progressSkipped: Int,
     val failed: Int,
-    val profileChanged: Boolean
-)
+    val profileChanged: Boolean,
+    /** Series whose watched episodes the source has but couldn't be placed (Stremio's, without an episode list). */
+    val unreadable: Int = 0,
+    /**
+     * A Stremio import whose sign-out Stremio didn't confirm afterwards (refused, or not reached):
+     * the import itself finished; its session may still be open on Stremio's side.
+     */
+    val signOutUnconfirmed: Boolean = false
+) {
+    internal fun withSignOutUnconfirmed() = ImportSummary(
+        source, target, watchedImported, watchedSkipped, progressImported, progressSkipped, failed, profileChanged, unreadable,
+        signOutUnconfirmed = true
+    )
+}
 
 object ImportPlaces {
     const val FETCH = LibrarySources.FETCH
     const val TRAKT = LibrarySources.TRAKT
     const val SIMKL = LibrarySources.SIMKL
     const val MDBLIST = LibrarySources.MDBLIST
+
+    /** A Stremio account, read once through a link code (`FetchKit.importFromStremio`); never a target. */
+    const val STREMIO = "stremio"
+    const val STREMIO_NAME = "Stremio"
 
     /** The profile's progress on this Apple TV. */
     const val DEVICE = "device"

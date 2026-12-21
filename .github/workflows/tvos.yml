@@ -3,7 +3,8 @@ name: Apple TV
 # The Apple TV app (plans/026-apple-tv-build.md):
 #   - runs the shared Kotlin tests on the tvOS simulator;
 #   - builds an unsigned Fetch-<versionName>-tvos.ipa for Sideloadly or ATVLoadly to sign, and
-#     uploads it as an artifact.
+#     Fetch-<versionName>-tvos-topshelf.ipa with the Top Shelf extension, and uploads both as an
+#     artifact.
 # macOS runners are slow and scarce, so this only runs when the Apple TV app's inputs change.
 on:
   # Every branch, so a branch's IPA can be sideloaded before it merges.
@@ -39,7 +40,7 @@ jobs:
   tvos:
     name: Tests and IPA
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7
 
@@ -95,6 +96,24 @@ jobs:
             echo "::warning::Secret MAL_CLIENT_ID is not set; this IPA has no MyAnimeList."
           fi
           tvos/build-ipa.sh
+
+      # The same app with the optional Top Shelf extension (tvos/topshelf.yml), for a paid Apple
+      # developer account that can give it an App Group. Reuses the framework built above.
+      - name: Build the IPA with Top Shelf
+        env:
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          MDBLIST_CLIENT_ID: ${{ secrets.MDBLIST_CLIENT_ID }}
+          ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          MAL_REDIRECT_URI: ${{ secrets.MAL_REDIRECT_URI }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          IMDB_TAPFRAME_API_BASE_URL: ${{ secrets.IMDB_TAPFRAME_API_BASE_URL }}
+          IMDB_RATINGS_API_BASE_URL: ${{ secrets.IMDB_RATINGS_API_BASE_URL }}
+          FETCH_TOP_SHELF: "true"
+          FETCH_SKIP_GRADLE: "1"
+        run: tvos/build-ipa.sh
 
       - uses: actions/upload-artifact@v7
         with:

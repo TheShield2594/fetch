@@ -17,8 +17,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class StremioLinkCode(val code: String, val link: String)
-
 /**
  * The few Stremio account calls the one-off history import needs. Sign-in uses Stremio's link
  * flow (a short code approved on stremio.com from a phone), so no password is typed on the TV

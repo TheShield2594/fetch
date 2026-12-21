@@ -476,5 +476,13 @@
   "Channel": "Канал",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "След вход разделът YouTube показва началната ви емисия, абонаментите, историята и плейлистите.",
   "YouTube row on Home": "Ред с YouTube на началния екран",
-  "The sign-in was turned down.": "Входът беше отказан."
+  "The sign-in was turned down.": "Входът беше отказан.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Няма връзка със Stremio. Проверете връзката си и опитайте отново.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Сканирайте кода или отворете връзката на телефона си, влезте в Stremio и одобрете. Fetch прочита библиотеката ви в Stremio веднъж, след което излиза.",
+  "Stremio account": "Акаунт в Stremio",
+  "Stremio sign-in QR code": "QR код за вход в Stremio",
+  "Waiting for you to approve on your phone…": "Изчаква се одобрение от телефона ви…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Работи и в двата плейъра. Когато е включено, HLS поток се пуска в mpv: плейърът на Apple не може да компресира звука му.",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio не потвърди излизането. Импортирането все пак завърши."
 }

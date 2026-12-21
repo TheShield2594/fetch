@@ -81,6 +81,11 @@ struct MPVPlayer: View {
     @State private var aspectMode = "ORIGINAL"
     /// "Prefer this next time?"'s choices are open (Up, as on the Android TV).
     @State private var preferChoosing = false
+    /// Sync Line is open: Sync captures the moment a line is heard, then a line is picked.
+    @State private var lineSync: LineSync?
+    @State private var lineSyncTask: Task<Void, Never>?
+    /// What Sync Line last set ("Sync applied: +1.700s"), shown for a moment.
+    @State private var lineSyncNote: String?
 
     private enum Focus: Hashable {
         case player
@@ -125,6 +130,10 @@ struct MPVPlayer: View {
                 switchPanel
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            if let lineSync {
+                lineSyncPanel(lineSync)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .overlay(alignment: .bottomTrailing) {
             if !panelOpen && scrubTarget == nil {
@@ -156,7 +165,7 @@ struct MPVPlayer: View {
                     PlayerClock(position: scrubTarget ?? state.position, duration: state.duration, speed: speed)
                         .transition(.opacity)
                 }
-                if let note = extras.note ?? ((controlsVisible || state.paused) && !pauseOverlayShown ? sleepTimer.status : nil) {
+                if let note = lineSyncNote ?? extras.note ?? ((controlsVisible || state.paused) && !pauseOverlayShown ? sleepTimer.status : nil) {
                     Text(note)
                         .padding(.horizontal, 24)
                         .padding(.vertical, 12)
@@ -259,6 +268,8 @@ struct MPVPlayer: View {
         .onExitCommand {
             if hidePauseOverlay() {
                 poke()
+            } else if lineSync != nil {
+                closeLineSync()
             } else if tracks != nil {
                 closeTracks()
             } else if switching {
@@ -398,7 +409,7 @@ struct MPVPlayer: View {
     }
 
     /// Whether a panel covers the video and has the remote.
-    private var panelOpen: Bool { tracks != nil || switching }
+    private var panelOpen: Bool { tracks != nil || switching || lineSync != nil }
 
     /// "Prefer this next time?" is the card on screen: nothing else that Select or Menu answers shows.
     private var preferPromptShown: Bool {
@@ -853,6 +864,9 @@ struct MPVPlayer: View {
                     }
                     Text(subtitleDelay == 0 ? tr("In time with the video") : String(format: "%+.2f s", subtitleDelay))
                         .font(.caption).foregroundStyle(.secondary)
+                    // The Android TV's Sync Line: Sync when a line is heard, then pick that line.
+                    Button("Sync Line") { openLineSync() }
+                        .focused($focus, equals: .track("style:syncline"))
                 }
                 .padding(.vertical, 8)
             }
@@ -1058,6 +1072,174 @@ struct MPVPlayer: View {
             .frame(maxWidth: .infinity)
         }
         .focused($focus, equals: .track("style:" + key))
+    }
+
+    /// Sync Line's two steps, as the Android TV's: waiting for Sync while the video plays, then
+    /// the file's lines around the moment captured.
+    struct LineSync {
+        /// The addon subtitle file being synced; nil when the track showing isn't one.
+        let url: String?
+        var lines: [SubtitleLineSummary] = []
+        var loading = true
+        var failure: String?
+        /// The video's time when Sync was pressed, in milliseconds.
+        var capturedMs: Int64?
+    }
+
+    /// Opens Sync Line for the subtitle track showing: only an addon's file can be read for its lines.
+    private func openLineSync() {
+        let selected = state.tracks.first { $0.kind == .subtitle && $0.selected }
+        let url = selected.flatMap { $0.isExternal ? $0.externalUrl : nil }.flatMap { link in
+            link.hasPrefix("http://") || link.hasPrefix("https://") ? link : nil
+        }
+        withAnimation {
+            tracks = nil
+            lineSync = LineSync(url: url, loading: url != nil)
+        }
+        DispatchQueue.main.async { focus = .track(url == nil ? "sync:close" : "sync:capture") }
+        guard let url else { return }
+        lineSyncTask?.cancel()
+        lineSyncTask = Task {
+            do {
+                let lines = try await extras.subtitleLines(url: url)
+                guard lineSync?.url == url else { return }
+                lineSync?.lines = lines
+                lineSync?.loading = false
+                // Sync was pressed while the lines loaded: the nearest one takes the focus now.
+                if lineSync?.capturedMs != nil {
+                    DispatchQueue.main.async { focus = .track(visibleLines.isEmpty ? "sync:close" : "sync:line:\(nearestLineIndex)") }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                guard lineSync?.url == url else { return }
+                lineSync?.loading = false
+                lineSync?.failure = error.localizedDescription
+                if lineSync?.capturedMs != nil {
+                    DispatchQueue.main.async { focus = .track("sync:close") }
+                }
+            }
+        }
+    }
+
+    private func closeLineSync() {
+        lineSyncTask?.cancel()
+        withAnimation { lineSync = nil }
+        DispatchQueue.main.async { focus = .player }
+    }
+
+    /// Sync pressed: the moment the line was heard, as the video's time.
+    private func captureLine() {
+        guard lineSync != nil else { return }
+        let captured = Int64(state.position * 1000)
+        lineSync?.capturedMs = captured
+        DispatchQueue.main.async {
+            guard let sync = lineSync, !sync.loading else { return }
+            focus = .track(sync.failure != nil || visibleLines.isEmpty ? "sync:close" : "sync:line:\(nearestLineIndex)")
+        }
+    }
+
+    /// The lines listed: those around the moment captured (or now), as the Android TV lists them.
+    private var visibleLines: [SubtitleLineSummary] {
+        guard let lineSync, !lineSync.lines.isEmpty else { return [] }
+        let anchor = LineSyncs.shared.anchorMs(
+            captureMs: lineSync.capturedMs ?? Int64(state.position * 1000),
+            currentDelayMs: Int64((subtitleDelay * 1000).rounded())
+        )
+        return LineSyncs.shared.visibleLines(lines: lineSync.lines, anchorMs: anchor)
+    }
+
+    private var nearestLineIndex: Int {
+        guard let lineSync else { return 0 }
+        let lines = visibleLines
+        let anchor = LineSyncs.shared.anchorMs(
+            captureMs: lineSync.capturedMs ?? Int64(state.position * 1000),
+            currentDelayMs: Int64((subtitleDelay * 1000).rounded())
+        )
+        return lines.indices.min { abs(lines[$0].startTimeMs - anchor) < abs(lines[$1].startTimeMs - anchor) } ?? 0
+    }
+
+    /// The line heard picked: the delay that shows it at the moment captured.
+    private func pickLine(_ line: SubtitleLineSummary) {
+        guard let captured = lineSync?.capturedMs else { return }
+        let delayMs = LineSyncs.shared.delayForLine(captureMs: captured, cueStartTimeMs: line.startTimeMs)
+        subtitleDelay = Double(delayMs) / 1000
+        state.controller?.setSubtitleDelay(subtitleDelay)
+        closeLineSync()
+        let sign = delayMs >= 0 ? "+" : "-"
+        let magnitude = abs(Int(delayMs))
+        let applied = "\(sign)\(magnitude / 1000).\(String(format: "%03d", magnitude % 1000))s"
+        withAnimation { lineSyncNote = tr("Sync applied: %@", applied) }
+        Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            withAnimation { lineSyncNote = nil }
+        }
+    }
+
+    private func lineSyncPanel(_ sync: LineSync) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Sync Line").font(.title3.bold())
+            if sync.url == nil {
+                Text("Select an addon subtitle track first.").foregroundStyle(.secondary)
+                Button("Close") { closeLineSync() }
+                    .focused($focus, equals: .track("sync:close"))
+            } else if sync.capturedMs == nil {
+                Text("Press Sync when you hear a dialog line.").foregroundStyle(.secondary)
+                HStack(spacing: 24) {
+                    Button("Sync") { captureLine() }
+                        .focused($focus, equals: .track("sync:capture"))
+                    Text("Press Back to cancel").font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                Text(tr("Captured at %@", Self.lineTime(sync.capturedMs ?? 0))).foregroundStyle(.secondary)
+                if sync.loading {
+                    HStack(spacing: 16) {
+                        ProgressView()
+                        Text("Loading subtitle lines…").foregroundStyle(.secondary)
+                    }
+                } else if sync.failure != nil || visibleLines.isEmpty {
+                    Text(sync.failure ?? tr("No subtitle lines were found around this moment.")).foregroundStyle(.secondary)
+                    Button("Close") { closeLineSync() }
+                        .focused($focus, equals: .track("sync:close"))
+                } else {
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(Array(visibleLines.enumerated()), id: \.offset) { index, line in
+                                    Button { pickLine(line) } label: {
+                                        HStack(alignment: .firstTextBaseline, spacing: 24) {
+                                            Text(verbatim: Self.lineTime(line.startTimeMs))
+                                                .font(.callout.monospacedDigit())
+                                                .foregroundStyle(.secondary)
+                                            Text(verbatim: line.text.replacingOccurrences(of: "\n", with: " "))
+                                                .lineLimit(2)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                    .focused($focus, equals: .track("sync:line:\(index)"))
+                                    .id(index)
+                                }
+                            }
+                            .padding(.vertical, 8)
+                        }
+                        .onAppear { proxy.scrollTo(nearestLineIndex, anchor: .center) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: 520, alignment: .topLeading)
+        .padding(.horizontal, 80)
+        .padding(.vertical, 40)
+        .background(.ultraThinMaterial)
+    }
+
+    /// "12:34", or "1:02:03" past an hour, as the Android TV writes Sync Line's times.
+    private static func lineTime(_ ms: Int64) -> String {
+        let total = max(ms / 1000, 0)
+        let hours = total / 3600, minutes = (total % 3600) / 60, seconds = total % 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, seconds)
+            : String(format: "%02d:%02d", minutes, seconds)
     }
 
     private func shiftSubtitles(by seconds: Double) {
@@ -1390,6 +1572,8 @@ struct MPVTrack: Equatable {
     let isForced: Bool
     let isExternal: Bool
     var selected: Bool
+    /// The file an external track was loaded from (an addon's subtitle link), for Sync Line.
+    var externalUrl: String? = nil
 
     var key: String { "\(kind == .audio ? "audio" : "sub"):\(id)" }
 
@@ -1730,7 +1914,8 @@ final class MPVEngine {
                 isDefault: get(prefix + "default") == "yes",
                 isForced: get(prefix + "forced") == "yes",
                 isExternal: get(prefix + "external") == "yes",
-                selected: get(prefix + "selected") == "yes"
+                selected: get(prefix + "selected") == "yes",
+                externalUrl: get(prefix + "external-filename")
             )
         }
     }

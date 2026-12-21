@@ -476,5 +476,13 @@
   "Channel": "चैनल",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "साइन इन होने पर YouTube टैब आपकी होम फ़ीड, सदस्यताएँ, इतिहास और प्लेलिस्ट दिखाता है।",
   "YouTube row on Home": "होम पर YouTube पंक्ति",
-  "The sign-in was turned down.": "साइन इन अस्वीकार कर दिया गया।"
+  "The sign-in was turned down.": "साइन इन अस्वीकार कर दिया गया।",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Stremio तक नहीं पहुँच सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "अपने फ़ोन पर कोड स्कैन करें या लिंक खोलें, Stremio में साइन इन करें और मंज़ूरी दें। Fetch आपकी Stremio लाइब्रेरी एक बार पढ़ता है, फिर साइन आउट हो जाता है।",
+  "Stremio account": "Stremio खाता",
+  "Stremio sign-in QR code": "Stremio साइन-इन QR कोड",
+  "Waiting for you to approve on your phone…": "आपके फ़ोन पर मंज़ूरी का इंतज़ार है…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "दोनों प्लेयर में काम करता है। चालू होने पर HLS स्ट्रीम mpv में चलती है: Apple का प्लेयर उसकी आवाज़ को कंप्रेस नहीं कर सकता।",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio ने साइन-आउट की पुष्टि नहीं की। फिर भी इंपोर्ट पूरा हो गया।"
 }

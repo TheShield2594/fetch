@@ -483,5 +483,13 @@
   "Channel": "Canal",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "După conectare, fila YouTube afișează feedul principal, abonamentele, istoricul și playlisturile tale.",
   "YouTube row on Home": "Rând YouTube pe ecranul principal",
-  "The sign-in was turned down.": "Conectarea a fost refuzată."
+  "The sign-in was turned down.": "Conectarea a fost refuzată.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Nu s-a putut contacta Stremio. Verifică conexiunea și încearcă din nou.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Scanează codul sau deschide linkul pe telefon, conectează-te la Stremio și aprobă. Fetch citește o singură dată biblioteca ta Stremio, apoi se deconectează.",
+  "Stremio account": "Cont Stremio",
+  "Stremio sign-in QR code": "Cod QR pentru conectarea la Stremio",
+  "Waiting for you to approve on your phone…": "Se așteaptă aprobarea ta pe telefon…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funcționează în ambele playere. Când e activat, un stream HLS rulează în mpv: playerul Apple nu îi poate comprima sunetul.",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nu a confirmat deconectarea. Importul s-a încheiat totuși."
 }

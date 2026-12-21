@@ -30,6 +30,19 @@ It isn't on the App Store. You install it yourself, signed with your own Apple I
 Your profiles, addons, progress and sign-in are kept when you install again over the old app.
 Deleting the app deletes them (sign in again and the website brings them back).
 
+### Top Shelf
+
+`Fetch-<version>-tvos-topshelf.ipa` (in the same artifact) is the same app with a Top Shelf
+extension. With Fetch in the top row of the Home Screen, the shelf above it shows your **Continue
+Watching**. Selecting an item opens its page in Fetch, and Play starts it where you stopped.
+
+- It shows the cards of the profile that was open last.
+- Its art is what Home's cards show.
+
+It needs a **paid Apple Developer account**. The extension is a second app with its own App ID,
+and the two share an App Group (`group.com.fetch.tv`). A free Apple ID gets only a few App IDs a
+week and can't always make the group. The plain IPA is one app and works with any Apple ID.
+
 ## Sign in to your Fetch website
 
 On first start Fetch offers to sign in. It shows a code and a QR code: confirm it at
@@ -356,8 +369,15 @@ from one place it has into its source of truth, as the Android TV's import does.
 truth is the watch progress source it uses (the Fetch website, Trakt, Simkl or MDBList) while
 that is connected, else this Apple TV; the others are offered as sources. Titles watched there are
 marked watched; a resume point is copied unless the target has a newer one; nothing is removed.
-Opening another profile while it runs stops the rest. Importing from a Stremio account isn't
-offered yet.
+Opening another profile while it runs stops the rest.
+
+**Stremio account** is always offered, as on the Android TV: the Apple TV shows a link code and a
+QR code of its page on stremio.com; approve it there from a phone (accounts made with Google,
+Facebook or Apple work too, and no password is typed on the TV). Fetch reads the library once,
+imports it as above and signs the session out again. A series' watched episodes are placed with
+the episode list from your addons; a series none of them knows brings only its last watched
+episode, and the summary says how many. The code is waited on for ten minutes; opening another
+profile before it is approved imports nothing.
 
 ## MyAnimeList
 
@@ -488,7 +508,10 @@ In mpv:
   each keep their own, and switching between them mid-film switches the delay; plus any delay
   the addon gives the file),
   subtitles (or off), the subtitle style (size, colour, a dark box, position, bold, outline) and
-  timing (earlier or later by a quarter second, for this video), the file's chapters when it has
+  timing (earlier or later by a quarter second, for this video, or **Sync Line**: press Sync
+  when you hear a line, then pick that line from the addon subtitle's file, and the delay is set
+  to match, as on the Android TV; it reads the file, so it needs an addon's subtitles, not the
+  video's own), the file's chapters when it has
   them, the aspect ratio (the Android TV's Fit, Crop, Stretch, Slight and Cinema Zoom, Fit Height
   and Fit Width, for this video), the playback speed (¼× to 3×, for this video), the sleep timer,
   Night mode and **Stream info** (the video's and the audio's format, bitrate, buffer and decoder).
@@ -581,7 +604,11 @@ In both players:
   and Stretch always; the zooms and the two fits when its video layer can be scaled), and the
   sleep timer with its Custom lengths. **Go live** shows over a live stream more than 10 seconds
   behind its edge. The audio and subtitles you pick in its menus are kept for the title, as in
-  mpv. Night mode is mpv's only: Apple's player has no audio compressor to switch on.
+  mpv. **Night mode** is in its menu too, on a file it reads itself (MP4, MOV): an audio tap
+  runs the Android TV's compressor and limiter on the sound (the numbers from shared
+  `AudioDynamics`), only while Night mode is on, so with it off the sound (Atmos included) is
+  untouched. Apple's player gives an HLS stream's sound no way in, so while Night mode is on an
+  HLS stream opens in mpv, which compresses it.
 - **Audio language.** The file's audio track in the profile's Preferred audio language (the
   Apple TV's languages, the title's original one from TMDB, or a chosen one), else the
   Secondary one, else the file's default, as on the Android TV: mpv's `alang` and its track
@@ -677,9 +704,27 @@ where this profile stopped it (or further, when YouTube's own progress is ahead)
 parts SponsorBlock users marked (sponsors, self-promotion, reminders to subscribe), and telling
 YouTube how far you got so it shows in your history. Settings › YouTube turns SponsorBlock and
 Watch history off, leaves Shorts, live streams or watched videos out of the feeds, and turns on a
-**YouTube subscriptions** row on Home. Not yet as on the Android TV: captions and a quality
-choice (the stream YouTube gives Apple's player chooses its own quality), Up next and autoplay,
-liking, subscribing, saving to playlists, comments, DeArrow and Return YouTube Dislike.
+**YouTube subscriptions** row on Home.
+
+While a video plays, the transport bar (swipe down) has:
+
+- **Captions**: the video's own tracks, YouTube's automatic ones, and translations into your
+  subtitle languages. They are drawn over the picture.
+- **Like** and **Dislike**, while signed in. Choosing the same one again clears it, and a rating
+  YouTube refuses is undone.
+- **About this video**: the description, view count and date, then the comments, with more
+  loaded as you scroll.
+
+YouTube Kids has captions only. Captions start off. Once you pick a track, the next video starts
+with captions on in that language, as on the Android TV.
+
+Not yet as on the Android TV:
+
+- A quality choice. The stream YouTube gives Apple's player picks its own quality.
+- Up next and autoplay.
+- Subscribing and saving to playlists.
+- DeArrow and Return YouTube Dislike.
+- The subtitle style for captions.
 
 ## Because you watched
 
@@ -727,7 +772,15 @@ sources from a phone, as the Android TV's first-run sources step.
 **Don't wait for slow addons** (8 s), which bound how long each addon's sources are waited for,
 and **Clear Continue Watching cache** (its TMDB art and the episode lists Next Up uses, read again;
 progress stays). Kept on this Apple TV. Catalog and detail requests keep the Apple TV's own 15 s
-limit; the Android TV's speed test, performance switches and Experience mode aren't here.
+limit; the Android TV's performance switches and Experience mode aren't here.
+
+Its **Network tests** run the Android TV's stream speed test on the link last played (kept in
+memory while the app runs, never saved): the server's name, the file's average bitrate (its size
+over its length, once it has played a little), and what one connection reads from it after a
+warm-up, up to 64 MB or 8 seconds (shared `StreamThroughputMeter`). It measures one connection,
+as both players here read a file over one; the Android TV's parallel rows measure its own
+multi-connection reader, which this Apple TV hasn't got. A result well above the bitrate means
+the link isn't what makes playback stall.
 - **Back up this Apple TV:** saves a file with every profile's watch progress and watched titles,
   and their synced settings when signed in to your website (and, if you tick it, each profile's addons, whose links can hold account keys).
   It's the Android TV app's backup file, so a backup made on either restores on the other.
@@ -779,6 +832,10 @@ tvos/generate.sh && open tvos/Fetch.xcodeproj
 ```
 
 After that, building in Xcode rebuilds the framework too.
+
+For the Top Shelf extension, set `FETCH_TOP_SHELF=true` before either script. The IPA is then
+`Fetch-<version>-tvos-topshelf.ipa`. `FETCH_APP_GROUP` sets the App Group (default
+`group.com.fetch.tv`). `tvos/topshelf.yml` holds the extension's target.
 
 Without a Mac, this compiles the app's Kotlin (the kit and the Apple side of `:shared`) on any
 host, so a compile error shows up before the macOS CI job finds it. It doesn't link, run the kit's

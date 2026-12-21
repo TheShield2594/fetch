@@ -1,4 +1,5 @@
 import AVKit
+import Combine
 import FetchShared
 import SwiftUI
 
@@ -362,6 +363,7 @@ struct YouTubePlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var playback: YouTubePlaybackSummary?
     @State private var failure: String?
+    @State private var extras: YouTubeExtrasModel?
 
     var body: some View {
         ZStack {
@@ -373,6 +375,8 @@ struct YouTubePlayerView: View {
                     title: video.title,
                     startMs: playback.startMs,
                     segments: playback.segments,
+                    extras: extras,
+                    kit: store.kit,
                     onProgress: { position, duration in
                         store.kit.youTubeReport(videoId: video.videoId, positionMs: position, durationMs: duration)
                     },
@@ -393,7 +397,9 @@ struct YouTubePlayerView: View {
             do {
                 let found = try await store.kit.loadYouTubePlayback(video, kids: kids)
                 if found.url == nil { failure = found.error ?? "This video can't be played." }
+                if found.url != nil { extras = YouTubeExtrasModel(videoId: video.videoId, kids: kids, kit: store.kit) }
                 playback = found
+                await extras?.load()
             } catch is CancellationError {
                 return
             } catch {
@@ -408,6 +414,8 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
     let title: String
     let startMs: Int64
     let segments: [YouTubeSegmentSummary]
+    let extras: YouTubeExtrasModel?
+    let kit: FetchKit
     let onProgress: (Int64, Int64) -> Void
     let onEnded: () -> Void
 
@@ -449,8 +457,42 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
         }
         coordinator.player = player
         coordinator.onProgress = onProgress
+        if let extras { attach(extras, to: controller, coordinator: coordinator) }
         player.play()
         return controller
+    }
+
+    /// Captions over the picture, and the transport bar's Captions, Like, Dislike and About this video.
+    private func attach(_ extras: YouTubeExtrasModel, to controller: AVPlayerViewController, coordinator: Coordinator) {
+        guard let overlay = controller.contentOverlayView, let player = controller.player else { return }
+        let captions = YouTubeCaptionOverlay(in: overlay)
+        coordinator.captions = captions
+        coordinator.captionObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { time in
+            MainActor.assumeIsolated {
+                captions.show(extras.note ?? extras.caption(at: Int64(time.seconds * 1000)))
+            }
+        }
+        let kit = kit
+        let refresh = { [weak controller, weak extras] in
+            guard let controller, let extras else { return }
+            // The time observer doesn't fire while paused: a track change, Off or a note shows now.
+            let now = controller.player?.currentTime().seconds ?? 0
+            captions.show(extras.note ?? extras.caption(at: Int64((now.isFinite ? now : 0) * 1000)))
+            controller.transportBarCustomMenuItems = extras.menuItems { [weak controller] in
+                guard let controller, controller.presentedViewController == nil else { return }
+                let wasPlaying = controller.player?.timeControlStatus == .playing
+                controller.player?.pause()
+                let about = extras.aboutController(kit: kit) { [weak controller] in
+                    controller?.dismiss(animated: true)
+                    if wasPlaying { controller?.player?.play() }
+                }
+                controller.present(about, animated: true)
+            }
+        }
+        coordinator.extrasChanges = extras.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { _ in MainActor.assumeIsolated { refresh() } }
+        refresh()
     }
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {}
@@ -461,6 +503,8 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
             coordinator.onProgress?(Int64(player.currentTime().seconds * 1000), Int64(duration * 1000))
         }
         if let observer = coordinator.timeObserver { coordinator.player?.removeTimeObserver(observer) }
+        if let observer = coordinator.captionObserver { coordinator.player?.removeTimeObserver(observer) }
+        coordinator.extrasChanges = nil
         if let observer = coordinator.endObserver { NotificationCenter.default.removeObserver(observer) }
         coordinator.player?.pause()
         controller.player = nil
@@ -472,6 +516,9 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
         var endObserver: NSObjectProtocol?
         var tick = 0
         var onProgress: ((Int64, Int64) -> Void)?
+        var captionObserver: Any?
+        var captions: YouTubeCaptionOverlay?
+        var extrasChanges: AnyCancellable?
     }
 }
 

@@ -70,6 +70,9 @@ targets:
         # MAL_REDIRECT_URI (blank is this repository's GitHub Pages page).
         FetchMalClientId: "${MAL_CLIENT_ID}"
         FetchMalRedirectUri: "${MAL_REDIRECT_URI}"
+        # TMDB's key, from TMDB_API_KEY, as the Android build reads it: the calendar of a
+        # profile without the Fetch website looks its shows up with it. Blank: no such calendar.
+        FetchTmdbApiKey: "${TMDB_API_KEY}"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UIRequiredDeviceCapabilities: [arm64]

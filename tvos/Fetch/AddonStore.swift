@@ -117,6 +117,8 @@ final class AddonStore: ObservableObject {
             malRedirectUri: Self.buildSetting("FetchMalRedirectUri"),
             appVersion: Self.appVersion
         )
+        // The calendar of a profile without the Fetch website asks TMDB with this build's key.
+        made.buildTmdbKey = Self.buildSetting("FetchTmdbApiKey")
         kit = made
         _layout = Published(initialValue: made.layoutSettings())
         // Earlier builds kept the addon links here; the kit keeps them per profile now.

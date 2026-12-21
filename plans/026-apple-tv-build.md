@@ -659,8 +659,14 @@ exists there.
     resolve to IMDb for the addons, and are rated by TMDB id for parental limits.
   - Calendar tab: the website's calendar (shared `FetchWebsiteClient.calendar`) for the days
     ahead and the past week, grouped by local air day as on the Android TV (`groupCalendar`);
-    a mark goes through the detail page's `setWatched`. A profile only on this Apple TV has
-    none (the Android TV's watch-history calendar from TMDB isn't here yet).
+    a mark goes through the detail page's `setWatched`. A profile only on this Apple TV gets
+    the Android TV's watch-history calendar (shared `LocalCalendar` and `TmdbCalendar`: its
+    recent series from this Apple TV's history, each one's last and next episode from TMDB with
+    the build's `TMDB_API_KEY` or the profile's key). Not yet there: the week's other episodes
+    of a season, watchlist films and Trakt's air times, which the Android TV's adds.
+  - Local lists (shared `data/lists/LocalLists.kt`, the Android TV's `LocalListsReducer`; kit
+    `LibrarySources.LOCAL`, `local_lists.json` per profile) for a profile without the website:
+    Manage lists, the Library and `localListMembership`/`setLocalListed` for the title page.
   - Collections on Home (read-only): the desktop's `CollectionsCodec`, its TMDB sources
     (`TmdbCollectionSources`, now on a `TmdbRawSource`) and the source helpers it shares
     (`CollectionSources`) moved to shared `data/collections`; the kit reads folder sources as

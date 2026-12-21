@@ -31,6 +31,9 @@ object LibrarySources {
     const val MDBLIST = "mdblist"
     const val HISTORY = "history"
 
+    /** The profile's own lists kept on this Apple TV, for a profile without the Fetch website. */
+    const val LOCAL = "local"
+
     /** A service's watchlist's [LibraryListSummary.id]. */
     const val WATCHLIST = "watchlist"
 }

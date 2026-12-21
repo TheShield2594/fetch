@@ -111,6 +111,9 @@ Once signed in, as on the Android TV app:
   profile; Trakt: private, anyone with the link, friends or public; MDBList: private or public).
   Only MDBList's own static lists can be changed, and the website keeps its watchlist and
   collection. Home and the Library show each change at once.
+  A profile without the Fetch website keeps lists of its own on this Apple TV, as the Android
+  TV's local lists: Manage lists makes, edits, orders and deletes them (private, with a
+  description), the Library shows them, and a title's page puts titles on them.
   While paired, a title's page has **Watchlist** and **Lists** buttons for the website's own
   watchlist and lists too (named "Fetch Watchlist", "Fetch Lists" when Trakt or MDBList show
   theirs): titles go on and off them as on the Android TV. Smart lists fill themselves on the
@@ -131,7 +134,10 @@ Once signed in, as on the Android TV app:
 - **Calendar** (its own tab) shows the upcoming episodes of the series the profile follows, by
   the day they air (14, 30, 60 or 90 days ahead), and what aired in the past week, from the
   Fetch website's calendar as on the Android TV: air times, premiere and finale badges, and a
-  button to mark what has aired watched or not, as the title's page would.
+  button to mark what has aired watched or not, as the title's page would. A profile without
+  the website gets one worked out here, as on the Android TV: the 30 series it watched most
+  recently on this Apple TV, each one's next episode and the past week's from TMDB (with the
+  build's TMDB key, `TMDB_API_KEY`, or the profile's).
 
 - **Collections** from the website show on Home as the Android TV shows them: each a row of
   its folders' tiles (cover, emoji or name, in the folder's shape), pinned ones above the

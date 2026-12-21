@@ -239,6 +239,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import com.fetch.tv.data.calendar.LocalCalendar
+import com.fetch.tv.data.calendar.TmdbCalendar
+import com.fetch.tv.data.lists.LocalList
+import com.fetch.tv.data.lists.LocalListItem
+import com.fetch.tv.data.lists.LocalLists
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
@@ -4423,6 +4428,7 @@ class FetchKit internal constructor(
                 add(LibraryListSummary(LibrarySources.MDBLIST, LibrarySources.WATCHLIST, "MDBList Watchlist"))
                 shelf.lists.forEach { (list, _) -> add(LibraryListSummary(LibrarySources.MDBLIST, list.key, "${list.name} · MDBList")) }
             }
+            localLists(slot).forEach { add(LibraryListSummary(LibrarySources.LOCAL, it.id, it.name)) }
             add(LibraryListSummary(LibrarySources.HISTORY, LibrarySources.HISTORY, ""))
         }
     }
@@ -4470,6 +4476,10 @@ class FetchKit internal constructor(
                     return@websiteListChange { lists: List<WebsiteList> -> lists.filterNot { it.id == made.id } + made }
                 }
             }
+            LibrarySources.LOCAL -> {
+                checkPrivacy(privacy, ListPrivacy.WEBSITE)
+                changeLocalLists { LocalLists.create(it, WebsiteWatchTracker.newClientWriteId(), clean, description, now()) }
+            }
             else -> error(LISTS_NOT_EDITABLE)
         }
         managementAfterChange(source)
@@ -4514,6 +4524,10 @@ class FetchKit internal constructor(
                     }
                 }
             }
+            LibrarySources.LOCAL -> {
+                checkPrivacy(privacy, ListPrivacy.WEBSITE)
+                changeLocalLists { LocalLists.update(it, id, clean, description, now()) }
+            }
             else -> error(LISTS_NOT_EDITABLE)
         }
         managementAfterChange(source)
@@ -4536,6 +4550,7 @@ class FetchKit internal constructor(
                 account.client.deleteList(profileId, token, list.id)
                 return@websiteListChange { lists: List<WebsiteList> -> lists.filterNot { it.id == list.id } }
             }
+            LibrarySources.LOCAL -> changeLocalLists { LocalLists.delete(it, id) }
             else -> error(LISTS_NOT_EDITABLE)
         }
         managementAfterChange(source)
@@ -4546,6 +4561,10 @@ class FetchKit internal constructor(
      * shows only the first [MAX_TRAKT_LISTS]). MDBList's lists have no order of their own.
      */
     fun moveLibraryList(source: String, id: String, up: Boolean, completion: (ListManagement?, String?) -> Unit): FetchRequest = run(completion) {
+        if (source == LibrarySources.LOCAL) {
+            changeLocalLists { LocalLists.move(it, id, up) }
+            return@run management(source)
+        }
         if (source != LibrarySources.TRAKT) error("These lists can't be put in order")
         val list = traktShelf.require().list(id) ?: error(LIST_GONE)
         var order = emptyList<Long>()
@@ -4569,7 +4588,58 @@ class FetchKit internal constructor(
             if (generation == profileGeneration) websiteManagedRead = WebsiteManagedRead(profileId, generation, lists)
             websiteManagement(lists)
         }
+        LibrarySources.LOCAL -> localManagement(localLists(currentSlot))
         else -> error(LISTS_NOT_EDITABLE)
+    }
+
+    // --- Local lists ---
+
+    /** The open profile's lists kept on this Apple TV ([LocalLists]), in the order they show. */
+    private fun localLists(slot: Int): List<LocalList> = LocalLists.decode(files.read(DeviceProfile.folderOf(slot) + LocalLists.FILE))
+
+    /** Changes the open profile's local lists with [change]; a change that fails (a list gone, no name) saves nothing. */
+    private fun changeLocalLists(change: (List<LocalList>) -> List<LocalList>) {
+        val slot = currentSlot
+        val changed = try {
+            LocalLists.sanitize(change(localLists(slot)))
+        } catch (e: IllegalArgumentException) {
+            error(e.message ?: LIST_GONE)
+        }
+        files.write(DeviceProfile.folderOf(slot) + LocalLists.FILE, if (changed.isEmpty()) null else LocalLists.encode(changed))
+        localListsRevision++
+    }
+
+    /** Bumped with each change to a profile's local lists, for screens showing them to read them again. */
+    var localListsRevision: Int = 0
+        private set
+
+    /**
+     * Whether the open profile keeps its lists on this Apple TV, as the Android TV's local
+     * library does for a profile with no Fetch website account: Library › Manage lists offers
+     * "This Apple TV" ([LibrarySources.LOCAL]) then. Lists made before pairing still show after it.
+     */
+    fun usesLocalLists(): Boolean = account.knownProfileId(currentSlot) == null
+
+    /**
+     * Where a title is among the open profile's local lists, for the title page's Lists button:
+     * each list ([ListChoice.key] is its id). There is no watchlist of its own.
+     */
+    fun localListMembership(type: String, id: String): ListMembership {
+        val lists = localLists(currentSlot)
+        val on = LocalLists.membership(lists, id, type)
+        return ListMembership(false, lists.mapIndexed { index, list -> ListChoice(index.toLong(), list.name, on[list.id] == true, key = list.id) })
+    }
+
+    /**
+     * Puts the title on local list [listId] or takes it off, and says where it is now; null when
+     * that list isn't there any more (nothing changes then).
+     */
+    fun setLocalListed(listId: String, type: String, id: String, name: String, poster: String?, on: Boolean): ListMembership? {
+        val lists = localLists(currentSlot)
+        if (lists.none { it.id == listId }) return null
+        val item = LocalListItem(id = id, type = type, name = name, poster = poster ?: metas[id]?.poster, releaseInfo = metas[id]?.releaseInfo)
+        changeLocalLists { LocalLists.applyMembership(it, item, mapOf(listId to on), now()) }
+        return localListMembership(type, id)
     }
 
     /** The website's lists as Manage lists last read them, with its own changes since edited in. */
@@ -4663,6 +4733,13 @@ class FetchKit internal constructor(
                 listed.mapNotNull { item ->
                     val imdb = item.imdb ?: return@mapNotNull null
                     libraryItem(imdb, if (item.type == "movie") "movie" else "series", item.title, item.poster, item.year, item.listedAt.takeIf { it > 0 })
+                }
+            }
+            LibrarySources.LOCAL -> {
+                val list = localLists(slot).firstOrNull { it.id == listId } ?: error(LIST_GONE)
+                list.items.map { item ->
+                    val type = if (TmdbCertifications.isSeries(item.type)) "series" else "movie"
+                    libraryItem(item.id, type, item.name.ifBlank { null }, item.poster, item.releaseInfo?.take(4)?.toIntOrNull(), item.addedAt.takeIf { it > 0 })
                 }
             }
             else -> watchHistory(progress) { id -> metahubPoster(id).takeIf { id.startsWith("tt") } }
@@ -5472,7 +5549,7 @@ class FetchKit internal constructor(
      * profile may not see is left out.
      */
     fun calendar(days: Int, completion: (List<CalendarDaySummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        val profileId = account.knownProfileId(currentSlot) ?: error(CALENDAR_NOT_PAIRED)
+        val profileId = account.knownProfileId(currentSlot) ?: return@run localCalendar(days)
         val token = account.profileToken(profileId)
         val today = localNow().date
         val upcoming = account.client.calendar(profileId, token, days)
@@ -5503,6 +5580,76 @@ class FetchKit internal constructor(
             listOf(meta.videos.firstOrNull { it.season == season && it.episode == episode }?.id ?: return@run false)
         }
         setWatched(meta.id, videoIds, watched) != null
+    }
+
+    /** The profile's TMDB key from the website, else this build's ([buildTmdbKey]). */
+    private fun calendarTmdbKey(): String? = account.providerKey(currentSlot, FetchProviderKeys.TMDB)?.takeIf { it.isNotBlank() }
+        ?: buildTmdbKey.trim().takeIf { it.isNotEmpty() }
+
+    /**
+     * This build's TMDB key (`TMDB_API_KEY` when it was built, as the Android TV's
+     * `BuildConfig.TMDB_API_KEY`), for what a profile without the Fetch website works out from
+     * TMDB itself: its calendar. Blank: no such calendar.
+     */
+    var buildTmdbKey: String = ""
+
+    private val localCalendarTmdb = TmdbCalendar(http, ::calendarTmdbKey)
+    private val localCalendarPeople = TmdbPeople(http, ::calendarTmdbKey)
+
+    /** TMDB's answers for the calendar, by show and language, for an hour: reopening it doesn't ask again. */
+    private val localCalendarShows = HashMap<String, Pair<Long, com.fetch.tv.data.calendar.TmdbCalendarShow?>>()
+
+    /**
+     * The calendar of a profile the Fetch website doesn't have, worked out here as the Android
+     * TV's `WatchHistoryCalendarSource` does: the [LocalCalendar.SERIES_LIMIT] series it watched
+     * most recently on this Apple TV, each one's episode of the past week and next episode from
+     * TMDB. Needs a TMDB key; fails when TMDB answered for none of them.
+     */
+    private suspend fun localCalendar(days: Int): List<CalendarDaySummary> {
+        if (!localCalendarTmdb.isConfigured) error(CALENDAR_NOT_PAIRED)
+        val series = LocalCalendar.startedSeries(progress)
+        if (series.isEmpty()) return emptyList()
+        val today = localNow().date
+        // A profile without the website has the TMDB settings' defaults: TMDB's English.
+        val language = "en"
+        val semaphore = Semaphore(CALENDAR_LOOKUPS)
+        val looked = coroutineScope {
+            series.map { show ->
+                async {
+                    semaphore.withPermit {
+                        show to try {
+                            Result.success(localCalendarShow(show.id, language))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Result.failure(e)
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        if (looked.none { it.second.isSuccess }) {
+            throw looked.firstNotNullOfOrNull { it.second.exceptionOrNull() } ?: IllegalStateException("TMDB didn't answer")
+        }
+        val watched = LocalCalendar.watchedEpisodeKeys(progress)
+        val hideStills = layout().blurUnwatchedEpisodes
+        val entries = looked.flatMap { (show, result) ->
+            val details = result.getOrNull() ?: return@flatMap emptyList()
+            LocalCalendar.entries(show, details, today, days, watched, hideStills)
+        }
+        val allowed = parental.filter(entries, limits()) { TitleRef(it.seriesImdbId, "series") }
+        return groupCalendar(allowed, today, TimeZone.currentSystemDefault())
+    }
+
+    private suspend fun localCalendarShow(id: String, language: String): com.fetch.tv.data.calendar.TmdbCalendarShow? {
+        val key = "$id:$language"
+        localCalendarShows[key]?.takeIf { now() - it.first in 0 until CALENDAR_CACHE_MS }?.let { return it.second }
+        // By the key the calendar has, which may be the build's alone (the cast pages' needs the website's).
+        val tmdbId = if (id.startsWith("tmdb:")) id.removePrefix("tmdb:").toIntOrNull() else localCalendarPeople.tmdbId(id, "series")
+        val show = localCalendarTmdb.show(tmdbId ?: return null, language)
+        // Only an answer is kept: a show TMDB doesn't have is asked about again next time.
+        if (show != null) localCalendarShows[key] = now() to show
+        return show
     }
 
     private fun localNow() = Instant.fromEpochMilliseconds(now()).toLocalDateTime(TimeZone.currentSystemDefault())
@@ -6576,7 +6723,11 @@ class FetchKit internal constructor(
         const val COLLECTION_ADDON_MISSING =
             "This catalog's addon isn't installed. Install it from Addons, or remove this source from the folder."
 
-        /** Shown where the calendar would be, for a profile the Fetch website doesn't have. */
+        /** TMDB lookups the calendar of a profile without the website makes at once. */
+        private const val CALENDAR_LOOKUPS = 6
+        private const val CALENDAR_CACHE_MS = 60 * 60_000L
+
+        /** Shown where the calendar would be, for a profile the Fetch website doesn't have (and no TMDB key). */
         const val CALENDAR_NOT_PAIRED = "Your calendar lives on the Fetch website"
 
         const val NOT_ON_PROFILE = "This title isn't available on this profile."

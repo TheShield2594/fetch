@@ -469,5 +469,12 @@
   "Channel": "頻道",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "登入後，YouTube 分頁會顯示你的首頁推薦、訂閱、觀看紀錄和播放清單。",
   "YouTube row on Home": "首頁顯示 YouTube 列",
-  "The sign-in was turned down.": "登入遭到拒絕。"
+  "The sign-in was turned down.": "登入遭到拒絕。",
+  "Couldn’t reach Stremio. Check your connection and try again.": "無法連線至 Stremio。請檢查網路連線後再試一次。",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "在手機上掃描 QR 碼或開啟連結，登入 Stremio 並核准。Fetch 會讀取一次你的 Stremio 資料庫，然後登出。",
+  "Stremio account": "Stremio 帳號",
+  "Stremio sign-in QR code": "Stremio 登入 QR 碼",
+  "Waiting for you to approve on your phone…": "正在等待你在手機上核准…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "在兩個播放器中都可使用。開啟時，HLS 串流會在 mpv 中播放：Apple 的播放器無法壓縮其聲音。"
 }

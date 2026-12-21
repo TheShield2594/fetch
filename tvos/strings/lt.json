@@ -490,5 +490,12 @@
   "Channel": "Kanalas",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Prisijungus, YouTube skirtukas rodo jūsų pradžios srautą, prenumeratas, istoriją ir grojaraščius.",
   "YouTube row on Home": "YouTube eilutė pradžios ekrane",
-  "The sign-in was turned down.": "Prisijungimas atmestas."
+  "The sign-in was turned down.": "Prisijungimas atmestas.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Nepavyko pasiekti „Stremio“. Patikrinkite ryšį ir bandykite dar kartą.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Nuskenuokite kodą arba atidarykite nuorodą telefone, prisijunkite prie „Stremio“ ir patvirtinkite. „Fetch“ vieną kartą perskaito jūsų „Stremio“ biblioteką ir atsijungia.",
+  "Stremio account": "„Stremio“ paskyra",
+  "Stremio sign-in QR code": "„Stremio“ prisijungimo QR kodas",
+  "Waiting for you to approve on your phone…": "Laukiama jūsų patvirtinimo telefone…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Veikia abiejuose grotuvuose. Įjungus HLS srautas leidžiamas per mpv: „Apple“ grotuvas negali suspausti jo garso."
 }

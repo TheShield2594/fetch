@@ -476,5 +476,12 @@
   "Channel": "Κανάλι",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Με σύνδεση, η καρτέλα YouTube δείχνει την αρχική σας ροή, τις συνδρομές, το ιστορικό και τις λίστες αναπαραγωγής.",
   "YouTube row on Home": "Σειρά YouTube στην αρχική",
-  "The sign-in was turned down.": "Η σύνδεση απορρίφθηκε."
+  "The sign-in was turned down.": "Η σύνδεση απορρίφθηκε.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Δεν ήταν δυνατή η σύνδεση με το Stremio. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Σαρώστε τον κωδικό ή ανοίξτε τον σύνδεσμο στο τηλέφωνό σας, συνδεθείτε στο Stremio και εγκρίνετε. Το Fetch διαβάζει τη βιβλιοθήκη σας στο Stremio μία φορά και μετά αποσυνδέεται.",
+  "Stremio account": "Λογαριασμός Stremio",
+  "Stremio sign-in QR code": "Κωδικός QR σύνδεσης στο Stremio",
+  "Waiting for you to approve on your phone…": "Αναμονή για την έγκρισή σας στο τηλέφωνο…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Λειτουργεί και στις δύο συσκευές αναπαραγωγής. Όταν είναι ενεργή, μια ροή HLS παίζει στο mpv: η συσκευή αναπαραγωγής της Apple δεν μπορεί να συμπιέσει τον ήχο της."
 }

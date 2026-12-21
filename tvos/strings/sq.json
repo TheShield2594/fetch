@@ -476,5 +476,12 @@
   "Channel": "Kanali",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Pasi të identifikoheni, skeda YouTube shfaq faqen kryesore, abonimet, historikun dhe listat tuaja.",
   "YouTube row on Home": "Rresht YouTube në Kreu",
-  "The sign-in was turned down.": "Identifikimi u refuzua."
+  "The sign-in was turned down.": "Identifikimi u refuzua.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Stremio nuk u arrit. Kontrollo lidhjen dhe provo përsëri.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Skano kodin ose hap lidhjen në telefon, hyr në Stremio dhe mirato. Fetch e lexon bibliotekën tënde të Stremio një herë, pastaj del.",
+  "Stremio account": "Llogaria Stremio",
+  "Stremio sign-in QR code": "Kodi QR për hyrjen në Stremio",
+  "Waiting for you to approve on your phone…": "Në pritje të miratimit tënd në telefon…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funksionon në të dy luajtësit. Kur është aktiv, një transmetim HLS luhet në mpv: luajtësi i Apple nuk mund ta kompresojë zërin e tij."
 }

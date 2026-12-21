@@ -469,5 +469,12 @@
   "Channel": "Kênh",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Khi đã đăng nhập, thẻ YouTube hiển thị bảng tin, kênh đăng ký, lịch sử và danh sách phát của bạn.",
   "YouTube row on Home": "Hàng YouTube trên Trang chủ",
-  "The sign-in was turned down.": "Yêu cầu đăng nhập đã bị từ chối."
+  "The sign-in was turned down.": "Yêu cầu đăng nhập đã bị từ chối.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Không thể kết nối với Stremio. Hãy kiểm tra kết nối và thử lại.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Quét mã hoặc mở liên kết trên điện thoại, đăng nhập Stremio và chấp thuận. Fetch đọc thư viện Stremio của bạn một lần rồi đăng xuất.",
+  "Stremio account": "Tài khoản Stremio",
+  "Stremio sign-in QR code": "Mã QR đăng nhập Stremio",
+  "Waiting for you to approve on your phone…": "Đang chờ bạn chấp thuận trên điện thoại…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Hoạt động trên cả hai trình phát. Khi bật, luồng HLS sẽ phát trong mpv: trình phát của Apple không thể nén âm thanh của nó."
 }

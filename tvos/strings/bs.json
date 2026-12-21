@@ -483,5 +483,12 @@
   "Channel": "Kanal",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Kada ste prijavljeni, kartica YouTube prikazuje vaš početni feed, pretplate, historiju i plejliste.",
   "YouTube row on Home": "YouTube red na početnoj",
-  "The sign-in was turned down.": "Prijava je odbijena."
+  "The sign-in was turned down.": "Prijava je odbijena.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Nije moguće doći do Stremija. Provjerite vezu i pokušajte ponovo.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Skenirajte kod ili otvorite link na telefonu, prijavite se na Stremio i odobrite. Fetch jednom pročita vašu Stremio biblioteku, a zatim se odjavi.",
+  "Stremio account": "Stremio račun",
+  "Stremio sign-in QR code": "QR kod za prijavu na Stremio",
+  "Waiting for you to approve on your phone…": "Čeka se vaše odobrenje na telefonu…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Radi u oba plejera. Kad je uključeno, HLS stream se pušta u mpv-u: Appleov plejer ne može komprimirati njegov zvuk."
 }

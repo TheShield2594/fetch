@@ -476,5 +476,12 @@
   "Channel": "চ্যানেল",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "সাইন ইন করলে YouTube ট্যাবে আপনার হোম ফিড, সাবস্ক্রিপশন, ইতিহাস ও প্লেলিস্ট দেখায়।",
   "YouTube row on Home": "হোমে YouTube সারি",
-  "The sign-in was turned down.": "সাইন ইন প্রত্যাখ্যান করা হয়েছে।"
+  "The sign-in was turned down.": "সাইন ইন প্রত্যাখ্যান করা হয়েছে।",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Stremio-তে পৌঁছানো যায়নি। আপনার সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "আপনার ফোনে কোডটি স্ক্যান করুন বা লিঙ্কটি খুলুন, Stremio-তে সাইন ইন করে অনুমোদন দিন। Fetch আপনার Stremio লাইব্রেরি একবার পড়ে, তারপর সাইন আউট করে।",
+  "Stremio account": "Stremio অ্যাকাউন্ট",
+  "Stremio sign-in QR code": "Stremio সাইন-ইন QR কোড",
+  "Waiting for you to approve on your phone…": "আপনার ফোনে অনুমোদনের অপেক্ষায়…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "দুটি প্লেয়ারেই কাজ করে। এটি চালু থাকলে HLS স্ট্রিম mpv-তে চলে: Apple-এর প্লেয়ার এর শব্দ কমপ্রেস করতে পারে না।"
 }

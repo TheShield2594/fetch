@@ -490,5 +490,12 @@
   "Channel": "Kanál",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Po přihlášení karta YouTube ukazuje váš domovský kanál, odběry, historii a playlisty.",
   "YouTube row on Home": "Řádek YouTube na úvodní obrazovce",
-  "The sign-in was turned down.": "Přihlášení bylo zamítnuto."
+  "The sign-in was turned down.": "Přihlášení bylo zamítnuto.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Nepodařilo se spojit se Stremiem. Zkontrolujte připojení a zkuste to znovu.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Naskenujte kód nebo otevřete odkaz v telefonu, přihlaste se do Stremia a schvalte. Fetch jednou načte vaši knihovnu Stremio a pak se odhlásí.",
+  "Stremio account": "Účet Stremio",
+  "Stremio sign-in QR code": "QR kód pro přihlášení do Stremia",
+  "Waiting for you to approve on your phone…": "Čeká se na vaše schválení v telefonu…",
+  "%@ Mbps": "%@ Mb/s",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funguje v obou přehrávačích. Když je zapnuto, stream HLS se přehraje v mpv: přehrávač Apple nedokáže komprimovat jeho zvuk."
 }

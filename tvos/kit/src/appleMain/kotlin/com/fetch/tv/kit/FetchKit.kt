@@ -3128,7 +3128,42 @@ class FetchKit internal constructor(
             }.awaitAll()
             // A title several addons found opens from the first of them.
             rows.asReversed().forEach { row -> row.items.forEach { titleOrigins[it.id] = row.addonId } }
-            SearchResultsSummary(text, rows, library.await(), catalogs.size)
+            val serverRows = serverSearchRows(text, limits)
+            SearchResultsSummary(text, rows + serverRows.awaitAll().filterNotNull(), library.await(), catalogs.size + serverRows.size)
+        }
+    }
+
+    /**
+     * A search of each picked library of the open profile's enabled media servers, as the Android
+     * TV searches them beside its addons: a row per library, marked as a server's
+     * ([com.fetch.tv.domain.search.SERVER_BASE_URL_PREFIX]) so the merger folds its titles into
+     * the addons' on their IMDb ids and names it as its source. A server that fails or is slow
+     * adds nothing, as an addon doesn't.
+     */
+    private fun CoroutineScope.serverSearchRows(text: String, limits: ProfileLimits) = servers.enabled(currentSlot).flatMap { account ->
+        val slot = currentSlot
+        account.libraries.filter { it.selected && (it.type == "movie" || it.type == "series") }.map { lib ->
+            async {
+                val items = try {
+                    withTimeoutOrNull(ROW_TIMEOUT_MS) { servers.search(slot, account.id, lib.id, text) }.orEmpty()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                if (items.isEmpty()) null
+                else com.fetch.tv.domain.model.CatalogRow(
+                    addonId = SERVER_CATALOG,
+                    addonName = servers.label(account),
+                    addonBaseUrl = com.fetch.tv.domain.search.SERVER_BASE_URL_PREFIX + account.id,
+                    catalogId = "${account.id}|${lib.id}",
+                    catalogName = lib.name,
+                    type = com.fetch.tv.domain.model.ContentType.fromString(lib.type),
+                    rawType = lib.type,
+                    items = parental.filter(items, limits) { item -> item.toRef() },
+                    hasMore = false
+                )
+            }
         }
     }
 

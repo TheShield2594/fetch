@@ -418,6 +418,16 @@ class PlexServerClient(
         )
     }
 
+    override suspend fun search(account: ServerAccount, lib: ServerLib, query: String, limit: Int): List<MetaPreview> {
+        // The section's titles whose name holds [query], as Plex's own library search narrows it.
+        val items = container(
+            account,
+            "/library/sections/${pathSegment(lib.id)}/all",
+            mapOf("type" to plexType(lib), "title" to query, "sort" to "titleSort", "includeGuids" to "1") + page(0, limit.coerceIn(1, 100))
+        ).metadata
+        return items.mapNotNull { preview(account, it) }.take(limit)
+    }
+
     override suspend fun filteredPage(
         account: ServerAccount,
         lib: ServerLib,

@@ -265,6 +265,13 @@ class DeviceMediaServers(
         return client(account.kind).browse(account, lib, start, limit).items
     }
 
+    /** [libId]'s titles matching [query], for Search; null when the server or library is gone. */
+    suspend fun search(slot: Int, accountId: String, libId: String, query: String, limit: Int = SEARCH_LIMIT): List<MetaPreview>? {
+        val account = enabled(slot).firstOrNull { it.id == accountId } ?: return null
+        val lib = account.libraries.firstOrNull { it.id == libId } ?: return null
+        return client(account.kind).search(account, lib, query, limit)
+    }
+
     /** A filter row's page of [libId], narrowed and sorted by the server; null when either is gone. */
     suspend fun filtered(slot: Int, accountId: String, libId: String, filters: ServerRowFilters, start: Int, limit: Int): List<MetaPreview>? {
         val account = enabled(slot).firstOrNull { it.id == accountId } ?: return null
@@ -376,6 +383,8 @@ class DeviceMediaServers(
         /** Progress goes to the server at most this often while playing, as the Android TV's `ServerPlayback`. */
         const val PROGRESS_INTERVAL_MS = 10_000L
         const val ROW_SIZE = 30
+        /** Titles one library gives a search, as the Android TV's `SEARCH_LIMIT`. */
+        const val SEARCH_LIMIT = 30
         const val PLEX_POLL_MS = 2_000L
         const val SIGN_IN_AGAIN = "Sign in again in Settings › Media servers"
         const val DEVICE_ID_FILE = "media-server-device-id"

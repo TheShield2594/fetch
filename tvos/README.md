@@ -92,6 +92,24 @@ Once signed in, as on the Android TV app:
   them. Both follow the profile through the website, as the Android TV's do.
 - **Watch progress:** what you play is sent as it plays, and finishing something records the
   watch. Continue Watching and Next Up take the website's state on start and every minute.
+- **Play on a title page:** a show with nothing to resume or continue still has Play, named for
+  the episode it starts ("Play S1 E1", "Next S2 E4"), picked as the Android TV picks it (the
+  shared `NextToWatch`): never an episode that hasn't aired. When a title or episode has a resume
+  point, hold Select on Play, the episode or the Continue Watching card for **Start from
+  beginning**. Episode rows show a bar for how far you got.
+- **Continue Watching cards** play their episode at once from where you stopped. Hold Select for
+  Go to details, Start from beginning, Add to queue and Remove; Remove can be undone for six
+  seconds.
+- **Poster menu:** hold Select on a poster on Home, View all, Discover or More like this for Go to
+  details, Manage lists (the website's watchlist and lists, Trakt's and MDBList's), Mark as watched
+  or unwatched, Rate and Not interested. Play/Pause on a Home poster starts it (Best match).
+  A Simple profile has no menu.
+- **Rating:** with Trakt or Simkl connected, **Rate** on a title's page (and in the poster menu)
+  gives it a score from 1 to 10 on both, or removes it; the button shows your rating. A profile
+  with an age limit or kids' rules can't rate.
+- **Studios and networks:** a title's page shows its networks and studios (with TMDB); each opens a
+  page of their popular and top rated movies and shows.
+- **Read more** opens a long synopsis in full.
 
 - **Parental controls:** a profile's age limit hides titles above it everywhere (Home, search,
   catalogs, lists, Continue Watching, and a title's page). A title's rating is its addon's, else

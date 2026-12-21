@@ -572,8 +572,8 @@ exists there.
     last played from. A link that didn't open is forgotten.
   - "Try the next stream when one fails": a source that doesn't open is followed by the next one
     Best match would take (`FetchKit.sourceAfterFailure`, at most 5 in a row); the error screen
-    has "Choose another source" either way. The Apple TV has no auto-play on Play (Play opens
-    the sources list), so these apply to the next episode, failures and Best match.
+    has "Choose another source" either way. With Auto stream selection, Play picks by itself
+    too (below).
   - Sleep timer as on the Android TV (`SleepTimer` in `PlayerExtras.swift`).
   - mpv draws Skip and Up Next itself; AVPlayer uses `contextualActions` and
     `transportBarCustomMenuItems`.
@@ -581,9 +581,21 @@ exists there.
     autoplay, "Are you still watching?", post-play, best-match and ready-check switches on the
     website (`SyncedPlayerExtras.with`, through `DeviceAccount.editSettings`), stored as the
     Android TV stores them; its other player keys are kept.
-  - Not done: the Up Next threshold, the movie recommendation timing and Anime-Skip can't be
-    changed on the Apple TV (change them on another device), marker submitting and "wrong
-    marker" reports, and `stream_auto_play_regex` (blocked on #1541).
+  - The Up Next threshold and the movie recommendation timing are edited in Settings ›
+    Playback too. Not done: Anime-Skip can't be changed on the Apple TV (change it on another
+    device).
+  - Play's own pick (the Android TV's direct auto-play, shared `DirectAutoPlay`): Auto stream
+    selection's mode, wait, allowed addons and start-early switch (`SyncedStreamAutoPlay`,
+    `stream_auto_play_*`), edited in Settings › Playback; `SourcesView` shows "Finding stream
+    source" and plays the pick. Regex match runs on RE2 (`SafeRegex.apple.kt`), so #1541 no
+    longer blocks it.
+  - Audio language (shared `AudioLanguagePreference`, `preferred_audio_language`,
+    `secondary_preferred_audio_language`), skip steps and control timings
+    (`SyncedPlayerControls`), Night mode and Number of channels (kept on the device, as
+    `keptOnDevice` on the Android TV); mpv no longer selects subtitles before Fetch does.
+  - The Android TV's mpv startup and mid-playback stall watchdogs, ported to shared
+    (`MpvStartupWatchdogPolicy`, `MpvMidPlaybackStallPolicy`) and run by the kit's
+    `PlayerWatchdog` for mpv and AVPlayer.
   - **Stopgap for MKV: "Open in Infuse/VLC"** (#1544, item 1).
     - Implementation: `tvos/Fetch/ExternalPlayers.swift`, using `infuse://x-callback-url/play`
       and `vlc-x-callback://x-callback-url/stream`.
@@ -847,6 +859,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `PlayerExtrasModel.useChapters`). The device's delay is kept per audio output, as the Android
   TV's "Remember audio delay per device" does (`AudioDelay`, by `AVAudioSession`'s current
   route; a route change mid-film applies the new output's delay).
+- Player and playback parity (done, the Android TV's): Play's own pick (Auto stream selection),
+  preferred and secondary audio language, the mpv startup and mid-playback stall watchdogs (for
+  AVPlayer too), Night mode and Number of channels, skip steps and control timings, aspect modes
+  (shared `AspectScale`), track memory per title (shared `RememberedTracks`), the sleep timer's
+  Custom lengths and Stream info, all in mpv; mpv no longer picks subtitles before Fetch does.
+  Not done: "Prefer this next time" after a manual pick, subtitle "sync to a line" (mpv lists
+  only the line on screen, not a file's cues), an HLS quality picker and "Go live" for AVPlayer,
+  aspect modes, track memory and Night mode in AVPlayer, and subtitles or a start position
+  handed to Infuse and VLC (their link schemes for that aren't confirmed).
 - Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in
   `tvos/README.md`). The addon's YouTube id goes to YouTube's visionOS and iOS InnerTube clients
   (shared `YouTubeTrailers`, from the Android TV's InAppYouTubeExtractor), whose HLS manifest
@@ -929,8 +950,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   (shared `TraktClient.rating`/`setRating`, `SimklClient.rating`/`setRating`; `FetchKit.titleRating`,
   `rateTitle`); studio and network pages (`FetchKit.titleCompanies`, `companyPage`,
   `CompanyView.swift`); Read more; part-watched bars on episode rows; Play/Pause on a Home poster.
-  Not yet: Home's built-in Watchlist, New episodes and Top 10 rows; an episode's Mark watched on a
-  date, Play manually, episode ratings and comments.
+  Home's built-in Watchlist and New episodes rows and Top 10 charts (shared `NewEpisodes` and
+  `HomeChartMemory`, the Android TV's `HomePersonalRows`; `FetchKit.homeWatchlist`, `newEpisodes`,
+  `setChartRow`; kept per profile on the device, as the Android TV's local-only keys). The episode
+  menu's Mark as watched on… (`FetchKit.setWatchedOn`, shared `watchedAtFor`), Open episode comments
+  (`TraktClient.episodeComments`) and the Ratings section (shared `EpisodeRatingsClient`, the
+  desktop's; its addresses from the build as `FetchImdbRatingsBaseUrl`/`FetchSeriesGraphBaseUrl`).
+  Not applicable: Play manually (the Apple TV's sources list is always manual; it never auto-plays a
+  source outside a Simple profile). Not yet: turning the built-in rows off or moving them (the
+  Android TV's Customise Home; the Apple TV's Home rows settings list only the website's rows).
 - Play queue (done: the Android TV's `EpisodeQueueStore` rules as shared `EpisodeQueue`, synced
   as `episode_queue.items`; `FetchKit.queue` and its edits; the Queue column in mpv's Up panel
   and a Queue menu in Apple's player; Add to queue on Continue Watching; `Route.playVideo`).
@@ -996,7 +1024,46 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   genres, runtime and rating), Simkl or MDBList watched list, or with none of them what this
   Apple TV keeps (`LocalWatchHistories.fromProgress`: every video watched to the end, dated where
   `progress.json` still says when; the rest count in the totals only, and the screen says so).
-  Titles without genres are looked up on TMDB when there is a key.
+  Titles without genres are looked up on TMDB when there is a key. Library's Stats link shows
+  whether paired or not (it was hidden while unpaired, so local stats couldn't be reached).
+- Search (done, parity track E): the Android TV's `SearchResultMerger` as shared
+  `domain/search/SearchResultMerger` (top result, a row per type, the type filters and "In my
+  library" through `libraryIdSet`), its recent-search and suggestion rules as shared
+  `SearchHistory`/`SearchSuggestions`, its `TmdbPeopleSearch` as shared `TmdbPeople.search`.
+  `FetchKit.searchResults`/`arrangeSearch`/`searchPeople`/`searchSuggestions` and
+  `recentSearches`/`rememberSearch`/`forgetSearch`/`clearRecentSearches` (kept per profile in
+  `search_history.json`); `SearchView.swift` keeps tvOS's `.searchable` field (dictation) and puts
+  the suggestions in `.searchSuggestions`. The Android TV's own copy of the merger is unchanged
+  (no Android SDK in the container this was written in); it can switch to the shared one. Media
+  server search results aren't merged in yet (the Apple TV's servers have no search call).
+- Library tabs (done, parity track E): Watchlist / In progress / History / Lists as the Android
+  TV's `LibraryTab` (`LibraryListSummary.watchlist`, `LibrarySources.IN_PROGRESS` from
+  `inProgressItems`), per-title menu (details, mark watched or unwatched through
+  `FetchKit.setLibraryWatched` → `setWatched`, remove through `FetchKit.removeFromLibraryList`)
+  and Select for several. The lists are read again on appear and whenever pairing, the profile or
+  a tracker connection changes. Not yet: the Android TV's Move to list / Add to list bulk
+  actions, its History grouped by month, and its Upcoming tab (the Calendar tab has it).
+- Cast pages (done, parity track E): the Android TV's `PersonFilmography` as shared
+  `data/tmdb/PersonFilmography` (Known for, rows ordered released → announced → undated, roles
+  merged, appearances left out, age), crew-first by department or `FetchKit.personPage(credits:
+  "crew")` (`PersonView(credits:)`; the title page's crew row can pass it).
+- Servers (done, parity track E): the Android TV's Servers page as a **Servers** tab
+  (`ServersView.swift`), shown while one of the profile's media servers is enabled (Home takes its
+  place when the last one is turned off). `FetchKit.mediaServerShelves` gives a shelf per picked
+  library (its first page through `DeviceMediaServers.browse`, View all as Home's row opens it) or
+  what failed, sorted into the Android TV's actions by `ServerShelves.kt` (`serverShelfFailure`
+  reads the device clients' HTTP status as `ServerFailure`; Retry, Sign in again or Open server
+  settings). No library picked: "No libraries selected" with Choose libraries.
+- YouTube (not done, parity track E, checked December 2026): the Android TV's YouTube and YouTube
+  Kids tabs run on `YouTubeApiClient`, which is jvmMain (OkHttp, `java.util`), with the TV
+  client's OAuth device-code sign-in. Signed out, YouTube's TV home (`browse` "default") answers
+  only a "Make YouTube your own" sign-in nudge with no videos; only search answers signed out. A
+  tab worth having needs that client ported to commonMain over `HttpTransport` (InnerTube
+  requests, the device-code sign-in and token refresh, the youtube.com/tv client config), the
+  sign-in kept in the Keychain, and a player for any video (the trailer path,
+  `YouTubeTrailers.resolve`, plays one stream with no resume, chapters, captions, quality or
+  watch-time reports). The shared parser (`YouTubeResponseParser`), models and InnerTube
+  constants are already commonMain. Until then the Apple TV has no YouTube tab.
 - Kept on the device, never synced (#1644), each in Settings › This Apple TV:
   - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
     the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with

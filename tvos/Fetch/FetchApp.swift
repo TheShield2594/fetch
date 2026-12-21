@@ -32,6 +32,13 @@ struct FetchApp: App {
                         LibraryView()
                             .tabItem { Label("Library", systemImage: "books.vertical") }
                             .tag(AppTab.library)
+                        // A shelf for each picked library of the profile's media servers, while
+                        // one is enabled, as the Android TV's sidebar has Servers.
+                        if store.showsServers {
+                            ServersView()
+                                .tabItem { Label("Servers", systemImage: "server.rack") }
+                                .tag(AppTab.servers)
+                        }
                         if store.showsLiveTv {
                             LiveTvView()
                                 .tabItem { Label("Live TV", systemImage: "tv") }
@@ -46,6 +53,10 @@ struct FetchApp: App {
                         SettingsView()
                             .tabItem { Label("Settings", systemImage: "gear") }
                             .tag(AppTab.settings)
+                    }
+                    // Servers goes with the last enabled server: Home takes its place, as on the Android TV.
+                    .onChange(of: store.showsServers) { _, shows in
+                        if !shows && store.tab == .servers { store.tab = .home }
                     }
                     .modifier(SimpleProfileText(isSimple: store.isSimple))
                     // The profile's theme (Settings › Theme): its accent and its ground.
@@ -83,7 +94,7 @@ struct SimpleProfileText: ViewModifier {
 
 /// The app's tabs, for [AddonStore.tab].
 enum AppTab: Hashable {
-    case home, search, discover, library, liveTv, calendar, addons, settings
+    case home, search, discover, library, servers, liveTv, calendar, addons, settings
 }
 
 /// Where a screen can lead; each tab's NavigationStack resolves these.

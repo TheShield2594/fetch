@@ -7,7 +7,16 @@ import com.fetch.tv.data.history.ProgressFile
  * MDBList, or its watch history on this Apple TV. [source] is one of [LibrarySources]; [id] is
  * the list's id there ("watchlist" for a service's watchlist, the status for Simkl's lists).
  */
-class LibraryListSummary(val source: String, val id: String, val name: String)
+class LibraryListSummary(
+    val source: String,
+    val id: String,
+    val name: String,
+    /**
+     * A watchlist (the website's, Trakt's or MDBList's, or Simkl's Plan to watch): on the
+     * Library's Watchlist tab, as the Android TV's; every other list is on its Lists tab.
+     */
+    val watchlist: Boolean = false
+)
 
 /**
  * A title in a Library list. [year] is 0 when unknown; [addedAt] is when it was added (or, in
@@ -21,7 +30,12 @@ class LibraryItemSummary(
     val poster: String?,
     val year: Int,
     val addedAt: Long,
-    val watched: Boolean
+    val watched: Boolean,
+    /** In progress: how far in, 0 to 1; 0 elsewhere. */
+    val progress: Double = 0.0,
+    /** In progress and History: the episode, for a show (0 when not one). */
+    val season: Int = 0,
+    val episode: Int = 0
 )
 
 object LibrarySources {
@@ -33,6 +47,9 @@ object LibrarySources {
 
     /** The profile's own lists kept on this Apple TV, for a profile without the Fetch website. */
     const val LOCAL = "local"
+
+    /** What this profile has started and not finished, as the Android TV's In progress tab. */
+    const val IN_PROGRESS = "in_progress"
 
     /** A service's watchlist's [LibraryListSummary.id]. */
     const val WATCHLIST = "watchlist"
@@ -99,3 +116,35 @@ internal fun watchHistory(progress: ProgressFile, poster: (String) -> String?): 
 internal fun isWatched(progress: ProgressFile, id: String, type: String): Boolean =
     if (type == "movie") id in progress.watched || progress.finished.any { it.contentId == id }
     else progress.caughtUp.any { it.contentId == id }
+
+/**
+ * What the profile has started and not finished on this Apple TV, newest first, once per title
+ * at its latest play, as the Android TV's In progress tab (`libraryInProgressItems`): not what
+ * was taken off Continue Watching, nor a Next Up episode not started yet.
+ */
+internal fun inProgressItems(progress: ProgressFile, poster: (String) -> String?): List<LibraryItemSummary> =
+    progress.entries
+        .filter { !it.hidden && !it.upNext && it.contentId.isNotBlank() }
+        .groupBy { it.contentId }
+        .values
+        .map { entries ->
+            val latest = entries.maxBy { it.lastWatched }
+            val fraction = when {
+                latest.durationMs > 0 -> latest.positionMs.toDouble() / latest.durationMs
+                latest.remotePercent != null -> latest.remotePercent!!.toDouble() / 100
+                else -> 0.0
+            }.coerceIn(0.0, 1.0)
+            LibraryItemSummary(
+                id = latest.contentId,
+                type = latest.contentType,
+                name = latest.name.ifBlank { latest.contentId },
+                poster = latest.poster ?: poster(latest.contentId),
+                year = 0,
+                addedAt = latest.lastWatched,
+                watched = isWatched(progress, latest.contentId, latest.contentType),
+                progress = fraction,
+                season = latest.season ?: 0,
+                episode = latest.episode ?: 0
+            )
+        }
+        .sortedByDescending { it.addedAt }

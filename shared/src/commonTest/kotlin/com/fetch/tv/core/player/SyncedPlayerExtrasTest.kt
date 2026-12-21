@@ -177,7 +177,8 @@ class SyncedPlayerExtrasTest {
         assertEquals(false, defaults.reuseBingeGroup)
         assertEquals(true, defaults.startEarly)
         assertEquals(true, defaults.nextSourceOnFailure)
-        assertEquals(10, defaults.sourceTimeoutSeconds)
+        // The Android TV waits 3 s while nothing is stored.
+        assertEquals(3, defaults.sourceTimeoutSeconds)
 
         val read = SyncedPlayerExtras.from(
             settings(

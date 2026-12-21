@@ -7,6 +7,7 @@ eval "$(./scripts/version.sh)"
 export FETCH_VERSION_NAME FETCH_MARKETING_VERSION FETCH_VERSION_CODE
 # Trakt's client id goes into Info.plist (project.yml); unset, the app has no Trakt.
 export TRAKT_CLIENT_ID="${TRAKT_CLIENT_ID:-}" TRAKT_CLIENT_SECRET="${TRAKT_CLIENT_SECRET:-}" SIMKL_CLIENT_ID="${SIMKL_CLIENT_ID:-}" MDBLIST_CLIENT_ID="${MDBLIST_CLIENT_ID:-}" ANILIST_CLIENT_ID="${ANILIST_CLIENT_ID:-}" MAL_CLIENT_ID="${MAL_CLIENT_ID:-}" MAL_REDIRECT_URI="${MAL_REDIRECT_URI:-}" TMDB_API_KEY="${TMDB_API_KEY:-}"
+export IMDB_TAPFRAME_API_BASE_URL="${IMDB_TAPFRAME_API_BASE_URL:-}" IMDB_RATINGS_API_BASE_URL="${IMDB_RATINGS_API_BASE_URL:-}"
 
 (cd .. && ./gradlew --no-daemon -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework)
 # The Android TV app's translations of this app's English (Fetch/Localization, not checked in).

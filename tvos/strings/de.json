@@ -449,7 +449,13 @@
   "YouTube only plays this trailer when signed in.": "YouTube spielt diesen Trailer nur nach Anmeldung ab.",
   "▲ Sources": "▲ Quellen",
   "▲ Sources & episodes": "▲ Quellen & Folgen",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, Untertitel & Sleep-Timer",
   "Removed %@": "%@ entfernt",
-  "Removed from Continue Watching": "Aus „Weiterschauen“ entfernt"
+  "Removed from Continue Watching": "Aus „Weiterschauen“ entfernt",
+  "Choose libraries": "Mediatheken auswählen",
+  "Open server settings": "Servereinstellungen öffnen",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, Untertitel & Sleep-Timer",
+  "Show all sources": "Alle Quellen anzeigen",
+  "The source took too long to respond.": "Die Quelle hat zu lange nicht geantwortet.",
+  "This stream couldn't be played.": "Dieser Stream konnte nicht abgespielt werden.",
+  "Fetch couldn't reach the source.": "Fetch konnte die Quelle nicht erreichen."
 }

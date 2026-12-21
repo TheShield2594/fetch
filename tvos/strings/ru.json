@@ -463,7 +463,13 @@
   "YouTube only plays this trailer when signed in.": "YouTube воспроизводит этот трейлер только после входа в аккаунт.",
   "▲ Sources": "▲ Источники",
   "▲ Sources & episodes": "▲ Источники и серии",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 с  ▶︎ 30 с  ▼ Аудио, субтитры и таймер сна",
   "Removed %@": "Удалено: %@",
-  "Removed from Continue Watching": "Удалено из «Продолжить просмотр»"
+  "Removed from Continue Watching": "Удалено из «Продолжить просмотр»",
+  "Choose libraries": "Выбрать медиатеки",
+  "Open server settings": "Открыть настройки сервера",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ с  ▶︎ %@ с  ▼ Аудио, субтитры и таймер сна",
+  "Show all sources": "Показать все источники",
+  "The source took too long to respond.": "Источник слишком долго не отвечал.",
+  "This stream couldn't be played.": "Не удалось воспроизвести этот поток.",
+  "Fetch couldn't reach the source.": "Fetch не удалось связаться с источником."
 }

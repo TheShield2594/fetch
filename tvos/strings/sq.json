@@ -449,7 +449,13 @@
   "YouTube only plays this trailer when signed in.": "YouTube e luan këtë trailer vetëm kur ke hyrë.",
   "▲ Sources": "▲ Burimet",
   "▲ Sources & episodes": "▲ Burimet dhe episodet",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, titrat dhe kohëmatësi i gjumit",
   "Removed %@": "U hoq %@",
-  "Removed from Continue Watching": "U hoq nga Vazhdo shikimin"
+  "Removed from Continue Watching": "U hoq nga Vazhdo shikimin",
+  "Choose libraries": "Zgjidh bibliotekat",
+  "Open server settings": "Hap cilësimet e serverit",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, titrat dhe kohëmatësi i gjumit",
+  "Show all sources": "Shfaq të gjitha burimet",
+  "The source took too long to respond.": "Burimit iu desh shumë kohë të përgjigjej.",
+  "This stream couldn't be played.": "Ky transmetim nuk mund të luhej.",
+  "Fetch couldn't reach the source.": "Fetch nuk arriti ta kapte burimin."
 }

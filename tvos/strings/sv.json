@@ -449,7 +449,13 @@
   "YouTube only plays this trailer when signed in.": "YouTube spelar bara den här trailern när du är inloggad.",
   "▲ Sources": "▲ Källor",
   "▲ Sources & episodes": "▲ Källor och avsnitt",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ljud, undertexter och insomningstimer",
   "Removed %@": "Tog bort %@",
-  "Removed from Continue Watching": "Borttagen från Fortsätt titta"
+  "Removed from Continue Watching": "Borttagen från Fortsätt titta",
+  "Choose libraries": "Välj bibliotek",
+  "Open server settings": "Öppna serverinställningar",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Ljud, undertexter och insomningstimer",
+  "Show all sources": "Visa alla källor",
+  "The source took too long to respond.": "Källan tog för lång tid att svara.",
+  "This stream couldn't be played.": "Den här strömmen kunde inte spelas upp.",
+  "Fetch couldn't reach the source.": "Fetch kunde inte nå källan."
 }

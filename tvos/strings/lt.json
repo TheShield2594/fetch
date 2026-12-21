@@ -463,7 +463,13 @@
   "YouTube only plays this trailer when signed in.": "YouTube šį anonsą leidžia tik prisijungus.",
   "▲ Sources": "▲ Šaltiniai",
   "▲ Sources & episodes": "▲ Šaltiniai ir serijos",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Garsas, subtitrai ir miego laikmatis",
   "Removed %@": "Pašalinta: %@",
-  "Removed from Continue Watching": "Pašalinta iš „Žiūrėti toliau“"
+  "Removed from Continue Watching": "Pašalinta iš „Žiūrėti toliau“",
+  "Choose libraries": "Pasirinkti bibliotekas",
+  "Open server settings": "Atidaryti serverio nustatymus",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Garsas, subtitrai ir miego laikmatis",
+  "Show all sources": "Rodyti visus šaltinius",
+  "The source took too long to respond.": "Šaltinis per ilgai neatsakė.",
+  "This stream couldn't be played.": "Šio srauto nepavyko paleisti.",
+  "Fetch couldn't reach the source.": "Fetch nepavyko pasiekti šaltinio."
 }

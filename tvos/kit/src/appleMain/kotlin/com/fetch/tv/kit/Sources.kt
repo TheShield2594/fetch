@@ -17,7 +17,11 @@ import com.fetch.tv.core.streams.ranking.VideoCodec
  * bitstreamed, so nothing counts as passthrough; FFmpeg decodes TrueHD and DTS-HD itself.
  *
  * Unchecked on a device (#1543): AV1 4K is decoded in software on every Apple TV 4K so far and
- * may not keep up; if it doesn't, it leaves [decodableCodecs] here.
+ * may not keep up; if it doesn't, it leaves [decodableCodecs] here. Dolby Vision profile 5 has
+ * no fallback layer: AVPlayer (MP4, HLS) shows it natively, and mpv (MKV) maps its colours with
+ * libplacebo's Dolby Vision reshaping, which `vo=gpu-next` uses from FFmpeg's frame metadata.
+ * If a real TV shows a profile 5 MKV green and purple in mpv, 5 leaves [dolbyVisionProfiles]
+ * here, so the ranking rules those releases out as it does on devices without a DV decoder.
  */
 internal val AppleTv4K = DeviceDecodeCapabilities(
     maxResolution = StreamResolution.UHD_2160,

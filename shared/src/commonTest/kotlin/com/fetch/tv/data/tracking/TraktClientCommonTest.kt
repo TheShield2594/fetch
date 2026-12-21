@@ -156,7 +156,7 @@ class TraktClientCommonTest {
     }
 
     @Test
-    fun `ratings - read yours - rate and remove`() = runTest {
+    fun `ratings - read yours rate and remove`() = runTest {
         val read = Fake {
             HttpResponse(200, """[{"rating":8,"type":"show","show":{"title":"S","ids":{"imdb":"tt2"}}},{"rating":6,"type":"show","show":{"ids":{"imdb":"tt3"}}}]""")
         }
@@ -202,5 +202,15 @@ class TraktClientCommonTest {
             client(fake).showEpisodes(tokens, "tt1")
         )
         assertEquals("https://api.trakt.tv/shows/tt1/seasons?extended=episodes", fake.sent.single().url)
+    }
+
+    @Test
+    fun `an episode's comments come from its own page - none when Trakt doesn't know it`() = runTest {
+        val fake = Fake { HttpResponse(200, """[{"id":5,"comment":"Great one","spoiler":true,"likes":3,"user":{"username":"ann"}}]""") }
+        val comments = client(fake).episodeComments(null, "tt2", season = 1, episode = 4)
+        assertEquals("https://api.trakt.tv/shows/tt2/seasons/1/episodes/4/comments/likes?limit=20&extended=full", fake.sent.single().url)
+        assertEquals("Great one", comments.single().text)
+        assertTrue(comments.single().spoiler)
+        assertTrue(client(Fake { HttpResponse(404, "") }).episodeComments(null, "tt2", 9, 9).isEmpty())
     }
 }

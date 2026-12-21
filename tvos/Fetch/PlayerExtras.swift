@@ -23,7 +23,16 @@ final class SleepTimer: ObservableObject {
     /// The list after "Off": 15, 30, 45, 60, 90 minutes, then the end of the title.
     static let choices: [Choice] = [.minutes(15), .minutes(30), .minutes(45), .minutes(60), .minutes(90), .endOfTitle]
 
+    /// The Android TV's "Custom…" lengths: every 5 minutes up to four hours.
+    static let customMinutes = Array(stride(from: 5, through: 240, by: 5))
+
     @Published private(set) var choice: Choice?
+
+    /// A length from "Custom…", not one of [choices].
+    var isCustom: Bool {
+        guard let choice, case .minutes = choice else { return false }
+        return !Self.choices.contains(choice)
+    }
     private var endsAt: TimeInterval?
 
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
@@ -138,6 +147,15 @@ final class PlayerExtrasModel: ObservableObject {
     /// What the player shows over the video, and the subtitle style: the profile's synced
     /// player settings (clock, pause overlay, advisory, loading screen, skip silence, resolution cap).
     let display: PlayerDisplaySummary
+    /// How far Left and Right skip, how long the controls stay up, and the audio languages: the
+    /// profile's synced player settings, as on the Android TV.
+    let controls: PlayerControlsSummary
+    /// The title's original language from TMDB, for "Original language" audio, once looked up.
+    private var originalLanguage: String?
+    /// The audio languages to start on, best first; empty keeps the file's default track.
+    var audioLanguages: [String] {
+        controls.audioLanguages(deviceLanguages: Self.deviceLanguages, originalLanguage: originalLanguage)
+    }
     /// The title playing, for the loading screen, the pause overlay and the advisory; set by
     /// whoever opened the player.
     var info: PlayerInfo?
@@ -276,8 +294,16 @@ final class PlayerExtrasModel: ObservableObject {
         countdownSeconds = Int(settings.countdownSeconds)
         subtitles = kit.subtitleSession(deviceLanguage: Self.deviceLanguage)
         display = kit.playerDisplay(deviceSubtitleStyle: DeviceSubtitleStyle.encoded)
+        controls = kit.playerControls()
         marking = kit.skipMarking(contentId: contentId, videoId: videoId)
         SleepTimer.shared.clearIfExpired()
+        // Only asked when a choice needs it: TMDB learns nothing otherwise.
+        if [controls.preferredAudioLanguage, controls.secondaryAudioLanguage].contains("original") {
+            Task { [weak self] in
+                let found = await kit.titleOriginalLanguage(type: type, contentId: contentId)
+                self?.originalLanguage = found
+            }
+        }
         Task { [weak self] in
             let session = try? await kit.playbackExtras(contentId: contentId, videoId: videoId)
             self?.providerSession = session
@@ -341,6 +367,69 @@ final class PlayerExtrasModel: ObservableObject {
                 }
             }
             self?.savingSubtitleStyle = false
+        }
+    }
+
+    /// mpv's commands that put Night mode's compressor in its audio filters, or take it out.
+    func nightModeCommands(_ on: Bool) -> [[String]] { kit.nightModeCommands(on: on) }
+
+    // MARK: Tracks chosen for this title (kept on this Apple TV, as the Android TV keeps them)
+
+    func rememberAudio(_ track: MPVTrack) {
+        kit.rememberAudioTrack(contentId: contentId, language: track.language ?? "", name: track.memoryName)
+    }
+
+    func rememberSubtitlesOff() { kit.rememberSubtitlesOff(contentId: contentId) }
+
+    func rememberSubtitle(_ track: MPVTrack) {
+        // A loaded addon subtitle shows as an external track: it's kept by its link instead.
+        guard !track.isExternal else { return }
+        kit.rememberFileSubtitle(contentId: contentId, language: track.language ?? "", name: track.memoryName, forced: track.isForced)
+    }
+
+    func rememberSubtitle(_ subtitle: AddonSubtitleSummary) {
+        kit.rememberAddonSubtitle(contentId: contentId, language: subtitle.language, url: subtitle.url)
+    }
+
+    /// The audio track chosen for this title before, among [tracks]; -1 for none.
+    func rememberedAudioIndex(_ tracks: [MPVTrack]) -> Int {
+        Int(kit.rememberedAudioIndex(
+            contentId: contentId,
+            languages: tracks.map { $0.language ?? "" },
+            names: tracks.map(\.memoryName),
+            codecs: tracks.map { $0.codec ?? "" }
+        ))
+    }
+
+    /// What was chosen for subtitles for this title: "off", "file", "addon", or "" for nothing.
+    var rememberedSubtitleKind: String { kit.rememberedSubtitleKind(contentId: contentId) }
+
+    func rememberedSubtitleIndex(_ tracks: [MPVTrack]) -> Int {
+        Int(kit.rememberedFileSubtitleIndex(
+            contentId: contentId,
+            languages: tracks.map { $0.language ?? "" },
+            names: tracks.map(\.memoryName),
+            forced: tracks.map { KotlinBoolean(value: $0.isForced) }
+        ))
+    }
+
+    func rememberedAddonSubtitleIndex(_ subtitles: [AddonSubtitleSummary]) -> Int {
+        Int(kit.rememberedAddonSubtitleIndex(contentId: contentId, urls: subtitles.map(\.url), languages: subtitles.map(\.language)))
+    }
+
+    /// Which of the file's audio tracks (by their languages, "" for none) has the first of
+    /// [languages]; -1 for none, so the file's default stays.
+    func audioTrackIndex(languages: [String], tracks: [String]) -> Int {
+        Int(kit.audioTrackIndex(languages: languages, trackLanguages: tracks))
+    }
+
+    /// This Apple TV's languages in its order ("en", "fr"), for "Device language" audio.
+    static var deviceLanguages: [String] {
+        Locale.preferredLanguages.compactMap { identifier -> String? in
+            let locale = Locale(identifier: identifier)
+            guard let code = locale.language.languageCode?.identifier else { return nil }
+            if code == "pt", locale.region?.identifier == "BR" { return "pt-br" }
+            return code
         }
     }
 

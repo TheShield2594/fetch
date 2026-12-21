@@ -463,7 +463,13 @@
   "YouTube only plays this trailer when signed in.": "YouTube odtwarza ten zwiastun tylko po zalogowaniu.",
   "▲ Sources": "▲ Źródła",
   "▲ Sources & episodes": "▲ Źródła i odcinki",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, napisy i wyłącznik czasowy",
   "Removed %@": "Usunięto: %@",
-  "Removed from Continue Watching": "Usunięto z Kontynuuj oglądanie"
+  "Removed from Continue Watching": "Usunięto z Kontynuuj oglądanie",
+  "Choose libraries": "Wybierz biblioteki",
+  "Open server settings": "Otwórz ustawienia serwera",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, napisy i wyłącznik czasowy",
+  "Show all sources": "Pokaż wszystkie źródła",
+  "The source took too long to respond.": "Źródło zbyt długo nie odpowiadało.",
+  "This stream couldn't be played.": "Nie udało się odtworzyć tego strumienia.",
+  "Fetch couldn't reach the source.": "Fetch nie mógł połączyć się ze źródłem."
 }

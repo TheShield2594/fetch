@@ -53,7 +53,7 @@ struct SettingsSearchView: View {
     ]
 
     /// Pages that follow the Fetch website, hidden while this Apple TV isn't signed in to one.
-    private static let syncedPages: Set<Page> = [.playback, .tracking, .homeRows, .homeFolders]
+    private static let syncedPages: Set<Page> = [.tracking, .homeRows, .homeFolders]
 
     /// Pages with a setting from the kit's synced pages, by the kit's page name.
     private static let kitPages: [Page: String] = [
@@ -65,7 +65,6 @@ struct SettingsSearchView: View {
         switch page {
         case _ where Self.syncedPages.contains(page): return store.isPaired
         // Playback holds the skip markers while paired; unpaired they're on Settings itself.
-        case .skipMarkers: return !store.isPaired
         case .liveTv: return store.kit.liveTvAllowed()
         case .profile: return store.profiles.count > 1 || store.isPaired
         default: return true

@@ -177,9 +177,9 @@ Once signed in, as on the Android TV app:
 
 The synced settings pages (**Settings › Layout, Details, TMDB, MDBList ratings, Anime Skip,
 Tracking**, and Playback) change the profile's settings on the website, as the Android TV's do.
-Without a website, Layout, Details, TMDB, MDBList ratings and Anime Skip are kept on this Apple TV
-for the profile (once signed in, the website's are used instead); Playback then has only this Apple
-TV's skip-marker server (**Settings › Skip markers**), and Tracking isn't offered. TMDB, MDBList
+Without a website, Playback, Layout, Details, TMDB, MDBList ratings and Anime Skip are kept on this
+Apple TV for the profile (once signed in, the website's are used instead), and Tracking isn't
+offered. TMDB, MDBList
 ratings and Anime Skip each take an API key (or Client ID) typed here: signed in, it's saved for
 the profile on the website, where its other devices read it; without a website it stays on this
 Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
@@ -484,11 +484,12 @@ In mpv:
 
 In both players:
 
-- **Settings › Playback** (once signed in to the website) changes the profile's switches for
+- **Settings › Playback** changes the profile's switches for
   what follows, as the Android TV's settings do: Skip intro, what skips automatically, Auto-play
   next episode and its countdown, Are You Still Watching? and after how many episodes,
   Post-play recommendations, the Play button's pick and the ready check. They are saved in the
-  profile's settings on the website, so the Android TV and the phone hub see the change. The
+  profile's settings on the website, so the Android TV and the phone hub see the change (without
+  a website, on this Apple TV). The
   Up Next threshold, the movie recommendation timing and Anime-Skip are still set on another
   device.
 - **Skip Intro, Recap, Ending and Credits.** The times come from

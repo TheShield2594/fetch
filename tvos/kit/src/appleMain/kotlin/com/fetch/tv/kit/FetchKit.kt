@@ -3729,7 +3729,7 @@ class FetchKit internal constructor(
     /** The profile's skip and Up Next settings: synced from the website, the Android TV's defaults while unpaired. */
     /** The player settings as the profile keeps them, for Settings › Playback. */
     private fun storedPlayerExtrasSettings(): PlayerExtrasSettings =
-        if (account.isPaired) SyncedPlayerExtras.from(account.settings(currentSlot).settings) else PlayerExtrasSettings()
+        syncedJson()?.let { SyncedPlayerExtras.from(it) } ?: PlayerExtrasSettings()
 
     /** What the player goes by: the profile's settings, with a Simple profile's preset over them. */
     private fun playerExtrasSettings(): PlayerExtrasSettings =
@@ -3739,24 +3739,21 @@ class FetchKit internal constructor(
         PlayerExtrasSummary(autoPlayNextEpisode = it.autoPlayNextEpisode, countdownSeconds = it.countdownSeconds)
     }
 
-    /** Settings › Playback's switches: the profile's on the website, the Android TV's defaults while unpaired. */
-    fun playbackSettings(): PlaybackSettingsSummary = if (account.isPaired) {
-        val settings = account.settings(currentSlot).settings
+    /**
+     * Settings › Playback's switches: the profile's on the website, or while unpaired the ones
+     * changed on this Apple TV (the Android TV's defaults until then).
+     */
+    fun playbackSettings(): PlaybackSettingsSummary = syncedJson()?.let { settings ->
         SyncedPlayerExtras.from(settings).toPlaybackSummary(SyncedPlayerExtras.thresholds(settings))
-    } else {
-        PlayerExtrasSettings().toPlaybackSummary()
-    }
+    } ?: PlayerExtrasSettings().toPlaybackSummary()
 
     /**
      * Saves Settings › Playback's switches in the profile's settings on the website, where the
-     * Android TV and the phone hub edit them too; the rest of its player settings are kept. True
-     * once saved; false while this Apple TV isn't signed in to the website, which keeps them.
+     * Android TV and the phone hub edit them too; the rest of its player settings are kept. While
+     * unpaired they are kept on this Apple TV, as the other synced settings are. True once saved.
      */
     fun savePlaybackSettings(summary: PlaybackSettingsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!account.isPaired) return@run false
-        account.editSettings(currentSlot) { settings ->
-            SyncedPlayerExtras.with(settings, SyncedPlayerExtras.from(settings).with(summary))
-        }
+        editSynced { settings -> SyncedPlayerExtras.with(settings, SyncedPlayerExtras.from(settings).with(summary)) }
     }
 
     // --- What the player shows over the video, and its subtitle style (#1641) ---

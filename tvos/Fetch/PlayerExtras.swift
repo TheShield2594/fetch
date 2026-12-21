@@ -172,6 +172,17 @@ final class PlayerExtrasModel: ObservableObject {
     @Published private(set) var markStart: Double?
     /// Set by Apple's player, which draws no notes: say how a marker report or submission went.
     var announce: ((String) -> Void)?
+    /// Video quality for an HLS stream in Apple's player (mpv has none): the heights its master
+    /// playlist offers, highest first, and the one chosen (0 is Auto), as the Android TV's picker.
+    @Published private(set) var qualityOptions: [Int] = []
+    @Published private(set) var qualityChoice = 0
+    /// Set by Apple's player: hold the picture under this height; 0 is no limit.
+    var applyMaxHeight: (Int) -> Void = { _ in }
+    /// Apple's player is behind the edge of a live stream's window: "Go live" shows.
+    @Published var behindLive = false
+    /// Set by Apple's player: back to the live edge.
+    var goLive: () -> Void = {}
+
     /// "Prefer this next time?": what to offer after a source was picked from the list over Best
     /// match's choice, a few seconds into playback and for 12 seconds, as on the Android TV.
     @Published private(set) var preferSuggestions: [PreferenceSuggestionSummary]?
@@ -720,6 +731,23 @@ final class PlayerExtrasModel: ObservableObject {
     func dismissSkip() {
         buttonDismissed = true
         skipButton = nil
+    }
+
+    /// Reads [url]'s HLS master playlist for the Video quality menu; nothing for a file or a
+    /// media playlist, or with fewer than two sizes.
+    func loadQualities(of url: URL) {
+        guard url.absoluteString.lowercased().contains(".m3u8") else { return }
+        Task { [weak self, kit] in
+            guard let answer = try? await URLSession.shared.data(from: url),
+                  let playlist = String(data: answer.0, encoding: .utf8) else { return }
+            self?.qualityOptions = kit.hlsQualityOptions(playlist: playlist).map(\.intValue)
+        }
+    }
+
+    /// A height from the Video quality menu, or 0 for Auto (the profile's resolution cap).
+    func chooseQuality(_ height: Int) {
+        qualityChoice = height
+        applyMaxHeight(Int(kit.hlsMaxHeight(choice: Int32(height), capHeight: display.maxVideoHeight)))
     }
 
     /// Asks the kit, once, for what the source picked from the list has that Best match's didn't.

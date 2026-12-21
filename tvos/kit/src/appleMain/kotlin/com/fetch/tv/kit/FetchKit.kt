@@ -299,6 +299,7 @@ import com.fetch.tv.domain.model.TraktSortHow
 import com.fetch.tv.domain.model.skipStep
 import com.fetch.tv.core.streams.ranking.sourceRulesFor
 import com.fetch.tv.core.streams.ranking.SourceRule
+import com.fetch.tv.core.player.HlsQuality
 import com.fetch.tv.core.streams.ranking.PreferNextTime
 import com.fetch.tv.core.streams.ranking.PreferenceSuggestion
 
@@ -4713,6 +4714,14 @@ class FetchKit internal constructor(
             DirectAutoPlay.Decision.ShowList -> AutoPlayDecisionSummary(null, null, waiting = false)
         }
     }
+
+    // --- Video quality for an HLS stream in Apple's player ---
+
+    /** The heights an HLS master [playlist] offers, highest first; empty when there's nothing to choose. */
+    fun hlsQualityOptions(playlist: String): List<Int> = HlsQuality.options(playlist)
+
+    /** The tallest picture Apple's player may pick for [choice] (0 is Auto) under [capHeight]; 0 is no limit. */
+    fun hlsMaxHeight(choice: Int, capHeight: Int): Int = HlsQuality.maxHeight(choice, capHeight)
 
     // --- The player's controls and audio language, synced; Night mode, kept on this Apple TV ---
 

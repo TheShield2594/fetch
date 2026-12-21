@@ -301,12 +301,33 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 extras.seek = { [weak self] seconds in
                     self?.player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
                 }
-                extrasObserver = player?.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] _ in
+                extrasObserver = player?.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
+                    // A live stream behind its window's edge offers Go live, as on the Android TV.
+                    if let item = self?.player?.currentItem {
+                        let behind = (Self.secondsBehindLive(item, at: time) ?? 0) > Self.liveEdgeTolerance
+                        MainActor.assumeIsolated {
+                            if extras.behindLive != behind { extras.behindLive = behind }
+                        }
+                    }
                     guard let now = self?.times() else { return }
                     MainActor.assumeIsolated {
                         extras.update(position: Double(now.position) / 1000, duration: Double(now.duration) / 1000, controlsVisible: false)
                     }
                 }
+                extras.goLive = { [weak self] in
+                    guard let player = self?.player, let item = player.currentItem,
+                          let edge = Self.liveEdge(item) else { return }
+                    player.seek(to: edge)
+                    player.play()
+                }
+                // Video quality: the HLS master playlist's sizes, held as a cap on Apple's player.
+                extras.applyMaxHeight = { [weak self] height in
+                    guard let item = self?.player?.currentItem else { return }
+                    item.preferredMaximumResolution = height > 0
+                        ? CGSize(width: (Double(height) * 16 / 9).rounded(.up), height: Double(height))
+                        : .zero
+                }
+                if let asset = player?.currentItem?.asset as? AVURLAsset { extras.loadQualities(of: asset.url) }
                 // The Sources menu fills in as the addons answer.
                 extras.loadSources()
                 extras.loadQueue()
@@ -356,6 +377,9 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 actions.append(UIAction(title: tr("Keep Watching")) { _ in extras.dismissRecommendations() })
             } else if let skip = extras.skipButton {
                 actions.append(UIAction(title: tr(skip.label), image: UIImage(systemName: "forward.end.fill")) { _ in extras.skip() })
+            } else if extras.behindLive {
+                // Back to now after pausing or rewinding a live stream, as on the Android TV.
+                actions.append(UIAction(title: tr("Go live"), image: UIImage(systemName: "dot.radiowaves.left.and.right")) { _ in extras.goLive() })
             } else if let suggestions = extras.preferSuggestions {
                 // "Prefer this next time?": a button for each, and Not now, as on the Android TV.
                 for (index, suggestion) in suggestions.enumerated() {
@@ -378,8 +402,41 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             if let episodes = episodesMenu(extras) { menus.append(episodes) }
             if let queue = queueMenu(extras) { menus.append(queue) }
             if let markers = SkipMarkerMenu.make(extras) { menus.append(markers) }
+            if let quality = qualityMenu(extras) { menus.append(quality) }
             menus.append(menu)
             controller.transportBarCustomMenuItems = menus
+        }
+
+        /// Video quality for an HLS stream: Auto, then its sizes highest first (the Android TV's
+        /// picker). A size holds Apple's player under it; it may still drop lower on a slow link.
+        @MainActor
+        private static func qualityMenu(_ extras: PlayerExtrasModel) -> UIMenu? {
+            guard !extras.qualityOptions.isEmpty else { return nil }
+            let choice = extras.qualityChoice
+            let rows: [UIAction] = [UIAction(title: tr("Auto"), state: choice == 0 ? .on : .off) { _ in extras.chooseQuality(0) }] +
+                extras.qualityOptions.map { height in
+                    UIAction(title: "\(height)p", state: choice == height ? .on : .off) { _ in extras.chooseQuality(height) }
+                }
+            return UIMenu(title: tr("Video quality"), image: UIImage(systemName: "slider.horizontal.3"), options: .singleSelection, children: rows)
+        }
+
+        /// Closer to the live edge than this counts as live: Go live hides (the Android TV's 10 seconds).
+        static let liveEdgeTolerance = 10.0
+
+        /// Where a live stream plays at its edge: the end of its seekable window, less the offset
+        /// Apple recommends for it; nil for a stream with an end, or no window yet.
+        static func liveEdge(_ item: AVPlayerItem) -> CMTime? {
+            guard item.duration.isIndefinite, let range = item.seekableTimeRanges.last?.timeRangeValue,
+                  range.duration.seconds > 0 else { return nil }
+            let offset = item.recommendedTimeOffsetFromLive
+            let edge = offset.isNumeric ? CMTimeSubtract(range.end, offset) : range.end
+            return CMTimeMaximum(edge, range.start)
+        }
+
+        /// How far [time] is behind [item]'s live edge, in seconds; nil when it isn't live.
+        static func secondsBehindLive(_ item: AVPlayerItem, at time: CMTime) -> Double? {
+            guard let edge = liveEdge(item) else { return nil }
+            return max(edge.seconds - time.seconds, 0)
         }
 
         /// This video's other sources, best first: one plays from where this one is. A Show menu

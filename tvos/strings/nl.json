@@ -443,5 +443,9 @@
   "YouTube only plays this trailer when signed in.": "YouTube speelt deze trailer alleen af als je bent ingelogd.",
   "▲ Sources": "▲ Bronnen",
   "▲ Sources & episodes": "▲ Bronnen en afleveringen",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, ondertiteling en slaaptimer"
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, ondertiteling en slaaptimer",
+  "Show all sources": "Alle bronnen tonen",
+  "The source took too long to respond.": "De bron deed er te lang over om te reageren.",
+  "This stream couldn't be played.": "Deze stream kon niet worden afgespeeld.",
+  "Fetch couldn't reach the source.": "Fetch kon de bron niet bereiken."
 }

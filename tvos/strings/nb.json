@@ -443,5 +443,9 @@
   "YouTube only plays this trailer when signed in.": "YouTube spiller bare av denne traileren når du er logget inn.",
   "▲ Sources": "▲ Kilder",
   "▲ Sources & episodes": "▲ Kilder og episoder",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Lyd, undertekster og søvntimer"
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Lyd, undertekster og søvntimer",
+  "Show all sources": "Vis alle kilder",
+  "The source took too long to respond.": "Kilden brukte for lang tid på å svare.",
+  "This stream couldn't be played.": "Denne strømmen kunne ikke spilles av.",
+  "Fetch couldn't reach the source.": "Fetch fikk ikke kontakt med kilden."
 }

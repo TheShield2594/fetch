@@ -138,6 +138,15 @@ final class PlayerExtrasModel: ObservableObject {
     /// What the player shows over the video, and the subtitle style: the profile's synced
     /// player settings (clock, pause overlay, advisory, loading screen, skip silence, resolution cap).
     let display: PlayerDisplaySummary
+    /// How far Left and Right skip, how long the controls stay up, and the audio languages: the
+    /// profile's synced player settings, as on the Android TV.
+    let controls: PlayerControlsSummary
+    /// The title's original language from TMDB, for "Original language" audio, once looked up.
+    private var originalLanguage: String?
+    /// The audio languages to start on, best first; empty keeps the file's default track.
+    var audioLanguages: [String] {
+        controls.audioLanguages(deviceLanguages: Self.deviceLanguages, originalLanguage: originalLanguage)
+    }
     /// The title playing, for the loading screen, the pause overlay and the advisory; set by
     /// whoever opened the player.
     var info: PlayerInfo?
@@ -276,8 +285,16 @@ final class PlayerExtrasModel: ObservableObject {
         countdownSeconds = Int(settings.countdownSeconds)
         subtitles = kit.subtitleSession(deviceLanguage: Self.deviceLanguage)
         display = kit.playerDisplay(deviceSubtitleStyle: DeviceSubtitleStyle.encoded)
+        controls = kit.playerControls()
         marking = kit.skipMarking(contentId: contentId, videoId: videoId)
         SleepTimer.shared.clearIfExpired()
+        // Only asked when a choice needs it: TMDB learns nothing otherwise.
+        if [controls.preferredAudioLanguage, controls.secondaryAudioLanguage].contains("original") {
+            Task { [weak self] in
+                let found = await kit.titleOriginalLanguage(type: type, contentId: contentId)
+                self?.originalLanguage = found
+            }
+        }
         Task { [weak self] in
             let session = try? await kit.playbackExtras(contentId: contentId, videoId: videoId)
             self?.providerSession = session
@@ -341,6 +358,25 @@ final class PlayerExtrasModel: ObservableObject {
                 }
             }
             self?.savingSubtitleStyle = false
+        }
+    }
+
+    /// mpv's commands that put Night mode's compressor in its audio filters, or take it out.
+    func nightModeCommands(_ on: Bool) -> [[String]] { kit.nightModeCommands(on: on) }
+
+    /// Which of the file's audio tracks (by their languages, "" for none) has the first of
+    /// [languages]; -1 for none, so the file's default stays.
+    func audioTrackIndex(languages: [String], tracks: [String]) -> Int {
+        Int(kit.audioTrackIndex(languages: languages, trackLanguages: tracks))
+    }
+
+    /// This Apple TV's languages in its order ("en", "fr"), for "Device language" audio.
+    static var deviceLanguages: [String] {
+        Locale.preferredLanguages.compactMap { identifier -> String? in
+            let locale = Locale(identifier: identifier)
+            guard let code = locale.language.languageCode?.identifier else { return nil }
+            if code == "pt", locale.region?.identifier == "BR" { return "pt-br" }
+            return code
         }
     }
 

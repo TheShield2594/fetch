@@ -82,8 +82,8 @@ data class PlayerExtrasSettings(
     )
 
     companion object {
-        /** The Android TV's default auto-play wait. */
-        const val DEFAULT_SOURCE_TIMEOUT_SECONDS = 10
+        /** The Android TV's auto-play wait while none is stored ([StreamAutoPlaySettings.timeoutFromStored]). */
+        const val DEFAULT_SOURCE_TIMEOUT_SECONDS = StreamAutoPlaySettings.DEFAULT_TIMEOUT_SECONDS
     }
 }
 
@@ -183,8 +183,8 @@ object SyncedPlayerExtras {
             bestMatchPreview = primitive(BEST_MATCH_PREVIEW_KEY)?.booleanOrNull ?: defaults.bestMatchPreview,
             readyCheck = primitive(READY_CHECK_KEY)?.booleanOrNull ?: defaults.readyCheck,
             preloadNextEpisode = primitive(PRELOAD_NEXT_KEY)?.booleanOrNull ?: defaults.preloadNextEpisode,
-            // The Android TV's Unlimited is a large number: the lead stops at 30 s all the same.
-            sourceTimeoutSeconds = (primitive(SOURCE_TIMEOUT_KEY)?.intOrNull ?: defaults.sourceTimeoutSeconds).coerceAtLeast(0),
+            // Read as the Android TV reads it. Its Unlimited is a large number: the lead stops at 30 s all the same.
+            sourceTimeoutSeconds = StreamAutoPlaySettings.timeoutFromStored(primitive(SOURCE_TIMEOUT_KEY)?.intOrNull),
             reuseLastLink = primitive(REUSE_LAST_LINK_KEY)?.booleanOrNull ?: defaults.reuseLastLink,
             reuseLastLinkCacheHours = (primitive(REUSE_LAST_LINK_HOURS_KEY)?.intOrNull ?: defaults.reuseLastLinkCacheHours).coerceAtLeast(1),
             preferBingeGroup = primitive(PREFER_BINGE_GROUP_KEY)?.booleanOrNull ?: defaults.preferBingeGroup,

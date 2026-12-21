@@ -443,5 +443,9 @@
   "YouTube only plays this trailer when signed in.": "YouTube ne lit cette bande-annonce que si vous êtes connecté.",
   "▲ Sources": "▲ Sources",
   "▲ Sources & episodes": "▲ Sources et épisodes",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, sous-titres et minuterie de veille"
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, sous-titres et minuterie de veille",
+  "Show all sources": "Afficher toutes les sources",
+  "The source took too long to respond.": "La source a mis trop de temps à répondre.",
+  "This stream couldn't be played.": "Impossible de lire ce flux.",
+  "Fetch couldn't reach the source.": "Fetch n’a pas pu joindre la source."
 }

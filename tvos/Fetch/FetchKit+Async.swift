@@ -391,6 +391,24 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Saves "Auto stream selection" in the profile's settings on the website.
+    func saveAutoPlay(_ settings: AutoPlaySettingsSummary) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.saveAutoPlaySettings(summary: settings, completion: completion) }
+        return saved.boolValue
+    }
+
+    /// The title's original language from TMDB ("ja"); nil when TMDB is off or doesn't say.
+    func titleOriginalLanguage(type: String, contentId: String) async -> String? {
+        let found: String? = try? await bridge { completion in self.originalLanguage(type: type, contentId: contentId, completion: completion) }
+        return found.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Saves the player's seek steps, timings and audio languages in the profile's settings on the website.
+    func saveControls(_ settings: PlayerControlsSummary) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.savePlayerControls(summary: settings, completion: completion) }
+        return saved.boolValue
+    }
+
     /// Saves the player's subtitle style in the profile's settings on the website; false while
     /// this Apple TV isn't signed in (it keeps the style itself then).
     func saveSubtitles(_ style: SubtitleStyleSummary) async throws -> Bool {

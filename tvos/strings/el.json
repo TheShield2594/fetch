@@ -443,5 +443,9 @@
   "YouTube only plays this trailer when signed in.": "Το YouTube παίζει αυτό το τρέιλερ μόνο αν έχετε συνδεθεί.",
   "▲ Sources": "▲ Πηγές",
   "▲ Sources & episodes": "▲ Πηγές και επεισόδια",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ήχος, υπότιτλοι και χρονοδιακόπτης ύπνου"
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Ήχος, υπότιτλοι και χρονοδιακόπτης ύπνου",
+  "Show all sources": "Εμφάνιση όλων των πηγών",
+  "The source took too long to respond.": "Η πηγή άργησε πολύ να απαντήσει.",
+  "This stream couldn't be played.": "Δεν ήταν δυνατή η αναπαραγωγή αυτής της ροής.",
+  "Fetch couldn't reach the source.": "Το Fetch δεν μπόρεσε να συνδεθεί με την πηγή."
 }

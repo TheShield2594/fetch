@@ -63,6 +63,16 @@ struct MPVPlayer: View {
     @State private var wantedAddonSubtitle: String?
     /// An addon subtitle that couldn't be loaded, to say so in the panel.
     @State private var failedAddonSubtitle: String?
+    /// The audio track was chosen by the profile's languages: not again for this file.
+    @State private var audioChosen = false
+    /// The language of the audio track chosen for the profile, until mpv's list shows it.
+    @State private var chosenAudioLanguage: String?
+    /// Night mode, this Apple TV's own (Settings › Playback, or the panel's switch).
+    @AppStorage(MPVAudioOutput.nightModeKey) private var nightMode = false
+    /// The skip a press of Left or Right just made ("+0:30"), shown for the profile's
+    /// "Keep the seek time up for".
+    @State private var seekFeedback: String?
+    @State private var seekFeedbackTask: Task<Void, Never>?
 
     private enum Focus: Hashable {
         case player
@@ -74,6 +84,12 @@ struct MPVPlayer: View {
             MPVSurface(state: state, url: url, title: title, resume: resume,
                        audioDelayMs: AudioDelay.device + streamAudioDelayMs,
                        subtitleStyle: subtitleStyle, skipSilence: extras.display.skipSilence,
+                       audio: MPVViewController.Audio(
+                           languages: extras.audioLanguages,
+                           channels: MPVAudioOutput.mpvChannels,
+                           nightMode: nightMode ? extras.nightModeCommands(true) : []
+                       ),
+                       isLive: extras.isLive,
                        onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure) {
                 // The end: the next episode, or close.
                 if !extras.ended() { dismiss() }
@@ -140,6 +156,18 @@ struct MPVPlayer: View {
             }
             .padding(60)
         }
+        .overlay(alignment: .top) {
+            if let seekFeedback {
+                Text(seekFeedback)
+                    .font(.title3.monospacedDigit().bold())
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 14)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.top, 60)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: seekFeedback)
         .overlay(alignment: .topLeading) {
             if parentalGuideShown && !extras.parentalLines.isEmpty {
                 ParentalGuideView(lines: extras.parentalLines)
@@ -175,8 +203,8 @@ struct MPVPlayer: View {
             // A Live TV channel that is playing changes channel instead, as Channel Down and Up do on the Android TV.
             case .left where !state.paused && extras.zap != nil: extras.zap?(-1)
             case .right where !state.paused && extras.zap != nil: extras.zap?(1)
-            case .left: state.paused ? scrub(forward: false) : state.seek(by: -10)
-            case .right: state.paused ? scrub(forward: true) : state.seek(by: 30)
+            case .left: state.paused ? scrub(forward: false) : skip(by: -Double(extras.controls.seekBackSeconds))
+            case .right: state.paused ? scrub(forward: true) : skip(by: Double(extras.controls.seekForwardSeconds))
             case .down:
                 scrubTarget = nil
                 openTracks()
@@ -236,6 +264,7 @@ struct MPVPlayer: View {
             poke()
         }
         .onDisappear {
+            seekFeedbackTask?.cancel()
             state.onSwipe = nil
             thumbnails.close()
             pauseOverlayTask?.cancel()
@@ -262,7 +291,10 @@ struct MPVPlayer: View {
         }
         // Subtitles in the profile's language, once the file's tracks are known; an addon still
         // answering can have them, so the choice may wait for it.
-        .onChange(of: state.tracksLoaded) { _, _ in chooseSubtitles() }
+        .onChange(of: state.tracksLoaded) { _, _ in
+            chooseAudio()
+            chooseSubtitles()
+        }
         .onChange(of: extras.addonSubtitlesLoaded) { _, _ in chooseSubtitles() }
         .onChange(of: state.lastSubtitleLoad) { _, load in
             if let load { subtitleLoaded(load) }
@@ -597,6 +629,18 @@ struct MPVPlayer: View {
             VStack(alignment: .leading, spacing: 12) {
                 trackColumn("Audio", tracks: audio, empty: state.tracksLoaded ? "No audio tracks" : "Loading tracks…")
                 audioDelayControls
+                // Night mode, as in the Android TV's Audio panel; kept for every video.
+                Button {
+                    nightMode.toggle()
+                    state.controller?.setNightMode(extras.nightModeCommands(nightMode))
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(nightMode ? "Night mode: ON" : "Night mode: OFF")
+                        Text("Quieter loud scenes, clearer dialogue").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .focused($focus, equals: .track("audio:night"))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 12) {
@@ -677,12 +721,27 @@ struct MPVPlayer: View {
 
     /// The Android TV's automatic choice: the file's track or an addon's in the profile's
     /// language, forced ones only when the audio is already in it, or none.
+    /// The audio track in the profile's languages ("Preferred" and "Secondary audio language"),
+    /// once the file's tracks are known, as the Android TV picks it; the file's default when it
+    /// has none of them. Once per file: a track chosen in the panel stays.
+    private func chooseAudio() {
+        guard !audioChosen, state.tracksLoaded else { return }
+        audioChosen = true
+        let languages = extras.audioLanguages
+        guard !languages.isEmpty else { return }
+        let audio = state.tracks.filter { $0.kind == .audio }
+        let index = extras.audioTrackIndex(languages: languages, tracks: audio.map { $0.language ?? "" })
+        guard audio.indices.contains(index), !audio[index].selected else { return }
+        chosenAudioLanguage = audio[index].language
+        state.controller?.selectAudio(audio[index].id)
+    }
+
     private func chooseSubtitles() {
         guard !subtitlesChosen, state.tracksLoaded else { return }
         let fileTracks = state.tracks
             .filter { $0.kind == .subtitle && !$0.isExternal }
             .map { FileSubtitleTrack(id: Int32($0.id), language: $0.language, forced: $0.isForced) }
-        let audio = state.tracks.first { $0.kind == .audio && $0.selected }?.language
+        let audio = chosenAudioLanguage ?? state.tracks.first { $0.kind == .audio && $0.selected }?.language
         let decision = extras.subtitles.decide(
             fileTracks: fileTracks, audioLanguage: audio,
             addons: extras.addonSubtitles, addonsLoaded: extras.addonSubtitlesLoaded
@@ -931,7 +990,9 @@ struct MPVPlayer: View {
         if scrubTarget != nil { return tr("Play to go there · Menu to stay") }
         if state.paused { return tr("Paused · ◀︎ ▶︎ scrub  ▼ Audio & subtitles") }
         let up = extras.seasons.isEmpty ? tr("▲ Sources") : tr("▲ Sources & episodes")
-        return tr("◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer") + "  " + up
+        let back = String(extras.controls.seekBackSeconds)
+        let forward = String(extras.controls.seekForwardSeconds)
+        return tr("◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer", back, forward) + "  " + up
     }
 
     // MARK: - Scrubbing
@@ -1004,12 +1065,26 @@ struct MPVPlayer: View {
         (seconds < 0 ? "−" : "+") + clock(abs(seconds))
     }
 
-    /// Shows the controls, and hides them again after a few seconds of nothing.
+    /// Skips [seconds] (back below 0), the profile's step, and shows how far for a moment.
+    private func skip(by seconds: Double) {
+        state.seek(by: seconds)
+        seekFeedback = Self.offset(seconds)
+        seekFeedbackTask?.cancel()
+        let linger = UInt64(max(Int(extras.controls.seekFeedbackLingerMs), 0)) * 1_000_000
+        seekFeedbackTask = Task {
+            try? await Task.sleep(nanoseconds: linger)
+            guard !Task.isCancelled else { return }
+            seekFeedback = nil
+        }
+    }
+
+    /// Shows the controls, and hides them again after the profile's "Hide controls after".
     private func poke() {
         withAnimation { controlsVisible = true }
         hideTask?.cancel()
+        let wait = UInt64(max(Int(extras.controls.controlsAutoHideSeconds), 1)) * 1_000_000_000
         hideTask = Task {
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            try? await Task.sleep(nanoseconds: wait)
             guard !Task.isCancelled else { return }
             withAnimation { controlsVisible = false }
         }
@@ -1020,6 +1095,23 @@ struct MPVPlayer: View {
         let total = Int(seconds)
         let (h, m, s) = (total / 3600, total / 60 % 60, total % 60)
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+}
+
+/// The sound mpv gives, as this Apple TV keeps it (as each Android TV keeps its own): Night
+/// mode, and the speaker layout mpv mixes to ("Number of channels").
+enum MPVAudioOutput {
+    static let nightModeKey = "mpv.nightMode"
+    static let channelsKey = "mpv.audioChannels"
+    /// The Android TV's choices; 7.1 (its default) leaves the layout to mpv and the TV.
+    static let channelChoices = ["2.0", "2.1", "3.0", "3.1", "4.0", "4.1", "5.0", "5.1", "7.0", "7.1"]
+    static let defaultChannels = "7.1"
+
+    /// mpv's `audio-channels` for the chosen layout ("stereo" for 2.0), nil for its own.
+    static var mpvChannels: String? {
+        let chosen = UserDefaults.standard.string(forKey: channelsKey) ?? defaultChannels
+        guard chosen != defaultChannels, channelChoices.contains(chosen) else { return nil }
+        return chosen == "2.0" ? "stereo" : chosen
     }
 }
 
@@ -1222,6 +1314,11 @@ private struct MPVSurface: UIViewControllerRepresentable {
     let subtitleStyle: SubtitleStyleSummary
     /// The profile's skip silence.
     let skipSilence: Bool
+    /// What the player asks mpv for at the start: the audio languages, the speaker layout and
+    /// Night mode's filter ([MPVAudioOutput]), and whether it's a live channel (no stall check
+    /// after the start, as on the Android TV).
+    let audio: MPVViewController.Audio
+    let isLive: Bool
     let onProgress: (Int64, Int64) -> Void
     let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     let onFailure: (String) -> Void
@@ -1230,7 +1327,7 @@ private struct MPVSurface: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> MPVViewController {
         let controller = MPVViewController(
             state: state, url: url, title: title, resume: resume, audioDelayMs: audioDelayMs,
-            subtitleStyle: subtitleStyle, skipSilence: skipSilence,
+            subtitleStyle: subtitleStyle, skipSilence: skipSilence, audio: audio, isLive: isLive,
             onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure, onFinished: onFinished
         )
         state.controller = controller
@@ -1293,7 +1390,7 @@ final class MPVEngine {
 
     /// Starts mpv drawing into [layer] and loads [url], from [resume]: its seconds, else its
     /// percentage (mpv turns "42%" into a time once it knows the length).
-    func start(layer: CAMetalLayer, url: URL, title: String, resume: ResumePoint, subtitleProperties: [MpvProperty], audioDelayMs: Int, hdrOutput: Bool) -> Bool {
+    func start(layer: CAMetalLayer, url: URL, title: String, resume: ResumePoint, subtitleProperties: [MpvProperty], audioDelayMs: Int, hdrOutput: Bool, audioLanguages: [String], audioChannels: String?) -> Bool {
         guard let mpv = mpv_create() else { return false }
         handle = mpv
         var target = layer
@@ -1308,8 +1405,20 @@ final class MPVEngine {
         // Stay on the last frame at the end, so the end is seen and reported, not a closed file.
         mpv_set_option_string(mpv, "keep-open", "yes")
         mpv_set_option_string(mpv, "force-media-title", title)
-        mpv_set_option_string(mpv, "subs-match-os-language", "yes")
-        mpv_set_option_string(mpv, "subs-fallback", "yes")
+        // Fetch chooses the subtitles itself once the tracks are known (the profile's languages,
+        // the addons' subtitles, forced ones), as the Android TV does: mpv shows none until then,
+        // so it never puts up a track of its own choosing first.
+        mpv_set_option_string(mpv, "sid", "no")
+        mpv_set_option_string(mpv, "subs-fallback-forced", "no")
+        // The profile's audio languages, best first, so mpv opens on that track; the player
+        // checks the choice once the tracks are listed ([AudioLanguagePreference.pickTrack]).
+        if !audioLanguages.isEmpty {
+            mpv_set_option_string(mpv, "alang", audioLanguages.joined(separator: ","))
+        }
+        // The speaker layout chosen in Settings › Playback (a downmix); mpv's own when not set.
+        if let audioChannels {
+            mpv_set_option_string(mpv, "audio-channels", audioChannels)
+        }
         for property in subtitleProperties {
             mpv_set_option_string(mpv, property.name, property.value)
         }
@@ -1399,6 +1508,14 @@ final class MPVEngine {
         queue.async { [self] in
             let value = get(name)
             DispatchQueue.main.async { MainActor.assumeIsolated { completion(value) } }
+        }
+    }
+
+    /// Reads several properties at once on mpv's queue, in the order asked.
+    func read(_ names: [String], completion: @escaping @MainActor ([String?]) -> Void) {
+        queue.async { [self] in
+            let values = names.map { get($0) }
+            DispatchQueue.main.async { MainActor.assumeIsolated { completion(values) } }
         }
     }
 
@@ -1560,6 +1677,26 @@ final class MPVViewController: UIViewController {
     private var chosenSpeed = 1.0
     private var silenceFactor = 1.0
 
+    /// The audio mpv starts with.
+    struct Audio {
+        var languages: [String] = []
+        /// mpv's `audio-channels`, or nil for its own.
+        var channels: String?
+        /// Night mode's `af` commands ([PlayerExtrasModel.nightModeCommands]), when it's on.
+        var nightMode: [[String]] = []
+    }
+    private let audio: Audio
+    private let isLive: Bool
+    /// The Android TV's startup and stall watchdogs, polled while the source plays.
+    private let watchdog = PlayerWatchdog()
+    private var watchdogTimer: Timer?
+    private var watchdogReading = false
+    private var fileLoaded = false
+    private var inBackground = false
+    /// A stall mid-way reopens the source where it was once, as the Android TV's retry does;
+    /// a second one gives up on it.
+    private var reopened = false
+
     private var engine: MPVEngine?
     private let metalLayer = MPVMetalLayer()
     private var progressTimer: Timer?
@@ -1582,7 +1719,7 @@ final class MPVViewController: UIViewController {
 
     init(
         state: MPVState, url: URL, title: String, resume: ResumePoint, audioDelayMs: Int,
-        subtitleStyle: SubtitleStyleSummary, skipSilence: Bool,
+        subtitleStyle: SubtitleStyleSummary, skipSilence: Bool, audio: Audio, isLive: Bool,
         onProgress: @escaping (Int64, Int64) -> Void,
         onPlayback: @escaping (PlaybackEvent, Int64, Int64) -> Void,
         onFailure: @escaping (String) -> Void,
@@ -1595,6 +1732,8 @@ final class MPVViewController: UIViewController {
         self.audioDelayMs = audioDelayMs
         self.subtitleStyle = subtitleStyle
         self.skipSilence = skipSilence
+        self.audio = audio
+        self.isLive = isLive
         self.onProgress = onProgress
         self.onPlayback = onPlayback
         self.onFailure = onFailure
@@ -1620,21 +1759,31 @@ final class MPVViewController: UIViewController {
         let engine = MPVEngine { [weak self] event in self?.handle(event) }
         self.engine = engine
         let subtitles = subtitleStyle.mpvProperties(isHdr: false, assSelected: false)
-        guard engine.start(layer: metalLayer, url: url, title: titleText, resume: resume, subtitleProperties: subtitles, audioDelayMs: audioDelayMs, hdrOutput: MPVHDROutput.isOn) else {
+        guard engine.start(layer: metalLayer, url: url, title: titleText, resume: resume, subtitleProperties: subtitles, audioDelayMs: audioDelayMs, hdrOutput: MPVHDROutput.isOn,
+                           audioLanguages: audio.languages, audioChannels: audio.channels) else {
             onFailure("The player couldn't start.")
             return
         }
+        audio.nightMode.forEach { engine.command($0) }
         if skipSilence { startSkippingSilence() }
+        watchdogTimer = Timer.scheduledTimer(withTimeInterval: Double(watchdog.pollIntervalMs) / 1000, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkWatchdog() }
+        }
         progressTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.saveProgress() }
         }
         // Coming back from the background with video on leaves a frozen picture.
-        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak engine] _ in
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self, weak engine] _ in
             engine?.set("pause", "yes")
             engine?.set("vid", "no")
+            MainActor.assumeIsolated { self?.inBackground = true }
         })
-        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak engine] _ in
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self, weak engine] _ in
             engine?.set("vid", "auto")
+            MainActor.assumeIsolated {
+                self?.inBackground = false
+                self?.watchdog.reset()
+            }
         })
     }
 
@@ -1668,6 +1817,71 @@ final class MPVViewController: UIViewController {
     }
 
     func setPaused(_ paused: Bool) { engine?.set("pause", paused ? "yes" : "no") }
+
+    /// Night mode turned on or off in the player's panel.
+    func setNightMode(_ commands: [[String]]) { commands.forEach { engine?.command($0) } }
+
+    // MARK: Watchdog
+
+    /// Every half second, as on the Android TV: before the first frame, a source that mpv gave up
+    /// on, that stops loading or never starts is left for the next one; after it, an end well
+    /// short of the length or a wait on the network that never moves reopens the source where
+    /// it was, once, then gives up on it ([PlayerWatchdog]).
+    private func checkWatchdog() {
+        guard let engine, !watchdogReading, !inBackground else { return }
+        let started = state.started
+        // Paused by you is never a stall; a live channel has no length to end short of.
+        if started && isLive { return }
+        if !started && state.paused && hasPosition { return }
+        watchdogReading = true
+        engine.read(["idle-active", "demuxer-cache-duration", "demuxer-cache-idle", "paused-for-cache", "eof-reached"]) { [weak self] values in
+            guard let self else { return }
+            self.watchdogReading = false
+            guard self.engine != nil else { return }
+            let cache = Double(values[1] ?? "") ?? -1
+            if !self.state.started {
+                guard let reason = self.watchdog.startup(
+                    idleActive: values[0] == "yes", cacheSec: cache,
+                    cacheIdle: values[2] == "yes", fileLoaded: self.fileLoaded
+                ) else { return }
+                self.stopWatchdog()
+                self.onFailure(reason == "idle" ? "This stream couldn't be played." : "The source took too long to respond.")
+            } else {
+                let now = self.times()
+                guard let reason = self.watchdog.midPlayback(
+                    userPaused: self.state.paused && values[3] != "yes",
+                    pausedForCache: values[3] == "yes",
+                    eofReached: values[4] == "yes",
+                    cacheSec: cache,
+                    positionMs: now?.position ?? 0,
+                    durationMs: now?.duration ?? 0
+                ) else { return }
+                self.recoverFromStall(reason)
+            }
+        }
+    }
+
+    /// The source stopped mid-way: reopened where it was, the first time.
+    private func recoverFromStall(_ reason: String) {
+        guard !reopened, let engine else {
+            stopWatchdog()
+            onFailure(reason == "early-end" ? "Fetch couldn't reach the source." : "The source took too long to respond.")
+            return
+        }
+        reopened = true
+        saveProgress()
+        watchdog.reset()
+        state.buffering = true
+        engine.set("start", String(format: "%.1f", state.position))
+        engine.command(["loadfile", url.absoluteString, "replace"])
+        // An end short of the length left mpv paused on its last frame (keep-open).
+        engine.set("pause", "no")
+    }
+
+    private func stopWatchdog() {
+        watchdogTimer?.invalidate()
+        watchdogTimer = nil
+    }
 
     func selectAudio(_ id: Int) { engine?.set("aid", String(id)) }
 
@@ -1737,6 +1951,7 @@ final class MPVViewController: UIViewController {
         if lastEvent != nil { report(.stopped) }
         progressTimer?.invalidate()
         progressTimer = nil
+        stopWatchdog()
         silenceTimer?.invalidate()
         silenceTimer = nil
         silence = nil
@@ -1773,6 +1988,7 @@ final class MPVViewController: UIViewController {
             state.tracks = tracks
             followSubtitleTrack(tracks)
         case .fileLoaded(let tracks):
+            fileLoaded = true
             // mpv lists tracks before the file is open too (an empty list): only now are they all known.
             state.tracks = tracks
             state.tracksLoaded = true
@@ -1795,6 +2011,9 @@ final class MPVViewController: UIViewController {
             matchedWindow = window
             matchedDisplay = true
         case .ended:
+            // Well short of the length it's a dropped connection, not the end: the watchdog
+            // reopens the source there ([checkWatchdog]) rather than closing it as watched.
+            if !isLive, let now = times(), watchdog.isEarlyEnd(positionMs: now.position, durationMs: now.duration) { return }
             // The end: recorded as finished, and the player closes.
             saveProgress()
             report(.stopped)

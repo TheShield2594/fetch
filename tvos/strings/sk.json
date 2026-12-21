@@ -457,5 +457,9 @@
   "YouTube only plays this trailer when signed in.": "YouTube prehrá tento trailer len po prihlásení.",
   "▲ Sources": "▲ Zdroje",
   "▲ Sources & episodes": "▲ Zdroje a diely",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, titulky a časovač vypnutia"
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, titulky a časovač vypnutia",
+  "Show all sources": "Zobraziť všetky zdroje",
+  "The source took too long to respond.": "Zdroju trvalo príliš dlho, kým odpovedal.",
+  "This stream couldn't be played.": "Tento stream sa nepodarilo prehrať.",
+  "Fetch couldn't reach the source.": "Fetch sa nepodarilo spojiť so zdrojom."
 }

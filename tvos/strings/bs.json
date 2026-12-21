@@ -450,5 +450,9 @@
   "YouTube only plays this trailer when signed in.": "YouTube pušta ovaj trailer samo uz prijavu.",
   "▲ Sources": "▲ Izvori",
   "▲ Sources & episodes": "▲ Izvori i epizode",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Zvuk, titlovi i tajmer za isključivanje"
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Zvuk, titlovi i tajmer za isključivanje",
+  "Show all sources": "Prikaži sve izvore",
+  "The source took too long to respond.": "Izvoru je trebalo predugo da odgovori.",
+  "This stream couldn't be played.": "Ovaj stream nije moguće reproducirati.",
+  "Fetch couldn't reach the source.": "Fetch nije mogao doći do izvora."
 }

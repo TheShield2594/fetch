@@ -457,5 +457,9 @@
   "YouTube only plays this trailer when signed in.": "YouTube ta napovednik predvaja le po prijavi.",
   "▲ Sources": "▲ Viri",
   "▲ Sources & episodes": "▲ Viri in epizode",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Zvok, podnapisi in časovnik za izklop"
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Zvok, podnapisi in časovnik za izklop",
+  "Show all sources": "Prikaži vse vire",
+  "The source took too long to respond.": "Vir se je predolgo odzival.",
+  "This stream couldn't be played.": "Tega toka ni bilo mogoče predvajati.",
+  "Fetch couldn't reach the source.": "Fetch ni mogel doseči vira."
 }

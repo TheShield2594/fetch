@@ -443,5 +443,9 @@
   "YouTube only plays this trailer when signed in.": "YouTube solo reproduce este tráiler con la sesión iniciada.",
   "▲ Sources": "▲ Fuentes",
   "▲ Sources & episodes": "▲ Fuentes y episodios",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtítulos y temporizador de apagado"
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtítulos y temporizador de apagado",
+  "Show all sources": "Mostrar todas las fuentes",
+  "The source took too long to respond.": "La fuente ha tardado demasiado en responder.",
+  "This stream couldn't be played.": "No se ha podido reproducir esta emisión.",
+  "Fetch couldn't reach the source.": "Fetch no ha podido conectar con la fuente."
 }

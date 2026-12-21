@@ -32,7 +32,8 @@ data class LiveTvUiState(
     /** By [LiveTvChannel.key], sorted by start. */
     val programs: Map<String, List<LiveTvProgram>> = emptyMap(),
     val recordings: List<LiveTvRecording> = emptyList(),
-    val error: String? = null,
+    /** Why the channels couldn't be loaded, in plain words (#1692). */
+    val error: LiveTvError? = null,
     /** The source has a guide, but its programmes couldn't be loaded for this window (#748). */
     val guideFailed: Boolean = false,
     /** The guide's left edge: the current half hour, or later once moved ahead (#684). */
@@ -49,13 +50,17 @@ data class LiveTvUiState(
     val favourites: Set<String> = emptySet(),
     val favouritesOnly: Boolean = false,
     /** Keys of the programmes with a reminder set (#1680), by [LiveTvReminder.keyOf]. */
-    val reminders: Set<String> = emptySet()
+    val reminders: Set<String> = emptySet(),
+    /** What the guide is searched for (#1689): channel names and programme titles; blank shows all. */
+    val query: String = ""
 ) {
     val selectedSource: LiveTvSource? get() = sources.firstOrNull { it.key == selectedKey }
 
-    /** The channels on screen: all of them, or the favourites when that filter is on. */
-    val shownChannels: List<LiveTvChannel>
-        get() = if (favouritesOnly) channels.filter { it.key in favourites } else channels
+    /** The channels on screen: all of them, or those the Favourites filter and the search leave. */
+    val shownChannels: List<LiveTvChannel> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val picked = if (favouritesOnly) channels.filter { it.key in favourites } else channels
+        LiveTvGuideSearch.channels(picked, programs, query, LiveTvGuideWindow.startFor(System.currentTimeMillis()))
+    }
 }
 
 /**
@@ -90,6 +95,13 @@ object LiveTvGuideWindow {
         if (!left && !lastBlock) return null
         return shift(windowStartMs, if (left) -1 else 1, nowMs).takeIf { it != windowStartMs }
     }
+
+    /** Rewind and Fast-forward, and the guide's arrows, move it by its own width (#1689). */
+    const val PAGE_SLOTS = (WIDTH_MS / SLOT_MS).toInt()
+
+    /** The window moved a page back or on; null when it is already at that end. */
+    fun page(back: Boolean, windowStartMs: Long, nowMs: Long): Long? =
+        shift(windowStartMs, if (back) -PAGE_SLOTS else PAGE_SLOTS, nowMs).takeIf { it != windowStartMs }
 
     /** The programmes of a channel that overlap the window, clipped to it, in order. */
     fun visible(programs: List<LiveTvProgram>, windowStartMs: Long): List<LiveTvProgram> {
@@ -138,6 +150,54 @@ object LiveTvGuideWindow {
     const val FIRST_SCREENFUL = 10
 }
 
+/**
+ * Search in the guide (#1689): a channel is found by its name or number, or by a programme that
+ * hasn't ended. Every word has to be there, in any order and either case.
+ */
+object LiveTvGuideSearch {
+    private fun words(query: String): List<String> = query.trim().split(WHITESPACE).filter { it.isNotEmpty() }
+
+    private fun String.hasAll(words: List<String>): Boolean = words.all { contains(it, ignoreCase = true) }
+
+    private fun nameMatches(channel: LiveTvChannel, words: List<String>): Boolean =
+        channel.name.hasAll(words) || (words.size == 1 && channel.number == words.single())
+
+    fun channels(
+        channels: List<LiveTvChannel>,
+        programs: Map<String, List<LiveTvProgram>>,
+        query: String,
+        fromMs: Long
+    ): List<LiveTvChannel> {
+        val words = words(query).ifEmpty { return channels }
+        return channels.filter { channel ->
+            nameMatches(channel, words) || programs[channel.key].orEmpty().any { it.endMs > fromMs && it.title.hasAll(words) }
+        }
+    }
+
+    /**
+     * Where the window goes to show what [query] found: null to stay, when a channel's name or
+     * a programme in the window matches; otherwise the half hour the earliest later match starts in.
+     */
+    fun windowFor(
+        channels: List<LiveTvChannel>,
+        programs: Map<String, List<LiveTvProgram>>,
+        query: String,
+        windowStartMs: Long,
+        nowMs: Long
+    ): Long? {
+        val words = words(query).ifEmpty { return null }
+        if (channels.any { nameMatches(it, words) }) return null
+        val found = channels.flatMap { channel ->
+            programs[channel.key].orEmpty().filter { it.endMs > nowMs && it.title.hasAll(words) }
+        }
+        if (found.any { it.endMs > windowStartMs && it.startMs < windowStartMs + LiveTvGuideWindow.WIDTH_MS }) return null
+        val first = found.minByOrNull { it.startMs } ?: return null
+        return LiveTvGuideWindow.clamp(LiveTvGuideWindow.startFor(first.startMs), nowMs)
+    }
+
+    private val WHITESPACE = Regex("\\s+")
+}
+
 @HiltViewModel
 class LiveTvViewModel @Inject constructor(
     private val repository: LiveTvRepository,
@@ -147,6 +207,7 @@ class LiveTvViewModel @Inject constructor(
     val state: StateFlow<LiveTvUiState> = _state.asStateFlow()
 
     private var loadJob: Job? = null
+    private var searchJob: Job? = null
 
     /** Channel and window pairs already asked for (see [LiveTvGuideWindow.requestKey]). */
     private val requested = mutableSetOf<String>()
@@ -215,6 +276,7 @@ class LiveTvViewModel @Inject constructor(
         restoreGenre: Boolean
     ) {
         loadJob?.cancel()
+        searchJob?.cancel()
         requested.clear()
         visibleKeys = null
         val now = System.currentTimeMillis()
@@ -232,7 +294,8 @@ class LiveTvViewModel @Inject constructor(
                 genres = genres,
                 genreRequired = genreRequired,
                 selectedGenre = genre,
-                genreWidened = false
+                genreWidened = false,
+                query = ""
             )
         }
         loadJob = viewModelScope.launch {
@@ -255,7 +318,7 @@ class LiveTvViewModel @Inject constructor(
                 }
             }
             channels.onFailure { error ->
-                _state.update { it.copy(loadingChannels = false, error = error.message ?: error.javaClass.simpleName) }
+                _state.update { it.copy(loadingChannels = false, error = liveTvError(error)) }
             }
             val list = channels.getOrNull() ?: return@launch
             _state.update { it.copy(loadingChannels = false, channels = list, genreWidened = widened) }
@@ -294,6 +357,58 @@ class LiveTvViewModel @Inject constructor(
         _state.update { it.copy(windowStartMs = target) }
         viewModelScope.launch { loadPrograms(source, _state.value.channels, target) }
         return true
+    }
+
+    /** Rewind or Fast-forward, and the arrows above the guide: a page back or on (#1689). */
+    fun onGuidePage(back: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val target = LiveTvGuideWindow.page(back, _state.value.windowStartMs, nowMs) ?: return false
+        return moveWindow(target)
+    }
+
+    /** Back to the half hour that is on now (#1689). */
+    fun onGuideNow(nowMs: Long = System.currentTimeMillis()) {
+        moveWindow(LiveTvGuideWindow.startFor(nowMs))
+    }
+
+    private fun moveWindow(target: Long): Boolean {
+        val state = _state.value
+        val source = state.selectedSource ?: return false
+        if (state.loadingChannels || state.error != null) return false
+        _state.update { it.copy(windowStartMs = target) }
+        viewModelScope.launch { loadPrograms(source, _state.value.channels, target) }
+        return true
+    }
+
+    /**
+     * Shows only the channels [query] finds (#1689). A guide that comes whole (a server's, or an
+     * addon's XMLTV file) is read for the day ahead first; one that is a request per channel is
+     * searched as far as it has loaded.
+     */
+    fun search(query: String) {
+        searchJob?.cancel()
+        val wanted = query.trim()
+        _state.update { it.copy(query = wanted) }
+        if (wanted.isEmpty()) return
+        searchJob = viewModelScope.launch {
+            val source = _state.value.selectedSource ?: return@launch
+            loadJob?.join()
+            val from = LiveTvGuideWindow.startFor(System.currentTimeMillis())
+            // Best effort: what has loaded is searched either way.
+            runSuspendCatching {
+                if (repository.guideKind(source) != LiveTvRepository.GuideKind.WHOLE) return@runSuspendCatching
+                val list = repository.programs(
+                    source, _state.value.channels, from, from + LiveTvGuideWindow.MAX_AHEAD_MS, metaLookups = false
+                )
+                _state.update { state ->
+                    if (state.selectedKey != source.key) state
+                    else state.copy(programs = LiveTvGuideWindow.merge(state.programs, list))
+                }
+            }
+            val state = _state.value
+            if (state.selectedKey != source.key || state.query != wanted) return@launch
+            LiveTvGuideSearch.windowFor(state.shownChannels, state.programs, wanted, state.windowStartMs, System.currentTimeMillis())
+                ?.let(::moveWindow)
+        }
     }
 
     /** The channel rows now on screen: an addon's guide is loaded for these only (#684). */

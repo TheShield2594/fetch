@@ -57,6 +57,9 @@ sealed interface LiveTvSource {
     }
 }
 
+/** An addon's channels couldn't be listed; [httpStatus] is its answer, when it gave one (#1692). */
+class LiveTvSourceException(message: String, val httpStatus: Int?) : Exception(message)
+
 /** A recording on a media server, played like a film. */
 data class LiveTvRecording(
     val videoId: String,
@@ -260,7 +263,7 @@ class LiveTvRepository @Inject constructor(
             ).first { it !is NetworkResult.Loading }
             val row = when (result) {
                 is NetworkResult.Success -> result.data
-                is NetworkResult.Error -> if (firstPage) throw IllegalStateException(result.message) else break
+                is NetworkResult.Error -> if (firstPage) throw LiveTvSourceException(result.message, result.code) else break
                 NetworkResult.Loading -> break
             }
             firstPage = false

@@ -44,4 +44,26 @@
     <string name="live_tv_offer_body">%1$s has live channels. Live TV adds them to the sidebar with a guide, and shows live sports on Home when the guide lists any.</string>
     <string name="live_tv_offer_later">Not now</string>
     <string name="live_tv_offer_turn_on">Turn on Live TV</string>
+    <!-- Why a source has no channels (#1692), and finding things in the guide (#1689). -->
+    <string name="live_tv_error_signed_out">Fetch is signed out of this server.</string>
+    <string name="live_tv_error_refused">This source won’t let Fetch see its channels.</string>
+    <string name="live_tv_error_gone">This source no longer has this list of channels.</string>
+    <string name="live_tv_error_busy">This source is busy right now.</string>
+    <string name="live_tv_error_not_responding">This source isn’t responding.</string>
+    <string name="live_tv_error_no_connection">Fetch couldn’t reach this source.</string>
+    <string name="live_tv_error_generic">Something went wrong with this source.</string>
+    <string name="live_tv_error_advice_sign_in">Sign in again in Settings › Media servers.</string>
+    <string name="live_tv_error_advice_setup">Check that it is still set up with your provider, or pick another source.</string>
+    <string name="live_tv_error_advice_wait">Wait a moment, then try again.</string>
+    <string name="live_tv_error_advice_connection">Check this TV’s internet connection, then try again.</string>
+    <string name="live_tv_search">Search</string>
+    <string name="live_tv_search_active">Search: %1$s</string>
+    <string name="live_tv_search_title">Search the guide</string>
+    <string name="live_tv_search_subtitle">A channel, its number or a programme. Leave it empty to show every channel.</string>
+    <string name="live_tv_search_none">Nothing found for “%1$s”</string>
+    <string name="live_tv_search_none_hint">Fetch looked through the channel names and the guide loaded so far.</string>
+    <string name="live_tv_search_clear">Clear search</string>
+    <string name="live_tv_earlier">‹ 3 hours</string>
+    <string name="live_tv_now">Now</string>
+    <string name="live_tv_later">3 hours ›</string>
 </resources>

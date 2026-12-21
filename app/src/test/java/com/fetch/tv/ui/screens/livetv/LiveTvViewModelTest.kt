@@ -144,4 +144,46 @@ class LiveTvViewModelTest {
             coVerify { settings.toggleReminder(com.fetch.tv.core.livetv.LiveTvReminder.of(channel, program), any()) }
         }
     }
+
+    @Test
+    fun `search reads a whole guide a day ahead and moves to the first match`() = runTest {
+        val repository = repository()
+        coEvery { repository.guideKind(source) } returns LiveTvRepository.GuideKind.WHOLE
+        coEvery { repository.programs(source, any(), any(), any()) } returns emptyList()
+        withViewModel(repository) { viewModel ->
+            val start = viewModel.state.value.windowStartMs
+            val game = LiveTvProgram(channel.key, "Bears at Packers", start + 8 * LiveTvGuideWindow.SLOT_MS, start + 12 * LiveTvGuideWindow.SLOT_MS)
+            coEvery { repository.programs(source, any(), start, start + LiveTvGuideWindow.MAX_AHEAD_MS, false) } returns listOf(game)
+            viewModel.search(" packers ")
+            runCurrent()
+            assertEquals("packers", viewModel.state.value.query)
+            assertEquals(listOf(channel), viewModel.state.value.shownChannels)
+            assertEquals(game.startMs, viewModel.state.value.windowStartMs)
+
+            viewModel.search("nothing")
+            runCurrent()
+            assertEquals(emptyList<LiveTvChannel>(), viewModel.state.value.shownChannels)
+
+            viewModel.search("")
+            viewModel.onGuideNow()
+            runCurrent()
+            assertEquals(listOf(channel), viewModel.state.value.shownChannels)
+            assertEquals(LiveTvGuideWindow.startFor(System.currentTimeMillis()), viewModel.state.value.windowStartMs)
+        }
+    }
+
+    @Test
+    fun `Fast-forward moves three hours and loads them`() = runTest {
+        val repository = repository()
+        coEvery { repository.programs(source, any(), any(), any()) } returns emptyList()
+        withViewModel(repository) { viewModel ->
+            val start = viewModel.state.value.windowStartMs
+            assertFalse(viewModel.onGuidePage(back = true, nowMs = start))
+            assertTrue(viewModel.onGuidePage(back = false, nowMs = start))
+            runCurrent()
+            val next = start + LiveTvGuideWindow.WIDTH_MS
+            assertEquals(next, viewModel.state.value.windowStartMs)
+            coVerify { repository.programs(source, any(), next, next + LiveTvGuideWindow.WIDTH_MS) }
+        }
+    }
 }

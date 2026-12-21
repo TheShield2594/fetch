@@ -49,4 +49,26 @@
     <string name="live_tv_offer_body">%1$s hat Live-Kanäle. Live-TV fügt sie der Seitenleiste mit einem Programmführer hinzu und zeigt Live-Sport auf der Startseite, wenn der Programmführer welchen enthält.</string>
     <string name="live_tv_offer_later">Nicht jetzt</string>
     <string name="live_tv_offer_turn_on">Live-TV einschalten</string>
+    <!-- Why a source has no channels (#1692), and finding things in the guide (#1689). -->
+    <string name="live_tv_error_signed_out">Fetch ist bei diesem Server abgemeldet.</string>
+    <string name="live_tv_error_refused">Diese Quelle lässt Fetch ihre Kanäle nicht sehen.</string>
+    <string name="live_tv_error_gone">Diese Quelle hat diese Kanalliste nicht mehr.</string>
+    <string name="live_tv_error_busy">Diese Quelle ist gerade ausgelastet.</string>
+    <string name="live_tv_error_not_responding">Diese Quelle antwortet nicht.</string>
+    <string name="live_tv_error_no_connection">Fetch konnte diese Quelle nicht erreichen.</string>
+    <string name="live_tv_error_generic">Bei dieser Quelle ist etwas schiefgelaufen.</string>
+    <string name="live_tv_error_advice_sign_in">Melde dich unter Einstellungen › Medienserver erneut an.</string>
+    <string name="live_tv_error_advice_setup">Prüfe, ob sie bei deinem Anbieter noch eingerichtet ist, oder wähle eine andere Quelle.</string>
+    <string name="live_tv_error_advice_wait">Warte einen Moment und versuche es erneut.</string>
+    <string name="live_tv_error_advice_connection">Prüfe die Internetverbindung dieses Fernsehers und versuche es erneut.</string>
+    <string name="live_tv_search">Suchen</string>
+    <string name="live_tv_search_active">Suche: %1$s</string>
+    <string name="live_tv_search_title">Programmübersicht durchsuchen</string>
+    <string name="live_tv_search_subtitle">Ein Kanal, seine Nummer oder eine Sendung. Leer lassen, um alle Kanäle zu zeigen.</string>
+    <string name="live_tv_search_none">Nichts gefunden für „%1$s“</string>
+    <string name="live_tv_search_none_hint">Durchsucht wurden die Kanalnamen und die bisher geladene Programmübersicht.</string>
+    <string name="live_tv_search_clear">Suche löschen</string>
+    <string name="live_tv_earlier">‹ 3 Stunden</string>
+    <string name="live_tv_now">Jetzt</string>
+    <string name="live_tv_later">3 Stunden ›</string>
 </resources>

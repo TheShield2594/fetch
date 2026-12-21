@@ -1310,6 +1310,13 @@ class FetchKit internal constructor(
         metas.clear()
         liveRecordings = emptyMap()
         liveRecordingsGeneration = null
+        // Another profile has its own sources, favourites and genres: what Live TV listed or read
+        // for this one isn't handed to it. Which ids are channels stays: that belongs to the channel.
+        liveChannels.clear()
+        liveChannelGenres.clear()
+        liveProgrammes.clear()
+        serverGuideReads.values.forEach { it.cancel() }
+        serverGuideReads.clear()
         progressStore = progressStoreFor(slot)
         progress = progressStore.load()
         airingChecked.clear()
@@ -2320,22 +2327,64 @@ class FetchKit internal constructor(
         if (!channel.sourceKey.startsWith(LIVE_SERVER_PREFIX)) return null
         val ref = ServerItemRef.parse(channel.videoId) ?: return emptyList()
         val account = servers.enabled(currentSlot).firstOrNull { it.id == ref.connectionId } ?: return emptyList()
-        val before = liveProgrammes[channel.key]?.first.orEmpty()
+        // A read already on its way for this server may bring this channel's guide: wait for it first.
+        serverGuideReads[account.id]?.takeIf { it.isActive }?.let { pending ->
+            awaitGuideRead(pending)
+            fresh(channel.key, at)?.let { return it }
+        }
+        val read = scope.async { readServerGuide(account, channel, at) }
+        serverGuideReads[account.id] = read
+        awaitGuideRead(read)
+        if (serverGuideReads[account.id] === read) serverGuideReads.remove(account.id)
+        return liveProgrammes[channel.key]?.first.orEmpty()
+    }
+
+    /** Waits for [read]; one stopped because another profile opened just ends, as a failed read does. */
+    private suspend fun awaitGuideRead(read: Deferred<Unit>) {
+        try {
+            read.await()
+        } catch (e: CancellationException) {
+            if (!read.isCancelled) throw e
+        }
+    }
+
+    /** The guide kept for [channelKey] while it is under half an hour old; null otherwise. */
+    private fun fresh(channelKey: String, at: Long): List<LiveProgramme>? =
+        liveProgrammes[channelKey]?.takeIf { at - it.second < LIVE_META_TTL_MS }?.first
+
+    /** Server guide reads on their way, by server: rows asking at once share one. */
+    private val serverGuideReads = HashMap<String, Deferred<Unit>>()
+
+    /**
+     * Reads the guide of [channel] and of the other channels listed from its server whose guide is
+     * missing or old, at most [LIVE_SERVER_GUIDE_BATCH], in one request: a Plex guide is the whole
+     * lineup's grid whatever is asked, and a guide row asks for its channel each, so one request
+     * a row would read it again for every row (as the Android TV reads its guide once for all).
+     */
+    private suspend fun readServerGuide(account: ServerAccount, channel: LiveChannel, at: Long) {
+        val wanted = (listOf(channel) + liveChannels.values.filter { other ->
+            other.key != channel.key && other.sourceKey == channel.sourceKey && fresh(other.key, at) == null
+        }).mapNotNull { c ->
+            ServerItemRef.parse(c.videoId)?.takeIf { it.connectionId == account.id }?.let { c to it.itemId }
+        }.take(LIVE_SERVER_GUIDE_BATCH)
         val read = try {
             withTimeoutOrNull(LIVE_META_TIMEOUT_MS) {
-                servers.client(account.kind).livePrograms(account, listOf(ref.itemId), at, at + LIVE_SERVER_GUIDE_MS)
+                servers.client(account.kind).livePrograms(account, wanted.map { it.second }, at, at + LIVE_SERVER_GUIDE_MS)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             null
-        } ?: return before // A read that fails or is slow keeps the guide read before, and is tried again.
-        val programmes = read.filter { it.channelItemId == ref.itemId }
-            .map { LiveProgramme(channel.key, it.title, it.startMs, it.endMs, it.overview) }
-            // An empty answer is kept for the half hour too, so a channel without a guide isn't asked each minute.
-            .ifEmpty { before }
-        liveProgrammes[channel.key] = programmes to at
-        return programmes
+        } ?: return // A read that fails or is slow keeps the guides read before, and is tried again.
+        val byChannel = read.groupBy { it.channelItemId }
+        wanted.forEach { (c, itemId) ->
+            val before = liveProgrammes[c.key]?.first.orEmpty()
+            val programmes = byChannel[itemId].orEmpty()
+                .map { LiveProgramme(c.key, it.title, it.startMs, it.endMs, it.overview) }
+                // An empty answer is kept for the half hour too, so a channel without a guide isn't asked each minute.
+                .ifEmpty { before }
+            liveProgrammes[c.key] = programmes to at
+        }
     }
 
     /** The open profile's favourite channels, by key. */
@@ -2362,12 +2411,19 @@ class FetchKit internal constructor(
     }
 
     /**
-     * Whether [id] of [type] is a channel Live TV listed. Playing one isn't watching a title: no
-     * resume point, Continue Watching, scrobble or queue, as the Android TV treats a channel from
-     * its guide. By type too, so a movie an addon happens to list under the same id isn't taken
-     * for a channel.
+     * Whether [id] of [type], playing [videoId], is a live channel. Playing one isn't watching a
+     * title: no resume point, Continue Watching, scrobble or queue, as the Android TV treats a
+     * channel from its guide. A channel Live TV listed is one by its type and id, so a movie an
+     * addon happens to list under the same id isn't taken for a channel. So is one opened from
+     * anywhere else (Search, Home, after a restart), by the type it plays as, as the Android TV
+     * marks one (`LiveTvChannels.markIfLiveChannel`): the `channel` type, or the Stremio `tv` type
+     * playing the title itself. Fetch also uses `tv` for shows, but a show plays an episode, whose
+     * video id is never the show's.
      */
-    fun isLiveChannel(type: String, id: String): Boolean = liveId(type, id) in liveChannelIds
+    fun isLiveChannel(type: String, id: String, videoId: String = id): Boolean =
+        liveId(type, id) in liveChannelIds ||
+            type.equals("channel", ignoreCase = true) ||
+            (type.equals("tv", ignoreCase = true) && videoId == id)
 
     private fun liveId(type: String, id: String) = type.lowercase() + "\u0000" + id
 
@@ -8431,6 +8487,9 @@ class FetchKit internal constructor(
         /** What a server channel is opened as, as on the Android TV. */
         const val LIVE_TYPE = "tv"
         const val LIVE_SERVER_GUIDE_MS = 6 * 60 * 60 * 1000L
+
+        /** The most server channels one guide read asks for at once. */
+        const val LIVE_SERVER_GUIDE_BATCH = 100
 
         /** The [CatalogSummary.addonId] of a filter row's row: its id is the row's. */
         const val FILTER_CATALOG = "filterrow"

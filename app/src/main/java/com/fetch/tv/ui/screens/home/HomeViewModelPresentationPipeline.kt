@@ -257,7 +257,8 @@ private data class HomeExtraRowSources(
     val contentFilter: HomeContentFilter,
     val watchlist: List<com.fetch.tv.domain.model.LibraryEntry>,
     val chartKeys: Set<String>,
-    val approvedTitlesOnly: Boolean
+    val approvedTitlesOnly: Boolean,
+    val liveNow: List<com.fetch.tv.core.livetv.LiveSportsProgram>
 )
 
 internal data class ContinueWatchingPosterInput(
@@ -339,10 +340,11 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                 homeWatchlistEntries,
                 combine(
                     layoutPreferenceDataStore.chartHomeCatalogKeys.onStart { emit(emptySet()) },
-                    approvedTitlesOnlyMode.onStart { emit(false) }
-                ) { chartKeys, approvedOnly -> chartKeys to approvedOnly }
-            ) { readyWatchlist, videos, filter, watchlist, (chartKeys, approvedOnly) ->
-                HomeExtraRowSources(readyWatchlist, videos, filter, watchlist, chartKeys, approvedOnly)
+                    approvedTitlesOnlyMode.onStart { emit(false) },
+                    liveNowRow.programs
+                ) { chartKeys, approvedOnly, liveNow -> Triple(chartKeys, approvedOnly, liveNow) }
+            ) { readyWatchlist, videos, filter, watchlist, (chartKeys, approvedOnly, liveNow) ->
+                HomeExtraRowSources(readyWatchlist, videos, filter, watchlist, chartKeys, approvedOnly, liveNow)
             }
         ) { state, localeTag, overlay, entries, sources ->
                 val watchlist = sources.readyWatchlist
@@ -374,6 +376,8 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     youTubeVideos = youTubeVideos,
                     watchlistEntries = sources.watchlist,
                     newEpisodeItems = newEpisodes,
+                    // Live TV is behind the parent's PIN, so a kids or Simple Home never shows games.
+                    liveNowItems = if (state.plainHome) emptyList() else sources.liveNow,
                     chartRowKeys = if (personalRowsAllowed(state.kidsHome, sources.approvedTitlesOnly)) {
                         sources.chartKeys
                     } else {
@@ -405,6 +409,7 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     && old.youTubeVideos == new.youTubeVideos
                     && old.watchlistEntries == new.watchlistEntries
                     && old.newEpisodeItems == new.newEpisodeItems
+                    && old.liveNowItems == new.liveNowItems
                     && old.chartRowKeys == new.chartRowKeys
                     // New episodes' "Aired today" must turn to "Aired yesterday" overnight.
                     && (old.newEpisodeItems.isEmpty() || old.nowMs / HOUR_MS == new.nowMs / HOUR_MS)

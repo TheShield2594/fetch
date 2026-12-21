@@ -30,4 +30,12 @@ class LiveStreamTuningTest {
         assertEquals(0.97f, config.minPlaybackSpeed, 0.0001f)
         assertEquals(1.03f, config.maxPlaybackSpeed, 0.0001f)
     }
+
+    @Test
+    fun `a live stream that ends is reopened a few times with a growing wait`() {
+        assertEquals(true, LiveStreamTuning.reconnectsEndedLiveStream(0))
+        assertEquals(true, LiveStreamTuning.reconnectsEndedLiveStream(LiveStreamTuning.MAX_LIVE_END_RECONNECTS - 1))
+        assertEquals(false, LiveStreamTuning.reconnectsEndedLiveStream(LiveStreamTuning.MAX_LIVE_END_RECONNECTS))
+        assertEquals(listOf(1_000L, 2_000L, 4_000L), (0..2).map(LiveStreamTuning::liveEndReconnectDelayMs))
+    }
 }

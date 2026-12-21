@@ -37,4 +37,15 @@ class LiveChannelZapTest {
         assertFalse(press(KeyEvent.KEYCODE_DPAD_UP, state, zapped))
         assertTrue(zapped.isEmpty())
     }
+
+    @Test
+    fun `OK tunes a number being typed at once, and is left alone otherwise`() {
+        val zapped = mutableListOf<LiveTvChannel>()
+        val state = LiveChannelZapState()
+        assertFalse(press(KeyEvent.KEYCODE_DPAD_CENTER, state, zapped))
+        assertFalse(state.commitNow)
+        assertTrue(press(KeyEvent.KEYCODE_2, state, zapped))
+        assertTrue(press(KeyEvent.KEYCODE_DPAD_CENTER, state, zapped))
+        assertTrue(state.commitNow)
+    }
 }

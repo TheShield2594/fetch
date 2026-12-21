@@ -138,7 +138,7 @@ struct EpisodePlayback: View {
     /// A channel from Live TV: playing it isn't watching a title, so it keeps no resume point and
     /// isn't recorded, scrobbled or queued, as the Android TV treats a channel from its guide. Its
     /// time still counts toward a kids profile's day.
-    private var isLive: Bool { store.kit.isLiveChannel(type: meta.type, id: meta.id) }
+    private var isLive: Bool { store.kit.isLiveChannel(type: meta.type, id: meta.id, videoId: videoId) }
 
     private func player(for item: Playing) -> some View {
         let live = isLive

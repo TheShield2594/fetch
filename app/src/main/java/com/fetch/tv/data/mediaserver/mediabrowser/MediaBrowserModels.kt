@@ -66,6 +66,9 @@ internal data class BaseItem(
     @SerialName("OfficialRating") val officialRating: String? = null,
     @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
     @SerialName("Genres") val genres: List<String> = emptyList(),
+    /** Live TV programmes: the guide's sports and repeat flags (Live Now). */
+    @SerialName("IsSports") val isSports: Boolean? = null,
+    @SerialName("IsRepeat") val isRepeat: Boolean? = null,
     @SerialName("Studios") val studios: List<NamedItem> = emptyList(),
     @SerialName("People") val people: List<PersonInfo> = emptyList(),
     @SerialName("ProviderIds") val providerIds: Map<String, String?> = emptyMap(),

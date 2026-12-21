@@ -130,6 +130,8 @@ export type HomeRowContext = {
   listIds: Set<string>;
   /** Null when the profile has never had collections stored: then none can be ruled out. */
   collectionIds: Set<string> | null;
+  /** The folder titles in each folder row, by its row key, for the Home layout assistant. */
+  folderTitles?: Map<string, string[]>;
 };
 
 export const loadHomeRowContext = async (profileId: string): Promise<HomeRowContext> => {
@@ -200,17 +202,23 @@ export const loadHomeRowContext = async (profileId: string): Promise<HomeRowCont
     hasUnidentifiedAddon,
     listIds: new Set(lists.map((list) => list.id)),
     collectionIds: collectionsRow ? new Set(collections.map((collection) => collection.id)) : null,
+    folderTitles: new Map(collections.map((collection) => [collectionRowKey(collection.id), collection.folders])),
   };
 };
 
-/** The id and title of each stored collection, skipping anything malformed. */
-const readCollections = (value: unknown): { id: string; title: string }[] =>
+/** The id, title and folder titles of each stored collection, skipping anything malformed. */
+const readCollections = (value: unknown): { id: string; title: string; folders: string[] }[] =>
   Array.isArray(value)
     ? value.flatMap((entry) => {
-        const collection = entry as { id?: unknown; title?: unknown } | null;
-        return typeof collection?.id === "string" && collection.id
-          ? [{ id: collection.id, title: typeof collection.title === "string" && collection.title ? collection.title : "Collection" }]
+        const collection = entry as { id?: unknown; title?: unknown; folders?: unknown } | null;
+        if (typeof collection?.id !== "string" || !collection.id) return [];
+        const folders = Array.isArray(collection.folders)
+          ? collection.folders.flatMap((folder: unknown) => {
+              const title = (folder as { title?: unknown } | null)?.title;
+              return typeof title === "string" && title.trim() ? [title.trim()] : [];
+            })
           : [];
+        return [{ id: collection.id, title: typeof collection.title === "string" && collection.title ? collection.title : "Collection", folders }];
       })
     : [];
 

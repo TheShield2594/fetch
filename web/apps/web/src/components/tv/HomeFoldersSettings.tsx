@@ -56,6 +56,7 @@ import { PreviewAsProfile, SourcePreview } from "./SourcePreview";
 import { homeFoldersApi } from "../../api/homeFolders";
 import { ImportPanel, SharePanel } from "./HomeFoldersTransfer";
 import { FillMissingCovers, FolderCoverPicker } from "./FolderCoverFinder";
+import { HomeFoldersAssistant } from "./HomeFoldersAssistant";
 import { type BoardSpot, moveFolder, TILE_ASPECT } from "../../utils/homeFolderBoard";
 import { storageKeys } from "../../utils/cacheKeys";
 
@@ -1171,6 +1172,18 @@ export function HomeFoldersSettings() {
             </button>
           )}
         </div>
+
+        {profileId && (
+          <HomeFoldersAssistant
+            profileId={profileId}
+            rows={draft}
+            disabled={saving}
+            onApply={(next) => {
+              setDraft(() => next);
+              setOpen(null);
+            }}
+          />
+        )}
 
         {panel === "import" && (
           <ImportPanel

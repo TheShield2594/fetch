@@ -52,4 +52,21 @@ class MediaBrowserLiveTvTest {
         )
         assertEquals(3_600_000L, ok!!.endMs - ok.startMs)
     }
+
+    @Test
+    fun `a programme carries its genres, Sports when the server flags it, and whether it is a repeat`() {
+        fun program(genres: List<String>, sports: Boolean?, repeat: Boolean?) = mapper.liveProgram(
+            BaseItem(
+                id = "p", name = "Bears at Packers", channelId = "c",
+                startDate = "2025-11-25T16:00:00Z", endDate = "2025-11-25T19:00:00Z",
+                genres = genres, isSports = sports, isRepeat = repeat
+            )
+        )!!
+        assertEquals(listOf("Football", "Sports"), program(listOf("Football"), sports = true, repeat = null).genres)
+        // Not added twice, whatever its case.
+        assertEquals(listOf("sports"), program(listOf("sports"), sports = true, repeat = null).genres)
+        assertEquals(listOf("Drama"), program(listOf("Drama"), sports = false, repeat = null).genres)
+        assertEquals(true, program(emptyList(), sports = null, repeat = true).isRepeat)
+        assertEquals(false, program(emptyList(), sports = null, repeat = null).isRepeat)
+    }
 }

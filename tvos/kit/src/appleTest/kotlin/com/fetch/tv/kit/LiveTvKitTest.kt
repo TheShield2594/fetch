@@ -100,12 +100,13 @@ class LiveTvKitTest {
     fun `a listed channel is live - and its page comes from the catalog`() {
         val scope = TestScope()
         val kit = install(scope, mutableListOf())
-        assertFalse(kit.isLiveChannel("tv", "ch1"))
+        // Playing an episode, as a show under the `tv` type does: not a channel until listed.
+        assertFalse(kit.isLiveChannel("tv", "ch1", "ch1:1:1"))
         val channel = channels(scope, kit, kit.liveTvSources().first().key, null).channels.first()
-        assertTrue(kit.isLiveChannel("tv", "ch1"))
+        assertTrue(kit.isLiveChannel("tv", "ch1", "ch1:1:1"))
         // A movie under the same id is still a movie.
         assertFalse(kit.isLiveChannel("movie", "ch1"))
-        assertFalse(kit.isLiveChannel("tv", "tt1"))
+        assertFalse(kit.isLiveChannel("tv", "tt1", "tt1:1:1"))
         val page = assertNotNull(kit.liveChannelPage(channel.key))
         assertEquals("ch1", page.id)
         assertEquals("tv", page.type)
@@ -228,6 +229,19 @@ class LiveTvKitTest {
 
         assertNull(list)
         assertNotNull(failure)
-        assertFalse(kit.isLiveChannel("tv", "ch1"))
+        assertFalse(kit.isLiveChannel("tv", "ch1", "ch1:1:1"))
+    }
+
+    @Test
+    fun `a channel opened from anywhere is live by the type it plays as`() {
+        val scope = TestScope()
+        val kit = install(scope, mutableListOf())
+        // Never listed in Live TV here (Search, Home, after a restart), so no resume point all the same.
+        assertTrue(kit.isLiveChannel("channel", "x1", "x1"))
+        assertTrue(kit.isLiveChannel("tv", "x1", "x1"))
+        // A show under `tv` plays an episode, a film is a film.
+        assertFalse(kit.isLiveChannel("tv", "tt1", "tt1:1:2"))
+        assertFalse(kit.isLiveChannel("movie", "tt1", "tt1"))
+        assertFalse(kit.isLiveChannel("series", "tt1", "tt1"))
     }
 }

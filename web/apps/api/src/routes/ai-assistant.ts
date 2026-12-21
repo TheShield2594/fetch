@@ -30,10 +30,12 @@ import {
   generateFolderCovers,
 } from "../lib/image-generation.js";
 import { TILE_SHAPES, type TileShape } from "../lib/cover-images.js";
+import { MAX_DESCRIBED_ROWS, suggestHomeFolders, type FolderRowSummary } from "../lib/folder-assistant.js";
 
 /**
- * The website's AI helpers (lib/ai-assistant.ts): a Home layout and TV display
- * settings from a request in plain words, and cover artwork for Home folders.
+ * The website's AI helpers (lib/ai-assistant.ts, lib/folder-assistant.ts): a
+ * Home layout, Home folders and TV display settings from a request in plain
+ * words, and cover artwork for Home folders.
  * All only suggest; the
  * website saves through the usual documents once the person keeps the result.
  *
@@ -61,6 +63,10 @@ const layoutBodySchema = {
         },
       },
     },
+    // The page's pinned rows, in pin order, and hero rows, by row key, unsaved edits included.
+    // Left out when the page can't change them, so the AI isn't offered them.
+    pinned: { type: "array", maxItems: MAX_HOME_ROWS, items: { type: "string", maxLength: MAX_ROW_KEY_LENGTH } },
+    hero: { type: "array", maxItems: MAX_HOME_ROWS, items: { type: "string", maxLength: MAX_ROW_KEY_LENGTH } },
   },
 } as const;
 
@@ -81,6 +87,45 @@ const newRowsBodySchema = {
           title: { type: "string", minLength: 1, maxLength: MAX_SUGGESTED_TITLE },
           description: { type: "string", maxLength: MAX_NEW_ROW_DESCRIPTION },
           rules: { type: "object" },
+        },
+      },
+    },
+  },
+} as const;
+
+const foldersBodySchema = {
+  type: "object",
+  properties: {
+    instruction: { type: "string", maxLength: MAX_INSTRUCTION_LENGTH },
+    // The folder rows as the page has them, unsaved edits included, so the suggestion builds on them.
+    rows: {
+      type: "array",
+      maxItems: MAX_DESCRIBED_ROWS,
+      items: {
+        type: "object",
+        required: ["id", "title"],
+        properties: {
+          id: { type: "string", minLength: 1, maxLength: 300 },
+          title: { type: "string", maxLength: 300 },
+          // A folder's title alone, as a page from before folder edits sends it, or with its id and sources in words.
+          folders: {
+            type: "array",
+            maxItems: 50,
+            items: {
+              anyOf: [
+                { type: "string", maxLength: 300 },
+                {
+                  type: "object",
+                  required: ["title"],
+                  properties: {
+                    id: { type: "string", minLength: 1, maxLength: 300 },
+                    title: { type: "string", maxLength: 300 },
+                    sources: { type: "array", maxItems: 30, items: { type: "string", maxLength: 300 } },
+                  },
+                },
+              ],
+            },
+          },
         },
       },
     },
@@ -162,7 +207,12 @@ const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
 
   app.post<{
     Params: { id: string };
-    Body: { instruction?: string; rows?: { key: string; hidden?: boolean; title?: string }[] } | null;
+    Body: {
+      instruction?: string;
+      rows?: { key: string; hidden?: boolean; title?: string }[];
+      pinned?: string[];
+      hero?: string[];
+    } | null;
   }>(
     "/profiles/:id/home-layout/assistant",
     { schema: { body: layoutBodySchema }, config: AI_RATE_LIMIT },
@@ -181,7 +231,11 @@ const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(409).send({ error: "This profile has no Home rows to arrange yet.", code: "no_rows" });
       }
       try {
-        return await suggestHomeLayout(profileId, rows, instruction);
+        // Pins and hero rows only as keys of rows this profile has.
+        const keys = new Set(rows.map((row) => row.key));
+        const { pinned, hero } = request.body ?? {};
+        const pins = pinned && hero ? { pinned: pinned.filter((k) => keys.has(k)), hero: hero.filter((k) => keys.has(k)) } : null;
+        return await suggestHomeLayout(profileId, rows, instruction, context.folderTitles, pins);
       } catch (error) {
         return sendAiFailure(reply, error, (e) => request.log.warn(e, "AI Home layout suggestion failed"));
       }
@@ -208,6 +262,34 @@ const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
           return reply.code(409).send({ error: "New rows are filled from TMDB, which needs a TMDB key.", code: "tmdb_not_configured" });
         }
         throw error;
+      }
+    }
+  );
+
+  // Home folders from a request in plain words: new folder rows, and folders
+  // for rows the page has, for the page to put in as an unsaved edit. Nothing
+  // is saved here; the page's Save keeps them.
+  type SentFolderRow = { id: string; title: string; folders?: (string | { id?: string; title: string; sources?: string[] })[] };
+  app.post<{ Params: { id: string }; Body: { instruction?: string; rows?: SentFolderRow[] } | null }>(
+    "/profiles/:id/collections/assistant",
+    { schema: { body: foldersBodySchema }, config: AI_RATE_LIMIT },
+    async (request, reply) => {
+      const profileId = requireProfileId(request);
+      const instruction = request.body?.instruction?.trim() ?? "";
+      const rows: FolderRowSummary[] = (request.body?.rows ?? []).map((row) => ({
+        id: row.id,
+        title: row.title.trim() || "Folder row",
+        folders: (row.folders ?? []).flatMap((folder) => {
+          const sent = typeof folder === "string" ? { title: folder } : folder;
+          const title = sent.title.trim();
+          if (!title) return [];
+          return [{ ...(sent.id ? { id: sent.id } : {}), title, ...(sent.sources ? { sources: sent.sources } : {}) }];
+        }),
+      }));
+      try {
+        return await suggestHomeFolders(profileId, rows, instruction);
+      } catch (error) {
+        return sendAiFailure(reply, error, (e) => request.log.warn(e, "AI Home folders suggestion failed"));
       }
     }
   );

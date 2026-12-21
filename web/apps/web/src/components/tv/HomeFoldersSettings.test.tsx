@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../../hooks/useToast";
 import { ProfileProvider } from "../../hooks/useProfile";
@@ -20,6 +21,8 @@ vi.mock("../../api", async (importOriginal) => {
       getLists: vi.fn(),
       // The folder Artwork asks whether an image provider is set up (#1647).
       getImageConfig: vi.fn().mockResolvedValue({ configured: false, config: null, imagesPerRequest: 2, dailyLimit: 20 }),
+      // The folders assistant asks whether an AI provider is set up.
+      getAiConfig: vi.fn().mockResolvedValue({ configured: false }),
     },
   };
 });
@@ -61,11 +64,13 @@ const FROM_TV: Collection = {
  */
 const renderSection = async ({ openFolder = true }: { openFolder?: boolean } = {}) => {
   render(
-    <ProfileProvider>
-      <ToastProvider>
-        <HomeFoldersSettings />
-      </ToastProvider>
-    </ProfileProvider>
+    <MemoryRouter>
+      <ProfileProvider>
+        <ToastProvider>
+          <HomeFoldersSettings />
+        </ToastProvider>
+      </ProfileProvider>
+    </MemoryRouter>
   );
   await waitFor(() =>
     expect(
@@ -122,13 +127,15 @@ describe("HomeFoldersSettings", () => {
     }));
     const mia = { id: KID, name: "Mia", hasPin: false, parental: { isKidsProfile: true, maxRating: "OLDER_KIDS" as const, allowUnrated: false } };
     render(
-      <ProfileProvider>
-        <ToastProvider>
-          <TvProfileContext.Provider value={{ profile: mia, isActive: false }}>
-            <HomeFoldersSettings />
-          </TvProfileContext.Provider>
-        </ToastProvider>
-      </ProfileProvider>
+      <MemoryRouter>
+        <ProfileProvider>
+          <ToastProvider>
+            <TvProfileContext.Provider value={{ profile: mia, isActive: false }}>
+              <HomeFoldersSettings />
+            </TvProfileContext.Provider>
+          </ToastProvider>
+        </ProfileProvider>
+      </MemoryRouter>
     );
 
     expect(await screen.findByRole("list", { name: "Folders in Cartoons" })).toBeInTheDocument();

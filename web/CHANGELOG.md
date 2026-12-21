@@ -12,6 +12,13 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+### Added
+
+- **Build Home folders by describing them.** With an AI provider saved, the Home folders page takes a request ("a row of genres", "my streaming services", "add Horror to my Genres row") or one of its ideas, and adds the folder rows and folders as an unsaved edit to save or undo. With "Find covers too" (on by default), the new folders then get TMDB artwork as "Fill missing covers" finds it, in the same edit. The AI names genres, streaming services, years and keywords; the server turns them into TMDB Discover sources in the account's region and checks them as hand-made ones are (`POST /profiles/:id/collections/assistant`).
+- **The Home rows assistant knows what's in each folder row.** It now sees the folders a Home folder row holds, so "streaming rows together near the top" places a row of Netflix and Max folders as asked.
+- **Pins and the hero from the Home rows assistant.** "Pin my streaming row to the top" or "use Trending for the hero" now changes the pinned rows and hero catalogs too, as an unsaved edit saved with the layout and undone with it. Only catalog and Home folder rows can be pinned and only catalogs feed the hero; pins for rows the page doesn't show are kept.
+- **More from the Home folders assistant.** Folders can now be made from studios ("A24", "Pixar", looked up on TMDB) and TV networks ("HBO", "BBC One"), and from what the profile watches and rates ("more like what I finish"). "Tidy my folders" renames rows and folders, merges duplicates (their sources moved into one folder) and splits overloaded folders, all shown in a list of what changed and undoable before Save.
+
 ## [2.0.0-beta.5] - 2026-12-21
 
 ### Added

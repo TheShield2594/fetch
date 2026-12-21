@@ -39,7 +39,7 @@ import {
 export const MAX_INSTRUCTION_LENGTH = 1000;
 /** Same limit as the website's rename field. */
 export const MAX_SUGGESTED_TITLE = 80;
-const MAX_SUMMARY = 500;
+export const MAX_SUMMARY = 500;
 export const MAX_COVER_FOLDERS = 12;
 /** New rows one suggestion may propose. */
 export const MAX_NEW_ROWS = 3;
@@ -71,7 +71,7 @@ export class AiAnswerError extends Error {
   }
 }
 
-const providerFor = async (profileId: string): Promise<{ config: AiProviderConfig; scope: OutboundScope }> => {
+export const providerFor = async (profileId: string): Promise<{ config: AiProviderConfig; scope: OutboundScope }> => {
   // The profile's own account's provider, as for recommendations: never another account's key.
   const owner = await accountOwnerForProfile(profileId);
   const config = owner ? await getAiConfig(owner) : null;
@@ -110,6 +110,19 @@ export const extractJson = (content: string, open: "{" | "["): unknown => {
 };
 
 const canRename = (row: HomeRow): boolean => row.source === "addon" && row.defaultTitle !== null;
+/** Rows the TV can pin above the rest: addon catalogs and Home folder rows, which it keys. */
+const canPin = (row: HomeRow): boolean => row.source === "addon" || row.source === "collection";
+/** Rows the TV's hero can take titles from: addon catalogs. */
+const canFeedHero = (row: HomeRow): boolean => row.source === "addon";
+/** Catalogs one suggestion may tick for the hero. */
+export const MAX_HERO_ROWS = 10;
+
+/**
+ * The page's pinned rows (in pin order) and hero rows, by row key, unsaved
+ * edits included; null when the page can't change them (the TV settings
+ * didn't load), so the model isn't offered them.
+ */
+export type PinState = { pinned: string[]; hero: string[] };
 
 const SOURCE_LABELS: Record<HomeRow["source"], string> = {
   addon: "addon catalog",
@@ -119,9 +132,17 @@ const SOURCE_LABELS: Record<HomeRow["source"], string> = {
   other: "made on the TV",
 };
 
-const GENRE_NAMES = Object.keys(BROWSE_GENRES);
+export const GENRE_NAMES = Object.keys(BROWSE_GENRES);
 
-export const buildLayoutPrompt = (rows: HomeRow[], instruction: string): string => {
+/** Folder titles shown to the model per folder row: enough to tell what the row is. */
+const MAX_FOLDERS_DESCRIBED = 12;
+
+export const buildLayoutPrompt = (
+  rows: HomeRow[],
+  instruction: string,
+  folderTitles?: Map<string, string[]>,
+  pins?: PinState | null
+): string => {
   const described = rows.map((row) => ({
     key: row.key,
     title: row.title,
@@ -129,9 +150,21 @@ export const buildLayoutPrompt = (rows: HomeRow[], instruction: string): string 
     kind: SOURCE_LABELS[row.source],
     ...(row.addonName ? { addon: row.addonName } : {}),
     ...(row.type ? { contentType: row.type } : {}),
+    ...(row.source === "collection" && folderTitles?.get(row.key)?.length
+      ? { folders: folderTitles.get(row.key)!.slice(0, MAX_FOLDERS_DESCRIBED) }
+      : {}),
     hidden: row.hidden,
     renamable: canRename(row),
+    ...(pins && canPin(row)
+      ? { pinnable: true, ...(pins.pinned.includes(row.key) ? { pinned: pins.pinned.indexOf(row.key) + 1 } : {}) }
+      : {}),
+    ...(pins && canFeedHero(row) ? { inHero: pins.hero.includes(row.key) } : {}),
   }));
+  const pinRules = pins
+    ? `
+- Pinned rows sit above every other row on the TV, in pin order ("pinned": 1 is first). Only when the request is about pinning, give "pinned": every key that should be pinned, in order (only rows with "pinnable": true; [] unpins all). Leave "pinned" out to keep the pins as they are.
+- The hero (the big banner at the top) picks its titles from the rows with "inHero": true. Only when the request is about the hero, give "hero": the keys that should feed it, up to ${MAX_HERO_ROWS} (only rows that have "inHero"). Leave "hero" out to keep it as it is.`
+    : "";
   const request = instruction.trim() ||
     "Improve this Home screen: put what people open most near the top (Continue Watching first), group similar rows, and hide obvious duplicates. Keep it modest.";
   return `You arrange the rows of a TV app's Home screen. These are the only rows that exist, in their current order:
@@ -146,6 +179,7 @@ ${request.slice(0, MAX_INSTRUCTION_LENGTH)}
 Rules:
 - Use only the keys above, each at most once, copied exactly.
 - "hidden": true removes a row from Home; false shows it.
+- A "Home folder row" lists the folders it holds in "folders": use them to tell what it is about (genres, streaming services, decades) and to group it with related rows.
 - Only rows with "renamable": true may get a new "title" (at most ${MAX_SUGGESTED_TITLE} characters). Leave "title" out to keep the current name.
 - Only when the request asks for something no row above provides (such as "a 90s sci-fi row"), you may propose up to ${MAX_NEW_ROWS} new rows in "create". Each is filled from TMDB's catalogue by these filters:
   - "ref": a short name of your own, such as "n1"; put {"key": "new:n1"} in "rows" where it should go.
@@ -153,10 +187,10 @@ Rules:
   - Optional: "genres" and "withoutGenres" (only from: ${GENRE_NAMES.join(", ")}), "yearFrom", "yearTo", "keywords" (up to ${MAX_KEYWORDS} plain TMDB keywords, such as "cyberpunk" or "time travel"), "minRating" (0-10), "language" (two-letter original language, such as "ja"), "sort" ("popular", "rating" or "newest").
   - Give at least one filter. Don't propose a row the rows above already provide.
   The user confirms new rows before they are made.
-- If the request asks for something you can't do, do what you can and say what's missing in the summary.
+- If the request asks for something you can't do, do what you can and say what's missing in the summary.${pinRules}
 
 Return ONLY a JSON object, no markdown:
-{"summary": "one or two sentences on what you changed", "rows": [{"key": "...", "hidden": false, "title": "optional"}], "create": []}`;
+{"summary": "one or two sentences on what you changed", "rows": [{"key": "...", "hidden": false, "title": "optional"}], "create": []${pins ? ', "pinned": ["optional"], "hero": ["optional"]' : ""}}`;
 };
 
 /**
@@ -195,7 +229,8 @@ export const applyLayoutAnswer = (
     placed.push({ ...row, hidden: typeof item.hidden === "boolean" ? item.hidden : row.hidden, title });
   }
   const proposesRows = Array.isArray(raw.create) && raw.create.length > 0;
-  if (placed.length === 0 && !proposesRows) throw new AiAnswerError("The AI's answer named none of this profile's rows");
+  const changesPins = Array.isArray((raw as { pinned?: unknown }).pinned) || Array.isArray((raw as { hero?: unknown }).hero);
+  if (placed.length === 0 && !proposesRows && !changesPins) throw new AiAnswerError("The AI's answer named none of this profile's rows");
   const rest = current.filter((row) => !seen.has(row.key));
   const summary = typeof raw.summary === "string" ? raw.summary.trim().slice(0, MAX_SUMMARY) : "";
   return { rows: [...placed, ...rest], summary, placements };
@@ -221,20 +256,70 @@ export const applyDraft = (current: HomeRow[], draft: { key: string; hidden?: bo
   return [...placed, ...current.filter((row) => !seen.has(row.key))];
 };
 
-export type LayoutSuggestion = { rows: HomeRow[]; summary: string; newRows: ProposedRow[] };
+/**
+ * The model's `pinned` and `hero`, kept only for rows that can take them, each
+ * key once: absent (no change) when it left them out or wasn't offered them.
+ * Returns how many keys were left out, for the summary.
+ */
+export const readPinsAnswer = (
+  rows: HomeRow[],
+  answer: unknown,
+  pins: PinState | null
+): { pinned?: string[]; hero?: string[]; dropped: number } => {
+  if (!pins) return { dropped: 0 };
+  const raw = answer as { pinned?: unknown; hero?: unknown } | null;
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  let dropped = 0;
+  const read = (value: unknown, allowed: (row: HomeRow) => boolean, max: number): string[] | undefined => {
+    if (!Array.isArray(value)) return undefined;
+    const keys: string[] = [];
+    for (const key of value as unknown[]) {
+      const row = typeof key === "string" ? byKey.get(key) : undefined;
+      if (!row || !allowed(row) || keys.length >= max) dropped++;
+      else if (!keys.includes(row.key)) keys.push(row.key);
+    }
+    return keys;
+  };
+  const pinned = read(raw?.pinned, canPin, rows.length);
+  const hero = read(raw?.hero, canFeedHero, MAX_HERO_ROWS);
+  return { ...(pinned ? { pinned } : {}), ...(hero ? { hero } : {}), dropped };
+};
+
+/**
+ * `pinned` and `hero`: the rows to pin, in order, and the rows to feed the
+ * hero, as row keys; present only when the suggestion changes them, for the
+ * page to put in its TV settings as an unsaved edit.
+ */
+export type LayoutSuggestion = { rows: HomeRow[]; summary: string; newRows: ProposedRow[]; pinned?: string[]; hero?: string[] };
 
 export const suggestHomeLayout = async (
   profileId: string,
   rows: HomeRow[],
-  instruction: string
+  instruction: string,
+  folderTitles?: Map<string, string[]>,
+  pins: PinState | null = null
 ): Promise<LayoutSuggestion> => {
   const { config, scope } = await providerFor(profileId);
-  // About 40 tokens a row, room for the summary and for up to three new rows.
-  const content = await callAiProvider(config, scope, buildLayoutPrompt(rows, instruction), 900 + rows.length * 40);
+  // About 40 tokens a row (50 with pins), room for the summary and for up to three new rows.
+  const content = await callAiProvider(
+    config,
+    scope,
+    buildLayoutPrompt(rows, instruction, folderTitles, pins),
+    900 + rows.length * (pins ? 50 : 40)
+  );
   const answer = extractJson(content, "{");
-  const applied = applyLayoutAnswer(rows, answer);
+  const found = applyLayoutAnswer(rows, answer);
+  const { dropped, ...pinChanges } = readPinsAnswer(rows, answer, pins);
+  const applied = {
+    ...found,
+    ...pinChanges,
+    summary: joinSummary(
+      found.summary,
+      dropped > 0 ? `${dropped === 1 ? "One pin or hero row was" : `${dropped} pin or hero rows were`} left out: only catalog and Home folder rows can be pinned, and only catalogs can feed the hero.` : ""
+    ),
+  };
   const drafts = readProposedRows(answer, applied.placements, applied.rows);
-  if (drafts.length === 0) return { rows: applied.rows, summary: applied.summary, newRows: [] };
+  if (drafts.length === 0) return { rows: applied.rows, summary: applied.summary, newRows: [], ...pinChanges };
 
   let tmdb: Awaited<ReturnType<typeof getTmdb>> | null = null;
   try {
@@ -243,15 +328,20 @@ export const suggestHomeLayout = async (
     if (!isTmdbNotConfiguredError(error)) throw error;
   }
   if (!tmdb) {
-    return { ...applied, newRows: [], summary: joinSummary(applied.summary, "New rows need a TMDB key, so none were proposed.") };
+    return {
+      rows: applied.rows,
+      newRows: [],
+      summary: joinSummary(applied.summary, "New rows need a TMDB key, so none were proposed."),
+      ...pinChanges,
+    };
   }
   const outcomes = await Promise.all(drafts.map((draft) => resolveProposedRow(draft, tmdb)));
   const newRows = outcomes.filter((o): o is ProposedRow => typeof o !== "string");
   const problems = outcomes.filter((o): o is string => typeof o === "string");
-  return { rows: applied.rows, summary: joinSummary(applied.summary, ...problems), newRows };
+  return { rows: applied.rows, summary: joinSummary(applied.summary, ...problems), newRows, ...pinChanges };
 };
 
-const joinSummary = (...parts: string[]): string =>
+export const joinSummary = (...parts: string[]): string =>
   parts.map((part) => part.trim()).filter(Boolean).join(" ").slice(0, MAX_SUMMARY + 400);
 
 // ─── New rows (#1649) ───
@@ -269,11 +359,12 @@ export type ProposedRow = {
 
 type SortChoice = "popular" | "rating" | "newest";
 
-/** A proposed row as the model described it, before its keywords are looked up. */
-export type ProposedRowDraft = {
-  ref: string;
-  title: string;
-  mediaType: "MOVIE" | "TV";
+/**
+ * The Discover filters the model may name, in words, read loosely from its
+ * answer: shared by new Home rows and the Home folders assistant
+ * (lib/folder-assistant.ts), and turned into TMDB ids by `resolveDiscover`.
+ */
+export type DiscoverFields = {
   genres: string[];
   withoutGenres: string[];
   yearFrom: number | null;
@@ -282,6 +373,13 @@ export type ProposedRowDraft = {
   minRating: number | null;
   language: string | null;
   sort: SortChoice;
+};
+
+/** A proposed row as the model described it, before its keywords are looked up. */
+export type ProposedRowDraft = DiscoverFields & {
+  ref: string;
+  title: string;
+  mediaType: "MOVIE" | "TV";
   afterKey: string | null;
 };
 
@@ -306,13 +404,40 @@ const genreName = (raw: string): string | null => {
   return GENRE_NAMES.find((name) => name.toLowerCase() === wanted) ?? null;
 };
 
-const stringList = (value: unknown, max: number): string[] =>
+export const stringList = (value: unknown, max: number): string[] =>
   Array.isArray(value)
     ? value.filter((v): v is string => typeof v === "string" && v.trim().length > 0).map((v) => v.trim().slice(0, 100)).slice(0, max)
     : [];
 
 const yearOf = (value: unknown): number | null =>
   Number.isInteger(value) && (value as number) >= MIN_YEAR && (value as number) <= MAX_YEAR ? (value as number) : null;
+
+/** "movie" or "tv" as the model may spell them; null for anything else. */
+export const readMediaType = (value: unknown): "MOVIE" | "TV" | null => {
+  const media = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (media === "movie" || media === "movies" || media === "film" || media === "films") return "MOVIE";
+  if (media === "tv" || media === "series" || media === "show" || media === "shows") return "TV";
+  return null;
+};
+
+/** The Discover filters of one entry of the model's answer, each cut to what TMDB takes. */
+export const readDiscoverFields = (item: Record<string, unknown>): DiscoverFields => {
+  let yearFrom = yearOf(item.yearFrom);
+  let yearTo = yearOf(item.yearTo);
+  if (yearFrom !== null && yearTo !== null && yearFrom > yearTo) [yearFrom, yearTo] = [yearTo, yearFrom];
+  const rating = typeof item.minRating === "number" && Number.isFinite(item.minRating) ? Math.min(10, Math.max(0, item.minRating)) : null;
+  const language = typeof item.language === "string" && /^[a-z]{2}$/i.test(item.language.trim()) ? item.language.trim().toLowerCase() : null;
+  return {
+    genres: stringList(item.genres, 5),
+    withoutGenres: stringList(item.withoutGenres, 5),
+    yearFrom,
+    yearTo,
+    keywords: stringList(item.keywords, MAX_KEYWORDS),
+    minRating: rating && rating > 0 ? rating : null,
+    language,
+    sort: item.sort === "rating" || item.sort === "newest" ? item.sort : "popular",
+  };
+};
 
 /**
  * The model's `create` entries, read loosely and cut to what can be made: at
@@ -334,30 +459,16 @@ export const readProposedRows = (
     const item = entry as Record<string, unknown> | null;
     if (!item || typeof item !== "object") continue;
     const title = typeof item.title === "string" ? item.title.trim().slice(0, MAX_SUGGESTED_TITLE) : "";
-    const media = typeof item.mediaType === "string" ? item.mediaType.toLowerCase() : "";
-    const mediaType = media === "movie" || media === "movies" ? "MOVIE" : media === "tv" || media === "series" || media === "show" ? "TV" : null;
+    const mediaType = readMediaType(item.mediaType);
     if (!title || !mediaType) continue;
     const ref = typeof item.ref === "string" && item.ref.trim() ? item.ref.trim().slice(0, 40) : `#${index}`;
     if (refs.has(ref)) continue;
     refs.add(ref);
-    let yearFrom = yearOf(item.yearFrom);
-    let yearTo = yearOf(item.yearTo);
-    if (yearFrom !== null && yearTo !== null && yearFrom > yearTo) [yearFrom, yearTo] = [yearTo, yearFrom];
-    const rating = typeof item.minRating === "number" && Number.isFinite(item.minRating) ? Math.min(10, Math.max(0, item.minRating)) : null;
-    const language = typeof item.language === "string" && /^[a-z]{2}$/i.test(item.language.trim()) ? item.language.trim().toLowerCase() : null;
-    const sort: SortChoice = item.sort === "rating" || item.sort === "newest" ? item.sort : "popular";
     drafts.push({
       ref,
       title,
       mediaType,
-      genres: stringList(item.genres, 5),
-      withoutGenres: stringList(item.withoutGenres, 5),
-      yearFrom,
-      yearTo,
-      keywords: stringList(item.keywords, MAX_KEYWORDS),
-      minRating: rating && rating > 0 ? rating : null,
-      language,
-      sort,
+      ...readDiscoverFields(item),
       afterKey: placements.has(ref) ? placements.get(ref)! : (rows.at(-1)?.key ?? null),
     });
   }
@@ -367,7 +478,7 @@ export const readProposedRows = (
   return drafts.sort((a, b) => rank(a.ref) - rank(b.ref));
 };
 
-type KeywordSearch = { searchEntities: (kind: "keyword", query: string) => Promise<{ id: number; name: string }[]> };
+export type KeywordSearch = { searchEntities: (kind: "keyword", query: string) => Promise<{ id: number; name: string }[]> };
 
 const genreIds = (names: string[], mediaType: "MOVIE" | "TV"): { ids: number[]; names: string[] } | string => {
   const media = mediaType === "MOVIE" ? "movie" : "tv";
@@ -384,8 +495,8 @@ const genreIds = (names: string[], mediaType: "MOVIE" | "TV"): { ids: number[]; 
   return { ids, names: known };
 };
 
-const describeRow = (
-  draft: ProposedRowDraft,
+export const describeDiscover = (
+  draft: DiscoverFields & { mediaType: "MOVIE" | "TV" },
   genres: string[],
   withoutGenres: string[],
   keywords: string[]
@@ -426,31 +537,51 @@ export const checkProposedRules = (rules: unknown): SmartListRules | string => {
   return parsed;
 };
 
+/** A draft's filters as TMDB takes them, with the names they were found under, for a line describing them. */
+export type ResolvedDiscover = {
+  sortBy: string;
+  filters: TmdbCollectionFilters;
+  genreNames: string[];
+  withoutGenreNames: string[];
+  keywordNames: string[];
+};
+
 /**
- * A draft as rules TMDB can run: genre names as TMDB's ids for the media type,
- * keywords looked up on TMDB (an exact name first, else TMDB's best match).
- * Returns a sentence for the summary instead when it can't be made, such as a
- * genre TMDB doesn't have for shows.
+ * Filters TMDB can run, from ones named in words: genre names as TMDB's ids
+ * for the media type, keywords looked up on TMDB (an exact name first, else
+ * TMDB's best match). Returns why instead when they can't be, such as a genre
+ * TMDB doesn't have for shows. `keywordCache` lets several drafts share lookups.
  */
-export const resolveProposedRow = async (draft: ProposedRowDraft, tmdb: KeywordSearch): Promise<ProposedRow | string> => {
-  const cant = (why: string) => `Couldn't propose “${draft.title}”: ${why}.`;
+export const resolveDiscover = async (
+  draft: DiscoverFields & { mediaType: "MOVIE" | "TV" },
+  tmdb: KeywordSearch | null,
+  keywordCache: Map<string, Promise<{ id: number; name: string }[]>> = new Map()
+): Promise<ResolvedDiscover | string> => {
   const genres = genreIds(draft.genres, draft.mediaType);
-  if (typeof genres === "string") return cant(genres);
+  if (typeof genres === "string") return genres;
   const without = genreIds(draft.withoutGenres, draft.mediaType);
-  if (typeof without === "string") return cant(without);
+  if (typeof without === "string") return without;
 
   const keywordIds: number[] = [];
   const keywordNames: string[] = [];
   for (const keyword of draft.keywords) {
+    if (!tmdb) return "keywords need a TMDB key";
+    const key = keyword.toLowerCase();
+    let lookup = keywordCache.get(key);
+    if (!lookup) {
+      lookup = tmdb.searchEntities("keyword", keyword);
+      keywordCache.set(key, lookup);
+    }
     let found: { id: number; name: string }[];
     try {
-      found = await tmdb.searchEntities("keyword", keyword);
+      found = await lookup;
     } catch {
-      return cant("TMDB didn't answer a keyword lookup; try again");
+      keywordCache.delete(key);
+      return "TMDB didn't answer a keyword lookup; try again";
     }
-    const match = found.find((k) => k.name.toLowerCase() === keyword.toLowerCase()) ?? found[0];
+    const match = found.find((k) => k.name.toLowerCase() === key) ?? found[0];
     // Dropping one quietly would make a row about less than was asked.
-    if (!match) return cant(`TMDB has no keyword like “${keyword}”`);
+    if (!match) return `TMDB has no keyword like “${keyword}”`;
     if (!keywordIds.includes(match.id)) {
       keywordIds.push(match.id);
       keywordNames.push(match.name);
@@ -474,16 +605,27 @@ export const resolveProposedRow = async (draft: ProposedRowDraft, tmdb: KeywordS
       : draft.sort === "newest"
         ? draft.mediaType === "MOVIE" ? "primary_release_date.desc" : "first_air_date.desc"
         : "popularity.desc";
+  return { sortBy, filters, genreNames: genres.names, withoutGenreNames: without.names, keywordNames };
+};
+
+/**
+ * A draft as rules TMDB can run (`resolveDiscover`), checked as a hand-made
+ * smart list is. Returns a sentence for the summary instead when it can't be
+ * made, such as a genre TMDB doesn't have for shows.
+ */
+export const resolveProposedRow = async (draft: ProposedRowDraft, tmdb: KeywordSearch): Promise<ProposedRow | string> => {
+  const cant = (why: string) => `Couldn't propose “${draft.title}”: ${why}.`;
+  const resolved = await resolveDiscover(draft, tmdb);
+  if (typeof resolved === "string") return cant(resolved);
   // Newest first with no upper year stops at today's date, but that is worked
   // out each time the list is resolved (TmdbService.discoverUpTo), not saved
   // here, so the list keeps taking in new releases.
-
-  const rules = checkProposedRules({ mediaType: draft.mediaType, sortBy, filters });
+  const rules = checkProposedRules({ mediaType: draft.mediaType, sortBy: resolved.sortBy, filters: resolved.filters });
   if (typeof rules === "string") return cant(rules);
   return {
     ref: draft.ref,
     title: draft.title,
-    description: describeRow(draft, genres.names, without.names, keywordNames),
+    description: describeDiscover(draft, resolved.genreNames, resolved.withoutGenreNames, resolved.keywordNames),
     rules,
     afterKey: draft.afterKey,
   };

@@ -255,7 +255,20 @@ private fun PlaybackNavHost(
                 },
                 onNavigateToAddons = { navController.navigate(Screen.AddonManager.route) },
                 onCustomiseHome = { rowKey -> navController.navigate(Screen.CatalogOrder.createRoute(rowKey)) },
-                onOpenYouTube = { navController.navigate(Screen.YouTube.route) { launchSingleTop = true } }
+                onOpenYouTube = { navController.navigate(Screen.YouTube.route) { launchSingleTop = true } },
+                onPlayLiveChannel = { channel ->
+                    navController.navigate(
+                        Screen.Stream.createRoute(
+                            videoId = channel.videoId,
+                            contentType = channel.type,
+                            title = channel.name,
+                            poster = channel.logo,
+                            logo = channel.logo,
+                            contentId = channel.videoId,
+                            contentName = channel.name
+                        )
+                    )
+                }
             )
         }
 

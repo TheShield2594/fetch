@@ -86,6 +86,8 @@ fun HomeScreen(
     onCustomiseHome: (String?) -> Unit = {},
     /** Opens the YouTube screen, which plays the video a YouTube card asked for. */
     onOpenYouTube: () -> Unit = {},
+    /** Plays a Live TV channel, as the guide does: Live Now's cards tune to theirs. */
+    onPlayLiveChannel: (com.fetch.tv.core.livetv.LiveTvChannel) -> Unit = {},
     /** Play/Pause on a catalog card: starts the title (id, type, addon) without its detail page (#812). */
     onPlayCatalogTitle: (String, String, String) -> Unit = { _, _, _ -> }
 ) {
@@ -405,6 +407,7 @@ fun HomeScreen(
                             onSeeAllRow = onSeeAllRow,
                             onCardFocused = onCardFocused,
                             onOpenYouTube = onOpenYouTube,
+                            onPlayLiveChannel = onPlayLiveChannel,
                             isCatalogItemWatched = isCatalogItemWatched,
                             onCatalogItemLongPress = onCatalogItemLongPress,
                             onPlayCatalogTitle = onPlayCatalogTitle
@@ -489,6 +492,7 @@ private fun ModernHomeRoute(
     onSeeAllRow: (HomeRowModel) -> Unit = {},
     onCardFocused: () -> Unit = {},
     onOpenYouTube: () -> Unit = {},
+    onPlayLiveChannel: (com.fetch.tv.core.livetv.LiveTvChannel) -> Unit = {},
     isCatalogItemWatched: (MetaPreview) -> Boolean,
     onCatalogItemLongPress: (MetaPreview, String, String?) -> Unit,
     onPlayCatalogTitle: (String, String, String) -> Unit = { _, _, _ -> }
@@ -598,6 +602,18 @@ private fun ModernHomeRoute(
             onContentFilterSelected = remember(viewModel) { { filter: HomeContentFilter -> viewModel.setHomeContentFilter(filter) } },
             onNavigateToFolderDetail = onNavigateToFolderDetail,
             onSeeAllRow = onSeeAllRow,
+            // Live TV is behind the parent's PIN, so a game is too, whatever the row shows.
+            onLiveNowClick = run {
+                val gate = com.fetch.tv.ui.screens.profile.LocalParentalGate.current
+                remember(viewModel, onPlayLiveChannel, gate) {
+                    { game: com.fetch.tv.core.livetv.LiveSportsProgram, games: List<com.fetch.tv.core.livetv.LiveSportsProgram> ->
+                        gate.runGuarded {
+                            viewModel.liveNowRow.onPlay(game, games)
+                            onPlayLiveChannel(game.channel)
+                        }
+                    }
+                }
+            },
             onYouTubeVideoClick = remember(viewModel, onOpenYouTube) {
                 { video: com.fetch.tv.data.youtube.YouTubeVideo ->
                     viewModel.youTubeRow.play(video)

@@ -61,17 +61,27 @@ class AddonGuideSource internal constructor(
     private val guideLocks = ConcurrentHashMap<String, Mutex>()
     private val metaPrograms = ConcurrentHashMap<String, CachedPrograms>()
 
-    /** The programmes of [channels] (all from [addon]) that overlap [fromMs] to [toMs]. */
-    suspend fun programs(addon: Addon, channels: List<LiveTvChannel>, fromMs: Long, toMs: Long): List<LiveTvProgram> {
+    /**
+     * The programmes of [channels] (all from [addon]) that overlap [fromMs] to [toMs]. With
+     * [metaLookups] off, only the XMLTV guide is read: a channel it doesn't match gets nothing
+     * rather than a meta request each, so a caller can ask for a whole lineup at once (Live Now).
+     */
+    suspend fun programs(
+        addon: Addon,
+        channels: List<LiveTvChannel>,
+        fromMs: Long,
+        toMs: Long,
+        metaLookups: Boolean = true
+    ): List<LiveTvProgram> {
         if (channels.isEmpty()) return emptyList()
-        val guide = xmltvUrls()[addon.baseUrl]?.takeIf { it.isNotBlank() }?.let { xmltv(it, toMs) }
+        val guide = xmltvUrl(addon)?.let { xmltv(it, toMs) }
         return coroutineScope {
             channels.map { channel ->
                 async {
                     val matched = guide?.match(channel.tvgId, channel.videoId, channel.name)
                     if (matched != null) {
                         guide.programmesFor(matched).map { it.toProgram(channel.key) }
-                    } else if (servesMeta(addon, channel.type)) {
+                    } else if (metaLookups && servesMeta(addon, channel.type)) {
                         metaPrograms(addon, channel)
                     } else {
                         emptyList()
@@ -80,6 +90,11 @@ class AddonGuideSource internal constructor(
             }.awaitAll().flatten()
         }.filter { it.endMs > fromMs && it.startMs < toMs }
     }
+
+    /** Whether an XMLTV guide file is set for [addon] in Live TV settings. */
+    suspend fun hasGuideFile(addon: Addon): Boolean = xmltvUrl(addon) != null
+
+    private suspend fun xmltvUrl(addon: Addon): String? = xmltvUrls()[addon.baseUrl]?.takeIf { it.isNotBlank() }
 
     /** Forgets the guide files, so a changed or newly set URL is read again. */
     fun clearGuides() {
@@ -178,5 +193,7 @@ private fun XmltvProgramme.toProgram(channelKey: String) = LiveTvProgram(
     channelKey = channelKey,
     title = subTitle?.let { "$title: $it" } ?: title,
     startMs = startMs,
-    endMs = endMs
+    endMs = endMs,
+    categories = categories,
+    previouslyShown = previouslyShown
 )

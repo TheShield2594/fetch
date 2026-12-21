@@ -13,12 +13,36 @@
  */
 
 import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
-import type { Device, SmartListRules } from "./types";
+import type { Collection, CollectionFolder, Device, SmartListRules } from "./types";
 import { SMART_LIST_RESOLVE_TIMEOUT_MS } from "./lists";
 import { request } from "./client";
 import { runtimeConfig } from "./runtime";
 
 export type FolderTileShape = "POSTER" | "LANDSCAPE" | "SQUARE";
+
+/** A folder the Home folders assistant made, as the TV saves one, plus what it holds in words. */
+export type SuggestedFolder = CollectionFolder & { description?: string };
+/**
+ * The Home folders assistant's answer: new folder rows, and new folders for
+ * rows the page has. Nothing is saved: the page puts them in as an unsaved edit.
+ */
+export type HomeFoldersSuggestion = {
+  summary: string;
+  rows: (Collection & { folders: SuggestedFolder[] })[];
+  additions: { rowId: string; folders: SuggestedFolder[] }[];
+  /** Renames, merges and removals in the page's rows, applied before the additions. */
+  edits?: FolderEdit[];
+};
+
+/**
+ * A change the Home folders assistant makes to a row the page has. A merge
+ * moves the sources of `from` into `into` and removes `from`.
+ */
+export type FolderEdit =
+  | { op: "renameRow"; rowId: string; title: string }
+  | { op: "renameFolder"; rowId: string; folderId: string; title: string }
+  | { op: "mergeFolders"; rowId: string; into: string; from: string[] }
+  | { op: "removeFolder"; rowId: string; folderId: string };
 /** A cover the API keeps (#1647): `path` is where it is served, under the API. */
 export type StoredFolderCover = { id: string; path: string };
 
@@ -209,10 +233,20 @@ export const tvApi = {
    * `rows` (the page's order, unsaved edits included). Nothing is saved: the
    * page shows it as an edit to keep or discard.
    */
-  suggestHomeLayout(profileId: string, instruction: string, rows: { key: string; hidden: boolean; title?: string }[]) {
-    return request<{ rows: HomeRow[]; summary: string; newRows?: ProposedHomeRow[] }>(profilePath(profileId, "home-layout/assistant"), {
+  /**
+   * [pins]: the page's pinned rows (in pin order) and hero rows, by row key,
+   * unsaved edits included; left out when the page can't change them. The
+   * answer's `pinned` and `hero` are there only when the suggestion changes them.
+   */
+  suggestHomeLayout(
+    profileId: string,
+    instruction: string,
+    rows: { key: string; hidden: boolean; title?: string }[],
+    pins?: { pinned: string[]; hero: string[] }
+  ) {
+    return request<{ rows: HomeRow[]; summary: string; newRows?: ProposedHomeRow[]; pinned?: string[]; hero?: string[] }>(profilePath(profileId, "home-layout/assistant"), {
       method: "POST",
-      body: JSON.stringify({ instruction, rows }),
+      body: JSON.stringify({ instruction, rows, ...(pins ?? {}) }),
       timeoutMs: AI_ASSISTANT_TIMEOUT_MS,
     });
   },
@@ -268,6 +302,23 @@ export const tvApi = {
     );
   },
   /** Artwork for folders by their names: titles the AI picks, with TMDB's images. At most 12 folders a call. */
+  /**
+   * Folder rows from a request in plain words: new rows, new folders for the
+   * page's rows ([rows], unsaved edits included, each folder's sources in
+   * words), and renames, merges and removals in them. Saves nothing.
+   */
+  suggestHomeFolders(
+    profileId: string,
+    instruction: string,
+    rows: { id: string; title: string; folders: { id: string; title: string; sources: string[] }[] }[]
+  ) {
+    return request<HomeFoldersSuggestion>(profilePath(profileId, "collections/assistant"), {
+      method: "POST",
+      body: JSON.stringify({ instruction, rows }),
+      // TMDB keyword and service lookups come after the provider's answer.
+      timeoutMs: AI_ASSISTANT_TIMEOUT_MS + 30_000,
+    });
+  },
   suggestFolderCovers(profileId: string, folders: { id: string; title: string }[], rowTitle?: string) {
     return request<{ covers: FolderCoverSuggestion[] }>(profilePath(profileId, "collections/cover-suggestions"), {
       method: "POST",

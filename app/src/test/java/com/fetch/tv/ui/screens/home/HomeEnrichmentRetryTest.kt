@@ -483,6 +483,9 @@ class HomeEnrichmentRetryTest {
             youTubeRow = mockk(relaxed = true) {
                 io.mockk.every { videos } returns kotlinx.coroutines.flow.flowOf(emptyList())
             },
+            liveNowRow = mockk(relaxed = true) {
+                io.mockk.every { programs } returns kotlinx.coroutines.flow.flowOf(emptyList())
+            },
             connectivityMonitor = mockk(relaxed = true) {
                 io.mockk.every { reach } returns kotlinx.coroutines.flow.flowOf(
                     com.fetch.tv.core.network.NetworkReach.ONLINE

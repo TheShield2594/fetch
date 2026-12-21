@@ -16,7 +16,10 @@ enum class FetchBadgeTone {
     Neutral,
 
     /** Something the user should notice first, such as the top result. */
-    Accent
+    Accent,
+
+    /** On air now: a Live Now card's LIVE tag, in the broadcast convention's red. */
+    Live
 }
 
 /**
@@ -46,4 +49,5 @@ fun FetchBadge(
 private fun badgeColors(tone: FetchBadgeTone): Pair<Color, Color> = when (tone) {
     FetchBadgeTone.Neutral -> FetchTheme.colors.SurfaceVariant to FetchTheme.colors.TextPrimary
     FetchBadgeTone.Accent -> FetchTheme.colors.Primary to FetchTheme.colors.OnPrimary
+    FetchBadgeTone.Live -> FetchTheme.colors.Error to FetchTheme.colors.TextPrimary
 }

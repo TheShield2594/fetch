@@ -27,12 +27,19 @@ data class LiveTvLineup(
     }
 
     /**
-     * The channel a typed [entry] means: the one with that channel number, or else the one at that
-     * place in the list (1 is the first), since addon channels often have no numbers.
+     * Whether channels go by their place in the list (1 is the first): only when none has a number
+     * of its own, as addon channels often don't. Mixing the two would let a typed number mean a
+     * numbered channel and the place the banner showed for another at once.
+     */
+    private val numbersByPosition: Boolean = channels.none { !it.number.isNullOrBlank() }
+
+    /**
+     * The channel a typed [entry] means: the one with that channel number, or, when no channel has
+     * one, the one at that place in the list.
      */
     fun byNumber(entry: String): LiveTvChannel? {
         val typed = numberKey(entry) ?: return null
-        channels.firstOrNull { channel -> channel.number?.let(::numberKey) == typed }?.let { return it }
+        if (!numbersByPosition) return channels.firstOrNull { channel -> channel.number?.let(::numberKey) == typed }
         val position = typed.toIntOrNull() ?: return null
         return channels.getOrNull(position - 1)
     }
@@ -44,9 +51,15 @@ data class LiveTvLineup(
         return trimmed.trimStart('0').ifEmpty { "0" }
     }
 
-    /** The number shown for [channel]: its own, or its place in the list. */
-    fun numberOf(channel: LiveTvChannel): String =
-        channel.number?.takeIf { it.isNotBlank() } ?: (channels.indexOfFirst { it.key == channel.key } + 1).toString()
+    /**
+     * The number shown for [channel]: its own, or its place in the list when channels go by place;
+     * null for a channel without a number among numbered ones, which typing can't reach.
+     */
+    fun numberOf(channel: LiveTvChannel): String? {
+        channel.number?.takeIf { it.isNotBlank() }?.let { return it }
+        if (!numbersByPosition) return null
+        return (channels.indexOfFirst { it.key == channel.key } + 1).takeIf { it > 0 }?.toString()
+    }
 
     /** What's on [channel] at [nowMs], and what's next. */
     fun nowAndNext(channel: LiveTvChannel, nowMs: Long): Pair<LiveTvProgram?, LiveTvProgram?> {

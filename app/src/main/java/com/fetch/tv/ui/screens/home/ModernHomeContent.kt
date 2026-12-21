@@ -165,6 +165,8 @@ fun ModernHomeContent(
     /** Opens a catalog row's full grid, from the See all card at the end of the row. */
     onSeeAllRow: (HomeRowModel) -> Unit = {},
     onYouTubeVideoClick: (com.fetch.tv.data.youtube.YouTubeVideo) -> Unit = {},
+    /** A Live Now card: the game picked, and the row's games, for Channel Up and Down. */
+    onLiveNowClick: (com.fetch.tv.core.livetv.LiveSportsProgram, List<com.fetch.tv.core.livetv.LiveSportsProgram>) -> Unit = { _, _ -> },
     onItemFocus: (MetaPreview) -> Unit = {},
     onPreloadAdjacentItem: (MetaPreview) -> Unit = {},
     onSaveFocusState: (Int, Int, String?, Map<String, String>, Map<String, Int>, Map<String, String>, Int, Int) -> Unit,
@@ -519,6 +521,7 @@ fun ModernHomeContent(
                         (item.payload as? ModernPayload.YouTubeVideo)?.focusKey == selection.focusKey
                     }
                 }
+                is ModernPayload.LiveProgram -> true
                 is ModernPayload.ContinueWatching -> true
             }
         } ?: false
@@ -1298,6 +1301,7 @@ fun ModernHomeContent(
                 onNavigateToFolderDetail = onNavigateToFolderDetail,
                 onSeeAllRow = onSeeAllRow,
                 onYouTubeVideoClick = onYouTubeVideoClick,
+                onLiveNowClick = onLiveNowClick,
                 onLoadMoreCatalog = onLoadMoreCatalog,
                 onContinueWatchingClick = onContinueWatchingLaunch,
                 onContinueWatchingOptions = onContinueWatchingOptionsLambda,

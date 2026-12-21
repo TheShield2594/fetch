@@ -53,6 +53,7 @@ const {
   createProposedRows,
   extractJson,
   readProposedRows,
+  readPinsAnswer,
   resolveProposedRow,
   readCoverAnswer,
   suggestFolderCovers,
@@ -177,6 +178,58 @@ describe("buildLayoutPrompt", () => {
 
   it("asks for a general tidy when nothing was typed", () => {
     expect(buildLayoutPrompt(ROWS, "  ")).toContain("Improve this Home screen");
+  });
+
+  it("tells the model what each Home folder row holds, so it can place it", () => {
+    const rows = [...ROWS, row("collection:c1", { title: "Streaming", defaultTitle: "Streaming", source: "collection", addonName: null, type: null })];
+    const prompt = buildLayoutPrompt(rows, "", new Map([["collection:c1", ["Netflix", "Max"]], ["addon:a:movie:top", ["ignored"]]]));
+    const described = JSON.parse(prompt.slice(prompt.indexOf("["), prompt.indexOf("]\n") + 1)) as { key: string; folders?: string[] }[];
+    expect(described.find((r) => r.key === "collection:c1")?.folders).toEqual(["Netflix", "Max"]);
+    // Only folder rows list folders.
+    expect(described.find((r) => r.key === "addon:a:movie:top")?.folders).toBeUndefined();
+  });
+});
+
+describe("pins and hero rows", () => {
+  const FOLDER_ROW = row("collection:c1", { title: "Streaming", defaultTitle: "Streaming", source: "collection", addonName: null, type: null });
+  const rows = [...ROWS, FOLDER_ROW];
+  const pins = { pinned: ["addon:k:movie:kids"], hero: ["addon:a:movie:top"] };
+
+  it("offers pins and the hero only when the page can change them, saying which rows can take them", () => {
+    const prompt = buildLayoutPrompt(rows, "pin streaming", undefined, pins);
+    const described = JSON.parse(prompt.slice(prompt.indexOf("["), prompt.indexOf("]\n") + 1)) as Record<string, unknown>[];
+    const byKey = (key: string) => described.find((r) => r.key === key)!;
+    expect(byKey("addon:k:movie:kids")).toMatchObject({ pinnable: true, pinned: 1, inHero: false });
+    expect(byKey("addon:a:movie:top")).toMatchObject({ pinnable: true, inHero: true });
+    expect(byKey("collection:c1")).toMatchObject({ pinnable: true });
+    expect(byKey("collection:c1").inHero).toBeUndefined();
+    expect(byKey("list:l1").pinnable).toBeUndefined();
+    expect(prompt).toContain('"pinned": ["optional"]');
+    expect(buildLayoutPrompt(rows, "x")).not.toContain("pinnable");
+  });
+
+  it("keeps pins only for catalog and folder rows, and hero rows only for catalogs, each once", () => {
+    const answer = {
+      pinned: ["collection:c1", "list:l1", "addon:a:movie:top", "collection:c1", "made:up"],
+      hero: ["addon:a:movie:top", "collection:c1"],
+    };
+    expect(readPinsAnswer(rows, answer, pins)).toEqual({
+      pinned: ["collection:c1", "addon:a:movie:top"],
+      hero: ["addon:a:movie:top"],
+      dropped: 3,
+    });
+    // Left out means no change; not offered means none is read.
+    expect(readPinsAnswer(rows, { rows: [] }, pins)).toEqual({ dropped: 0 });
+    expect(readPinsAnswer(rows, answer, null)).toEqual({ dropped: 0 });
+  });
+
+  it("accepts an answer that only pins, and passes the pins on with what was dropped", async () => {
+    callAiProvider.mockResolvedValue(JSON.stringify({ summary: "Pinned Streaming.", rows: [], pinned: ["collection:c1", "list:l1"] }));
+    const result = await suggestHomeLayout("p1", rows, "pin my streaming row to the top", undefined, pins);
+    expect(result.pinned).toEqual(["collection:c1"]);
+    expect(result.hero).toBeUndefined();
+    expect(result.rows).toEqual(rows);
+    expect(result.summary).toContain("Pinned Streaming. One pin or hero row was left out");
   });
 });
 

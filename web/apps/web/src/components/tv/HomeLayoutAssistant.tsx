@@ -10,6 +10,11 @@ import { inputClass, labelClass } from "./reorder";
 /** The API's limit on what can be typed. */
 const MAX_INSTRUCTION = 1000;
 
+/** Pinned rows (in pin order) and hero rows, by row key. */
+export type RowPins = { pinned: string[]; hero: string[] };
+
+const samePins = (a: RowPins | null, b: RowPins | null) => JSON.stringify(a) === JSON.stringify(b);
+
 /**
  * `rows` with `made` placed where they were proposed: after their `afterKey`
  * row (first when null), a later one after an earlier one with the same place.
@@ -37,10 +42,15 @@ export function placeNewRows(rows: HomeRow[], made: { row: HomeRow; afterKey: st
  * It may also propose new rows (#1649), smart lists filled from TMDB Discover
  * rules the server built and checked. Those are listed as "Will create" and
  * made only when the person confirms, then placed in the layout as an edit.
+ *
+ * Given `pins`, it can also pin rows to the top and choose the hero's rows
+ * ("pin my streaming row"): those are TV settings, which the page puts in as
+ * an unsaved edit too, and Undo puts back.
  */
 export function HomeLayoutAssistant({
   profileId,
   rows,
+  pins = null,
   storedRow,
   disabled,
   onApply,
@@ -48,6 +58,8 @@ export function HomeLayoutAssistant({
 }: {
   profileId: string;
   rows: HomeRow[];
+  /** The page's pins and hero rows, unsaved edits included; null when they can't be changed here. */
+  pins?: RowPins | null;
   /** What a save would send for a row, so the suggestion starts from the page's unsaved order. */
   storedRow: (row: HomeRow) => { key: string; hidden: boolean; title?: string };
   disabled: boolean;
@@ -55,7 +67,7 @@ export function HomeLayoutAssistant({
    * Puts rows in as the draft. Returns false when it didn't, because an edit
    * still in progress there (a name being typed) would be lost.
    */
-  onApply: (rows: HomeRow[]) => boolean;
+  onApply: (rows: HomeRow[], pins?: Partial<RowPins>) => boolean;
   /** New rows are being made: the page holds Save, whose answer could drop the rows placed meanwhile. */
   onCreatingChange?: (creating: boolean) => void;
 }) {
@@ -64,7 +76,14 @@ export function HomeLayoutAssistant({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // What the last suggestion replaced and what it put in, for Undo.
-  const [result, setResult] = useState<{ summary: string; before: HomeRow[]; applied: HomeRow[] } | null>(null);
+  const [result, setResult] = useState<{
+    summary: string;
+    before: HomeRow[];
+    applied: HomeRow[];
+    /** Set only when the suggestion changed pins or hero rows. */
+    pinsBefore?: RowPins;
+    pinsApplied?: RowPins;
+  } | null>(null);
   // New rows the last suggestion proposed, and which of them are ticked to be made.
   const [proposals, setProposals] = useState<{ rows: ProposedHomeRow[]; chosen: string[] } | null>(null);
   // The id of the last confirmation that didn't get its answer: confirming the
@@ -80,12 +99,14 @@ export function HomeLayoutAssistant({
   const [made, setMade] = useState<string | null>(null);
   // The rows as they are now, to tell whether they changed while the AI was thinking.
   const latestRows = useRef(rows);
+  const latestPins = useRef(pins);
   // Read when an answer arrives, so it sees the page as it is then, not as it was when asked.
   const latestApply = useRef(onApply);
   useEffect(() => {
     latestRows.current = rows;
+    latestPins.current = pins;
     latestApply.current = onApply;
-  }, [rows, onApply]);
+  }, [rows, pins, onApply]);
   // Gone (Discard reloads the page's editor) means an answer has nowhere to go.
   const mounted = useRef(true);
   useEffect(() => {
@@ -112,15 +133,29 @@ export function HomeLayoutAssistant({
     setMade(null);
     setProposals(null);
     const before = rows;
+    const pinsBefore = pins;
     try {
-      const suggestion = await api.suggestHomeLayout(profileId, text, rows.map(storedRow));
+      const suggestion = await api.suggestHomeLayout(profileId, text, rows.map(storedRow), pinsBefore ?? undefined);
       if (!mounted.current) return;
-      // An edit made meanwhile (a drag, a rename being typed, another device's save) would be overwritten.
-      if (latestRows.current !== before || !latestApply.current(suggestion.rows)) {
+      const pinChange: Partial<RowPins> | undefined =
+        pinsBefore && (suggestion.pinned || suggestion.hero)
+          ? { ...(suggestion.pinned ? { pinned: suggestion.pinned } : {}), ...(suggestion.hero ? { hero: suggestion.hero } : {}) }
+          : undefined;
+      // An edit made meanwhile (a drag, a rename being typed, a pin, another device's save) would be overwritten.
+      if (
+        latestRows.current !== before ||
+        (pinChange && !samePins(latestPins.current, pinsBefore)) ||
+        !latestApply.current(suggestion.rows, pinChange)
+      ) {
         setError("The rows changed while waiting for the AI, so its suggestion wasn't applied. Ask again.");
         return;
       }
-      setResult({ summary: suggestion.summary || "Done. Check the rows below.", before, applied: suggestion.rows });
+      setResult({
+        summary: suggestion.summary || "Done. Check the rows below.",
+        before,
+        applied: suggestion.rows,
+        ...(pinChange && pinsBefore ? { pinsBefore, pinsApplied: { ...pinsBefore, ...pinChange } } : {}),
+      });
       const newRows = suggestion.newRows ?? [];
       if (newRows.length > 0) setProposals({ rows: newRows, chosen: newRows.map((row) => row.ref) });
     } catch (err) {
@@ -192,7 +227,8 @@ export function HomeLayoutAssistant({
   // Undo puts back the rows from before the suggestion, so it is offered only while the rows are
   // still exactly what the suggestion put in. After any later edit, a save or a reload, undoing
   // would throw that away too.
-  const undoable = result && rows === result.applied ? result : null;
+  const undoable =
+    result && rows === result.applied && (!result.pinsApplied || samePins(pins, result.pinsApplied)) ? result : null;
 
   return (
     <section aria-label="Arrange with AI" className="space-y-2 rounded-xl border border-line p-3">
@@ -205,7 +241,7 @@ export function HomeLayoutAssistant({
           onChange={(e) => setInstruction(e.target.value)}
           maxLength={MAX_INSTRUCTION}
           rows={3}
-          placeholder="Continue Watching first, then my watchlist, then anime. Hide the kids' catalogs and call Popular Movies “Trending”."
+          placeholder="Continue Watching first, then my watchlist, then anime. Pin my streaming row to the top, hide the kids' catalogs and call Popular Movies “Trending”."
           className={inputClass}
           disabled={working}
         />
@@ -228,7 +264,7 @@ export function HomeLayoutAssistant({
             className="btn-secondary btn-sm disabled:opacity-50"
             disabled={busy}
             onClick={() => {
-              onApply(undoable.before);
+              onApply(undoable.before, undoable.pinsBefore);
               setResult(null);
               setProposals(null);
             }}
@@ -246,7 +282,7 @@ export function HomeLayoutAssistant({
               ? made
               : undoable
                 ? `${undoable.summary} Nothing is saved until you press Save layout.`
-                : "Your AI provider can reorder, hide, show and rename the rows below, and propose new rows, which are made only if you say so."}
+                : `Your AI provider can reorder, hide, show and rename the rows below${pins ? ", pin them to the top, choose the hero's rows" : ""}, and propose new rows, which are made only if you say so.`}
       </p>
       {proposals && (
         <fieldset className="space-y-2 rounded-lg border border-line p-2.5" disabled={busy}>

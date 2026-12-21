@@ -11,6 +11,7 @@ const suggestFolderCovers = vi.fn();
 const createProposedRows = vi.fn();
 const suggestTvSettings = vi.fn();
 const generateFolderCovers = vi.fn();
+const suggestHomeFolders = vi.fn();
 let helping = false;
 
 vi.mock("../lib/profile.js", () => ({
@@ -31,6 +32,11 @@ vi.mock("../lib/ai-assistant.js", async (importOriginal) => ({
   suggestFolderCovers: (...a: unknown[]) => suggestFolderCovers(...a),
   createProposedRows: (...a: unknown[]) => createProposedRows(...a),
   suggestTvSettings: (...a: unknown[]) => suggestTvSettings(...a),
+}));
+
+vi.mock("../lib/folder-assistant.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/folder-assistant.js")>()),
+  suggestHomeFolders: (...a: unknown[]) => suggestHomeFolders(...a),
 }));
 
 vi.mock("../lib/image-generation.js", async (importOriginal) => ({
@@ -118,6 +124,92 @@ describe("POST /profiles/:id/home-layout/assistant", () => {
     const app = await buildApp();
     const res = await app.inject({ method: "POST", url, payload: { instruction: "x".repeat(1001) } });
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe("POST /profiles/:id/home-layout/assistant with pins", () => {
+  it("passes on the page's pins and hero rows, only for rows the profile has", async () => {
+    const app = await buildApp();
+    await app.inject({ method: "POST", url, payload: { pinned: ["addon:a:movie:two", "addon:gone:movie:x"], hero: ["addon:a:movie:one"] } });
+    expect(suggestHomeLayout.mock.calls[0]![4]).toEqual({ pinned: ["addon:a:movie:two"], hero: ["addon:a:movie:one"] });
+  });
+
+  it("offers no pins when the page didn't send them", async () => {
+    const app = await buildApp();
+    await app.inject({ method: "POST", url, payload: {} });
+    expect(suggestHomeLayout.mock.calls[0]![4]).toBeNull();
+  });
+});
+
+describe("POST /profiles/:id/home-layout/assistant with folder rows", () => {
+  it("passes on what each folder row holds", async () => {
+    const folderTitles = new Map([["collection:c1", ["Netflix"]]]);
+    loadHomeRowContext.mockResolvedValue({
+      sources: [{ key: "collection:c1", title: "Streaming", source: "collection", addonName: null, type: null, available: true }],
+      installedAddonIds: new Set(),
+      hasUnidentifiedAddon: false,
+      listIds: new Set(),
+      collectionIds: new Set(["c1"]),
+      folderTitles,
+    });
+    getProfileDocument.mockResolvedValue(null);
+    const app = await buildApp();
+    await app.inject({ method: "POST", url, payload: {} });
+    expect(suggestHomeLayout.mock.calls[0]![3]).toBe(folderTitles);
+  });
+});
+
+describe("POST /profiles/:id/collections/assistant", () => {
+  const foldersUrl = `/profiles/${PROFILE_ID}/collections/assistant`;
+
+  it("suggests from the page's folder rows and the request, and saves nothing", async () => {
+    suggestHomeFolders.mockResolvedValue({ summary: "done", rows: [], additions: [] });
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST",
+      url: foldersUrl,
+      payload: { instruction: " genres ", rows: [{ id: "r1", title: " ", folders: ["Action", " ", " Comedy "] }] },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ summary: "done", rows: [], additions: [] });
+    expect(suggestHomeFolders).toHaveBeenCalledWith(
+      PROFILE_ID,
+      [{ id: "r1", title: "Folder row", folders: [{ title: "Action" }, { title: "Comedy" }] }],
+      "genres"
+    );
+  });
+
+  it("takes folders with their ids and sources", async () => {
+    suggestHomeFolders.mockResolvedValue({ summary: "done", rows: [], additions: [], edits: [] });
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST",
+      url: foldersUrl,
+      payload: { rows: [{ id: "r1", title: "Genres", folders: [{ id: "f1", title: " Action ", sources: ["TMDB movies: Action"] }, { title: " " }] }] },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(suggestHomeFolders.mock.calls[0]![1]).toEqual([
+      { id: "r1", title: "Genres", folders: [{ id: "f1", title: "Action", sources: ["TMDB movies: Action"] }] },
+    ]);
+  });
+
+  it("says when no provider is set up, and refuses someone helping", async () => {
+    const { AiNotConfiguredError } = await import("../lib/ai-assistant.js");
+    suggestHomeFolders.mockRejectedValue(new AiNotConfiguredError());
+    const app = await buildApp();
+    const res = await app.inject({ method: "POST", url: foldersUrl, payload: { instruction: "x" } });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().code).toBe("ai_not_configured");
+    helping = true;
+    const refused = await (await buildApp()).inject({ method: "POST", url: foldersUrl, payload: {} });
+    expect(refused.statusCode).toBe(403);
+  });
+
+  it("refuses an instruction over the limit", async () => {
+    const app = await buildApp();
+    const res = await app.inject({ method: "POST", url: foldersUrl, payload: { instruction: "x".repeat(1001) } });
+    expect(res.statusCode).toBe(400);
+    expect(suggestHomeFolders).not.toHaveBeenCalled();
   });
 });
 

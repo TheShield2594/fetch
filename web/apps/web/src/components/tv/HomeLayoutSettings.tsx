@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Pencil, RotateCcw } from "lucide-react";
 import {
@@ -19,6 +19,7 @@ import { useVersionedDocument } from "./useVersionedDocument";
 import { DeviceApplyStatus } from "./DeviceApplyStatus";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 import { HomeLayoutAssistant } from "./HomeLayoutAssistant";
+import { pinsAsRowKeys, withAssistantPins } from "./homePins";
 
 const TYPE_LABELS: Record<string, string> = { movie: "Films", series: "Shows", anime: "Anime", tv: "TV", channel: "Channels" };
 
@@ -124,6 +125,8 @@ export function HomeLayoutSettings() {
     saveErrorMessage: "Couldn't save the pinned rows and hero catalogs.",
   });
   const pinned = readPinnedCatalogKeys(tv.doc);
+  // The pins and hero rows as the assistant names rows; none offered while the TV settings didn't load.
+  const assistantPins = useMemo(() => (tv.loadError ? null : pinsAsRowKeys(rows, tv.doc)), [rows, tv.doc, tv.loadError]);
   const hero = readHeroCatalogKeys(tv.doc);
   const togglePinned = (key: string) => tv.change((current) => togglePinnedCatalogKey(current, key));
   const toggleHero = (key: string) => tv.change((current) => toggleHeroCatalogKey(current, key));
@@ -214,10 +217,11 @@ export function HomeLayoutSettings() {
         <HomeLayoutAssistant
           profileId={profileId}
           rows={rows}
+          pins={assistantPins}
           storedRow={storedRow}
           disabled={saving}
           onCreatingChange={setAssistantCreating}
-          onApply={(next) => {
+          onApply={(next, pinChange) => {
             // A name typed but not yet applied is an edit too: keep it rather than the suggestion.
             if (renameDraftChanged) return false;
             // A row being dragged or picked up with the keyboard is held by its index, which a new
@@ -225,6 +229,7 @@ export function HomeLayoutSettings() {
             if (dragIndex !== null || grabbedIndex !== null) return false;
             setRenaming(null);
             change(() => next);
+            if (pinChange && !tv.loadError) tv.change((current) => withAssistantPins(current, next, pinChange));
             return true;
           }}
         />

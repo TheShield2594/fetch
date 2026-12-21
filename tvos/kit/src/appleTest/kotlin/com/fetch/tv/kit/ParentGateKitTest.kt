@@ -47,7 +47,7 @@ class ParentGateKitTest {
     }
 
     @Test
-    fun `a kids profile needs the main profile's PIN, which opens the gate for a while`() {
+    fun `a kids profile needs the main profile's PIN which opens the gate for a while`() {
         val scope = TestScope()
         val kit = kit(scope)
         assertTrue(kit.openProfile(2))
@@ -67,7 +67,7 @@ class ParentGateKitTest {
     }
 
     @Test
-    fun `a guarded screen holds the gate open, and another profile opening locks it`() {
+    fun `a guarded screen holds the gate open and another profile opening locks it`() {
         val scope = TestScope()
         val kit = kit(scope)
         assertTrue(kit.openProfile(2))

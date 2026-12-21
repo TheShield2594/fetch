@@ -156,7 +156,7 @@ class TraktClientCommonTest {
     }
 
     @Test
-    fun `ratings - read yours, rate and remove`() = runTest {
+    fun `ratings - read yours rate and remove`() = runTest {
         val read = Fake {
             HttpResponse(200, """[{"rating":8,"type":"show","show":{"title":"S","ids":{"imdb":"tt2"}}},{"rating":6,"type":"show","show":{"ids":{"imdb":"tt3"}}}]""")
         }

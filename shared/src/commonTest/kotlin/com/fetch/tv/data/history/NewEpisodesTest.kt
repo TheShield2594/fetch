@@ -28,7 +28,7 @@ class NewEpisodesTest {
     }
 
     @Test
-    fun `in-progress, shuffled, upcoming and undated cards are left out`() {
+    fun `in-progress shuffled upcoming and undated cards are left out`() {
         val picked = NewEpisodes.pick(
             listOf(
                 card("a", "tt1", "2026-12-20", upNext = false),

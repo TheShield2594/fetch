@@ -1,9 +1,12 @@
 package com.fetch.tv.core.livetv
 
 import com.fetch.tv.core.parental.ParentalControls
+import com.fetch.tv.core.profile.ProfileManager
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -12,30 +15,30 @@ import javax.inject.Singleton
  * installs an addon with live channels would see nothing of them, and nothing would say why.
  */
 @Singleton
+@OptIn(ExperimentalCoroutinesApi::class)
 class LiveTvOffer @Inject constructor(
     repository: LiveTvRepository,
     private val settings: LiveTvSettingsDataStore,
-    parentalControls: ParentalControls
+    parentalControls: ParentalControls,
+    profileManager: ProfileManager
 ) {
-    /** The name of the live-TV addon to make the offer for, or null when there is none to make. */
-    val addonName: Flow<String?> = combine(
-        repository.addonSources,
-        settings.offerPending,
-        parentalControls.activeProfileRestricted
-    ) { sources, pending, restricted -> offerFor(sources, pending, restricted) }
-        .distinctUntilChanged()
+    /** An offer for the live-TV addon [addonName], made to [profileId]: the answer is that profile's, whoever is active by then. */
+    data class Offer(val profileId: Int, val addonName: String)
 
-    suspend fun turnOn() {
-        settings.setEnabled(true)
-        settings.setOffered()
-    }
+    /** The offer to make to the active profile, or null when there is none. */
+    val current: Flow<Offer?> = profileManager.activeProfileId.flatMapLatest { profileId ->
+        combine(
+            repository.addonSources,
+            settings.offerPending(profileId),
+            parentalControls.profileRestricted(profileId)
+        ) { sources, pending, restricted ->
+            // Null: the profile's limits aren't read yet, and nothing is offered until they are.
+            if (pending && restricted == false) sources.firstOrNull()?.let { Offer(profileId, it.addon.displayName) } else null
+        }
+    }.distinctUntilChanged()
+
+    suspend fun turnOn(offer: Offer) = settings.answerOffer(offer.profileId, turnOn = true)
 
     /** Turned down, or taken to the settings instead. */
-    suspend fun answered() = settings.setOffered()
-
-    companion object {
-        /** A null [restricted] means the profile's limits aren't read yet: nothing is offered until they are. */
-        internal fun offerFor(sources: List<LiveTvSource.AddonCatalog>, pending: Boolean, restricted: Boolean?): String? =
-            if (pending && restricted == false) sources.firstOrNull()?.addon?.displayName else null
-    }
+    suspend fun answered(offer: Offer) = settings.answerOffer(offer.profileId, turnOn = false)
 }

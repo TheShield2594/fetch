@@ -291,7 +291,7 @@ class PlayerViewModel @Inject constructor(
         if (isStreamMissing) playerRestoreStreamRoute(savedStateHandle) else null
 
     /** The Stream screen route that looks for this live channel's stream again (#1686). */
-    fun findLiveStreamAgainRoute(): String? = playerRestoreStreamRoute(savedStateHandle)
+    fun findLiveStreamAgainRoute(): String? = playerRestoreStreamRoute(savedStateHandle, refreshSources = true)
 
     fun startForLifecycle() {
         if (isStreamMissing) return

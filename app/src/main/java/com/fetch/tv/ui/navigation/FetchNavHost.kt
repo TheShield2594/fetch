@@ -518,6 +518,11 @@ private fun PlaybackNavHost(
                     nullable = true
                     defaultValue = null
                 },
+                navArgument("refreshSources") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = "false"
+                },
                 navArgument("manualSelection") {
                     type = NavType.StringType
                     nullable = true

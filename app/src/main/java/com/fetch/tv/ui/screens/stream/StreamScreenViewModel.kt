@@ -259,7 +259,8 @@ class StreamScreenViewModel @Inject constructor(
             }
         }
         loadMissingMetaDetailsIfNeeded()
-        loadStreams()
+        // The player came back from a channel's kept stream that didn't start (#1686).
+        loadStreams(forceRefresh = savedStateHandle.get<String>("refreshSources")?.toBooleanStrictOrNull() == true)
     }
 
     private fun SavedStateHandle.getOptionalString(key: String): String? {
@@ -381,6 +382,10 @@ class StreamScreenViewModel @Inject constructor(
             contentKey = LiveChannelStreams.cacheKey(contentType, videoId),
             maxAgeMs = LiveChannelStreams.MAX_AGE_MS
         )?.takeIf { LiveChannelStreams.worthTrying(it.url) } ?: return false
+        // An addon that was turned off or taken out has no say in what plays.
+        if (remembered.addonName != embeddedStreamGroupName &&
+            addonRepository.getInstalledAddons().first().enabledAddons().none { it.displayName == remembered.addonName }
+        ) return false
         autoPlayHandledForSession = true
         updateUiStateIfChanged {
             it.copy(
@@ -423,7 +428,8 @@ class StreamScreenViewModel @Inject constructor(
         fileIdx = cached.fileIdx,
         sources = cached.sources,
         contentLanguage = cached.contentLanguage ?: contentLanguage,
-        audioDelayMs = cached.audioDelayMs
+        audioDelayMs = cached.audioDelayMs,
+        addonName = cached.addonName
     )
 
     private suspend fun isAllowedForProfile(): Boolean {

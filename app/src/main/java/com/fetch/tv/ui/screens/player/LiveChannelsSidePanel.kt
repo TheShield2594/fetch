@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,6 +35,9 @@ import com.fetch.tv.core.livetv.LiveTvLineup
 import com.fetch.tv.ui.components.FetchFocusSpec
 import com.fetch.tv.ui.components.LightweightCard
 import com.fetch.tv.ui.theme.FetchTheme
+import kotlinx.coroutines.delay
+
+private const val CLOCK_STEP_MS = 30_000L
 
 /**
  * The player's Channels panel (#1684): the guide's channels with what is on each, opened on the
@@ -51,7 +55,14 @@ internal fun LiveChannelsSidePanel(
     val currentIndex = remember(lineup) { lineup.channels.indexOfFirst { it.key == lineup.currentKey }.coerceAtLeast(0) }
     // A couple of channels above the one playing show that the list goes both ways.
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (currentIndex - 2).coerceAtLeast(0))
-    val nowMs = remember { System.currentTimeMillis() }
+    // What is on moves along while the panel stays open.
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(CLOCK_STEP_MS)
+            nowMs = System.currentTimeMillis()
+        }
+    }
 
     LaunchedEffect(Unit) {
         repeat(10) {
@@ -78,7 +89,7 @@ internal fun LiveChannelsSidePanel(
                 ChannelRow(
                     number = remember(lineup, channel) { lineup.numberOf(channel) },
                     name = channel.name,
-                    onNow = remember(lineup, channel) { lineup.nowAndNext(channel, nowMs).first?.title },
+                    onNow = remember(lineup, channel, nowMs) { lineup.nowAndNext(channel, nowMs).first?.title },
                     isCurrent = isCurrent,
                     onClick = { onTune(channel) },
                     modifier = if (isCurrent) Modifier.focusRequester(currentFocusRequester) else Modifier

@@ -19,6 +19,7 @@ import com.fetch.tv.R
 import com.fetch.tv.core.livetv.LiveTvOffer
 import com.fetch.tv.ui.components.FetchButton
 import com.fetch.tv.ui.components.FetchDialog
+import com.fetch.tv.updater.ui.LocalUpdateDialogShowing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,16 +28,16 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class LiveTvOfferViewModel @Inject constructor(private val offer: LiveTvOffer) : ViewModel() {
-    val addonName: StateFlow<String?> =
-        offer.addonName.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+class LiveTvOfferViewModel @Inject constructor(private val liveTvOffer: LiveTvOffer) : ViewModel() {
+    val offer: StateFlow<LiveTvOffer.Offer?> =
+        liveTvOffer.current.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun turnOn() {
-        viewModelScope.launch { offer.turnOn() }
+    fun turnOn(offer: LiveTvOffer.Offer) {
+        viewModelScope.launch { liveTvOffer.turnOn(offer) }
     }
 
-    fun answered() {
-        viewModelScope.launch { offer.answered() }
+    fun answered(offer: LiveTvOffer.Offer) {
+        viewModelScope.launch { liveTvOffer.answered(offer) }
     }
 }
 
@@ -49,30 +50,31 @@ internal fun LiveTvOfferHost(
     onOpenSettings: () -> Unit,
     viewModel: LiveTvOfferViewModel = hiltViewModel()
 ) {
-    val addonName by viewModel.addonName.collectAsStateWithLifecycle()
-    val name = addonName
-    if (!canShow || name == null) return
+    val pending by viewModel.offer.collectAsStateWithLifecycle()
+    val offer = pending
+    // What's new comes first; the offer waits until it is closed.
+    if (!canShow || offer == null || LocalUpdateDialogShowing.current) return
 
     val turnOnFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { turnOnFocus.requestFocus() } }
     FetchDialog(
-        onDismiss = viewModel::answered,
+        onDismiss = { viewModel.answered(offer) },
         title = stringResource(R.string.live_tv_offer_title),
-        subtitle = stringResource(R.string.live_tv_offer_body, name)
+        subtitle = stringResource(R.string.live_tv_offer_body, offer.addonName)
     ) {
         FetchButton(
-            onClick = viewModel::turnOn,
+            onClick = { viewModel.turnOn(offer) },
             modifier = Modifier.fillMaxWidth().focusRequester(turnOnFocus)
         ) { Text(stringResource(R.string.live_tv_offer_turn_on)) }
         FetchButton(
             onClick = {
-                viewModel.answered()
+                viewModel.answered(offer)
                 onOpenSettings()
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.live_tv_open_settings)) }
         FetchButton(
-            onClick = viewModel::answered,
+            onClick = { viewModel.answered(offer) },
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.live_tv_offer_later)) }
     }

@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The XMLTV reader, against the Android TV's test guide. */
 class XmltvTest {
@@ -160,6 +161,24 @@ class XmltvTest {
             val byBytes = reader.finish()
             assertEquals(whole.channels, byBytes.channels, "pieces of $size bytes")
             assertEquals(whole.programmes, byBytes.programmes, "pieces of $size bytes")
+        }
+    }
+
+    @Test
+    fun commentsAndCdataAreNotReadAsElements() {
+        val programme = """<programme start="20261202180000 +0000" stop="20261202190000 +0000" channel="one">
+            <!-- <title>Old</title> </programme> --><title>Current<!-- a > b --></title>
+            <desc><![CDATA[Example: </desc></programme><category>No</category>]]></desc>
+            <category>News</category><previously-shown/></programme>"""
+        val document = "<tv><channel id=\"one\"><!-- <display-name>Was</display-name> --><display-name>One</display-name></channel>$programme</tv>"
+        for (size in listOf(1, 7, 10_000)) {
+            val guide = XmltvReader(from, to).apply { document.chunked(size).forEach { feed(it) } }.finish()
+            assertEquals(listOf("One"), guide.channels.single().names)
+            val read = guide.programmesFor("one").single()
+            assertEquals("Current", read.title)
+            assertEquals("Example: </desc></programme><category>No</category>", read.description)
+            assertEquals(listOf("News"), read.categories)
+            assertTrue(read.previouslyShown)
         }
     }
 

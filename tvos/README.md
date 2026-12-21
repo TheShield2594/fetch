@@ -42,7 +42,8 @@ Once signed in, as on the Android TV app:
 - **Profiles** are your website's, with their PINs. The PIN is checked by the website, then
   trusted on this Apple TV for 11 hours; offline, the last PIN entered here still works.
 - **Addons** are each profile's list on the website (a profile set to use the main profile's
-  addons uses those). Adding, removing or reordering them here goes back to the website. When
+  addons uses those). Adding, removing, reordering or disabling them here goes back to the
+  website; a disabled addon stays in the list under **Disabled**, to enable again. When
   the main profile has a PIN, a profile using its addons keeps the list it has here, and the
   Addons tab offers **Enter <main profile>'s PIN** to sync it; the main profile still asks for its
   PIN on the profile picker after.

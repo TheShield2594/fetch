@@ -1008,6 +1008,9 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `FetchKit.syncedJson` by layout, TMDB, MDBList, trailers, hero, More like this and Anime Skip;
   Tracking isn't offered unpaired, so the watch-sync rules for an unpaired Apple TV are unchanged.
   Not yet: restoring shows hidden from Up Next, and MDBList's library lists.
+- Addons can be disabled and enabled again (the Android TV's addon switch): the kit's
+  `disableAddon`/`enableAddon` flip `DeviceAddon.enabled` in the profile's list, which syncs with
+  the website as the order does; `disabledAddons` lists them under Addons › Disabled.
   - Not repeated, as tvOS has its own: the update channel (a sideloaded app updates by
     reinstalling).
 - Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global

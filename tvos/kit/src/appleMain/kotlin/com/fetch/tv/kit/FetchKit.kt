@@ -1382,6 +1382,32 @@ class FetchKit internal constructor(
         )
     }
 
+    /**
+     * The profile's addons that are switched off (here, on the Android TV or on the website):
+     * kept in its list, in their places, but not loaded, as the Android TV's addon switch.
+     */
+    fun disabledAddons(): List<DisabledAddonSummary> = account.addons(currentSlot)
+        .filter { !it.enabled }
+        .map { DisabledAddonSummary(it.manifestUrl, it.name ?: it.manifestUrl.substringAfter("://").substringBefore('/')) }
+
+    /** Switches a loaded addon off for this profile: it keeps its place, and isn't asked anything. */
+    fun disableAddon(addonId: String) {
+        val url = installedUrls[addonId] ?: return
+        installed.remove(addonId)
+        installedUrls.remove(addonId)
+        setAddonEnabled(url, false)
+    }
+
+    /** Switches an addon from [disabledAddons] back on; load the addons again to see it. */
+    fun enableAddon(manifestUrl: String) = setAddonEnabled(manifestUrl, true)
+
+    private fun setAddonEnabled(url: String, enabled: Boolean) {
+        val key = DeviceAccount.addonKey(url)
+        val current = account.addons(currentSlot)
+        if (current.none { DeviceAccount.addonKey(it.manifestUrl) == key && it.enabled != enabled }) return
+        setAddons(current.map { if (DeviceAccount.addonKey(it.manifestUrl) == key) it.copy(enabled = enabled) else it })
+    }
+
     // --- Backup (the phone setup page, #1631) ---
 
     /**

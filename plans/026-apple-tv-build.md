@@ -894,9 +894,20 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   TV's `TrailerService` picks them (shared `TmdbTrailers`: the synced `tmdb_settings` language
   and Trailers switch, its best three, then the addon's; `FetchKit.trailerIds`). The Android TV's
   4K cap is a setting of that device alone, so it isn't followed here.
-- Top Shelf extension in place of Android's Watch Next row. A second target needs its own App
-  ID and an App Group, which free Apple IDs handle poorly (few App IDs per 7 days). Make it
-  optional in `project.yml` so the default IPA stays one target.
+- Top Shelf extension in place of Android's Watch Next row (done). A second target needs its
+  own App ID and an App Group, which free Apple IDs handle poorly (few App IDs per 7 days), so
+  it is optional and the default IPA stays one target.
+  - `project.yml` includes `topshelf.yml` when `FETCH_TOP_SHELF=true`. That file adds:
+    - the `FetchTopShelf` tv-app-extension (`TopShelf/ContentProvider.swift`);
+    - the App Group entitlement on both targets (`FETCH_APP_GROUP`, default `group.com.fetch.tv`);
+    - the `fetchtv://` URL scheme.
+  - The app writes Continue Watching to the group's UserDefaults when it changes
+    (`TopShelfFeed.swift`, from `AddonStore.continueWatching`) and calls
+    `topShelfContentDidChange`.
+  - The extension shows one sectioned row of those cards. An item's display action opens the
+    title's page; Play starts it, as a Home card does.
+  - The app handles the links in `onOpenURL` (`AddonStore.openRequest`, opened on Home).
+  - CI builds both IPAs: `-tvos.ipa` and `-tvos-topshelf.ipa`.
 - Translations from `app/src/main/res/values-*/strings.xml` (done: "Language" in
   `tvos/README.md`). `tvos/scripts/make_strings.py` runs before XcodeGen and writes
   `Fetch/Localization/<lang>.lproj/Localizable.strings`: each English literal in the Swift app

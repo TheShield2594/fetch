@@ -30,6 +30,19 @@ It isn't on the App Store. You install it yourself, signed with your own Apple I
 Your profiles, addons, progress and sign-in are kept when you install again over the old app.
 Deleting the app deletes them (sign in again and the website brings them back).
 
+### Top Shelf
+
+`Fetch-<version>-tvos-topshelf.ipa` (in the same artifact) is the same app with a Top Shelf
+extension. With Fetch in the top row of the Home Screen, the shelf above it shows your **Continue
+Watching**. Selecting an item opens its page in Fetch, and Play starts it where you stopped.
+
+- It shows the cards of the profile that was open last.
+- Its art is what Home's cards show.
+
+It needs a **paid Apple Developer account**. The extension is a second app with its own App ID,
+and the two share an App Group (`group.com.fetch.tv`). A free Apple ID gets only a few App IDs a
+week and can't always make the group. The plain IPA is one app and works with any Apple ID.
+
 ## Sign in to your Fetch website
 
 On first start Fetch offers to sign in. It shows a code and a QR code: confirm it at
@@ -819,6 +832,10 @@ tvos/generate.sh && open tvos/Fetch.xcodeproj
 ```
 
 After that, building in Xcode rebuilds the framework too.
+
+For the Top Shelf extension, set `FETCH_TOP_SHELF=true` before either script. The IPA is then
+`Fetch-<version>-tvos-topshelf.ipa`. `FETCH_APP_GROUP` sets the App Group (default
+`group.com.fetch.tv`). `tvos/topshelf.yml` holds the extension's target.
 
 Without a Mac, this compiles the app's Kotlin (the kit and the Apple side of `:shared`) on any
 host, so a compile error shows up before the macOS CI job finds it. It doesn't link, run the kit's

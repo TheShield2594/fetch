@@ -1,0 +1,47 @@
+# The Top Shelf extension (TopShelf/), included by project.yml when FETCH_TOP_SHELF=true.
+#
+# Optional because a second target needs its own App ID and an App Group, which free Apple IDs
+# handle poorly (few App IDs every 7 days). The default IPA stays one target.
+#
+# The App Group is FETCH_APP_GROUP (build-ipa.sh and generate.sh default to group.com.fetch.tv).
+# The app writes Continue Watching there (Fetch/TopShelfFeed.swift) and the extension reads it.
+# A link opens a title in the app through the fetchtv:// scheme.
+targets:
+  Fetch:
+    dependencies:
+      - target: FetchTopShelf
+    entitlements:
+      path: Entitlements/Fetch.entitlements
+      properties:
+        com.apple.security.application-groups: ["${FETCH_APP_GROUP}"]
+    info:
+      properties:
+        FetchAppGroup: "${FETCH_APP_GROUP}"
+        CFBundleURLTypes:
+          - CFBundleURLName: com.fetch.tv
+            CFBundleURLSchemes: [fetchtv]
+  FetchTopShelf:
+    type: tv-app-extension
+    platform: tvOS
+    sources:
+      - path: TopShelf
+    entitlements:
+      path: Entitlements/FetchTopShelf.entitlements
+      properties:
+        com.apple.security.application-groups: ["${FETCH_APP_GROUP}"]
+    info:
+      path: TopShelf/Info.plist
+      properties:
+        CFBundleDisplayName: Fetch
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        FetchAppGroup: "${FETCH_APP_GROUP}"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.tv-top-shelf
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ContentProvider
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fetch.tv.topshelf
+        PRODUCT_NAME: FetchTopShelf
+        TARGETED_DEVICE_FAMILY: "3"
+        CODE_SIGN_STYLE: Automatic

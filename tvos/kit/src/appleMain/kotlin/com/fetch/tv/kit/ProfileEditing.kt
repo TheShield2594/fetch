@@ -5,7 +5,7 @@ import com.fetch.tv.data.website.device.ProfileEdit
 
 /**
  * A profile as the profile editor shows it ([FetchKit.profileEditor]), or a new one
- * ([FetchKit.newProfileEditor]). Numbers that may be unset use a sentinel rather than null, so
+ * ([FetchKit.blankProfileEditor]). Numbers that may be unset use a sentinel rather than null, so
  * Swift reads plain integers: [dailyMinutes] 0 for no limit, [bedtimeStartMinute] -1 for none;
  * [maxRating] null is no limit.
  */

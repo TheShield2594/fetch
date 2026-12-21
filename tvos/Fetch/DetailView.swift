@@ -799,12 +799,14 @@ struct DetailView: View {
         // A queued episode the catalog no longer lists: the page stays, rather than another
         // episode playing in its place.
         if playVideoId != nil, queued == nil { return }
-        let episode = queued
-            ?? shuffled
-            ?? progress.flatMap { p in episodes.first { $0.id == p.videoId } }
-            ?? nextToWatch(meta).flatMap { next in episodes.first { $0.id == next.videoId } }
-            ?? meta.seasons.first { $0.number != 0 }?.episodes.first
-            ?? episodes.first
+        // In order: the queued one, the shuffled pick, the one in progress, the next to watch, the
+        // first of the first real season, the first of all. (Spelled out: one ?? chain is too
+        // much for Swift's type checker.)
+        let inProgress: EpisodeSummary? = progress.flatMap { p in episodes.first { $0.id == p.videoId } }
+        let next: EpisodeSummary? = nextToWatch(meta).flatMap { n in episodes.first { $0.id == n.videoId } }
+        let firstOfSeason: EpisodeSummary? = meta.seasons.first { $0.number != 0 }?.episodes.first
+        let candidates: [EpisodeSummary?] = [queued, shuffled, inProgress, next, firstOfSeason, episodes.first]
+        let episode: EpisodeSummary? = candidates.compactMap { $0 }.first
         if let episode { started = ShuffleTarget(meta: meta, episode: episode) }
     }
 

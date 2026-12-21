@@ -1182,7 +1182,7 @@ class FetchKit internal constructor(
         account.profile(slot)?.takeIf { account.isPaired }?.let { ProfileEditorSummary.of(it, isOpen = it.slot == currentSlot) }
 
     /** A new profile in the first free slot, with the first colour no profile has; null when all are taken or unpaired. */
-    fun newProfileEditor(): ProfileEditorSummary? {
+    fun blankProfileEditor(): ProfileEditorSummary? {
         if (!account.isPaired) return null
         val slot = account.freeProfileSlot() ?: return null
         val used = account.profiles.mapNotNull { it.avatarColorHex?.uppercase() }.toSet()
@@ -8034,7 +8034,7 @@ class FetchKit internal constructor(
      * card of each followed show whose episode came out in the last week ([NewEpisodes]), newest
      * first. Read from Continue Watching, so it asks nothing. None where [homeWatchlist] has none.
      */
-    fun newEpisodes(): List<ProgressSummary> {
+    fun recentlyAiredEpisodes(): List<ProgressSummary> {
         if (isSimpleProfile || !personalRowsAllowed()) return emptyList()
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         val cards = continueWatching().map { NewEpisodes.Candidate(it, it.contentId, it.airDate, it.upNext, it.shuffle, it.upcoming) }
@@ -8042,7 +8042,7 @@ class FetchKit internal constructor(
     }
 
     /** When a New episodes card's episode aired ([airDate], `yyyy-MM-dd`): a [NewEpisodeAirDay]. */
-    fun newEpisodeAirDay(airDate: String?): Int = when (NewEpisodes.airDay(airDate, Clock.System.todayIn(TimeZone.currentSystemDefault()))) {
+    fun recentEpisodeAirDay(airDate: String?): Int = when (NewEpisodes.airDay(airDate, Clock.System.todayIn(TimeZone.currentSystemDefault()))) {
         NewEpisodes.AirDay.Today -> NewEpisodeAirDay.TODAY
         NewEpisodes.AirDay.Yesterday -> NewEpisodeAirDay.YESTERDAY
         is NewEpisodes.AirDay.Weekday -> NewEpisodeAirDay.WEEKDAY

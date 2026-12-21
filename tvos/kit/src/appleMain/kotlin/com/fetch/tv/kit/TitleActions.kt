@@ -81,7 +81,7 @@ class EpisodeRatingSummary(
     val textColor: Long
 )
 
-/** How long ago a New episodes card's episode aired ([FetchKit.newEpisodeAirDay]). */
+/** How long ago a New episodes card's episode aired ([FetchKit.recentEpisodeAirDay]). */
 object NewEpisodeAirDay {
     const val UNKNOWN = 0
     const val TODAY = 1

@@ -682,12 +682,12 @@ struct HomeView: View {
     /// The New episodes row's cards, read with Continue Watching.
     private var newEpisodes: [ProgressSummary] {
         _ = store.continueWatching
-        return store.kit.newEpisodes()
+        return store.kit.recentlyAiredEpisodes()
     }
 
     /// "Aired today", "Aired yesterday" or "Aired Thursday", as the Android TV's card says it.
     private func airedLabel(_ item: ProgressSummary) -> String? {
-        switch Int(store.kit.newEpisodeAirDay(airDate: item.airDate)) {
+        switch Int(store.kit.recentEpisodeAirDay(airDate: item.airDate)) {
         case Int(NewEpisodeAirDay.shared.TODAY): return tr("Aired today")
         case Int(NewEpisodeAirDay.shared.YESTERDAY): return tr("Aired yesterday")
         case Int(NewEpisodeAirDay.shared.WEEKDAY):

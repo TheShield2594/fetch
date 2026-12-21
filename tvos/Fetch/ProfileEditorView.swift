@@ -94,7 +94,7 @@ struct ManageProfilesView: View {
             } footer: {
                 Text("Select a profile to edit, switch, or create a new one")
             }
-            if let fresh = store.kit.newProfileEditor() {
+            if let fresh = store.kit.blankProfileEditor() {
                 Section {
                     NavigationLink("Add profile") {
                         ProfileEditorView(draft: ProfileDraft(fresh))

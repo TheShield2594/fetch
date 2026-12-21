@@ -1,19 +1,17 @@
 package com.fetch.tv.core.livetv
 
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import com.fetch.tv.domain.livetv.LiveChannel
+import com.fetch.tv.domain.livetv.LiveProgramme
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.Test
 
 /** What the player zaps through (#751). */
 class LiveTvLineupTest {
-    private val one = LiveTvChannel("s", "a", "tv", "One", number = "101")
-    private val two = LiveTvChannel("s", "b", "tv", "Two", number = "102")
-    private val three = LiveTvChannel("s", "c", "tv", "Three")
+    private val one = LiveChannel("s", "a", "tv", "One", number = "101")
+    private val two = LiveChannel("s", "b", "tv", "Two", number = "102")
+    private val three = LiveChannel("s", "c", "tv", "Three")
     private val lineup = LiveTvLineup(listOf(one, two, three), currentKey = one.key)
-
-    @After
-    fun tearDown() = LiveTvZapSession.clearForTest()
 
     @Test
     fun `channel up and down step through the guide's order and wrap`() {
@@ -35,8 +33,8 @@ class LiveTvLineupTest {
 
     @Test
     fun `channels without numbers go by their place in the list`() {
-        val a = LiveTvChannel("s", "a", "tv", "A")
-        val b = LiveTvChannel("s", "b", "tv", "B")
+        val a = LiveChannel("s", "a", "tv", "A")
+        val b = LiveChannel("s", "b", "tv", "B")
         val unnumbered = LiveTvLineup(listOf(a, b), currentKey = a.key)
         assertEquals(b, unnumbered.byNumber("2"))
         assertEquals("2", unnumbered.numberOf(b))
@@ -46,8 +44,8 @@ class LiveTvLineupTest {
     @Test
     fun `the number the banner shows tunes that channel`() {
         // A channel numbered 2 and an unnumbered one second in the list: typing 2 can only mean one.
-        val numbered = LiveTvChannel("s", "n", "tv", "Numbered", number = "2")
-        val plain = LiveTvChannel("s", "p", "tv", "Plain")
+        val numbered = LiveChannel("s", "n", "tv", "Numbered", number = "2")
+        val plain = LiveChannel("s", "p", "tv", "Plain")
         val mixed = LiveTvLineup(listOf(numbered, plain), currentKey = numbered.key)
         mixed.channels.forEach { channel ->
             mixed.numberOf(channel)?.let { shown -> assertEquals(channel, mixed.byNumber(shown)) }
@@ -56,7 +54,7 @@ class LiveTvLineupTest {
 
     @Test
     fun `channel 0 is found by typing 0`() {
-        val zero = LiveTvChannel("s", "z", "tv", "Zero", number = "00")
+        val zero = LiveChannel("s", "z", "tv", "Zero", number = "00")
         val withZero = LiveTvLineup(listOf(zero, one), currentKey = one.key)
         assertEquals(zero, withZero.byNumber("0"))
         assertEquals(zero, withZero.byNumber("000"))
@@ -72,18 +70,9 @@ class LiveTvLineupTest {
 
     @Test
     fun `now and next come from the guide handed over`() {
-        val now = LiveTvProgram(one.key, "Now", 0L, 100L)
-        val next = LiveTvProgram(one.key, "Next", 100L, 200L)
+        val now = LiveProgramme(one.key, "Now", 0L, 100L)
+        val next = LiveProgramme(one.key, "Next", 100L, 200L)
         val withGuide = lineup.copy(programs = mapOf(one.key to listOf(next, now)))
         assertEquals(now to next, withGuide.nowAndNext(one, 50L))
-    }
-
-    @Test
-    fun `the session zaps only for the channel it tuned`() {
-        LiveTvZapSession.start(listOf(one, two), one, emptyMap())
-        assertEquals(one, LiveTvZapSession.lineupFor("a")?.current)
-        assertNull(LiveTvZapSession.lineupFor("z"))
-        LiveTvZapSession.tuned(two)
-        assertEquals(one, LiveTvZapSession.lineupFor("b")?.previous)
     }
 }

@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.livetv
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fetch.tv.domain.livetv.LiveGuideWindow
 import com.fetch.tv.core.livetv.LiveTvChannel
 import com.fetch.tv.core.livetv.LiveTvChannels
 import com.fetch.tv.core.livetv.LiveTvProgram
@@ -58,28 +59,26 @@ data class LiveTvUiState(
 }
 
 /**
- * The guide's time window: three hours wide, starting on a half hour. It starts at the current
+ * The guide's time window ([LiveGuideWindow], as on the Apple TV): three hours wide, starting on a half hour. It starts at the current
  * half hour and moves by half hours (#684), never back before now and never past about a day
  * ahead.
  */
 object LiveTvGuideWindow {
-    const val SLOT_MS = 30 * 60 * 1000L
-    const val WIDTH_MS = 3 * 60 * 60 * 1000L
+    const val SLOT_MS = LiveGuideWindow.SLOT_MS
+    const val WIDTH_MS = LiveGuideWindow.WIDTH_MS
     /** How far ahead the window's right edge may go. */
-    const val MAX_AHEAD_MS = 24 * 60 * 60 * 1000L
+    const val MAX_AHEAD_MS = LiveGuideWindow.MAX_AHEAD_MS
 
-    fun startFor(nowMs: Long): Long = nowMs - (nowMs % SLOT_MS)
+    fun startFor(nowMs: Long): Long = LiveGuideWindow.startFor(nowMs)
 
     /** The latest the window may start at: its end a day after the current half hour. */
-    fun latestStart(nowMs: Long): Long = startFor(nowMs) + MAX_AHEAD_MS - WIDTH_MS
+    fun latestStart(nowMs: Long): Long = LiveGuideWindow.latestStart(nowMs)
 
     /** [windowStartMs] kept between now's half hour and [latestStart]. */
-    fun clamp(windowStartMs: Long, nowMs: Long): Long =
-        windowStartMs.coerceIn(startFor(nowMs), latestStart(nowMs))
+    fun clamp(windowStartMs: Long, nowMs: Long): Long = LiveGuideWindow.clamp(windowStartMs, nowMs)
 
     /** The window moved by [slots] half hours, clamped; the same start when it can't move that way. */
-    fun shift(windowStartMs: Long, slots: Int, nowMs: Long): Long =
-        clamp(startFor(windowStartMs) + slots * SLOT_MS, nowMs)
+    fun shift(windowStartMs: Long, slots: Int, nowMs: Long): Long = LiveGuideWindow.shift(windowStartMs, slots, nowMs)
 
     /**
      * Where a press of Left or Right on a guide block moves the window: Left on a row's first

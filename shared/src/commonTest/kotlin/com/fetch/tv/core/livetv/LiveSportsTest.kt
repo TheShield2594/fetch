@@ -1,10 +1,12 @@
 package com.fetch.tv.core.livetv
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import com.fetch.tv.domain.livetv.LiveChannel
+import com.fetch.tv.domain.livetv.LiveProgramme
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /** Telling sports apart in a Live TV guide, for Home's Live Now row. */
 class LiveSportsTest {
@@ -12,16 +14,16 @@ class LiveSportsTest {
     private val hour = 3_600_000L
 
     private fun channel(name: String, id: String = name) =
-        LiveTvChannel(sourceKey = "addon:x", videoId = id, type = "tv", name = name)
+        LiveChannel(sourceKey = "addon:x", videoId = id, type = "tv", name = name)
 
     private fun program(
         title: String,
-        channel: LiveTvChannel = channel("Channel"),
+        channel: LiveChannel = channel("Channel"),
         categories: List<String> = emptyList(),
         start: Long = now - hour,
         end: Long = now + hour,
         repeat: Boolean = false
-    ) = LiveTvProgram(channel.key, title, start, end, categories = categories, previouslyShown = repeat)
+    ) = LiveProgramme(channel.key, title, start, end, categories = categories, previouslyShown = repeat)
 
     private fun sports(title: String, channelName: String = "Channel", categories: List<String> = emptyList(), genre: Boolean = false): Boolean {
         val channel = channel(channelName)

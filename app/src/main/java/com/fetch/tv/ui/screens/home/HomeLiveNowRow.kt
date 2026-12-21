@@ -30,11 +30,18 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** How long the games found are reused before Home looks again. */
 internal const val LIVE_NOW_CACHE_TTL_MS = 3L * 60L * 1000L
+
+/**
+ * How long the channels an addon was found to have are reused. Listing them can be dozens of
+ * pages, and they hardly change; what is on them is read again every [LIVE_NOW_CACHE_TTL_MS] (#1674).
+ */
+internal const val LIVE_NOW_CHANNELS_TTL_MS = 60L * 60L * 1000L
 
 /** How often the row is checked while Home is up: a game that ended leaves, and the cache ages. */
 internal const val LIVE_NOW_TICK_MS = 60L * 1000L
@@ -74,6 +81,77 @@ internal class LiveNowSourceLineup(
 )
 
 /**
+ * The channels of one source Live Now looks up: [channels] are asked for their programmes,
+ * [lineup] is what the player zaps through, and [sportsGenreKeys] are those from a sports genre.
+ */
+internal class LiveNowPicks(
+    val channels: List<LiveTvChannel>,
+    val lineup: List<LiveTvChannel>,
+    val sportsGenreKeys: Set<String>
+)
+
+/**
+ * Each addon source's [LiveNowPicks], kept for [LIVE_NOW_CHANNELS_TTL_MS] so a look at what is on
+ * doesn't list the addon's channels again (#1674). A listing that failed in part or found nothing
+ * isn't kept: the next look tries again. A media server lists its channels in one request, and its
+ * list says what is on, so a server is always asked.
+ */
+internal class LiveNowChannelPicks(private val clock: () -> Long = SystemClock::elapsedRealtime) {
+    private class Kept(val picks: LiveNowPicks, val listedAtMs: Long)
+
+    private val kept = ConcurrentHashMap<String, Kept>()
+
+    suspend fun of(repository: LiveTvRepository, source: LiveTvSource, kind: LiveTvRepository.GuideKind): LiveNowPicks {
+        if (source !is LiveTvSource.AddonCatalog) return listPicks(repository, source, kind).first
+        // The kind of guide decides which channels are picked, and it changes when a guide file is set.
+        val key = "$kind|${source.key}"
+        val now = clock()
+        kept[key]?.takeIf { now - it.listedAtMs in 0 until LIVE_NOW_CHANNELS_TTL_MS }?.let { return it.picks }
+        val (picks, complete) = listPicks(repository, source, kind)
+        if (complete && picks.channels.isNotEmpty()) kept[key] = Kept(picks, now) else kept.remove(key)
+        return picks
+    }
+
+    /** Forgets the channels of sources other than [sources]: an addon taken out or turned off. */
+    fun keepOnly(sources: List<LiveTvSource>) {
+        val keys = sources.mapTo(HashSet()) { it.key }
+        kept.keys.removeAll { it.substringAfter('|') !in keys }
+    }
+
+    fun clear() = kept.clear()
+}
+
+/** Lists [source]'s channels and picks those to look up; false when one of its genres couldn't be listed. */
+private suspend fun listPicks(
+    repository: LiveTvRepository,
+    source: LiveTvSource,
+    kind: LiveTvRepository.GuideKind
+): Pair<LiveNowPicks, Boolean> {
+    val addon = source as? LiveTvSource.AddonCatalog
+    val sportsGenres = addon?.genreOptions.orEmpty().filter(LiveSports::isSportsGenre).take(LIVE_NOW_MAX_SPORTS_GENRES)
+    val sportsGenreChannels = LinkedHashMap<String, LiveTvChannel>()
+    var complete = true
+    sportsGenres.forEach { genre ->
+        runSuspendCatching { repository.channels(source, genre) }.onFailure { complete = false }.getOrNull().orEmpty()
+            .forEach { sportsGenreChannels.putIfAbsent(it.key, it) }
+    }
+    // A catalog that can't list without a genre has no "every channel" to read.
+    val everyChannel = if (addon?.genreRequired == true) emptyList() else repository.channels(source, null)
+    val whole = kind == LiveTvRepository.GuideKind.WHOLE
+    val channels = if (whole) {
+        (sportsGenreChannels.values + everyChannel).distinctBy { it.key }
+    } else {
+        (sportsGenreChannels.values + everyChannel.filter { LiveSports.isSportsChannelName(it.name) })
+            .distinctBy { it.key }
+            .take(LIVE_NOW_MAX_PER_CHANNEL_LOOKUPS)
+    }
+    // The player's lineup: every channel listed when the guide is read whole, as the guide shows
+    // them; otherwise the channels looked up.
+    val lineup = if (whole && everyChannel.isNotEmpty()) everyChannel else channels
+    return LiveNowPicks(channels, lineup, sportsGenreChannels.keys.toSet()) to complete
+}
+
+/**
  * Whether Home may show Live Now at all: Live TV is on, and the profile has no limits. Live TV is
  * behind the parent's PIN for a limited profile, and a channel carries no rating to check.
  */
@@ -92,20 +170,22 @@ internal suspend fun liveNowCandidates(
     repository: LiveTvRepository,
     sources: List<LiveTvSource>,
     nowMs: Long,
-    timeoutMs: Long = LIVE_NOW_SOURCE_TIMEOUT_MS
-): List<LiveSports.Candidate> = liveNowLook(repository, sources, nowMs, timeoutMs).candidates
+    timeoutMs: Long = LIVE_NOW_SOURCE_TIMEOUT_MS,
+    picks: LiveNowChannelPicks = LiveNowChannelPicks { 0L }
+): List<LiveSports.Candidate> = liveNowLook(repository, sources, nowMs, timeoutMs, picks).candidates
 
 /** [liveNowCandidates], with each source's channels and guide kept for the player. */
 internal suspend fun liveNowLook(
     repository: LiveTvRepository,
     sources: List<LiveTvSource>,
     nowMs: Long,
-    timeoutMs: Long = LIVE_NOW_SOURCE_TIMEOUT_MS
+    timeoutMs: Long = LIVE_NOW_SOURCE_TIMEOUT_MS,
+    picks: LiveNowChannelPicks = LiveNowChannelPicks { 0L }
 ): LiveNowLook = coroutineScope {
     val looks = sources.map { source ->
         async {
             runSuspendCatching {
-                withTimeoutOrNull(timeoutMs) { sourceLook(repository, source, nowMs) }
+                withTimeoutOrNull(timeoutMs) { sourceLook(repository, source, nowMs, picks) }
             }.onFailure { Log.d(TAG, "Live Now skipped ${source.label}: ${it.message}") }.getOrNull()
         }
     }.awaitAll()
@@ -118,25 +198,13 @@ internal suspend fun liveNowLook(
 private suspend fun sourceLook(
     repository: LiveTvRepository,
     source: LiveTvSource,
-    nowMs: Long
+    nowMs: Long,
+    picks: LiveNowChannelPicks
 ): Pair<LiveNowSourceLineup, List<LiveSports.Candidate>>? {
     val kind = repository.guideKind(source)
     if (kind == LiveTvRepository.GuideKind.NONE) return null
-    val addon = source as? LiveTvSource.AddonCatalog
-    val sportsGenres = addon?.genreOptions.orEmpty().filter(LiveSports::isSportsGenre).take(LIVE_NOW_MAX_SPORTS_GENRES)
-    val sportsGenreChannels = LinkedHashMap<String, LiveTvChannel>()
-    sportsGenres.forEach { genre ->
-        runSuspendCatching { repository.channels(source, genre) }.getOrNull().orEmpty()
-            .forEach { sportsGenreChannels.putIfAbsent(it.key, it) }
-    }
-    // A catalog that can't list without a genre has no "every channel" to read.
-    val everyChannel = if (addon?.genreRequired == true) emptyList() else repository.channels(source, null)
-    val channels: List<LiveTvChannel> = when (kind) {
-        LiveTvRepository.GuideKind.WHOLE -> (sportsGenreChannels.values + everyChannel).distinctBy { it.key }
-        else -> (sportsGenreChannels.values + everyChannel.filter { LiveSports.isSportsChannelName(it.name) })
-            .distinctBy { it.key }
-            .take(LIVE_NOW_MAX_PER_CHANNEL_LOOKUPS)
-    }
+    val picked = picks.of(repository, source, kind)
+    val channels = picked.channels
     if (channels.isEmpty()) return null
     val byKey = channels.associateBy { it.key }
     val programs = repository.programs(
@@ -149,12 +217,9 @@ private suspend fun sourceLook(
     // Every programme read is a candidate; LiveSports.onNow keeps only what is on now.
     val candidates = programs.mapNotNull { program ->
         val channel = byKey[program.channelKey] ?: return@mapNotNull null
-        LiveSports.Candidate(channel, program, inSportsGenre = channel.key in sportsGenreChannels)
+        LiveSports.Candidate(channel, program, inSportsGenre = channel.key in picked.sportsGenreKeys)
     }
-    // The player's lineup: every channel listed when the guide is read whole, as the guide shows
-    // them; otherwise the channels looked up.
-    val lineupChannels = if (kind == LiveTvRepository.GuideKind.WHOLE && everyChannel.isNotEmpty()) everyChannel else channels
-    return LiveNowSourceLineup(lineupChannels, programs.groupBy { it.channelKey }) to candidates
+    return LiveNowSourceLineup(picked.lineup, programs.groupBy { it.channelKey }) to candidates
 }
 
 private const val TAG = "HomeLiveNowRow"
@@ -179,6 +244,7 @@ class HomeLiveNowRow @Inject constructor(
     private val cacheMutex = Mutex()
     @Volatile
     private var cached: Cached? = null
+    private val channelPicks = LiveNowChannelPicks()
 
     // Bumped when Home comes back, so games older than the cache time are looked for again.
     private val homeVisits = MutableStateFlow(0)
@@ -194,7 +260,10 @@ class HomeLiveNowRow @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { gate ->
             if (!gate.show) {
-                cacheMutex.withLock { cached = null }
+                cacheMutex.withLock {
+                    cached = null
+                    channelPicks.clear()
+                }
                 flowOf(emptyList())
             } else {
                 combine(homeVisits, readinessTicks(LIVE_NOW_TICK_MS), settings.favourites) { _, _, favourites ->
@@ -235,7 +304,8 @@ class HomeLiveNowRow @Inject constructor(
             ?.let { return@withLock it.look.candidates }
         repository.probeServers()
         val sources = runSuspendCatching { repository.sources() }.getOrDefault(emptyList())
-        val found = liveNowLook(repository, sources, System.currentTimeMillis())
+        channelPicks.keepOnly(sources)
+        val found = liveNowLook(repository, sources, System.currentTimeMillis(), picks = channelPicks)
         cached = Cached(profileId, now, found)
         found.candidates
     }

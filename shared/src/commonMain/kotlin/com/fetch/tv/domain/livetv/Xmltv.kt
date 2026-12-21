@@ -11,7 +11,7 @@ data class XmltvProgramme(
     val startMs: Long,
     val endMs: Long,
     val description: String? = null,
-    /** Its `<category>` values ("Sports", "Football"), for Live Now. */
+    /** Its `<category>` values ("Sports", "Football"), each once, for Live Now. */
     val categories: List<String> = emptyList(),
     /** It has `<previously-shown>`: a repeat. */
     val previouslyShown: Boolean = false,
@@ -32,8 +32,8 @@ data class XmltvProgramme(
 }
 
 /**
- * An XMLTV guide, the format IPTV providers publish their EPG in, as the Android TV reads one for
- * an addon. Only the programmes inside the window it was read for are kept, so a week-long file
+ * An XMLTV guide, the format IPTV providers publish their EPG in, as a TV app reads one for an
+ * addon (#684). Only the programmes inside the window it was read for are kept, so a week-long file
  * doesn't stay in memory.
  */
 class XmltvGuide(
@@ -72,96 +72,252 @@ class XmltvGuide(
 }
 
 /**
- * Reads XMLTV text with a plain scan (no regular expressions, no XML library, so it runs the same
- * on every platform). It reads the `channel` and `programme` elements and the few children the
- * guide shows; anything else is passed over. A malformed element is skipped, not fatal.
+ * Reads an XMLTV document piece by piece, so a guide of hundreds of megabytes is never in memory
+ * whole: [feed] it as it arrives, then [finish]. Only what the guide keeps, and the element being
+ * read, are held.
+ *
+ * A plain scan (no regular expressions, no XML library), so it runs the same on every platform.
+ * It reads the `channel` and `programme` elements and the few children the guide shows; anything
+ * else is passed over. A malformed element is skipped, not fatal. Not safe for use from more than
+ * one thread at a time.
+ *
+ * Keeps the programmes that overlap [fromMs] to [toMs]. [keepDescriptions] off leaves out what
+ * each is about, which is most of a guide's text, for an app that doesn't show it.
  */
+class XmltvReader(
+    private val fromMs: Long,
+    private val toMs: Long,
+    private val keepDescriptions: Boolean = true
+) {
+    private val channels = mutableListOf<XmltvChannel>()
+    private val programmes = HashMap<String, MutableList<XmltvProgramme>>()
+    /** One copy of each text that repeats all through a file: channel ids and categories. */
+    private val repeated = HashMap<String, String>()
+    private var sawRoot = false
+    private var unclosed = 0
+
+    /** What has arrived and isn't read yet: the start of an element, mostly. */
+    private var pending = ""
+    /** Set inside a comment or CDATA section: everything up to this is passed over. */
+    private var skipUntil: String? = null
+    /** The first bytes of a character split between two pieces. */
+    private var splitBytes = ByteArray(0)
+
+    /** The next piece of the document. Throws [IllegalArgumentException] when it can't be XMLTV. */
+    fun feed(text: String) {
+        if (text.isEmpty()) return
+        val all = if (pending.isEmpty()) text else pending + text
+        val readTo = read(all, last = false)
+        pending = all.substring(readTo)
+    }
+
+    /** The next [length] bytes of a UTF-8 document; a character may be split between pieces. */
+    fun feed(bytes: ByteArray, length: Int = bytes.size) {
+        val all = if (splitBytes.isEmpty()) bytes else splitBytes + bytes.copyOf(length)
+        val size = if (splitBytes.isEmpty()) length else all.size
+        val whole = size - unfinishedCharacterBytes(all, size)
+        splitBytes = all.copyOfRange(whole, size)
+        feed(all.decodeToString(0, whole))
+    }
+
+    /**
+     * The guide, once the whole document was fed. Throws [IllegalArgumentException] when it wasn't
+     * an XMLTV document, or ended inside a tag.
+     */
+    fun finish(): XmltvGuide {
+        read(pending, last = true)
+        pending = ""
+        // A page that isn't a guide (a login page, an error) is a failure, not an empty guide.
+        require(sawRoot) { "That address isn't an XMLTV guide" }
+        return XmltvGuide(channels, programmes.mapValues { (_, list) -> list.sortedBy { it.startMs } })
+    }
+
+    /**
+     * Reads every whole element of [text] and returns where the unread rest starts. With [last],
+     * nothing follows [text].
+     */
+    private fun read(text: String, last: Boolean): Int {
+        var i = 0
+        while (true) {
+            skipUntil?.let { marker ->
+                val found = text.indexOf(marker, i)
+                // The marker itself may be split between pieces.
+                if (found < 0) return maxOf(i, text.length - (marker.length - 1))
+                i = found + marker.length
+                skipUntil = null
+            }
+            val open = text.indexOf('<', i)
+            if (open < 0) return text.length
+            // Too short to tell a comment from a tag yet.
+            if (!last && text.length - open < CDATA.length) return open
+            if (open + 1 >= text.length) return text.length
+            if (text.startsWith(COMMENT, open)) { i = open + COMMENT.length; skipUntil = "-->"; continue }
+            if (text.startsWith(CDATA, open)) { i = open + CDATA.length; skipUntil = "]]>"; continue }
+            val end = XmltvText.tagEnd(text, open + 1)
+            val declaration = text[open + 1] == '?' || text[open + 1] == '!' || text[open + 1] == '/'
+            if (end < 0) {
+                if (last && declaration) return text.length
+                require(!last && text.length - open <= MAX_ELEMENT_CHARS) { "The XMLTV file ends inside a tag" }
+                return open
+            }
+            if (declaration) { i = end + 1; continue }
+            val name = XmltvText.tagName(text, open + 1)
+            if (name == "tv") sawRoot = true
+            if (name != "channel" && name != "programme") { i = end + 1; continue }
+
+            if (text[end - 1] == '/') {
+                element(name, text, open, end, "")
+                i = end + 1
+                continue
+            }
+            val close = text.indexOf("</$name", end + 1)
+            val closeEnd = if (close < 0) -1 else XmltvText.tagEnd(text, close + 1)
+            if (closeEnd < 0) {
+                // An element that never closes is passed over, so it can't hold the rest of the file.
+                if (!last && text.length - open <= MAX_ELEMENT_CHARS) return open
+                // Looking that far for each one of a file full of them would never end.
+                require(last || ++unclosed <= MAX_UNCLOSED) { "The XMLTV file's elements don't close" }
+                i = end + 1
+                continue
+            }
+            // A programme outside the window is most of a long guide: its children aren't read.
+            element(name, text, open, end, null, close)
+            i = closeEnd + 1
+        }
+    }
+
+    /** The element whose start tag runs from [open] to [end]; its children are [body], or run up to [close]. */
+    private fun element(name: String, text: String, open: Int, end: Int, body: String?, close: Int = end) {
+        val attributes = XmltvText.attributes(text, open + 1 + name.length, end)
+        if (name == "channel") {
+            if (channels.size >= XmltvParser.MAX_CHANNELS) return
+            val id = attributes["id"]?.trim()?.takeIf { it.isNotEmpty() } ?: return
+            channels += XmltvChannel(shared(id), XmltvText.children(body ?: text.substring(end + 1, close), "display-name"))
+            return
+        }
+        val channel = attributes["channel"]?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val start = XmltvParser.parseTime(attributes["start"]) ?: return
+        val stop = XmltvParser.parseTime(attributes["stop"]) ?: return
+        if (stop <= start || stop <= fromMs || start >= toMs) return
+        val children = body ?: text.substring(end + 1, close)
+        // The first title is the main one; others are translations.
+        val title = XmltvText.children(children, "title").firstOrNull() ?: return
+        val id = shared(channel)
+        programmes.getOrPut(id) { mutableListOf() } += XmltvProgramme(
+            channelId = id,
+            title = title,
+            subTitle = XmltvText.children(children, "sub-title").firstOrNull(),
+            startMs = start,
+            endMs = stop,
+            description = if (keepDescriptions) XmltvText.children(children, "desc").firstOrNull() else null,
+            categories = XmltvText.children(children, "category").distinct().map(::shared),
+            previouslyShown = XmltvText.childTags(children, "previously-shown").isNotEmpty(),
+            icon = XmltvText.childTags(children, "icon").firstNotNullOfOrNull { guideImageUrl(it["src"]) }
+        )
+    }
+
+    private fun shared(text: String): String = repeated.getOrPut(text) { text }
+
+    /** How many of the last bytes of [bytes] (up to [size]) start a UTF-8 character that isn't all there. */
+    private fun unfinishedCharacterBytes(bytes: ByteArray, size: Int): Int {
+        for (back in 1..minOf(3, size)) {
+            val byte = bytes[size - back].toInt() and 0xff
+            if (byte and 0xC0 == 0x80) continue
+            val length = when {
+                byte >= 0xF0 -> 4
+                byte >= 0xE0 -> 3
+                byte >= 0xC0 -> 2
+                else -> 1
+            }
+            return if (length > back) back else 0
+        }
+        return 0
+    }
+
+    private companion object {
+        const val COMMENT = "<!--"
+        const val CDATA = "<![CDATA["
+
+        /** The longest element waited for: real ones are a few thousand characters. */
+        const val MAX_ELEMENT_CHARS = 1_000_000
+        const val MAX_UNCLOSED = 20
+    }
+}
+
+/** Reading XMLTV whole, and its times. [XmltvReader] reads one as it arrives. */
 object XmltvParser {
     /** The most channels read from one file; a provider's whole world list isn't one addon's. */
-    const val MAX_CHANNELS = 20_000
+    const val MAX_CHANNELS = 50_000
 
     /**
      * The programmes in [text] that overlap [fromMs] to [toMs], with its channels. Throws
      * [IllegalArgumentException] when [text] isn't an XMLTV document.
      */
-    fun parse(text: String, fromMs: Long, toMs: Long): XmltvGuide {
-        val channels = mutableListOf<XmltvChannel>()
-        val programmes = HashMap<String, MutableList<XmltvProgramme>>()
-        var sawRoot = false
-        var i = 0
-        while (true) {
-            val open = text.indexOf('<', i)
-            if (open < 0 || open + 1 >= text.length) break
-            when {
-                text.startsWith("<!--", open) -> { i = after(text, "-->", open + 4); continue }
-                text.startsWith("<![CDATA[", open) -> { i = after(text, "]]>", open + 9); continue }
-                text[open + 1] == '?' || text[open + 1] == '!' || text[open + 1] == '/' -> { i = tagEnd(text, open + 1) + 1; continue }
-            }
-            val name = tagName(text, open + 1)
-            val end = tagEnd(text, open + 1)
-            if (end < 0) throw IllegalArgumentException("The XMLTV file ends inside a tag")
-            if (name == "tv") sawRoot = true
-            if (name != "channel" && name != "programme") { i = end + 1; continue }
-            val attributes = attributes(text, open + 1 + name.length, end)
-            val selfClosing = text[end - 1] == '/'
-            val bodyEnd = if (selfClosing) end else text.indexOf("</$name", end + 1).let { if (it < 0) text.length else it }
-            val body = if (selfClosing) "" else text.substring(end + 1, bodyEnd)
-            i = if (selfClosing) end + 1 else tagEnd(text, bodyEnd + 1).let { if (it < 0) text.length else it + 1 }
-            if (name == "channel") {
-                if (channels.size >= MAX_CHANNELS) continue
-                val id = attributes["id"]?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-                channels += XmltvChannel(id, children(body, "display-name"))
-            } else {
-                val programme = programme(attributes, body) ?: continue
-                if (programme.endMs > fromMs && programme.startMs < toMs) {
-                    programmes.getOrPut(programme.channelId) { mutableListOf() } += programme
-                }
-            }
+    fun parse(text: String, fromMs: Long, toMs: Long): XmltvGuide =
+        XmltvReader(fromMs, toMs).apply { feed(text) }.finish()
+
+    /**
+     * An XMLTV time: `20261202193000 +0100`, also without seconds or without an offset (then
+     * UTC, as most generators write). Null when unreadable.
+     */
+    fun parseTime(value: String?): Long? {
+        val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val digits = text.takeWhile { it.isDigit() }
+        val stamp = when (digits.length) {
+            14 -> digits
+            12 -> digits + "00"
+            else -> return null
         }
-        // A page that isn't a guide (a login page, an error) is a failure, not an empty guide.
-        if (!sawRoot) throw IllegalArgumentException("That address isn't an XMLTV guide")
-        return XmltvGuide(channels, programmes.mapValues { (_, list) -> list.sortedBy { it.startMs } })
+        val year = stamp.substring(0, 4).toInt()
+        val month = stamp.substring(4, 6).toInt()
+        val day = stamp.substring(6, 8).toInt()
+        val hour = stamp.substring(8, 10).toInt()
+        val minute = stamp.substring(10, 12).toInt()
+        val second = stamp.substring(12, 14).toInt()
+        if (month !in 1..12 || day !in 1..daysInMonth(year, month) || hour > 23 || minute > 59 || second > 59) return null
+        val offsetSeconds = offset(text.substring(digits.length).trim()) ?: return null
+        val seconds = daysFromCivil(year, month, day) * 86_400L + hour * 3_600L + minute * 60L + second - offsetSeconds
+        return seconds * 1_000L
     }
 
-    private fun programme(attributes: Map<String, String>, body: String): XmltvProgramme? {
-        val channel = attributes["channel"]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val start = parseTime(attributes["start"]) ?: return null
-        val stop = parseTime(attributes["stop"]) ?: return null
-        if (stop <= start) return null
-        // The first title is the main one; others are translations.
-        val title = children(body, "title").firstOrNull() ?: return null
-        return XmltvProgramme(
-            channelId = channel,
-            title = title,
-            subTitle = children(body, "sub-title").firstOrNull(),
-            startMs = start,
-            endMs = stop,
-            description = children(body, "desc").firstOrNull(),
-            categories = children(body, "category").distinct(),
-            previouslyShown = childTags(body, "previously-shown").isNotEmpty(),
-            icon = childTags(body, "icon").firstNotNullOfOrNull { guideImageUrl(it["src"]) }
-        )
-    }
-
-    /** The attributes of each `<tag>` in [body], for the elements that say it there rather than in text. */
-    private fun childTags(body: String, tag: String): List<Map<String, String>> {
-        val found = mutableListOf<Map<String, String>>()
-        var i = 0
-        while (true) {
-            val open = body.indexOf('<', i)
-            if (open < 0) break
-            if (body.startsWith("<!--", open)) { i = after(body, "-->", open + 4); continue }
-            if (body.startsWith("<![CDATA[", open)) { i = after(body, "]]>", open + 9); continue }
-            val end = tagEnd(body, open + 1)
-            if (end < 0) break
-            if (tagName(body, open + 1) == tag) found += attributes(body, open + 1 + tag.length, end)
-            i = end + 1
+    /** `+0100`, `-05:30`, `+01`, `Z` or nothing (UTC), in seconds east of UTC. Null when unreadable. */
+    private fun offset(text: String): Long? {
+        if (text.isEmpty() || text == "Z") return 0L
+        val sign = when (text[0]) {
+            '+' -> 1L
+            '-' -> -1L
+            else -> return null
         }
-        return found
+        val rest = text.substring(1).replace(":", "").let { if (it.length == 2) it + "00" else it }
+        if (rest.length != 4 || !rest.all { it.isDigit() }) return null
+        val hours = rest.substring(0, 2).toInt()
+        val minutes = rest.substring(2, 4).toInt()
+        if (hours > 18 || minutes > 59) return null
+        return sign * (hours * 3_600L + minutes * 60L)
     }
 
+    private fun daysInMonth(year: Int, month: Int): Int = when (month) {
+        2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
+        4, 6, 9, 11 -> 30
+        else -> 31
+    }
+
+    /** Days since 1970-01-01 of a proleptic Gregorian date (Howard Hinnant's algorithm). */
+    private fun daysFromCivil(year: Int, month: Int, day: Int): Long {
+        val y = (if (month <= 2) year - 1 else year).toLong()
+        val era = (if (y >= 0) y else y - 399) / 400
+        val yoe = y - era * 400
+        val mp = (month + 9) % 12
+        val doy = (153 * mp + 2) / 5 + day - 1
+        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146_097 + doe - 719_468
+    }
+}
+
+/** The bits of XML a guide needs. */
+internal object XmltvText {
     /** The non-blank texts of [body]'s direct `<tag>` children, in order. */
-    private fun children(body: String, tag: String): List<String> {
+    fun children(body: String, tag: String): List<String> {
         val found = mutableListOf<String>()
         var i = 0
         while (true) {
@@ -181,7 +337,7 @@ object XmltvParser {
     }
 
     /** An element's text: CDATA as it is, entities decoded, other markup dropped, trimmed. */
-    internal fun text(raw: String): String = buildString {
+    fun text(raw: String): String = buildString {
         var i = 0
         while (i < raw.length) {
             when {
@@ -224,14 +380,14 @@ object XmltvParser {
         charArrayOf((0xD800 + (v shr 10)).toChar(), (0xDC00 + (v and 0x3FF)).toChar()).concatToString()
     }
 
-    private fun tagName(text: String, from: Int): String {
+    fun tagName(text: String, from: Int): String {
         var end = from
         while (end < text.length && !text[end].isWhitespace() && text[end] != '>' && text[end] != '/') end++
         return text.substring(from, end)
     }
 
     /** The index of the `>` that ends the tag whose name starts at [from]; quoted values may hold `>`. -1 when none. */
-    private fun tagEnd(text: String, from: Int): Int {
+    fun tagEnd(text: String, from: Int): Int {
         var quote: Char? = null
         var i = from
         while (i < text.length) {
@@ -248,11 +404,31 @@ object XmltvParser {
         return -1
     }
 
+    /** The attributes of each `<tag>` in [body], for the elements that say it there rather than in text. */
+    fun childTags(body: String, tag: String): List<Map<String, String>> {
+        // Most programmes have none, and a guide has very many programmes.
+        if (!body.contains("<$tag")) return emptyList()
+        val found = mutableListOf<Map<String, String>>()
+        var i = 0
+        while (true) {
+            val open = body.indexOf('<', i)
+            if (open < 0) break
+            if (body.startsWith("<!--", open)) { i = after(body, "-->", open + 4); continue }
+            if (body.startsWith("<![CDATA[", open)) { i = after(body, "]]>", open + 9); continue }
+            val end = tagEnd(body, open + 1)
+            if (end < 0) break
+            if (tagName(body, open + 1) == tag) found += attributes(body, open + 1 + tag.length, end)
+            i = end + 1
+        }
+        return found
+    }
+
+    /** Where the text after [marker] starts, looking from [from]; the end when it never comes. */
     private fun after(text: String, marker: String, from: Int): Int =
         text.indexOf(marker, from).let { if (it < 0) text.length else it + marker.length }
 
     /** `name="value"` pairs between [from] and [end], values decoded. */
-    private fun attributes(text: String, from: Int, end: Int): Map<String, String> {
+    fun attributes(text: String, from: Int, end: Int): Map<String, String> {
         val found = HashMap<String, String>()
         var i = from
         while (i < end) {
@@ -272,62 +448,5 @@ object XmltvParser {
             i = close + 1
         }
         return found
-    }
-
-    /**
-     * An XMLTV time: `20261202193000 +0100`, also without seconds or without an offset (then
-     * UTC, as most generators write). Null when unreadable.
-     */
-    fun parseTime(value: String?): Long? {
-        val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val digits = text.takeWhile { it.isDigit() }
-        val stamp = when (digits.length) {
-            14 -> digits
-            12 -> digits + "00"
-            else -> return null
-        }
-        val year = stamp.substring(0, 4).toInt()
-        val month = stamp.substring(4, 6).toInt()
-        val day = stamp.substring(6, 8).toInt()
-        val hour = stamp.substring(8, 10).toInt()
-        val minute = stamp.substring(10, 12).toInt()
-        val second = stamp.substring(12, 14).toInt()
-        if (month !in 1..12 || day !in 1..daysInMonth(year, month) || hour > 23 || minute > 59 || second > 59) return null
-        val offsetSeconds = offset(text.substring(digits.length).trim()) ?: return null
-        val seconds = daysFromCivil(year, month, day) * 86_400L + hour * 3_600L + minute * 60L + second - offsetSeconds
-        return seconds * 1_000L
-    }
-
-    /** `+0100`, `-05:30` or nothing (UTC), in seconds east of UTC. Null when unreadable. */
-    private fun offset(text: String): Long? {
-        if (text.isEmpty()) return 0L
-        val sign = when (text[0]) {
-            '+' -> 1L
-            '-' -> -1L
-            else -> return null
-        }
-        val rest = text.substring(1).replace(":", "")
-        if (rest.length != 4 || !rest.all { it.isDigit() }) return null
-        val hours = rest.substring(0, 2).toInt()
-        val minutes = rest.substring(2, 4).toInt()
-        if (hours > 18 || minutes > 59) return null
-        return sign * (hours * 3_600L + minutes * 60L)
-    }
-
-    private fun daysInMonth(year: Int, month: Int): Int = when (month) {
-        2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
-        4, 6, 9, 11 -> 30
-        else -> 31
-    }
-
-    /** Days since 1970-01-01 of a proleptic Gregorian date (Howard Hinnant's algorithm). */
-    private fun daysFromCivil(year: Int, month: Int, day: Int): Long {
-        val y = (if (month <= 2) year - 1 else year).toLong()
-        val era = (if (y >= 0) y else y - 399) / 400
-        val yoe = y - era * 400
-        val mp = (month + 9) % 12
-        val doy = (153 * mp + 2) / 5 + day - 1
-        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
-        return era * 146_097 + doe - 719_468
     }
 }

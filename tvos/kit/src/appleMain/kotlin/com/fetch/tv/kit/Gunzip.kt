@@ -1,52 +1,136 @@
 package com.fetch.tv.kit
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.UnsafeNumber
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.free
+import kotlinx.cinterop.nativeHeap
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.usePinned
-import platform.Foundation.NSData
-import platform.Foundation.NSDataCompressionAlgorithmZlib
-import platform.Foundation.dataWithBytes
-import platform.Foundation.decompressedDataUsingAlgorithm
-import platform.posix.memcpy
+import platform.zlib.ZLIB_VERSION
+import platform.zlib.Z_BUF_ERROR
+import platform.zlib.Z_NO_FLUSH
+import platform.zlib.Z_OK
+import platform.zlib.Z_STREAM_END
+import platform.zlib.inflate
+import platform.zlib.inflateEnd
+import platform.zlib.inflateInit2_
+import platform.zlib.inflateReset
+import platform.zlib.z_stream
 
-/** Unpacks gzip files (`guide.xml.gz`) with Foundation's DEFLATE decoder. */
-@OptIn(ExperimentalForeignApi::class)
-internal object Gunzip {
-    /** Whether [bytes] start with gzip's magic number: providers serve `.gz` files with any content type. */
-    fun isGzip(bytes: ByteArray): Boolean = bytes.size > 18 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
+/**
+ * A file that may be gzipped (`guide.xml.gz`), unpacked piece by piece as it downloads, so
+ * neither the file nor what it unpacks to is ever whole in memory. One that isn't gzipped comes
+ * through as it is: providers serve either with any name and content type. [close] it when done.
+ *
+ * Throws [IllegalStateException] when the file is broken or unpacks to more than [maxBytes].
+ */
+@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
+internal class GuideUnpacker(private val maxBytes: Long) {
+    private var stream: z_stream? = null
+    private var decided = false
+    /** The first byte, while the second hasn't come. */
+    private var first = ByteArray(0)
+    private val out = ByteArray(64 * 1024)
+    private var total = 0L
 
-    /**
-     * The contents of the gzip file [bytes] (its first member), or null when it can't be read or
-     * would unpack to more than [maxBytes].
-     */
-    fun inflate(bytes: ByteArray, maxBytes: Int): ByteArray? {
-        if (!isGzip(bytes) || bytes[2] != 8.toByte()) return null
-        val flags = bytes[3].toInt() and 0xff
-        var at = 10
-        // The optional header fields: extra (4), file name (8), comment (16), header CRC (2).
-        if (flags and 4 != 0) {
-            if (at + 2 > bytes.size) return null
-            at += 2 + ((bytes[at].toInt() and 0xff) or ((bytes[at + 1].toInt() and 0xff) shl 8))
+    /** gzip files put one after the other are one file; how many ended, and what the current one gave. */
+    private var ended = 0
+    private var betweenFiles = false
+    private var given = 0L
+    private var restIgnored = false
+
+    /** The next [length] of [bytes]; [onBytes] is given what they unpack to, in a buffer that is used again. */
+    fun feed(bytes: ByteArray, length: Int, onBytes: (ByteArray, Int) -> Unit) {
+        if (length == 0) return
+        if (decided) return unpack(bytes, length, onBytes)
+        val start = first + bytes.copyOf(length)
+        if (start.size < 2) {
+            first = start
+            return
         }
-        if (flags and 8 != 0) at = zeroEnd(bytes, at) ?: return null
-        if (flags and 16 != 0) at = zeroEnd(bytes, at) ?: return null
-        if (flags and 2 != 0) at += 2
-        // The member ends with its CRC and length (8 bytes); Foundation reads the raw DEFLATE between.
-        val end = bytes.size - 8
-        if (at >= end) return null
-        val deflated = bytes.copyOfRange(at, end)
-        val data = deflated.usePinned { NSData.dataWithBytes(it.addressOf(0), deflated.size.toULong()) }
-        val inflated = data.decompressedDataUsingAlgorithm(NSDataCompressionAlgorithmZlib, null) ?: return null
-        val size = inflated.length.toLong()
-        if (size > maxBytes) return null
-        val out = ByteArray(size.toInt())
-        if (size > 0) out.usePinned { memcpy(it.addressOf(0), inflated.bytes, inflated.length) }
-        return out
+        decided = true
+        first = ByteArray(0)
+        if (start[0] == 0x1f.toByte() && start[1] == 0x8b.toByte()) stream = open()
+        unpack(start, start.size, onBytes)
     }
 
-    private fun zeroEnd(bytes: ByteArray, from: Int): Int? {
-        var i = from
-        while (i < bytes.size && bytes[i] != 0.toByte()) i++
-        return if (i < bytes.size) i + 1 else null
+    /** The file ended; throws when it was cut short. */
+    fun finish(onBytes: (ByteArray, Int) -> Unit) {
+        if (!decided && first.isNotEmpty()) onBytes(first, first.size)
+        if (stream != null && !restIgnored && !betweenFiles && (ended == 0 || given > 0)) error("The gzip file is cut short")
+    }
+
+    fun close() {
+        stream?.let {
+            inflateEnd(it.ptr)
+            nativeHeap.free(it)
+        }
+        stream = null
+    }
+
+    private fun open(): z_stream {
+        val opened = nativeHeap.alloc<z_stream>()
+        opened.zalloc = null
+        opened.zfree = null
+        opened.opaque = null
+        opened.next_in = null
+        opened.avail_in = 0u
+        // The largest window, and 16 for gzip's own header and checksum.
+        if (inflateInit2_(opened.ptr, 15 + 16, ZLIB_VERSION, sizeOf<z_stream>().toInt()) != Z_OK) {
+            nativeHeap.free(opened)
+            error("Couldn't start unpacking")
+        }
+        return opened
+    }
+
+    private fun unpack(bytes: ByteArray, length: Int, onBytes: (ByteArray, Int) -> Unit) {
+        val zipped = stream ?: return give(bytes, length, onBytes)
+        if (restIgnored) return
+        bytes.usePinned { input ->
+            zipped.next_in = input.addressOf(0).reinterpret()
+            zipped.avail_in = length.convert()
+            while (true) {
+                if (betweenFiles) {
+                    if (zipped.avail_in == 0u) return
+                    inflateReset(zipped.ptr)
+                    betweenFiles = false
+                    given = 0
+                }
+                val (result, produced) = out.usePinned { output ->
+                    zipped.next_out = output.addressOf(0).reinterpret()
+                    zipped.avail_out = out.size.convert()
+                    inflate(zipped.ptr, Z_NO_FLUSH) to out.size - zipped.avail_out.toInt()
+                }
+                if (produced > 0) {
+                    given += produced
+                    give(out, produced, onBytes)
+                }
+                when (result) {
+                    Z_STREAM_END -> {
+                        ended++
+                        betweenFiles = true
+                    }
+                    // Nothing more to do until there is more input.
+                    Z_OK, Z_BUF_ERROR -> if (zipped.avail_in == 0u && produced < out.size) return
+                    else -> {
+                        // What follows a whole file and isn't another is padding.
+                        if (ended == 0 || given > 0) error("The gzip file is broken")
+                        restIgnored = true
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    private fun give(bytes: ByteArray, length: Int, onBytes: (ByteArray, Int) -> Unit) {
+        total += length
+        check(total <= maxBytes) { "The file is too large" }
+        onBytes(bytes, length)
     }
 }

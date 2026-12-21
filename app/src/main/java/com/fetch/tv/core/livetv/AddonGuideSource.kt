@@ -3,9 +3,11 @@ package com.fetch.tv.core.livetv
 import android.util.Log
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.core.util.runSuspendCatching
-import com.fetch.tv.domain.livetv.guideImageUrl
+import com.fetch.tv.domain.livetv.LiveTvAddons
+import com.fetch.tv.domain.livetv.XmltvGuide
+import com.fetch.tv.domain.livetv.XmltvParser
+import com.fetch.tv.domain.livetv.parse
 import com.fetch.tv.domain.model.Addon
-import com.fetch.tv.domain.model.Video
 import com.fetch.tv.domain.repository.MetaRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -20,7 +22,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.io.InputStream
-import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Named
@@ -81,8 +82,8 @@ class AddonGuideSource internal constructor(
                 async {
                     val matched = guide?.match(channel.tvgId, channel.videoId, channel.name)
                     if (matched != null) {
-                        guide.programmesFor(matched).map { it.toProgram(channel.key) }
-                    } else if (metaLookups && servesMeta(addon, channel.type)) {
+                        guide.programmesFor(matched).map { it.toProgramme(channel.key) }
+                    } else if (metaLookups && LiveTvAddons.servesMeta(addon, channel.type)) {
                         metaPrograms(addon, channel)
                     } else {
                         emptyList()
@@ -114,7 +115,8 @@ class AddonGuideSource internal constructor(
             val from = now - GUIDE_KEEP_BEHIND_MS
             val until = maxOf(toMs, now + GUIDE_KEEP_AHEAD_MS)
             val guide = runSuspendCatching {
-                withContext(Dispatchers.IO) { download(url).use { XmltvParser.parse(it, from, until) } }
+                // What each programme is about is left out: a big guide's would fill a TV's memory.
+                withContext(Dispatchers.IO) { download(url).use { XmltvParser.parse(it, from, until, keepDescriptions = false) } }
             }.onFailure { Log.w(TAG, "Couldn't read the XMLTV guide: ${it.message}") }.getOrNull()
             // A failed read is remembered for a short while, so the guide doesn't retry on every scroll.
             guides[url] = CachedGuide(guide, if (guide == null) now - GUIDE_TTL_MS + FAILURE_RETRY_MS else now, until)
@@ -133,7 +135,7 @@ class AddonGuideSource internal constructor(
         // Only an answer is cached. A timeout or error isn't "this channel has no guide": caching it
         // would hide the guide for the whole TTL, when the next request may well succeed.
         val success = meta as? NetworkResult.Success ?: return emptyList()
-        val programs = success.data.videos?.let { programmesFromVideos(channel.key, it) }.orEmpty()
+        val programs = success.data.videos?.let { LiveTvAddons.programmesFromVideos(channel.key, it) }.orEmpty()
         metaPrograms[channel.key] = CachedPrograms(programs, now)
         return programs
     }
@@ -146,39 +148,6 @@ class AddonGuideSource internal constructor(
         private const val GUIDE_KEEP_AHEAD_MS = 26 * 60 * 60 * 1000L
         private const val META_TTL_MS = 30 * 60 * 1000L
         private const val META_TIMEOUT_MS = 10_000L
-        /** A programme with no runtime and nothing after it is shown this long. */
-        private const val LAST_PROGRAMME_FALLBACK_MS = 30 * 60 * 1000L
-
-        /** Whether [addon] answers meta requests for channels of [type]. */
-        fun servesMeta(addon: Addon, type: String): Boolean = addon.resources.any { resource ->
-            resource.name == "meta" &&
-                (resource.types.ifEmpty { addon.rawTypes }).any { it.equals(type, ignoreCase = true) }
-        }
-
-        /**
-         * A channel's programmes from its meta's `videos`: each one with a `released` time starts
-         * then and runs for its runtime, else until the next one starts. Videos without a time
-         * aren't programmes (an addon's archive, say).
-         */
-        fun programmesFromVideos(channelKey: String, videos: List<Video>): List<LiveTvProgram> {
-            val timed = videos.mapNotNull { video ->
-                val start = video.released?.let(::parseReleased) ?: return@mapNotNull null
-                video to start
-            }.sortedBy { it.second }
-            return timed.mapIndexedNotNull { index, (video, start) ->
-                val next = timed.getOrNull(index + 1)?.second
-                val end = video.runtime?.takeIf { it > 0 }?.let { start + it * 60_000L }
-                    ?: next
-                    ?: (start + LAST_PROGRAMME_FALLBACK_MS)
-                val title = video.title.trim().ifEmpty { return@mapIndexedNotNull null }
-                if (end <= start) null else {
-                    LiveTvProgram(channelKey, title, start, end, image = guideImageUrl(video.thumbnail))
-                }
-            }
-        }
-
-        private fun parseReleased(value: String): Long? =
-            runCatching { Instant.parse(value.trim()).toEpochMilli() }.getOrNull()
 
         private fun openUrl(http: OkHttpClient, url: String): InputStream {
             val request = Request.Builder().url(url).build()
@@ -191,13 +160,3 @@ class AddonGuideSource internal constructor(
         }
     }
 }
-
-private fun XmltvProgramme.toProgram(channelKey: String) = LiveTvProgram(
-    channelKey = channelKey,
-    title = subTitle?.let { "$title: $it" } ?: title,
-    startMs = startMs,
-    endMs = endMs,
-    categories = categories,
-    previouslyShown = previouslyShown,
-    image = icon
-)

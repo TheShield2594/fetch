@@ -1,6 +1,7 @@
 package com.fetch.tv.core.livetv
 
 import com.fetch.tv.core.network.NetworkResult
+import com.fetch.tv.domain.livetv.LiveTvAddons
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.AddonResource
 import com.fetch.tv.domain.model.Meta
@@ -175,20 +176,20 @@ class AddonGuideSourceTest {
 
     @Test
     fun `programmes from videos run for their runtime, else until the next`() {
-        val programs = AddonGuideSource.programmesFromVideos("k", metaVideos.reversed())
+        val programs = LiveTvAddons.programmesFromVideos("k", metaVideos.reversed())
         assertEquals(listOf("Morning", "Film", "Late show"), programs.map { it.title })
         assertEquals(ms("2026-12-02T18:00:00Z"), programs[0].endMs)
         assertEquals(ms("2026-12-02T20:00:00Z"), programs[1].endMs)
         // The last runs half an hour when nothing says how long.
         assertEquals(ms("2026-12-02T20:30:00Z"), programs[2].endMs)
-        assertTrue(AddonGuideSource.programmesFromVideos("k", listOf(video("x", "not a date"))).isEmpty())
+        assertTrue(LiveTvAddons.programmesFromVideos("k", listOf(video("x", "not a date"))).isEmpty())
     }
 
     @Test
     fun `meta support follows the addon's resources`() {
-        assertTrue(AddonGuideSource.servesMeta(addon(), "tv"))
-        assertTrue(AddonGuideSource.servesMeta(addon().copy(resources = listOf(AddonResource("meta", emptyList(), null))), "TV"))
-        assertFalse(AddonGuideSource.servesMeta(addon(withMeta = false), "tv"))
-        assertFalse(AddonGuideSource.servesMeta(addon(), "movie"))
+        assertTrue(LiveTvAddons.servesMeta(addon(), "tv"))
+        assertTrue(LiveTvAddons.servesMeta(addon().copy(resources = listOf(AddonResource("meta", emptyList(), null))), "TV"))
+        assertFalse(LiveTvAddons.servesMeta(addon(withMeta = false), "tv"))
+        assertFalse(LiveTvAddons.servesMeta(addon(), "movie"))
     }
 }

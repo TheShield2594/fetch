@@ -33,10 +33,11 @@ class XmltvTest {
           <programme start="20261202190000 +0000" stop="20261202200000 +0000" channel="bbc1.uk">
             <title><![CDATA[EastEnders <Live>]]></title>
             <sub-title>Episode &#55;012</sub-title>
+            <category lang="en">Drama</category>
             <category lang="en">Soap</category>
-            <category lang="cy">Soap</category>
+            <category lang="fr">Drama</category>
             <icon src="file:///logos/eastenders.png"/>
-            <previously-shown/>
+            <previously-shown start="20261201190000"/>
           </programme>
           <programme start="20261202170000 +0100" stop="20261202180000 +0100" channel="Channel4.uk">
             <title>Countdown</title>
@@ -80,7 +81,7 @@ class XmltvTest {
         assertEquals(false, news.previouslyShown)
         // A picture on the guide maker's own disk is no use here.
         assertNull(soap.image)
-        assertEquals(listOf("Soap"), soap.categories)
+        assertEquals(listOf("Drama", "Soap"), soap.categories)
         assertEquals(true, soap.previouslyShown)
     }
 
@@ -95,6 +96,8 @@ class XmltvTest {
         assertEquals(utc, XmltvParser.parseTime("202612021930"))
         assertEquals(0L, XmltvParser.parseTime("19700101000000"))
         assertEquals(951_782_400_000L, XmltvParser.parseTime("20000229000000"))
+        assertEquals(utc, XmltvParser.parseTime("20261202193000 Z"))
+        assertEquals(utc, XmltvParser.parseTime("20261202203000 +01"))
         assertNull(XmltvParser.parseTime("20010229000000"))
         assertNull(XmltvParser.parseTime("2026-12-02"))
         assertNull(XmltvParser.parseTime("20261302193000"))
@@ -120,5 +123,74 @@ class XmltvTest {
         assertFailsWith<IllegalArgumentException> { XmltvParser.parse("<tv><programme", from, to) }
         assertFailsWith<IllegalArgumentException> { XmltvParser.parse("<html><body>Sign in</body></html>", from, to) }
         assertEquals(0, XmltvParser.parse("<tv/>", from, to).channels.size)
+    }
+
+    @Test
+    fun categoriesAndRepeatsAreReadForLiveNow() {
+        val bbc = XmltvParser.parse(xml, from, to).programmesFor("bbc1.uk")
+        assertEquals(listOf("News"), bbc[0].categories)
+        assertEquals(false, bbc[0].previouslyShown)
+        // Each category once, whatever languages repeat it.
+        assertEquals(listOf("Drama", "Soap"), bbc[1].categories)
+        assertEquals(true, bbc[1].previouslyShown)
+        val programme = bbc[1].toProgramme("k")
+        assertEquals(listOf("Drama", "Soap"), programme.categories)
+        assertEquals(true, programme.previouslyShown)
+    }
+
+    @Test
+    fun aGuideInPiecesReadsAsItDoesWhole() {
+        // Characters of two, three and four bytes, so pieces split them too.
+        val document = xml.replace("The News", "Télé – 新闻 ⚽ 🏈")
+        val whole = XmltvParser.parse(document, from, to)
+        assertEquals("Télé – 新闻 ⚽ 🏈", whole.programmesFor("bbc1.uk").first().title)
+        val bytes = document.encodeToByteArray()
+        for (size in listOf(1, 2, 3, 7, 64, 1000)) {
+            val byText = XmltvReader(from, to).apply { document.chunked(size).forEach { feed(it) } }.finish()
+            assertEquals(whole.channels, byText.channels, "pieces of $size characters")
+            assertEquals(whole.programmes, byText.programmes, "pieces of $size characters")
+            // One buffer used again for every piece, as a network read does.
+            val buffer = ByteArray(size)
+            val reader = XmltvReader(from, to)
+            for (at in bytes.indices step size) {
+                val length = minOf(size, bytes.size - at)
+                bytes.copyInto(buffer, 0, at, at + length)
+                reader.feed(buffer, length)
+            }
+            val byBytes = reader.finish()
+            assertEquals(whole.channels, byBytes.channels, "pieces of $size bytes")
+            assertEquals(whole.programmes, byBytes.programmes, "pieces of $size bytes")
+        }
+    }
+
+    @Test
+    fun descriptionsCanBeLeftOut() {
+        val guide = XmltvReader(from, to, keepDescriptions = false).apply { feed(xml) }.finish()
+        assertEquals(listOf(null, null), guide.programmesFor("bbc1.uk").map { it.description })
+    }
+
+    @Test
+    fun aFileThatStopsShortKeepsWhatItHad() {
+        val short = xml.substringBefore("<title>Countdown")
+        val guide = XmltvParser.parse(short, from, to)
+        assertEquals(2, guide.programmesFor("bbc1.uk").size)
+        assertEquals(0, guide.programmesFor("Channel4.uk").size)
+        // Ending inside a closing tag or a comment is an end, not a reason to read for ever.
+        assertEquals(2, XmltvParser.parse(short + "</programme></tv", from, to).channels.size)
+        assertEquals(2, XmltvParser.parse(short + "</programme><!-- more", from, to).channels.size)
+    }
+
+    @Test
+    fun anElementThatNeverClosesDoesNotHoldTheRest() {
+        val reader = XmltvReader(from, to)
+        reader.feed("<tv><channel id=\"broken\"><display-name>Broken")
+        repeat(30) { reader.feed("x".repeat(50_000)) }
+        reader.feed(xml.substringAfter("<tv generator-info-name=\"test\">").replace("</channel>", ""))
+        assertEquals(2, reader.finish().programmesFor("bbc1.uk").size)
+
+        // A tag that never ends isn't XMLTV: it is refused rather than kept in memory.
+        val endless = XmltvReader(from, to)
+        endless.feed("<tv><channel id=")
+        assertFailsWith<IllegalArgumentException> { repeat(30) { endless.feed("x".repeat(50_000)) } }
     }
 }

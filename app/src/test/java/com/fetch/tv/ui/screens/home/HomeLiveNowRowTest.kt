@@ -166,6 +166,89 @@ class HomeLiveNowRowTest {
     }
 
     @Test
+    fun `a second look within the hour lists no channels but reads the programmes again`() = runTest {
+        val source = addonSource("iptv", genres = listOf("Sports"))
+        val inGenre = channel(source, "Channel 7")
+        val espn = channel(source, "ESPN")
+        val repository = mockk<LiveTvRepository> {
+            coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.PER_CHANNEL
+            coEvery { channels(source, "Sports") } returns listOf(inGenre)
+            coEvery { channels(source, null) } returns listOf(espn)
+            coEvery { programs(source, any(), any(), any(), any()) } returnsMany listOf(
+                listOf(onNow(inGenre, "Duke @ UNC")), listOf(onNow(inGenre, "Bears at Packers")), emptyList()
+            )
+        }
+        var clock = 0L
+        val picks = LiveNowChannelPicks { clock }
+
+        assertEquals("Duke @ UNC", liveNowCandidates(repository, listOf(source), now, picks = picks).single().program.title)
+        clock = LIVE_NOW_CHANNELS_TTL_MS - 1
+        val second = liveNowCandidates(repository, listOf(source), now, picks = picks).single()
+
+        assertEquals("Bears at Packers", second.program.title)
+        // Kept channels still know they came from the sports genre.
+        assertTrue(second.inSportsGenre)
+        coVerify(exactly = 1) { repository.channels(source, "Sports") }
+        coVerify(exactly = 1) { repository.channels(source, null) }
+        coVerify(exactly = 2) { repository.programs(source, listOf(inGenre, espn), any(), any(), true) }
+
+        // After the hour they are listed again.
+        clock = LIVE_NOW_CHANNELS_TTL_MS
+        liveNowCandidates(repository, listOf(source), now, picks = picks)
+        coVerify(exactly = 2) { repository.channels(source, null) }
+    }
+
+    @Test
+    fun `channels are listed again after a failure, for another kind of guide, and once the addon went away`() = runTest {
+        val source = addonSource("iptv", genres = listOf("Sports"))
+        val espn = channel(source, "ESPN")
+        var kind = LiveTvRepository.GuideKind.PER_CHANNEL
+        var genreFails = true
+        val repository = mockk<LiveTvRepository> {
+            coEvery { guideKind(source) } answers { kind }
+            coEvery { channels(source, "Sports") } answers { if (genreFails) error("offline") else listOf(espn) }
+            coEvery { channels(source, null) } returns listOf(espn)
+            coEvery { programs(source, any(), any(), any(), any()) } returns emptyList()
+        }
+        val picks = LiveNowChannelPicks { 0L }
+        suspend fun look() = liveNowCandidates(repository, listOf(source), now, picks = picks)
+
+        // Its sports genre couldn't be listed, so this list isn't kept for an hour.
+        look()
+        genreFails = false
+        look()
+        coVerify(exactly = 2) { repository.channels(source, null) }
+        look()
+        coVerify(exactly = 2) { repository.channels(source, null) }
+
+        // A guide file was set: every channel is looked up now, not only the sports ones.
+        kind = LiveTvRepository.GuideKind.WHOLE
+        look()
+        coVerify(exactly = 3) { repository.channels(source, null) }
+
+        picks.keepOnly(listOf(source))
+        look()
+        coVerify(exactly = 3) { repository.channels(source, null) }
+        picks.keepOnly(emptyList())
+        look()
+        coVerify(exactly = 4) { repository.channels(source, null) }
+    }
+
+    @Test
+    fun `a media server is asked for its channels at each look`() = runTest {
+        val source = LiveTvSource.MediaServer("jf", "Jellyfin")
+        val espn = channel(source, "ESPN")
+        val repository = mockk<LiveTvRepository> {
+            coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.WHOLE
+            coEvery { channels(source, null) } returns listOf(espn)
+            coEvery { programs(source, any(), any(), any(), any()) } returns emptyList()
+        }
+        val picks = LiveNowChannelPicks { 0L }
+        repeat(2) { liveNowCandidates(repository, listOf(source), now, picks = picks) }
+        coVerify(exactly = 2) { repository.channels(source, null) }
+    }
+
+    @Test
     fun `the row shows only with Live TV on and no profile limits`() {
         assertTrue(liveNowRowAllowed(liveTvEnabled = true, restrictedProfile = false))
         assertFalse(liveNowRowAllowed(liveTvEnabled = false, restrictedProfile = false))

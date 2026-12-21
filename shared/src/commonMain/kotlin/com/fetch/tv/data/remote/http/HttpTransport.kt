@@ -46,9 +46,14 @@ fun interface HttpTransport {
 }
 
 /**
- * A transport that can also hand over an answer's body as bytes, for files that aren't text (a
- * gzipped XMLTV guide). Throws when the answer isn't a success or is longer than [maxBytes].
+ * A transport that can also hand over an answer's body as bytes while it arrives, for files that
+ * aren't text or are too large to hold (a gzipped XMLTV guide).
  */
 interface ByteTransport {
-    suspend fun bytes(url: String, maxBytes: Int): ByteArray
+    /**
+     * Reads [url], giving [onBytes] each piece as it comes: a buffer and how many of its bytes
+     * count. The buffer is used again for the next piece. Throws when the answer isn't a success
+     * or is longer than [maxBytes].
+     */
+    suspend fun stream(url: String, maxBytes: Long, onBytes: suspend (ByteArray, Int) -> Unit)
 }

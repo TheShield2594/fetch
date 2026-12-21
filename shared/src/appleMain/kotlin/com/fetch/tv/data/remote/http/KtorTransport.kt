@@ -31,28 +31,24 @@ class KtorTransport(private val client: HttpClient = defaultHttpClient()) : Http
         return once(current)
     }
 
-    override suspend fun bytes(url: String, maxBytes: Int): ByteArray =
+    override suspend fun stream(url: String, maxBytes: Long, onBytes: suspend (ByteArray, Int) -> Unit) {
         client.prepareGet(url).execute { response ->
             val status = response.status.value
             if (status !in 200..299) throw IllegalStateException("HTTP $status")
             response.headers["Content-Length"]?.toLongOrNull()?.let { if (it > maxBytes) throw IllegalStateException("Too large") }
             val channel = response.bodyAsChannel()
-            val chunks = mutableListOf<ByteArray>()
-            var total = 0
             val buffer = ByteArray(64 * 1024)
+            var total = 0L
             while (true) {
                 val read = channel.readAvailable(buffer, 0, buffer.size)
                 if (read == -1) break
                 if (read == 0) continue
                 total += read
                 if (total > maxBytes) throw IllegalStateException("Too large")
-                chunks += buffer.copyOf(read)
+                onBytes(buffer, read)
             }
-            val out = ByteArray(total)
-            var at = 0
-            chunks.forEach { it.copyInto(out, at); at += it.size }
-            out
         }
+    }
 
     private suspend fun once(request: HttpRequest): HttpResponse =
         client.prepareRequest(request.url) {

@@ -14,6 +14,7 @@ TV settings (pins and hero catalogs). Per profile; paired TVs pick it up on sync
 - `pin` catalog rows (and Home folder rows): switch `Pin <row> to the top` → `· Pinned i of n`, in pin order. Stored in TV settings `layout_settings.pinned_home_catalog_keys` as a JSON array of TV catalog keys (`<addonId>_<type>_<catalogId>`, `collection_<id>`).
 - `hero` addon catalog rows: checkbox `Use <row> in the hero` → `layout_settings.hero_catalog_keys`.
 - `save` `Save layout` (disabled until something changed) → `Saved. The TV picks this up within a minute while this profile is open in Fetch.`; `Discard changes` (only while dirty); a conflict notice when the TV saved in between (`This layout was …` / `These TV settings were …`); device apply status below.
+- `assistant` region `Arrange with AI` (only with an AI provider saved): textbox `Describe the Home screen you want`, `Arrange`, `Improve it for me` → `POST /profiles/<id>/home-layout/assistant` with the rows and, when the TV settings loaded, `pinned`/`hero` as row keys. The answer can reorder, hide, rename, propose new rows (`Will create`), and set pins and hero rows, all as an unsaved edit; `Undo suggestion` puts back rows, pins and hero. Needs a real AI provider: not driven.
 - Rows from addons and lists not arranged yet sit at the end until placed.
 
 ## How to get to it (user POV)

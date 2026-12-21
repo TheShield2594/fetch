@@ -7,10 +7,12 @@ import {
   type Collection,
   type CollectionFolder,
   type FolderCoverCandidate,
+  type FolderEdit,
   type HomeFoldersSuggestion,
   type SuggestedFolder,
 } from "../../api";
 import { userMessage } from "../../utils/userMessage";
+import { describeSource } from "../../utils/collections";
 import { DotSpinner } from "../DotSpinner";
 import { MAX_COVER_FOLDERS, withFoundCovers } from "./FolderCoverFinder";
 import { inputClass, labelClass } from "./reorder";
@@ -24,7 +26,77 @@ export const FOLDER_IDEAS: { label: string; instruction: string }[] = [
   { label: "My streaming services", instruction: "A row with a folder for each streaming service I use, wide tiles." },
   { label: "Decades", instruction: "A row of decades: 70s, 80s, 90s, 00s and 10s films, most popular first." },
   { label: "Moods", instruction: "A row of moods: feel-good, mind-bending, edge of your seat, cosy, and tearjerkers." },
+  { label: "From what I watch", instruction: "A row of folders built from what I watch and rate highly: more of the genres, studios and kinds of stories I finish." },
+  { label: "Studios", instruction: "A row of studios: A24, Pixar, Studio Ghibli, Marvel Studios, Blumhouse and Aardman." },
+  { label: "TV networks", instruction: "A row of TV networks for shows: HBO, AMC, FX, BBC One and Cartoon Network, wide tiles." },
+  { label: "Tidy my folders", instruction: "Improve my folders: merge duplicates, give unclear folders clearer names, and split any folder that mixes unrelated things." },
 ];
+
+/** The most sources a folder can hold, as the collections document allows. */
+const MAX_SOURCES_PER_FOLDER = 30;
+
+/**
+ * `rows` with the assistant's changes made: renames, merges (the sources of
+ * `from` moved into `into`, each source once, and a cover taken from them
+ * when `into` has none) and removals. A change to a row or folder gone
+ * meanwhile does nothing.
+ */
+export function applyFolderEdits(rows: Collection[], edits: FolderEdit[]): Collection[] {
+  return edits.reduce<Collection[]>((current, edit) =>
+    current.map((row) => {
+      if (row.id !== edit.rowId) return row;
+      switch (edit.op) {
+        case "renameRow":
+          return { ...row, title: edit.title };
+        case "renameFolder":
+          return { ...row, folders: row.folders.map((f) => (f.id === edit.folderId ? { ...f, title: edit.title } : f)) };
+        case "removeFolder":
+          return { ...row, folders: row.folders.filter((f) => f.id !== edit.folderId) };
+        case "mergeFolders": {
+          const into = row.folders.find((f) => f.id === edit.into);
+          const from = row.folders.filter((f) => edit.from.includes(f.id));
+          if (!into || from.length === 0) return row;
+          const seen = new Set<string>();
+          const sources = [into, ...from]
+            .flatMap((f) => f.sources ?? [])
+            .filter((source) => {
+              const key = JSON.stringify(source);
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            })
+            .slice(0, MAX_SOURCES_PER_FOLDER);
+          const cover = into.coverImageUrl ?? from.find((f) => f.coverImageUrl)?.coverImageUrl;
+          const merged = { ...into, sources, ...(cover ? { coverImageUrl: cover } : {}) };
+          return {
+            ...row,
+            folders: row.folders.flatMap((f) => (f.id === into.id ? [merged] : edit.from.includes(f.id) ? [] : [f])),
+          };
+        }
+      }
+    })
+  , rows);
+}
+
+/** Each change in words, for the page's list of what the suggestion did. */
+export function describeFolderEdits(rows: Collection[], edits: FolderEdit[]): string[] {
+  return edits.flatMap((edit) => {
+    const row = rows.find((r) => r.id === edit.rowId);
+    if (!row) return [];
+    const rowName = row.title || "Folder row";
+    const folderName = (id: string) => row.folders.find((f) => f.id === id)?.title || "a folder";
+    switch (edit.op) {
+      case "renameRow":
+        return [`Renamed the row “${rowName}” to “${edit.title}”`];
+      case "renameFolder":
+        return [`Renamed “${folderName(edit.folderId)}” to “${edit.title}” in “${rowName}”`];
+      case "removeFolder":
+        return [`Removed “${folderName(edit.folderId)}” from “${rowName}”`];
+      case "mergeFolders":
+        return [`Merged ${edit.from.map((id) => `“${folderName(id)}”`).join(", ")} into “${folderName(edit.into)}” in “${rowName}”`];
+    }
+  });
+}
 
 /** A folder as it goes into the document: the description is the page's to show, not the TV's to keep. */
 const stored = (folder: SuggestedFolder): CollectionFolder => {
@@ -34,13 +106,14 @@ const stored = (folder: SuggestedFolder): CollectionFolder => {
 };
 
 /**
- * `rows` with a suggestion put in: new folders after a row's own (a row
- * removed meanwhile gets none), then the new rows after the rest.
+ * `rows` with a suggestion put in: its changes to the rows first, then new
+ * folders after a row's own (a row removed meanwhile gets none), then the new
+ * rows after the rest.
  */
 export function applyFolderSuggestion(rows: Collection[], suggestion: HomeFoldersSuggestion): Collection[] {
   const added = new Map(suggestion.additions.map((a) => [a.rowId, a.folders.map(stored)]));
   return [
-    ...rows.map((row) => (added.has(row.id) ? { ...row, folders: [...row.folders, ...added.get(row.id)!] } : row)),
+    ...applyFolderEdits(rows, suggestion.edits ?? []).map((row) => (added.has(row.id) ? { ...row, folders: [...row.folders, ...added.get(row.id)!] } : row)),
     ...suggestion.rows.map((row) => ({ ...row, folders: row.folders.map(stored) })),
   ];
 }
@@ -108,6 +181,7 @@ export function HomeFoldersAssistant({
     before: Collection[];
     applied: Collection[];
     made: ReturnType<typeof madeLines>;
+    changes: string[];
   } | null>(null);
   const [withCovers, setWithCovers] = useState(true);
   const [covers, setCovers] = useState<{ working: true } | { text: string; error: boolean } | null>(null);
@@ -188,7 +262,12 @@ export function HomeFoldersAssistant({
       const suggestion = await api.suggestHomeFolders(
         profileId,
         text,
-        rows.map((row) => ({ id: row.id, title: row.title, folders: row.folders.map((f) => f.title) }))
+        rows.map((row) => ({
+          id: row.id,
+          title: row.title,
+          // What each folder holds, in words, so the AI can tell duplicates and overloaded folders.
+          folders: row.folders.map((f) => ({ id: f.id, title: f.title, sources: (f.sources ?? []).map(describeSource) })),
+        }))
       );
       if (!mounted.current) return;
       // An edit made meanwhile (a drag, a rename) would be overwritten.
@@ -197,7 +276,8 @@ export function HomeFoldersAssistant({
         return;
       }
       const made = madeLines(before, suggestion);
-      if (made.length === 0) {
+      const changes = describeFolderEdits(before, suggestion.edits ?? []);
+      if (made.length === 0 && changes.length === 0) {
         setResult(null);
         setError(suggestion.summary || "The AI didn't suggest any folders. Try saying more about what you want.");
         return;
@@ -205,7 +285,7 @@ export function HomeFoldersAssistant({
       const applied = applyFolderSuggestion(before, suggestion);
       onApply(applied);
       latestRows.current = applied;
-      setResult({ summary: suggestion.summary || "Done. Check the folders below.", before, applied, made });
+      setResult({ summary: suggestion.summary || "Done. Check the folders below.", before, applied, made, changes });
       if (withCovers) void findCovers(suggestion, before);
     } catch (err) {
       if (!mounted.current) return;
@@ -303,28 +383,37 @@ export function HomeFoldersAssistant({
           ? "Asking your AI provider and looking up what it named on TMDB…"
           : undoable
             ? `${undoable.summary} Nothing is saved until you press Save.`
-            : "Your AI provider can make folder rows from genres, streaming services, years, languages and keywords, and add folders to the rows below."}
+            : "Your AI provider can make folder rows from genres, streaming services, studios, TV networks, years, languages, keywords and what you watch, add folders to the rows below, and tidy them: rename, merge duplicates, split."}
       </p>
       {undoable && (
         <div className="space-y-2 rounded-lg border border-line p-2.5">
-          <ul className="space-y-1.5" aria-label="What was made">
-            {undoable.made.map((line) => (
-              <li key={line.id} className="text-sm">
-                <span className="font-medium text-ink">
-                  {line.added ? `Added to “${line.row}”` : `New row “${line.row}”`}
-                </span>
-                <ul className="mt-0.5 space-y-0.5">
-                  {line.folders.map((folder) => (
-                    <li key={folder.id} className="text-xs text-ink-mute">
-                      {folder.coverEmoji ? `${folder.coverEmoji} ` : ""}
-                      <span className="text-ink-dim">{folder.title}</span>
-                      {folder.description ? ` · ${folder.description}` : ""}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
+          {undoable.changes.length > 0 && (
+            <ul className="space-y-0.5 text-xs text-ink-dim" aria-label="What was changed">
+              {undoable.changes.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+          {undoable.made.length > 0 && (
+            <ul className="space-y-1.5" aria-label="What was made">
+              {undoable.made.map((line) => (
+                <li key={line.id} className="text-sm">
+                  <span className="font-medium text-ink">
+                    {line.added ? `Added to “${line.row}”` : `New row “${line.row}”`}
+                  </span>
+                  <ul className="mt-0.5 space-y-0.5">
+                    {line.folders.map((folder) => (
+                      <li key={folder.id} className="text-xs text-ink-mute">
+                        {folder.coverEmoji ? `${folder.coverEmoji} ` : ""}
+                        <span className="text-ink-dim">{folder.title}</span>
+                        {folder.description ? ` · ${folder.description}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="text-xs text-ink-dim">
             Change a cover in the folder's Artwork. Once saved, place the new rows on Home in{" "}
             <Link to={homeRowsLink} className="inline-flex items-center gap-1 text-accent-text underline underline-offset-2">

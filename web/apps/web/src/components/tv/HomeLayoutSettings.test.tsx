@@ -354,7 +354,7 @@ describe("HomeLayoutSettings", () => {
       { key: "builtin:continue_watching", hidden: false },
       { key: "addon:com.cinemeta:movie:top", hidden: false },
       { key: "list:l1", hidden: false },
-    ]);
+    ], { pinned: [], hero: [] });
     expect(saveHomeLayout).not.toHaveBeenCalled();
     const names = within(screen.getByRole("list", { name: "Home rows" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(names[0]).toContain("Watchlist");
@@ -367,6 +367,53 @@ describe("HomeLayoutSettings", () => {
       { key: "addon:com.cinemeta:movie:top", hidden: false, title: "Trending" },
       { key: "builtin:continue_watching", hidden: true },
     ]);
+  });
+
+  it("pins rows and picks hero rows from a request, saved with the TV settings, and Undo puts them back", async () => {
+    const FOLDER = row({ key: "collection:c1", title: "Streaming", source: "collection" });
+    const rows = [...ROWS, FOLDER];
+    getHomeLayout.mockResolvedValue({ rows, version: 3, updatedAt: null });
+    // A pin for a row this page doesn't show stays where it is.
+    getTvSettings.mockResolvedValue({
+      settings: {
+        features: { layout_settings: { pinned_home_catalog_keys: { type: "string", value: JSON.stringify(["com.cinemeta_movie_top", "tv_only_row"]) } } },
+      },
+      version: 2,
+      updatedAt: null,
+    });
+    getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+    suggestHomeLayout.mockResolvedValue({
+      rows,
+      summary: "Pinned Streaming first.",
+      pinned: ["collection:c1", "addon:com.cinemeta:movie:top"],
+      hero: ["addon:com.cinemeta:movie:top"],
+    });
+    await renderLayout();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/Describe the Home screen you want/), "pin my streaming row");
+    await user.click(screen.getByRole("button", { name: /Arrange/ }));
+
+    expect(suggestHomeLayout.mock.calls[0]![3]).toEqual({ pinned: ["addon:com.cinemeta:movie:top"], hero: [] });
+    await screen.findByText(/Pinned Streaming first\./);
+    expect(screen.getByRole("switch", { name: "Pin Streaming to the top" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Use Popular in the hero" })).toBeChecked();
+    expect(screen.getByText(/Pinned 1 of 3/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Undo suggestion/ }));
+    expect(screen.getByRole("switch", { name: "Pin Streaming to the top" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Use Popular in the hero" })).not.toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: /Arrange/ }));
+    await screen.findByText(/Pinned Streaming first\./);
+    await user.click(screen.getByRole("button", { name: /Save layout/ }));
+    await waitFor(() => expect(saveTvSettings).toHaveBeenCalledTimes(1));
+    const saved = (saveTvSettings.mock.calls[0]![1] as { features: { layout_settings: Record<string, { value: string }> } }).features;
+    expect(JSON.parse(saved.layout_settings.pinned_home_catalog_keys!.value)).toEqual([
+      "collection_c1",
+      "com.cinemeta_movie_top",
+      "tv_only_row",
+    ]);
+    expect(JSON.parse(saved.layout_settings.hero_catalog_keys!.value)).toEqual(["com.cinemeta_movie_top"]);
   });
 
   describe("new rows (#1649)", () => {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Collection, HomeFoldersSuggestion } from "../../api";
-import { HomeFoldersAssistant, applyFolderSuggestion, coverBatches } from "./HomeFoldersAssistant";
+import { HomeFoldersAssistant, applyFolderEdits, applyFolderSuggestion, coverBatches, describeFolderEdits } from "./HomeFoldersAssistant";
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
@@ -70,6 +70,57 @@ describe("applyFolderSuggestion", () => {
   });
 });
 
+describe("folder edits", () => {
+  const discover = (genre: string) => ({ provider: "tmdb" as const, tmdbSourceType: "DISCOVER" as const, mediaType: "MOVIE" as const, filters: { withGenres: genre } });
+  const ROW: Collection = {
+    id: "g",
+    title: "Genres",
+    folders: [
+      { id: "c", title: "Comedy", sources: [discover("35")] },
+      { id: "c2", title: "Comedies", coverImageUrl: "https://x/c2.jpg", sources: [discover("35"), discover("10751")] },
+      { id: "x", title: "Misc", sources: [] },
+      { id: "a", title: "Action", sources: [] },
+    ],
+  };
+
+  it("renames, merges each source once (taking a cover when the folder has none) and removes", () => {
+    const [row] = applyFolderEdits(
+      [ROW],
+      [
+        { op: "renameRow", rowId: "g", title: "By genre" },
+        { op: "mergeFolders", rowId: "g", into: "c", from: ["c2"] },
+        { op: "removeFolder", rowId: "g", folderId: "x" },
+        { op: "renameFolder", rowId: "g", folderId: "a", title: "Action & Adventure" },
+        // Gone meanwhile: nothing happens.
+        { op: "removeFolder", rowId: "gone", folderId: "a" },
+      ]
+    );
+    expect(row!.title).toBe("By genre");
+    expect(row!.folders.map((f) => f.title)).toEqual(["Comedy", "Action & Adventure"]);
+    expect(row!.folders[0]).toMatchObject({ coverImageUrl: "https://x/c2.jpg", sources: [discover("35"), discover("10751")] });
+  });
+
+  it("says what each change did, by name", () => {
+    expect(
+      describeFolderEdits([ROW], [
+        { op: "mergeFolders", rowId: "g", into: "c", from: ["c2"] },
+        { op: "removeFolder", rowId: "g", folderId: "x" },
+        { op: "renameRow", rowId: "gone", title: "x" },
+      ])
+    ).toEqual(["Merged “Comedies” into “Comedy” in “Genres”", "Removed “Misc” from “Genres”"]);
+  });
+
+  it("applies the changes before the new folders, so a split replaces the folder it splits", () => {
+    const next = applyFolderSuggestion([ROW], {
+      summary: "",
+      rows: [],
+      additions: [{ rowId: "g", folders: [{ id: "k", title: "Kids comedies", sources: [] }] }],
+      edits: [{ op: "removeFolder", rowId: "g", folderId: "c2" }],
+    });
+    expect(next[0]!.folders.map((f) => f.title)).toEqual(["Comedy", "Misc", "Action", "Kids comedies"]);
+  });
+});
+
 describe("coverBatches", () => {
   it("asks for the new folders without a cover, by row, at most twelve a request", () => {
     const many = Array.from({ length: 14 }, (_, n) => ({ id: `m${n}`, title: `Folder ${n}`, sources: [] }));
@@ -98,7 +149,7 @@ describe("HomeFoldersAssistant", () => {
     await user.click(screen.getByRole("button", { name: /Build folders/ }));
 
     expect(suggestHomeFolders).toHaveBeenCalledWith(PROFILE_ID, expect.stringContaining("streaming service"), [
-      { id: "g", title: "Genres", folders: ["Action"] },
+      { id: "g", title: "Genres", folders: [{ id: "a", title: "Action", sources: [] }] },
     ]);
     await waitFor(() => expect(onRows).toHaveBeenCalledTimes(1));
     expect(onRows.mock.calls[0]![0].map((row: Collection) => row.title)).toEqual(["Genres", "Streaming"]);
@@ -155,6 +206,32 @@ describe("HomeFoldersAssistant", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Finding artwork needs a TMDB key. Use Fill missing covers");
     // The folders are kept all the same.
     expect((onRows.mock.lastCall![0] as Collection[]).map((row) => row.title)).toContain("Streaming");
+  });
+
+  it("sends each folder's sources in words, and lists the changes a tidy-up made", async () => {
+    const withSource: Collection = {
+      ...GENRES,
+      folders: [{ id: "a", title: "Action", sources: [{ provider: "tmdb", tmdbSourceType: "DISCOVER", mediaType: "MOVIE", filters: { withGenres: "28" } }] }],
+    };
+    suggestHomeFolders.mockResolvedValue({
+      summary: "Gave Action a clearer name.",
+      rows: [],
+      additions: [],
+      edits: [{ op: "renameFolder", rowId: "g", folderId: "a", title: "Action films" }],
+    });
+    const onRows = vi.fn();
+    render(<Harness initial={[withSource]} onRows={onRows} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Tidy my folders" }));
+    await user.click(screen.getByRole("button", { name: /Build folders/ }));
+    expect(suggestHomeFolders.mock.calls[0]![2]).toEqual([
+      { id: "g", title: "Genres", folders: [{ id: "a", title: "Action", sources: ["TMDB movies: Action"] }] },
+    ]);
+    expect(await screen.findByRole("list", { name: "What was changed" })).toHaveTextContent("Renamed “Action” to “Action films” in “Genres”");
+    expect(screen.queryByRole("list", { name: "What was made" })).not.toBeInTheDocument();
+    expect((onRows.mock.lastCall![0] as Collection[])[0]!.folders[0]!.title).toBe("Action films");
+    // Nothing new, so no covers to find.
+    expect(suggestFolderCovers).not.toHaveBeenCalled();
   });
 
   it("says so when nothing could be made, and changes nothing", async () => {

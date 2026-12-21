@@ -127,6 +127,20 @@ describe("POST /profiles/:id/home-layout/assistant", () => {
   });
 });
 
+describe("POST /profiles/:id/home-layout/assistant with pins", () => {
+  it("passes on the page's pins and hero rows, only for rows the profile has", async () => {
+    const app = await buildApp();
+    await app.inject({ method: "POST", url, payload: { pinned: ["addon:a:movie:two", "addon:gone:movie:x"], hero: ["addon:a:movie:one"] } });
+    expect(suggestHomeLayout.mock.calls[0]![4]).toEqual({ pinned: ["addon:a:movie:two"], hero: ["addon:a:movie:one"] });
+  });
+
+  it("offers no pins when the page didn't send them", async () => {
+    const app = await buildApp();
+    await app.inject({ method: "POST", url, payload: {} });
+    expect(suggestHomeLayout.mock.calls[0]![4]).toBeNull();
+  });
+});
+
 describe("POST /profiles/:id/home-layout/assistant with folder rows", () => {
   it("passes on what each folder row holds", async () => {
     const folderTitles = new Map([["collection:c1", ["Netflix"]]]);
@@ -158,7 +172,25 @@ describe("POST /profiles/:id/collections/assistant", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ summary: "done", rows: [], additions: [] });
-    expect(suggestHomeFolders).toHaveBeenCalledWith(PROFILE_ID, [{ id: "r1", title: "Folder row", folders: ["Action", "Comedy"] }], "genres");
+    expect(suggestHomeFolders).toHaveBeenCalledWith(
+      PROFILE_ID,
+      [{ id: "r1", title: "Folder row", folders: [{ title: "Action" }, { title: "Comedy" }] }],
+      "genres"
+    );
+  });
+
+  it("takes folders with their ids and sources", async () => {
+    suggestHomeFolders.mockResolvedValue({ summary: "done", rows: [], additions: [], edits: [] });
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST",
+      url: foldersUrl,
+      payload: { rows: [{ id: "r1", title: "Genres", folders: [{ id: "f1", title: " Action ", sources: ["TMDB movies: Action"] }, { title: " " }] }] },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(suggestHomeFolders.mock.calls[0]![1]).toEqual([
+      { id: "r1", title: "Genres", folders: [{ id: "f1", title: "Action", sources: ["TMDB movies: Action"] }] },
+    ]);
   });
 
   it("says when no provider is set up, and refuses someone helping", async () => {

@@ -110,6 +110,19 @@ export const extractJson = (content: string, open: "{" | "["): unknown => {
 };
 
 const canRename = (row: HomeRow): boolean => row.source === "addon" && row.defaultTitle !== null;
+/** Rows the TV can pin above the rest: addon catalogs and Home folder rows, which it keys. */
+const canPin = (row: HomeRow): boolean => row.source === "addon" || row.source === "collection";
+/** Rows the TV's hero can take titles from: addon catalogs. */
+const canFeedHero = (row: HomeRow): boolean => row.source === "addon";
+/** Catalogs one suggestion may tick for the hero. */
+export const MAX_HERO_ROWS = 10;
+
+/**
+ * The page's pinned rows (in pin order) and hero rows, by row key, unsaved
+ * edits included; null when the page can't change them (the TV settings
+ * didn't load), so the model isn't offered them.
+ */
+export type PinState = { pinned: string[]; hero: string[] };
 
 const SOURCE_LABELS: Record<HomeRow["source"], string> = {
   addon: "addon catalog",
@@ -124,7 +137,12 @@ export const GENRE_NAMES = Object.keys(BROWSE_GENRES);
 /** Folder titles shown to the model per folder row: enough to tell what the row is. */
 const MAX_FOLDERS_DESCRIBED = 12;
 
-export const buildLayoutPrompt = (rows: HomeRow[], instruction: string, folderTitles?: Map<string, string[]>): string => {
+export const buildLayoutPrompt = (
+  rows: HomeRow[],
+  instruction: string,
+  folderTitles?: Map<string, string[]>,
+  pins?: PinState | null
+): string => {
   const described = rows.map((row) => ({
     key: row.key,
     title: row.title,
@@ -137,7 +155,16 @@ export const buildLayoutPrompt = (rows: HomeRow[], instruction: string, folderTi
       : {}),
     hidden: row.hidden,
     renamable: canRename(row),
+    ...(pins && canPin(row)
+      ? { pinnable: true, ...(pins.pinned.includes(row.key) ? { pinned: pins.pinned.indexOf(row.key) + 1 } : {}) }
+      : {}),
+    ...(pins && canFeedHero(row) ? { inHero: pins.hero.includes(row.key) } : {}),
   }));
+  const pinRules = pins
+    ? `
+- Pinned rows sit above every other row on the TV, in pin order ("pinned": 1 is first). Only when the request is about pinning, give "pinned": every key that should be pinned, in order (only rows with "pinnable": true; [] unpins all). Leave "pinned" out to keep the pins as they are.
+- The hero (the big banner at the top) picks its titles from the rows with "inHero": true. Only when the request is about the hero, give "hero": the keys that should feed it, up to ${MAX_HERO_ROWS} (only rows that have "inHero"). Leave "hero" out to keep it as it is.`
+    : "";
   const request = instruction.trim() ||
     "Improve this Home screen: put what people open most near the top (Continue Watching first), group similar rows, and hide obvious duplicates. Keep it modest.";
   return `You arrange the rows of a TV app's Home screen. These are the only rows that exist, in their current order:
@@ -160,10 +187,10 @@ Rules:
   - Optional: "genres" and "withoutGenres" (only from: ${GENRE_NAMES.join(", ")}), "yearFrom", "yearTo", "keywords" (up to ${MAX_KEYWORDS} plain TMDB keywords, such as "cyberpunk" or "time travel"), "minRating" (0-10), "language" (two-letter original language, such as "ja"), "sort" ("popular", "rating" or "newest").
   - Give at least one filter. Don't propose a row the rows above already provide.
   The user confirms new rows before they are made.
-- If the request asks for something you can't do, do what you can and say what's missing in the summary.
+- If the request asks for something you can't do, do what you can and say what's missing in the summary.${pinRules}
 
 Return ONLY a JSON object, no markdown:
-{"summary": "one or two sentences on what you changed", "rows": [{"key": "...", "hidden": false, "title": "optional"}], "create": []}`;
+{"summary": "one or two sentences on what you changed", "rows": [{"key": "...", "hidden": false, "title": "optional"}], "create": []${pins ? ', "pinned": ["optional"], "hero": ["optional"]' : ""}}`;
 };
 
 /**
@@ -202,7 +229,8 @@ export const applyLayoutAnswer = (
     placed.push({ ...row, hidden: typeof item.hidden === "boolean" ? item.hidden : row.hidden, title });
   }
   const proposesRows = Array.isArray(raw.create) && raw.create.length > 0;
-  if (placed.length === 0 && !proposesRows) throw new AiAnswerError("The AI's answer named none of this profile's rows");
+  const changesPins = Array.isArray((raw as { pinned?: unknown }).pinned) || Array.isArray((raw as { hero?: unknown }).hero);
+  if (placed.length === 0 && !proposesRows && !changesPins) throw new AiAnswerError("The AI's answer named none of this profile's rows");
   const rest = current.filter((row) => !seen.has(row.key));
   const summary = typeof raw.summary === "string" ? raw.summary.trim().slice(0, MAX_SUMMARY) : "";
   return { rows: [...placed, ...rest], summary, placements };
@@ -228,21 +256,70 @@ export const applyDraft = (current: HomeRow[], draft: { key: string; hidden?: bo
   return [...placed, ...current.filter((row) => !seen.has(row.key))];
 };
 
-export type LayoutSuggestion = { rows: HomeRow[]; summary: string; newRows: ProposedRow[] };
+/**
+ * The model's `pinned` and `hero`, kept only for rows that can take them, each
+ * key once: absent (no change) when it left them out or wasn't offered them.
+ * Returns how many keys were left out, for the summary.
+ */
+export const readPinsAnswer = (
+  rows: HomeRow[],
+  answer: unknown,
+  pins: PinState | null
+): { pinned?: string[]; hero?: string[]; dropped: number } => {
+  if (!pins) return { dropped: 0 };
+  const raw = answer as { pinned?: unknown; hero?: unknown } | null;
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  let dropped = 0;
+  const read = (value: unknown, allowed: (row: HomeRow) => boolean, max: number): string[] | undefined => {
+    if (!Array.isArray(value)) return undefined;
+    const keys: string[] = [];
+    for (const key of value as unknown[]) {
+      const row = typeof key === "string" ? byKey.get(key) : undefined;
+      if (!row || !allowed(row) || keys.length >= max) dropped++;
+      else if (!keys.includes(row.key)) keys.push(row.key);
+    }
+    return keys;
+  };
+  const pinned = read(raw?.pinned, canPin, rows.length);
+  const hero = read(raw?.hero, canFeedHero, MAX_HERO_ROWS);
+  return { ...(pinned ? { pinned } : {}), ...(hero ? { hero } : {}), dropped };
+};
+
+/**
+ * `pinned` and `hero`: the rows to pin, in order, and the rows to feed the
+ * hero, as row keys; present only when the suggestion changes them, for the
+ * page to put in its TV settings as an unsaved edit.
+ */
+export type LayoutSuggestion = { rows: HomeRow[]; summary: string; newRows: ProposedRow[]; pinned?: string[]; hero?: string[] };
 
 export const suggestHomeLayout = async (
   profileId: string,
   rows: HomeRow[],
   instruction: string,
-  folderTitles?: Map<string, string[]>
+  folderTitles?: Map<string, string[]>,
+  pins: PinState | null = null
 ): Promise<LayoutSuggestion> => {
   const { config, scope } = await providerFor(profileId);
-  // About 40 tokens a row, room for the summary and for up to three new rows.
-  const content = await callAiProvider(config, scope, buildLayoutPrompt(rows, instruction, folderTitles), 900 + rows.length * 40);
+  // About 40 tokens a row (50 with pins), room for the summary and for up to three new rows.
+  const content = await callAiProvider(
+    config,
+    scope,
+    buildLayoutPrompt(rows, instruction, folderTitles, pins),
+    900 + rows.length * (pins ? 50 : 40)
+  );
   const answer = extractJson(content, "{");
-  const applied = applyLayoutAnswer(rows, answer);
+  const found = applyLayoutAnswer(rows, answer);
+  const { dropped, ...pinChanges } = readPinsAnswer(rows, answer, pins);
+  const applied = {
+    ...found,
+    ...pinChanges,
+    summary: joinSummary(
+      found.summary,
+      dropped > 0 ? `${dropped === 1 ? "One pin or hero row was" : `${dropped} pin or hero rows were`} left out: only catalog and Home folder rows can be pinned, and only catalogs can feed the hero.` : ""
+    ),
+  };
   const drafts = readProposedRows(answer, applied.placements, applied.rows);
-  if (drafts.length === 0) return { rows: applied.rows, summary: applied.summary, newRows: [] };
+  if (drafts.length === 0) return { rows: applied.rows, summary: applied.summary, newRows: [], ...pinChanges };
 
   let tmdb: Awaited<ReturnType<typeof getTmdb>> | null = null;
   try {
@@ -251,12 +328,17 @@ export const suggestHomeLayout = async (
     if (!isTmdbNotConfiguredError(error)) throw error;
   }
   if (!tmdb) {
-    return { ...applied, newRows: [], summary: joinSummary(applied.summary, "New rows need a TMDB key, so none were proposed.") };
+    return {
+      rows: applied.rows,
+      newRows: [],
+      summary: joinSummary(applied.summary, "New rows need a TMDB key, so none were proposed."),
+      ...pinChanges,
+    };
   }
   const outcomes = await Promise.all(drafts.map((draft) => resolveProposedRow(draft, tmdb)));
   const newRows = outcomes.filter((o): o is ProposedRow => typeof o !== "string");
   const problems = outcomes.filter((o): o is string => typeof o === "string");
-  return { rows: applied.rows, summary: joinSummary(applied.summary, ...problems), newRows };
+  return { rows: applied.rows, summary: joinSummary(applied.summary, ...problems), newRows, ...pinChanges };
 };
 
 export const joinSummary = (...parts: string[]): string =>

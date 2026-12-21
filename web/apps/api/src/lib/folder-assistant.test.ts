@@ -5,6 +5,7 @@ const getAiConfig = vi.fn();
 const accountOwnerForProfile = vi.fn();
 const searchEntities = vi.fn();
 const regionWatchProviders = vi.fn();
+const buildTasteProfile = vi.fn();
 let tmdbConfigured = true;
 let region = "US";
 let services: string[] = [];
@@ -12,6 +13,7 @@ let services: string[] = [];
 vi.mock("./ai.js", () => ({
   callAiProvider: (...a: unknown[]) => callAiProvider(...a),
   getAiConfig: (...a: unknown[]) => getAiConfig(...a),
+  buildTasteProfile: (...a: unknown[]) => buildTasteProfile(...a),
 }));
 vi.mock("./integration-owner.js", () => ({
   accountOwnerForProfile: (...a: unknown[]) => accountOwnerForProfile(...a),
@@ -38,8 +40,16 @@ vi.mock("./prisma.js", () => ({ prisma: {} }));
 
 const { regionWatchProvidersCache } = await import("./cache.js");
 const { AiNotConfiguredError, AiAnswerError } = await import("./ai-assistant.js");
-const { buildFolderPrompt, matchStreamingService, readFolderAnswer, resolveFolder, suggestHomeFolders, MAX_SUGGESTED_FOLDERS } =
-  await import("./folder-assistant.js");
+const {
+  buildFolderPrompt,
+  matchNetwork,
+  matchStreamingService,
+  readFolderAnswer,
+  readFolderEdits,
+  resolveFolder,
+  suggestHomeFolders,
+  MAX_SUGGESTED_FOLDERS,
+} = await import("./folder-assistant.js");
 const { validateCollections } = await import("./collections.js");
 
 const PROVIDERS = [
@@ -51,7 +61,17 @@ const PROVIDERS = [
   { id: 337, name: "Disney Plus", logo: null },
 ];
 
-const ROWS = [{ id: "genres", title: "Genres", folders: ["Action", "Comedy"] }];
+const ROWS = [
+  {
+    id: "genres",
+    title: "Genres",
+    folders: [
+      { id: "fa", title: "Action", sources: ["TMDB movies: Action"] },
+      { id: "fc", title: "Comedy" },
+      { id: "fc2", title: "Comedies" },
+    ],
+  },
+];
 
 const answer = (value: unknown) => callAiProvider.mockResolvedValue(JSON.stringify(value));
 
@@ -64,16 +84,28 @@ beforeEach(() => {
   accountOwnerForProfile.mockResolvedValue("owner-1");
   getAiConfig.mockResolvedValue({ url: "https://ai.example/v1", headers: {}, payload: { model: "m" } });
   regionWatchProviders.mockResolvedValue(PROVIDERS);
+  buildTasteProfile.mockResolvedValue({ topGenres: [], topRated: [], recentTitles: [], watchedImdbIds: new Set(), avgRating: null });
 });
 
 describe("buildFolderPrompt", () => {
   it("tells the model the rows there are, the region, the user's services and the request", () => {
     const prompt = buildFolderPrompt(ROWS, "streaming row", { region: "GB", services: ["Netflix", "Max"] });
     expect(prompt).toContain('"id": "genres"');
-    expect(prompt).toContain('"Comedy"');
+    expect(prompt).toContain('"title": "Comedy"');
+    expect(prompt).toContain('"id": "fa"');
+    expect(prompt).toContain("TMDB movies: Action");
     expect(prompt).toContain("region is GB");
     expect(prompt).toContain("streaming services they use: Netflix, Max");
     expect(prompt).toContain("streaming row");
+  });
+
+  it("tells the model what they watch and rate, or that there is nothing yet", () => {
+    const taste = { topGenres: ["Horror", "Thriller"], topRated: ["Hereditary (9/10)"], recentTitles: ["Talk to Me"] };
+    const prompt = buildFolderPrompt([], "more like what I watch", { region: "US", services: [], taste });
+    expect(prompt).toContain("Top genres: Horror, Thriller");
+    expect(prompt).toContain("Rated highly: Hereditary (9/10)");
+    expect(prompt).toContain("Watched lately: Talk to Me");
+    expect(buildFolderPrompt([], "x", { region: "US", services: [], taste: null })).toContain("There's no watch history or ratings yet.");
   });
 
   it("asks for something useful when nothing was typed", () => {
@@ -90,6 +122,43 @@ describe("matchStreamingService", () => {
     expect(matchStreamingService("Disney+", PROVIDERS)?.id).toBe(337);
     expect(matchStreamingService("Amazon", PROVIDERS)?.id).toBe(9);
     expect(matchStreamingService("Crunchyroll", PROVIDERS)).toBeNull();
+  });
+});
+
+describe("matchNetwork", () => {
+  it("finds a network by its name or another name for it, and nothing it doesn't know", () => {
+    expect(matchNetwork("hbo")?.id).toBe(49);
+    expect(matchNetwork("BBC")?.id).toBe(4);
+    expect(matchNetwork("Apple TV+")?.id).toBe(2552);
+    expect(matchNetwork("Channel 5")).toBeNull();
+  });
+});
+
+describe("readFolderEdits", () => {
+  it("keeps renames, merges and removals of folders the page has, each folder changed once", () => {
+    const { edits, dropped } = readFolderEdits(ROWS, {
+      edits: [
+        { op: "renameRow", rowId: "genres", title: " By genre " },
+        { op: "mergeFolders", rowId: "genres", into: "fc", from: ["fc2", "fc"] },
+        { op: "renameFolder", rowId: "genres", folderId: "fa", title: "Action & Adventure" },
+        // Already merged; not in the row; an op it doesn't know; a row the page doesn't have.
+        { op: "removeFolder", rowId: "genres", folderId: "fc2" },
+        { op: "removeFolder", rowId: "genres", folderId: "nope" },
+        { op: "delete", rowId: "genres", folderId: "fa" },
+        { op: "renameRow", rowId: "other", title: "x" },
+      ],
+    });
+    expect(edits).toEqual([
+      { op: "renameRow", rowId: "genres", title: "By genre" },
+      { op: "mergeFolders", rowId: "genres", into: "fc", from: ["fc2"] },
+      { op: "renameFolder", rowId: "genres", folderId: "fa", title: "Action & Adventure" },
+    ]);
+    expect(dropped).toBe(4);
+  });
+
+  it("reads an answer with edits and no rows", () => {
+    expect(readFolderAnswer(ROWS, { edits: [] }).drafts).toEqual([]);
+    expect(readFolderEdits(ROWS, { rows: [] })).toEqual({ edits: [], dropped: 0 });
   });
 });
 
@@ -139,6 +208,8 @@ describe("resolveFolder", () => {
     emoji: null,
     media: ["MOVIE", "TV"] as ("MOVIE" | "TV")[],
     streaming: [] as string[],
+    studios: [] as string[],
+    networks: [] as string[],
     genres: [] as string[],
     withoutGenres: [] as string[],
     yearFrom: null,
@@ -173,6 +244,27 @@ describe("resolveFolder", () => {
     expect(nothing).toMatch(/needs at least one filter/);
     const unknown = await resolveFolder(draft({ streaming: ["Crunchyroll"] }), "POSTER", PROVIDERS, "US", null, new Map());
     expect(unknown).toBe("Couldn't make “Netflix”: TMDB lists no “Crunchyroll” service in US.");
+  });
+
+  it("finds studios on TMDB and names them, for films and shows alike", async () => {
+    searchEntities.mockResolvedValue([{ id: 99999, name: "A24 Films LLC" }, { id: 41077, name: "A24" }]);
+    const folder = await resolveFolder(draft({ title: "A24", studios: ["a24"] }), "POSTER", [], "US", { searchEntities }, new Map(), new Map());
+    expect(searchEntities).toHaveBeenCalledWith("company", "a24");
+    const sources = (folder as { sources: { mediaType: string; filters: Record<string, unknown> }[] }).sources;
+    expect(sources.map((s) => [s.mediaType, s.filters.withCompanies])).toEqual([["MOVIE", "41077"], ["TV", "41077"]]);
+    expect((folder as { description: string }).description).toContain("Films by A24");
+    // Without a key, a studio can't be looked up.
+    expect(await resolveFolder(draft({ studios: ["A24"] }), "POSTER", [], "US", null, new Map())).toBe("Couldn't make “Netflix”: studios need a TMDB key.");
+  });
+
+  it("makes a network folder of shows, and refuses a network it doesn't know or one asked for films", async () => {
+    const hbo = await resolveFolder(draft({ title: "HBO", networks: ["HBO"] }), "LANDSCAPE", [], "US", null, new Map());
+    expect((hbo as { sources: unknown[] }).sources).toEqual([
+      expect.objectContaining({ title: "HBO", mediaType: "TV", filters: { withNetworks: "49" } }),
+    ]);
+    expect((hbo as { description: string }).description).toBe("Shows from HBO · most popular first");
+    expect(await resolveFolder(draft({ networks: ["HBO"], media: ["MOVIE"] }), "POSTER", [], "US", null, new Map())).toMatch(/only have shows/);
+    expect(await resolveFolder(draft({ networks: ["Channel 5"] }), "POSTER", [], "US", null, new Map())).toMatch(/isn't a TV network the assistant knows/);
   });
 
   it("keeps announced titles out of a newest-first folder", async () => {
@@ -210,6 +302,8 @@ describe("suggestHomeFolders", () => {
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]!.folders.map((f) => f.sources[0]!.filters.withWatchProviders)).toEqual(["8", "1899"]);
     expect(result.additions).toEqual([{ rowId: "genres", folders: [expect.objectContaining({ title: "Horror" })] }]);
+    expect(result.edits).toEqual([]);
+    expect(buildTasteProfile).toHaveBeenCalledWith("p1");
     // What the page will save passes the collections document's own checks.
     expect(validateCollections([...result.rows, { id: "genres", title: "Genres", folders: result.additions[0]!.folders }]).ok).toBe(true);
   });
@@ -223,6 +317,15 @@ describe("suggestHomeFolders", () => {
     expect(result.rows[0]!.folders.map((f) => f.title)).toEqual(["Netflix"]);
     expect(result.summary).toContain("Couldn't make “Cyberpunk”: keywords need a TMDB key.");
     expect(regionWatchProviders).not.toHaveBeenCalled();
+  });
+
+  it("returns tidy-ups alone, and works when the taste profile can't be read", async () => {
+    buildTasteProfile.mockRejectedValue(new Error("db down"));
+    answer({ summary: "Merged the duplicates.", edits: [{ op: "mergeFolders", rowId: "genres", into: "fc", from: ["fc2"] }, { op: "removeFolder", rowId: "genres", folderId: "x" }] });
+    const result = await suggestHomeFolders("p1", ROWS, "tidy my folders");
+    expect(result.edits).toEqual([{ op: "mergeFolders", rowId: "genres", into: "fc", from: ["fc2"] }]);
+    expect(result.summary).toBe("Merged the duplicates. One change to your folders didn't match them and was left out.");
+    expect(callAiProvider.mock.calls[0]![2]).toContain("There's no watch history or ratings yet.");
   });
 
   it("says so when nothing could be made, and needs the account's provider", async () => {

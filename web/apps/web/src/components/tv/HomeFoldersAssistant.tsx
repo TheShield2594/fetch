@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { AlertCircle, LayoutList, RotateCcw, Sparkles } from "lucide-react";
-import { api, ApiError, type Collection, type CollectionFolder, type HomeFoldersSuggestion, type SuggestedFolder } from "../../api";
+import {
+  api,
+  ApiError,
+  type Collection,
+  type CollectionFolder,
+  type FolderCoverCandidate,
+  type HomeFoldersSuggestion,
+  type SuggestedFolder,
+} from "../../api";
 import { userMessage } from "../../utils/userMessage";
 import { DotSpinner } from "../DotSpinner";
+import { MAX_COVER_FOLDERS, withFoundCovers } from "./FolderCoverFinder";
 import { inputClass, labelClass } from "./reorder";
 
 /** The API's limit on what can be typed. */
@@ -36,6 +45,26 @@ export function applyFolderSuggestion(rows: Collection[], suggestion: HomeFolder
   ];
 }
 
+/**
+ * The folders a suggestion made, as cover requests: by row (the row's name
+ * helps pick artwork), at most MAX_COVER_FOLDERS a request, as the API takes them.
+ */
+export function coverBatches(rows: Collection[], suggestion: HomeFoldersSuggestion) {
+  const groups = [
+    ...suggestion.rows.map((row) => ({ rowTitle: row.title, folders: row.folders })),
+    ...suggestion.additions.flatMap((a) => {
+      const row = rows.find((r) => r.id === a.rowId);
+      return row ? [{ rowTitle: row.title, folders: a.folders }] : [];
+    }),
+  ];
+  return groups.flatMap(({ rowTitle, folders }) => {
+    const wanted = folders.filter((f) => !f.coverImageUrl && f.title.trim()).map((f) => ({ id: f.id, title: f.title.trim() }));
+    const batches: { rowTitle: string; folders: { id: string; title: string }[] }[] = [];
+    for (let i = 0; i < wanted.length; i += MAX_COVER_FOLDERS) batches.push({ rowTitle, folders: wanted.slice(i, i + MAX_COVER_FOLDERS) });
+    return batches;
+  });
+}
+
 /** What a suggestion made, row by row, for the page to list. */
 const madeLines = (rows: Collection[], suggestion: HomeFoldersSuggestion) => [
   ...suggestion.rows.map((row) => ({ id: row.id, row: row.title, added: false, folders: row.folders })),
@@ -52,6 +81,11 @@ const madeLines = (rows: Collection[], suggestion: HomeFoldersSuggestion) => [
  * in the rows below as an unsaved edit: Save keeps it, Discard or Undo drops
  * it. Once saved, each row is one more row Home rows (and its assistant) can
  * place.
+ *
+ * With "Find covers too" ticked (the default), the new folders then get
+ * covers as "Fill missing covers" finds them (TMDB artwork for titles the AI
+ * picks for each name), filled in as part of the same unsaved edit: a folder
+ * given a cover or removed meanwhile is left alone.
  */
 export function HomeFoldersAssistant({
   profileId,
@@ -75,6 +109,8 @@ export function HomeFoldersAssistant({
     applied: Collection[];
     made: ReturnType<typeof madeLines>;
   } | null>(null);
+  const [withCovers, setWithCovers] = useState(true);
+  const [covers, setCovers] = useState<{ working: true } | { text: string; error: boolean } | null>(null);
   const latestRows = useRef(rows);
   useEffect(() => {
     latestRows.current = rows;
@@ -98,9 +134,55 @@ export function HomeFoldersAssistant({
     };
   }, []);
 
+  /** Covers for the folders a suggestion made, once it is in the rows. */
+  const findCovers = async (suggestion: HomeFoldersSuggestion, rowsBefore: Collection[]) => {
+    const batches = coverBatches(rowsBefore, suggestion);
+    if (batches.length === 0) return;
+    setCovers({ working: true });
+    const found = new Map<string, FolderCoverCandidate[]>();
+    let failure: unknown = null;
+    let lookupsFailed = 0;
+    // One request at a time: they share the AI helpers' rate limit with the build itself.
+    for (const batch of batches) {
+      try {
+        const res = await api.suggestFolderCovers(profileId, batch.folders, batch.rowTitle);
+        for (const cover of res.covers) {
+          found.set(cover.id, cover.candidates);
+          if (cover.lookupFailed) lookupsFailed++;
+        }
+      } catch (err) {
+        failure = err;
+        break;
+      }
+      if (!mounted.current) return;
+    }
+    if (!mounted.current) return;
+    const current = latestRows.current;
+    let filled = 0;
+    const next = current.map((row) => {
+      const covered = withFoundCovers(row.folders, found);
+      filled += covered.filled;
+      return covered.filled > 0 ? { ...row, folders: covered.folders } : row;
+    });
+    if (filled > 0) {
+      onApply(next);
+      // Undo still puts back what was there before the suggestion, covers and all.
+      setResult((prev) => (prev && prev.applied === current ? { ...prev, applied: next } : prev));
+    }
+    const asked = batches.reduce((n, b) => n + b.folders.length, 0);
+    const parts = [
+      filled > 0 || !failure ? `Found covers for ${filled} of ${asked} new folder${asked === 1 ? "" : "s"}.` : "",
+      lookupsFailed > 0 ? `TMDB couldn't be reached for ${lookupsFailed} of them.` : "",
+      failure ? userMessage(failure, "Couldn't find covers.") : "",
+      filled < asked ? "Use Fill missing covers in a row's settings to try again." : "",
+    ];
+    setCovers({ text: parts.filter(Boolean).join(" "), error: failure !== null && filled === 0 });
+  };
+
   const ask = async (text: string) => {
     setWorking(true);
     setError(null);
+    setCovers(null);
     const before = rows;
     try {
       const suggestion = await api.suggestHomeFolders(
@@ -122,7 +204,9 @@ export function HomeFoldersAssistant({
       }
       const applied = applyFolderSuggestion(before, suggestion);
       onApply(applied);
+      latestRows.current = applied;
       setResult({ summary: suggestion.summary || "Done. Check the folders below.", before, applied, made });
+      if (withCovers) void findCovers(suggestion, before);
     } catch (err) {
       if (!mounted.current) return;
       if (err instanceof ApiError && err.code === "ai_not_configured") setConfigured(false);
@@ -195,6 +279,10 @@ export function HomeFoldersAssistant({
         <button type="button" className="btn-secondary btn-sm disabled:opacity-50" disabled={busy} onClick={() => void ask("")}>
           Suggest some
         </button>
+        <label className="inline-flex items-center gap-1.5 text-xs text-ink-dim">
+          <input type="checkbox" checked={withCovers} disabled={working} onChange={(e) => setWithCovers(e.target.checked)} />
+          Find covers too
+        </label>
         {undoable && (
           <button
             type="button"
@@ -203,6 +291,7 @@ export function HomeFoldersAssistant({
             onClick={() => {
               onApply(undoable.before);
               setResult(null);
+              setCovers(null);
             }}
           >
             <RotateCcw size={14} /> Undo suggestion
@@ -237,13 +326,28 @@ export function HomeFoldersAssistant({
             ))}
           </ul>
           <p className="text-xs text-ink-dim">
-            Covers: open a row's settings and use Fill missing covers. Then, once saved, place the new rows on Home in{" "}
+            Change a cover in the folder's Artwork. Once saved, place the new rows on Home in{" "}
             <Link to={homeRowsLink} className="inline-flex items-center gap-1 text-accent-text underline underline-offset-2">
               <LayoutList size={12} aria-hidden="true" /> Home rows
             </Link>
             , where the AI can arrange them too.
           </p>
         </div>
+      )}
+      {covers && (
+        <p
+          role={"error" in covers && covers.error ? "alert" : undefined}
+          aria-live="polite"
+          className={`flex items-center gap-1.5 text-xs ${"error" in covers && covers.error ? "text-danger" : "text-ink-dim"}`}
+        >
+          {"working" in covers ? (
+            <>
+              <DotSpinner size={12} /> Finding covers for the new folders…
+            </>
+          ) : (
+            covers.text
+          )}
+        </p>
       )}
       {error && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">

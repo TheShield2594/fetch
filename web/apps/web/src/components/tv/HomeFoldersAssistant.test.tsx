@@ -4,16 +4,18 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Collection, HomeFoldersSuggestion } from "../../api";
-import { HomeFoldersAssistant, applyFolderSuggestion } from "./HomeFoldersAssistant";
+import { HomeFoldersAssistant, applyFolderSuggestion, coverBatches } from "./HomeFoldersAssistant";
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
-  return { ...actual, api: { getAiConfig: vi.fn(), suggestHomeFolders: vi.fn() } };
+  return { ...actual, api: { getAiConfig: vi.fn(), suggestHomeFolders: vi.fn(), suggestFolderCovers: vi.fn() } };
 });
 
 const { api, ApiError } = await import("../../api");
 const getAiConfig = vi.mocked(api.getAiConfig);
 const suggestHomeFolders = vi.mocked(api.suggestHomeFolders);
+const suggestFolderCovers = vi.mocked(api.suggestFolderCovers);
+const ART = (name: string) => ({ name, year: 2020, type: "series" as const, poster: `https://img/${name}-p.jpg`, backdrop: `https://img/${name}-b.jpg` });
 
 const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 const GENRES: Collection = { id: "g", title: "Genres", folders: [{ id: "a", title: "Action", sources: [] }] };
@@ -52,7 +54,10 @@ function Harness({ initial, onRows }: { initial: Collection[]; onRows: (rows: Co
 beforeEach(() => {
   vi.clearAllMocks();
   getAiConfig.mockResolvedValue({ configured: true } as never);
+  suggestFolderCovers.mockResolvedValue({ covers: [] });
 });
+
+const folderOf = (rows: Collection[], id: string) => rows.flatMap((row) => row.folders).find((f) => f.id === id);
 
 describe("applyFolderSuggestion", () => {
   it("adds folders after a row's own, new rows after the rest, and keeps the description off the document", () => {
@@ -62,6 +67,23 @@ describe("applyFolderSuggestion", () => {
     expect(next.flatMap((row) => row.folders).some((f) => "description" in f)).toBe(false);
     // A row removed while the AI was thinking gets nothing, and nothing breaks.
     expect(applyFolderSuggestion([], SUGGESTION).map((row) => row.title)).toEqual(["Streaming"]);
+  });
+});
+
+describe("coverBatches", () => {
+  it("asks for the new folders without a cover, by row, at most twelve a request", () => {
+    const many = Array.from({ length: 14 }, (_, n) => ({ id: `m${n}`, title: `Folder ${n}`, sources: [] }));
+    const suggestion: HomeFoldersSuggestion = {
+      summary: "",
+      rows: [{ id: "s", title: "Lots", folders: [...many, { id: "c", title: "Has one", coverImageUrl: "https://x/c.jpg", sources: [] }] }],
+      additions: [{ rowId: "g", folders: [{ id: "h", title: " Horror ", sources: [] }] }, { rowId: "gone", folders: [{ id: "z", title: "Z", sources: [] }] }],
+    };
+    expect(coverBatches([GENRES], suggestion).map((b) => [b.rowTitle, b.folders.length])).toEqual([
+      ["Lots", 12],
+      ["Lots", 2],
+      ["Genres", 1],
+    ]);
+    expect(coverBatches([GENRES], suggestion)[2]!.folders).toEqual([{ id: "h", title: "Horror" }]);
   });
 });
 
@@ -90,6 +112,49 @@ describe("HomeFoldersAssistant", () => {
     await user.click(screen.getByRole("button", { name: /Undo suggestion/ }));
     expect(onRows).toHaveBeenLastCalledWith([GENRES]);
     expect(screen.queryByRole("list", { name: "What was made" })).not.toBeInTheDocument();
+  });
+
+  it("then finds covers for the new folders, fitting each tile, as part of the same edit", async () => {
+    suggestHomeFolders.mockResolvedValue(SUGGESTION);
+    suggestFolderCovers.mockImplementation(async (_profile, folders) => ({
+      covers: folders.map((f) => ({ id: f.id, candidates: f.id === "n" ? [ART("Stranger Things")] : [] })),
+    }));
+    const onRows = vi.fn();
+    render(<Harness initial={[GENRES]} onRows={onRows} />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox"), "streaming");
+    await user.click(screen.getByRole("button", { name: /Build folders/ }));
+
+    expect(await screen.findByText(/Found covers for 1 of 2 new folders\. Use Fill missing covers/)).toBeInTheDocument();
+    expect(suggestFolderCovers).toHaveBeenCalledWith(PROFILE_ID, [{ id: "n", title: "Netflix" }], "Streaming");
+    expect(suggestFolderCovers).toHaveBeenCalledWith(PROFILE_ID, [{ id: "h", title: "Horror" }], "Genres");
+    const covered = onRows.mock.lastCall![0] as Collection[];
+    // The Netflix tile is wide, so it takes the backdrop.
+    expect(folderOf(covered, "n")?.coverImageUrl).toBe("https://img/Stranger Things-b.jpg");
+    expect(folderOf(covered, "h")?.coverImageUrl).toBeUndefined();
+
+    // Undo takes the covers away with the folders.
+    await user.click(screen.getByRole("button", { name: /Undo suggestion/ }));
+    expect(onRows).toHaveBeenLastCalledWith([GENRES]);
+  });
+
+  it("finds no covers when that is unticked, and says when finding them failed", async () => {
+    suggestHomeFolders.mockResolvedValue(SUGGESTION);
+    const onRows = vi.fn();
+    render(<Harness initial={[GENRES]} onRows={onRows} />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox"), "streaming");
+    await user.click(screen.getByRole("checkbox", { name: "Find covers too" }));
+    await user.click(screen.getByRole("button", { name: /Build folders/ }));
+    await waitFor(() => expect(onRows).toHaveBeenCalledTimes(1));
+    expect(suggestFolderCovers).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("checkbox", { name: "Find covers too" }));
+    suggestFolderCovers.mockRejectedValue(new ApiError("Finding artwork needs a TMDB key.", 409, "tmdb_not_configured"));
+    await user.click(screen.getByRole("button", { name: /Build folders/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Finding artwork needs a TMDB key. Use Fill missing covers");
+    // The folders are kept all the same.
+    expect((onRows.mock.lastCall![0] as Collection[]).map((row) => row.title)).toContain("Streaming");
   });
 
   it("says so when nothing could be made, and changes nothing", async () => {

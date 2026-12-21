@@ -27,6 +27,26 @@ export const coverFor = (candidate: FolderCoverCandidate, shape: Shape): string 
   shape === "POSTER" ? (candidate.poster ?? candidate.backdrop) : (candidate.backdrop ?? candidate.poster);
 
 /**
+ * `folders` with a cover for each one that has none and was found some
+ * artwork in `found` (by folder id): the first that fits its tile. Folders that
+ * got a cover meanwhile keep it. Returns the same array when none was filled.
+ */
+export const withFoundCovers = (
+  folders: CollectionFolder[],
+  found: ReadonlyMap<string, FolderCoverCandidate[]>
+): { folders: CollectionFolder[]; filled: number } => {
+  let filled = 0;
+  const next = folders.map((folder) => {
+    if (folder.coverImageUrl) return folder;
+    const url = (found.get(folder.id) ?? []).map((c) => coverFor(c, folder.tileShape ?? "POSTER")).find(Boolean);
+    if (!url) return folder;
+    filled++;
+    return { ...folder, coverImageUrl: url };
+  });
+  return { folders: filled > 0 ? next : folders, filled };
+};
+
+/**
  * "Find a cover": the account's AI picks well-known titles that stand for the
  * folder's name ("Action" → Mad Max: Fury Road), and TMDB supplies their
  * artwork. Picking one fills the folder's cover image, as an unsaved edit.
@@ -269,16 +289,8 @@ export function FillMissingCovers({ collection, onChange }: { collection: Collec
       );
       if (!mounted.current) return;
       setTried((prev) => new Set([...(retry ? [] : prev), ...batch.map((f) => f.id)]));
-      const found = new Map(covers.map((c) => [c.id, c.candidates]));
-      let filled = 0;
       const current = latest.current;
-      const folders = current.folders.map((folder) => {
-        if (folder.coverImageUrl) return folder;
-        const url = (found.get(folder.id) ?? []).map((c) => coverFor(c, folder.tileShape ?? "POSTER")).find(Boolean);
-        if (!url) return folder;
-        filled++;
-        return { ...folder, coverImageUrl: url };
-      });
+      const { folders, filled } = withFoundCovers(current.folders, new Map(covers.map((c) => [c.id, c.candidates])));
       if (filled > 0) onChange({ ...current, folders });
       const failed = covers.filter((c) => c.lookupFailed).length;
       const lookupNote = failed > 0 ? ` TMDB couldn't be reached for ${failed} of them: try again in a moment.` : "";

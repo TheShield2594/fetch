@@ -109,7 +109,8 @@ final class StreamSpeedMeasurement: NSObject, URLSessionDataDelegate {
 
     /// The stream ended, failed or ran out of time: what was measured stands.
     private func stop() {
-        guard let meter else { return }
+        // Failed or timed out before the server answered: nothing was measured.
+        guard let meter else { return finish(0) }
         meter.finish(nowMs: nowMs)
         finish(meter.mbps)
     }

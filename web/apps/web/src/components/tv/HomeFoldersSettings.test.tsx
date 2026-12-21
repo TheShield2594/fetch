@@ -18,6 +18,8 @@ vi.mock("../../api", async (importOriginal) => {
       searchTmdbEntities: vi.fn(),
       getRegionWatchProviders: vi.fn(),
       getLists: vi.fn(),
+      // The folder Artwork asks whether an image provider is set up (#1647).
+      getImageConfig: vi.fn().mockResolvedValue({ configured: false, config: null, imagesPerRequest: 2, dailyLimit: 20 }),
     },
   };
 });

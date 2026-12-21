@@ -59,6 +59,9 @@ final class AddonStore: ObservableObject {
     @Published private(set) var isPaired = false
     /// The last sync with the website failed; Settings shows why.
     @Published private(set) var syncError: String?
+    /// The main profile, when the open profile reads its addons and its PIN is needed for them to
+    /// sync with the website (#1547); the list kept here is used meanwhile.
+    @Published private(set) var addonsPinProfile: ProfileSummary?
     /// The website signed this Apple TV out; shown once.
     @Published var signedOutNotice = false
     /// The open profile is connected to Trakt.
@@ -347,6 +350,7 @@ final class AddonStore: ObservableObject {
         isPaired = kit.isPaired
         profiles = kit.profiles()
         currentSlot = kit.currentSlot
+        addonsPinProfile = kit.addonsPinProfile()
         if kit.wasSignedOutByWebsite { signedOutNotice = true }
         refreshTrackers()
     }

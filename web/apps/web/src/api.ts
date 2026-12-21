@@ -15,6 +15,7 @@
 
 export * from "./api/types";
 export type * from "./api/tv";
+export { folderCoverUrl } from "./api/tv";
 export {
   inviteCodeFromPath,
   isTotpChallenge,

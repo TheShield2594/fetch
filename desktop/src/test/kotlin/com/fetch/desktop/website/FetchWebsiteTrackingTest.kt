@@ -227,6 +227,94 @@ class FetchWebsiteTrackingTest {
     }
 
     @Test
+    fun `two finishes of a title the website didn't take are two plays`() = runBlocking {
+        var down = true
+        var clock = 1_000_000L
+        val fake = FakeHttp { request ->
+            if (down && request.method == "POST") 503 to """{"error":"down"}""" else routes(request)
+        }
+        val tracker = FetchWebsiteTracker(paired(fake), 1, this, now = { clock }, conflictRetryMs = 1L)
+        tracker.scrobble(film, ScrobbleAction.STOP, 95f)
+        clock += 3 * 60 * 60_000L
+        tracker.scrobble(film, ScrobbleAction.STOP, 92f)
+        settle()
+
+        down = false
+        fake.sent.clear()
+        tracker.refresh(force = true)
+        val watches = fake.sent.filter { it.request.url.encodedPath == "/watch" && it.request.method == "POST" }
+        assertEquals(2, watches.size)
+        assertEquals(2, watches.map { json(it.body)["watchedAt"]!!.jsonPrimitive.content }.distinct().size)
+        assertTrue(watches.all { json(it.body)["replay"]!!.jsonPrimitive.content == "true" })
+    }
+
+    @Test
+    fun `a finish waiting is replaced by an unmark made since`() = runBlocking {
+        var down = true
+        val fake = FakeHttp { request ->
+            val write = request.method == "POST" || request.method == "DELETE"
+            if (down && write) 503 to """{"error":"down"}""" else routes(request)
+        }
+        val tracker = tracker(this, fake)
+        tracker.refresh(force = true)
+        tracker.scrobble(episode, ScrobbleAction.STOP, 95f)
+        tracker.scrobble(episode, ScrobbleAction.STOP, 95f)
+        tracker.setWatched(episode, watched = false)
+        settle()
+
+        down = false
+        fake.sent.clear()
+        tracker.refresh(force = true)
+        assertTrue(fake.sent.none { it.request.url.encodedPath == "/watch" && it.request.method == "POST" })
+        assertEquals(1, fake.sent.count { it.request.method == "DELETE" })
+    }
+
+    @Test
+    fun `a failed stop is sent again only as the website profile that played`() = runBlocking {
+        var profiles = profilesJson
+        lateinit var website: FetchWebsiteState
+        var down = true
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profiles
+                request.url.encodedPath == "/scrobble/stop" -> {
+                    // A sync gives the slot to another website profile while the stop is out.
+                    profiles = """{"profiles":[{"slot":1,"id":"p-other","name":"Other"}]}"""
+                    runBlocking { website.sync.profiles() }
+                    503 to """{"error":"down"}"""
+                }
+                down && request.method == "POST" -> 503 to """{"error":"down"}"""
+                else -> routes(request)
+            }
+        }
+        website = paired(fake)
+        val tracker = tracker(this, fake, website = website)
+        tracker.refresh(force = true)
+
+        tracker.scrobble(film, ScrobbleAction.STOP, 95f)
+        settle()
+        down = false
+        fake.sent.clear()
+        tracker.refresh(force = true)
+        assertTrue(fake.sent.none { it.request.url.encodedPath == "/watch" && it.request.method == "POST" })
+    }
+
+    @Test
+    fun `a resume point saved before a pause or stop reaches the website before it`() = runBlocking {
+        val done = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val fake = FakeHttp { request ->
+            val path = request.url.encodedPath
+            if (path == "/playback" && request.method == "PUT") Thread.sleep(300)
+            routes(request).also { if (request.method != "GET") done += "${request.method} $path" }
+        }
+        val tracker = tracker(this, fake)
+        tracker.savePosition(film, 3_000_000, 6_000_000)
+        tracker.scrobble(film, ScrobbleAction.STOP, 85f)
+        settle()
+        assertEquals(listOf("PUT /playback", "POST /scrobble/stop"), done.filter { it != "POST /watch" })
+    }
+
+    @Test
     fun `watched marks go to the website and land in the held snapshot`() = runBlocking {
         val fake = FakeHttp(::routes)
         val tracker = tracker(this, fake)
@@ -503,6 +591,30 @@ class FetchWebsiteTrackingTest {
 
         // Older there: what is here stays.
         assertEquals(60_000L, FetchWebsiteProgress.merge(ProgressFile(entries = listOf(local)), listOf(remote.copy(lastWatched = 5L)), emptySet(), emptyList()).entries.single().positionMs)
+    }
+
+    @Test
+    fun `a film watched there since its resume point here leaves Continue Watching, a rewatch since stays`() {
+        val stoppedAt = 1_800_000_000_000L
+        // Stopped at 85%: past the website's 80%, short of this device's own finish line.
+        val local = ProgressEntry(
+            contentId = "tt1", contentType = "movie", name = "A Film", poster = null, backdrop = null,
+            videoId = "tt1", positionMs = 5_100_000, durationMs = 6_000_000, lastWatched = stoppedAt
+        )
+        val file = ProgressFile(entries = listOf(local))
+        // The website's clock a little behind this device's still reads as the same stop.
+        val gone = FetchWebsiteProgress.merge(file, emptyList(), setOf("tt1"), emptyList(), mapOf("tt1" to stoppedAt - 60_000))
+        assertTrue(gone.entries.isEmpty())
+        assertTrue("tt1" in gone.watched)
+
+        // Started again an hour after that watch: the rewatch's point stays.
+        val rewatch = local.copy(positionMs = 600_000, lastWatched = stoppedAt + 60 * 60_000L)
+        val kept = FetchWebsiteProgress.merge(ProgressFile(entries = listOf(rewatch)), emptyList(), setOf("tt1"), emptyList(), mapOf("tt1" to stoppedAt))
+        assertEquals(listOf(rewatch), kept.entries)
+
+        // An episode is left to Next Up.
+        val ep = local.copy(contentId = "tt9", contentType = "series", videoId = "tt9:1:1", season = 1, episode = 1)
+        assertEquals(listOf(ep), FetchWebsiteProgress.merge(ProgressFile(entries = listOf(ep)), emptyList(), emptySet(), emptyList(), mapOf("tt9" to stoppedAt)).entries)
     }
 
     @Test

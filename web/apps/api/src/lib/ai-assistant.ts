@@ -11,6 +11,12 @@ import { prisma } from "./prisma.js";
 import { BROWSE_GENRES, type TmdbCollectionFilters } from "../tmdb.js";
 import type { AiProviderConfig } from "./types.js";
 import type { OutboundScope } from "./ssrf.js";
+import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
+import {
+  describeAssistantSettings,
+  readAssistantChanges,
+  type AssistantSettingChange,
+} from "@fetch/shared/tv-settings-assistant";
 
 /**
  * The website's AI helpers for arranging a profile, using the provider the
@@ -691,4 +697,51 @@ export const suggestFolderCovers = async (
   // not "no artwork for this name". Some failing among successes is kept.
   if (lookups > 0 && failures === lookups) throw new ArtworkLookupError();
   return suggestions;
+};
+
+// ─── TV display settings (#1648) ───
+
+export const buildTvSettingsPrompt = (document: TvSettingsDocument, instruction: string): string => `You adjust the display settings of a TV app for one viewer. These are the only settings you may change, with their current values and the values each may take:
+
+${JSON.stringify(describeAssistantSettings(document), null, 1)}
+
+The user asks:
+"""
+${instruction.slice(0, MAX_INSTRUCTION_LENGTH)}
+"""
+
+Rules:
+- Change only settings the request is about, using the ids above copied exactly, each at most once.
+- Use only the allowed values: an option's "value" (not its label), true or false, or a number in the range given.
+- Playback, subtitles, streams, sync and accounts can't be changed here. If the request asks for something you can't do, change what you can and say what's missing in the summary.
+
+Return ONLY a JSON object, no markdown:
+{"summary": "one or two sentences on what you changed", "changes": [{"id": "...", "value": ...}]}`;
+
+export type TvSettingsSuggestion = { summary: string; changes: AssistantSettingChange[] };
+
+/**
+ * Display settings for the TV from a request in plain words, as changes to
+ * `document` (the page's settings, unsaved edits included). The answer is cut
+ * to the allowlist in @fetch/shared/tv-settings-assistant: any other key, and
+ * any value the website's form wouldn't offer, is dropped and never saved.
+ */
+export const suggestTvSettings = async (
+  profileId: string,
+  document: TvSettingsDocument,
+  instruction: string
+): Promise<TvSettingsSuggestion> => {
+  const { config, scope } = await providerFor(profileId);
+  const content = await callAiProvider(config, scope, buildTvSettingsPrompt(document, instruction), 700);
+  const answer = extractJson(content, "{") as { summary?: unknown; changes?: unknown } | null;
+  if (!answer || typeof answer !== "object" || !Array.isArray(answer.changes)) {
+    throw new AiAnswerError("The AI's answer had no changes in it");
+  }
+  const { changes, dropped } = readAssistantChanges(document, answer.changes);
+  const summary = typeof answer.summary === "string" ? answer.summary.trim().slice(0, MAX_SUMMARY) : "";
+  const notes = [
+    dropped > 0 ? `${dropped === 1 ? "One suggested change was" : `${dropped} suggested changes were`} left out: only display settings, with the values offered here, can be changed this way.` : "",
+    changes.length === 0 ? "Nothing needed changing." : "",
+  ];
+  return { summary: joinSummary(summary, ...notes), changes };
 };

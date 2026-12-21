@@ -10,6 +10,7 @@ import { invalidateKv, readKv } from "./kv.js";
 import {
   accountOfOwner,
   AI_CONFIG_KEY,
+  AI_IMAGE_CONFIG_KEY,
   AI_LAST_RECS_GENERATED_AT_KEY,
   type IntegrationOwner,
   LEGACY_OWNER,
@@ -80,7 +81,7 @@ const CLAIMABLE_KV_KEYS = [AI_LAST_RECS_GENERATED_AT_KEY];
 // every account starts from.
 const ACCOUNT_PREFERENCE_KV_KEYS = ["settings:region", "settings:spoilerProtection", "settings:streamingProviders"];
 
-const OWNER_KV_KEYS = [...CLAIMABLE_KV_KEYS, AI_CONFIG_KEY, ...ACCOUNT_PREFERENCE_KV_KEYS];
+const OWNER_KV_KEYS = [...CLAIMABLE_KV_KEYS, AI_CONFIG_KEY, AI_IMAGE_CONFIG_KEY, ...ACCOUNT_PREFERENCE_KV_KEYS];
 
 type Tx = Pick<typeof prisma, "kV">;
 
@@ -117,5 +118,5 @@ export const deleteOwnerIntegrations = async (tx: Tx, accountId: string): Promis
     where: { key: { in: OWNER_KV_KEYS.map((key) => ownerKvKey(key, accountId)) } },
   });
   // These are read through the KV cache.
-  for (const key of [AI_CONFIG_KEY, ...ACCOUNT_PREFERENCE_KV_KEYS]) invalidateKv(ownerKvKey(key, accountId));
+  for (const key of [AI_CONFIG_KEY, AI_IMAGE_CONFIG_KEY, ...ACCOUNT_PREFERENCE_KV_KEYS]) invalidateKv(ownerKvKey(key, accountId));
 };

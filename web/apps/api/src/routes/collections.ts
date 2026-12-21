@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { noteCoverReferences } from "../lib/cover-images.js";
 import { MetadataType, Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile, resolveProfileParam } from "../lib/profile.js";
@@ -134,7 +135,13 @@ const writeCollections = async (request: FastifyRequest<{ Body: CollectionsBody 
   const profileId = requireProfileId(request);
   const updatedAt = new Date();
   const collections = result.value as unknown as Prisma.InputJsonValue;
-  const saved = (version: number) => {
+  const saved = async (version: number) => {
+    // Covers kept by the website (#1647) that these folders use stay; ones they
+    // no longer use start their week's grace. A failure here loses nothing: the
+    // next save notes them again.
+    await noteCoverReferences(profileId, result.value).catch((error: unknown) =>
+      request.log.warn({ err: error }, "Couldn't note which kept folder covers are in use")
+    );
     reply.header("ETag", etagFor(version));
     return { collections: result.value, updatedAt: updatedAt.toISOString(), version };
   };

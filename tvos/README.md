@@ -42,7 +42,10 @@ Once signed in, as on the Android TV app:
 - **Profiles** are your website's, with their PINs. The PIN is checked by the website, then
   trusted on this Apple TV for 11 hours; offline, the last PIN entered here still works.
 - **Addons** are each profile's list on the website (a profile set to use the main profile's
-  addons uses those). Adding, removing or reordering them here goes back to the website.
+  addons uses those). Adding, removing or reordering them here goes back to the website. When
+  the main profile has a PIN, a profile using its addons keeps the list it has here, and the
+  Addons tab offers **Enter <main profile>'s PIN** to sync it; the main profile still asks for its
+  PIN on the profile picker after.
 - **Home** follows the profile's Home layout from the website: row order, names and hidden rows.
   **Settings › Home rows** lists Home's rows (the addons' catalogs and the profile's Home
   folders) with a switch for each, as the Android TV's Home rows list: a row turned off is hidden

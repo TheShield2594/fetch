@@ -67,5 +67,10 @@ class SyncSummary(
     /** The open profile is gone from the website; the app goes back to the profile picker. */
     val profileGone: Boolean,
     /** Why the sync stopped after [addonsChanged] was already true: the new list still loads. */
-    val error: String? = null
+    val error: String? = null,
+    /**
+     * The open profile reads the main profile's addons, which are locked: they didn't sync, and
+     * the list held here is used until the main profile's PIN is entered ([FetchKit.addonsPinProfile]).
+     */
+    val addonsNeedPin: Boolean = false
 )

@@ -206,6 +206,8 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/devices/pair/poll")).toBe(true);
     expect(isPublicPath("/auth/oidc/login")).toBe(true);
     expect(isPublicPath("/auth/oidc/callback?code=x&state=y")).toBe(true);
+    // A Home folder cover (#1647): the TV loads it as it loads TMDB artwork.
+    expect(isPublicPath("/images/covers/0f8b2c1e-6f1a-4c3d-9a7b-2e5d4c3b2a19.jpg")).toBe(true);
   });
 
   it("gates everything else, including near-misses on the allowlist", async () => {
@@ -213,6 +215,8 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/watch/history")).toBe(false);
     expect(isPublicPath("/settings")).toBe(false);
     expect(isPublicPath("/health/secret")).toBe(false);
+    expect(isPublicPath("/images/covers/")).toBe(false);
+    expect(isPublicPath("/images/covers/0f8b2c1e-6f1a-4c3d-9a7b-2e5d4c3b2a19.jpg/x")).toBe(false);
     // Linking single sign-on, seeing it and unlinking it are the account's.
     expect(isPublicPath("/auth/oidc")).toBe(false);
     expect(isPublicPath("/auth/oidc/link")).toBe(false);

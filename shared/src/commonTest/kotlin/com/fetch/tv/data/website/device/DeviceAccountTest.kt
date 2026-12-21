@@ -748,6 +748,86 @@ class DeviceAccountTest {
         assertFalse(account.profile(2)!!.isSimple)
     }
 
+    // #1547: a kids profile reads the primary's addons; the primary has a PIN.
+    private fun kidsReadingALockedPrimary() {
+        paired()
+        files.files["profiles.json"] =
+            """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1","hasPin":true},{"slot":3,"name":"Kids","websiteId":"p3","usesPrimaryAddons":true}]}"""
+    }
+
+    private fun primaryAddonsWebsite(verified: MutableList<String> = mutableListOf()) = Website { method, path, request ->
+        when ("$method $path") {
+            "GET /devices/me/profiles" -> HttpResponse(
+                200,
+                """{"profiles":[{"slot":1,"id":"p1","name":"Me","hasPin":true},{"slot":3,"id":"p3","name":"Kids","usesPrimaryAddons":true}]}"""
+            )
+            "POST /profiles/p1/verify" -> {
+                verified += request.body!!
+                if (request.body!!.contains("\"1234\"")) HttpResponse(200, """{"profileToken":"pt-addons"}""") else HttpResponse(401, """{"error":"Wrong PIN"}""")
+            }
+            "GET /profiles/p1/addons" -> if (request.header("x-profile-token") == "pt-addons") {
+                HttpResponse(200, """{"addons":[{"manifestUrl":"https://a.example/manifest.json","enabled":true}],"updatedAt":"2026-12-01T00:00:00Z","version":2}""")
+            } else {
+                HttpResponse(403, """{"error":"PIN required","code":"profile_locked"}""")
+            }
+            else -> null
+        }
+    }
+
+    @Test
+    fun theMainProfilesPinLetsAProfileThatReadsItsAddonsSyncThemWithoutOpeningIt() = runTest {
+        kidsReadingALockedPrimary()
+        val account = account(primaryAddonsWebsite())
+        account.refreshProfiles()
+        assertFalse(account.canSyncAddons(3))
+        // A profile with its own list never needs another's PIN.
+        assertTrue(account.canSyncAddons(1))
+
+        assertEquals(UnlockResult.WrongPin, account.unlockAddons(3, "0000"))
+        assertFalse(account.canSyncAddons(3))
+        assertEquals(UnlockResult.Opened, account.unlockAddons(3, "1234"))
+
+        assertTrue(account.canSyncAddons(3))
+        assertTrue(account.syncAddons(3))
+        assertEquals(listOf(DeviceAddon("https://a.example/manifest.json", true)), account.addons(3))
+        // The main profile itself still asks for its PIN on the picker.
+        assertFalse(account.canOpenWithoutPin(1))
+
+        // Kept across a restart, as the picker's tokens are, and forgotten with the profile's access.
+        val restarted = account(primaryAddonsWebsite())
+        assertTrue(restarted.canSyncAddons(3))
+        restarted.forgetProfileAccess(setOf("p1"))
+        assertFalse(restarted.canSyncAddons(3))
+    }
+
+    @Test
+    fun theAddonsPinIsForgottenOnSignOutAndAfterTheTrustRunsOut() = runTest {
+        kidsReadingALockedPrimary()
+        val account = account(primaryAddonsWebsite())
+        account.refreshProfiles()
+        assertEquals(UnlockResult.Opened, account.unlockAddons(3, "1234"))
+        testScheduler.advanceTimeBy(DeviceAccount.TOKEN_TRUST_MS + 1)
+        assertFalse(account.canSyncAddons(3))
+
+        assertEquals(UnlockResult.Opened, account.unlockAddons(3, "1234"))
+        account.signOut()
+        assertTrue(secrets.values.keys.none { it.startsWith("website.addons-token.") })
+    }
+
+    @Test
+    fun theAddonsPinNeedsTheWebsiteAndCountsTowardsTheLockout() = runTest {
+        kidsReadingALockedPrimary()
+        val offline = account(Website { _, _, _ -> throw IllegalStateException("offline") })
+        // Only the website gives a token: a PIN checked here couldn't sync anything.
+        assertEquals(UnlockResult.CantCheck, offline.unlockAddons(3, "1234"))
+
+        val account = account(primaryAddonsWebsite())
+        account.refreshProfiles()
+        val results = (1..8).map { account.unlockAddons(3, "0000") }
+        assertTrue(results.any { it is UnlockResult.LockedOut })
+        assertIs<UnlockResult.LockedOut>(account.unlock(1, "1234"))
+    }
+
     @Test
     fun addonAddressesCompareWithoutTheManifestPath() {
         assertEquals(DeviceAccount.addonKey("https://A.example/x/manifest.json"), DeviceAccount.addonKey("https://a.example/x/"))

@@ -784,6 +784,26 @@ Any OpenAI-compatible chat-completions endpoint, including a local one.
 URLs are checked twice: syntactically on save, and against DNS immediately
 before each outbound request — records can change after a config is saved.
 
+### Home folder covers (#1647)
+
+Covers the website keeps for Home folders: uploaded, or made by the account's
+image-generation provider (an OpenAI-style `images/generations` endpoint, set
+up beside the AI provider and reached under the same outbound rules). Each is
+cropped to its tile (poster 400×600, landscape 800×450, square 512×512),
+re-encoded as JPEG and stored in Postgres; the provider's own links are never
+kept. A new cover is a choice: it is kept once a save of the profile's folders
+points at it, and removed after a day otherwise. A kept cover no folder uses
+any more is removed after 7 days.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/images/covers/<id>.jpg` | The cover, without a sign-in (the TV loads it like TMDB artwork; the random id keeps it private). `Cache-Control: public, max-age=31536000, immutable`. |
+| `POST` | `/profiles/:id/collections/cover-images` | `{ data, shape }`: the image as base64 (a `data:` URL's prefix is allowed), at most 10 MB, and `POSTER`/`LANDSCAPE`/`SQUARE` → `201 { id, path }`. Not an image: `400 invalid_image`. |
+| `POST` | `/profiles/:id/collections/cover-images/generate` | `{ title, shape, rowTitle? }` → `{ covers: [{ id, path }], remainingToday }`: 2 images, each billed to the account, at most 20 an account a UTC day (`429 image_quota`). No provider: `409 image_generation_not_configured`; the provider failed: `502 image_generation_failed`. Refused to someone helping from another account. |
+| `GET` | `/ai/image-config` | `{ configured, config, imagesPerRequest, dailyLimit }`, headers redacted. |
+| `POST` | `/ai/image-config` | `{ config: { url, headers, payload: { model, quality?, size? } } }`, saved for the caller's account. `prompt` and `n` are set per request and dropped. A redacted key is kept only for the address it was saved for. |
+| `DELETE` | `/ai/image-config` | |
+
 ### Trakt
 
 Each profile has its own Trakt connection; these routes act on the requesting

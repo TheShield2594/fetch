@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Sparkles } from "lucide-react";
-import { api, type Collection, type CollectionFolder, type FolderCoverCandidate } from "../../api";
+import { AlertCircle, ImagePlus, Sparkles, Upload } from "lucide-react";
+import { api, folderCoverUrl, type Collection, type CollectionFolder, type FolderCoverCandidate } from "../../api";
 import { userMessage } from "../../utils/userMessage";
 import { TILE_ASPECT } from "../../utils/homeFolderBoard";
 import { DotSpinner } from "../DotSpinner";
@@ -11,6 +11,17 @@ export const MAX_COVER_FOLDERS = 12;
 
 type Shape = NonNullable<CollectionFolder["tileShape"]>;
 
+/** The largest image the API takes as an upload. */
+export const MAX_COVER_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+const readAsDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error("Couldn't read the file."));
+    reader.readAsDataURL(file);
+  });
+
 /** The image that fits a tile: the poster for a poster tile, the backdrop for the wider ones. */
 export const coverFor = (candidate: FolderCoverCandidate, shape: Shape): string | null =>
   shape === "POSTER" ? (candidate.poster ?? candidate.backdrop) : (candidate.backdrop ?? candidate.poster);
@@ -19,6 +30,12 @@ export const coverFor = (candidate: FolderCoverCandidate, shape: Shape): string 
  * "Find a cover": the account's AI picks well-known titles that stand for the
  * folder's name ("Action" → Mad Max: Fury Road), and TMDB supplies their
  * artwork. Picking one fills the folder's cover image, as an unsaved edit.
+ *
+ * Also (#1647) "Upload a cover", an image from this device, and, with an
+ * image-generation provider set up, "Generate a cover": original images for
+ * the folder's name, billed to the account. Both are kept by the API, cropped
+ * to the tile, and go into the folder by address; one nobody saves is removed
+ * after a day.
  */
 export function FolderCoverPicker({
   folder,
@@ -33,10 +50,56 @@ export function FolderCoverPicker({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<FolderCoverCandidate[] | null>(null);
+  const [imageProvider, setImageProvider] = useState<{ imagesPerRequest: number } | null>(null);
+  const [made, setMade] = useState<{ urls: string[]; remainingToday: number } | null>(null);
+  const [making, setMaking] = useState<"upload" | "generate" | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const shape = folder.tileShape ?? "POSTER";
   const title = folder.title.trim();
 
+  useEffect(() => {
+    let live = true;
+    api
+      .getImageConfig()
+      .then((res) => {
+        if (live && res.configured) setImageProvider({ imagesPerRequest: res.imagesPerRequest });
+      })
+      // Without it the button just isn't offered.
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
   if (!profile) return null;
+
+  const upload = async (file: File) => {
+    setError(null);
+    if (!file.type.startsWith("image/")) return setError("Choose an image file (JPEG, PNG, WebP or similar).");
+    if (file.size > MAX_COVER_UPLOAD_BYTES) return setError("That image is larger than 10 MB. Choose a smaller one.");
+    setMaking("upload");
+    try {
+      const { path } = await api.uploadFolderCover(profile.id, await readAsDataUrl(file), shape);
+      onPick(folderCoverUrl(path));
+    } catch (err) {
+      setError(userMessage(err, "Couldn't upload the cover."));
+    } finally {
+      setMaking(null);
+    }
+  };
+
+  const generate = async () => {
+    setMaking("generate");
+    setError(null);
+    try {
+      const { covers, remainingToday } = await api.generateFolderCovers(profile.id, title, shape, rowTitle);
+      setMade({ urls: covers.map((c) => folderCoverUrl(c.path)), remainingToday });
+    } catch (err) {
+      setError(userMessage(err, "Couldn't generate covers."));
+    } finally {
+      setMaking(null);
+    }
+  };
 
   const find = async () => {
     setWorking(true);
@@ -62,9 +125,74 @@ export function FolderCoverPicker({
 
   return (
     <div className="space-y-2 sm:col-span-2">
-      <button type="button" className="btn-secondary btn-sm disabled:opacity-50" disabled={working || !title} onClick={() => void find()}>
-        {working ? <DotSpinner size={14} /> : <Sparkles size={14} />} Find a cover with AI
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-secondary btn-sm disabled:opacity-50" disabled={working || !title} onClick={() => void find()}>
+          {working ? <DotSpinner size={14} /> : <Sparkles size={14} />} Find a cover with AI
+        </button>
+        <button
+          type="button"
+          className="btn-secondary btn-sm disabled:opacity-50"
+          disabled={making !== null}
+          onClick={() => fileInput.current?.click()}
+        >
+          {making === "upload" ? <DotSpinner size={14} /> : <Upload size={14} />} Upload a cover
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          aria-label={`Cover image file for ${title || "this folder"}`}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void upload(file);
+          }}
+        />
+        {imageProvider && (
+          <button
+            type="button"
+            className="btn-secondary btn-sm disabled:opacity-50"
+            disabled={making !== null || !title}
+            onClick={() => void generate()}
+          >
+            {making === "generate" ? <DotSpinner size={14} /> : <ImagePlus size={14} />} Generate a cover (
+            {imageProvider.imagesPerRequest} billed images)
+          </button>
+        )}
+      </div>
+      {making === "generate" && (
+        <p aria-live="polite" className="text-xs text-ink-dim">
+          Making {imageProvider?.imagesPerRequest ?? 2} images. This can take a minute.
+        </p>
+      )}
+      {made && made.urls.length > 0 && (
+        <div className="space-y-1">
+          <ul className="flex flex-wrap gap-2" aria-label={`Generated covers for ${title}`}>
+            {made.urls.map((url, index) => {
+              const chosen = folder.coverImageUrl === url;
+              return (
+                <li key={url}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(url)}
+                    aria-pressed={chosen}
+                    aria-label={`Use generated cover ${index + 1}`}
+                    className={`block w-24 overflow-hidden rounded-md bg-surface-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${chosen ? "[box-shadow:0_0_0_2px_var(--accent)]" : ""}`}
+                    style={{ aspectRatio: TILE_ASPECT[shape] }}
+                  >
+                    <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-xs text-ink-dim">
+            Pick one and save to keep it; the others are removed after a day. {made.remainingToday} image
+            {made.remainingToday === 1 ? "" : "s"} left today.
+          </p>
+        </div>
+      )}
       {candidates && candidates.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label={`Covers for ${title}`}>
           {candidates.map((candidate) => {

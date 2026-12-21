@@ -57,6 +57,9 @@ class FetchWebsiteProgressProjection(snapshot: FetchWebsiteTrackingSnapshot?) {
 
     val watchedMovieIds: Set<String> = state.movies.mapTo(linkedSetOf()) { it.imdbId }
 
+    /** When each watched film was last watched there (epoch ms; 0 when the website doesn't say). */
+    val movieWatchedAt: Map<String, Long> = state.movies.associate { it.imdbId to fetchWebsiteTimestamp(it.watchedAt) }
+
     val watchedShowEpisodes: Map<String, Set<Pair<Int, Int>>> = state.episodes
         .groupBy(WebsiteWatchedEpisode::imdbId)
         .mapValues { (_, episodes) -> episodes.mapTo(linkedSetOf()) { it.season to it.episode } }

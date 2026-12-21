@@ -9,17 +9,27 @@ const PROFILE = { id: "11111111-1111-4111-8111-111111111111", name: "Alex", hasP
 vi.mock("../../hooks/useProfile", () => ({ useProfile: () => ({ profile: PROFILE }) }));
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
-  return { ...actual, api: { suggestFolderCovers: vi.fn() } };
+  return {
+    ...actual,
+    api: { suggestFolderCovers: vi.fn(), getImageConfig: vi.fn(), uploadFolderCover: vi.fn(), generateFolderCovers: vi.fn() },
+  };
 });
 
 const { api, ApiError } = await import("../../api");
 const suggestFolderCovers = vi.mocked(api.suggestFolderCovers);
+const getImageConfig = vi.mocked(api.getImageConfig);
+const uploadFolderCover = vi.mocked(api.uploadFolderCover);
+const generateFolderCovers = vi.mocked(api.generateFolderCovers);
+const COVER_PATH = "/images/covers/0f8b2c1e-6f1a-4c3d-9a7b-2e5d4c3b2a19.jpg";
 
 const MAD_MAX = { name: "Mad Max: Fury Road", year: 2015, type: "movie" as const, poster: "https://img/p.jpg", backdrop: "https://img/bg.jpg" };
 
 const folder = (over: Partial<CollectionFolder> = {}): CollectionFolder => ({ id: "f1", title: "Action", ...over });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  getImageConfig.mockResolvedValue({ configured: false, config: null, imagesPerRequest: 2, dailyLimit: 20 });
+});
 
 describe("coverFor", () => {
   it("takes the poster for a poster tile and the backdrop for wider ones, else whichever there is", () => {
@@ -120,5 +130,58 @@ describe("FillMissingCovers", () => {
   it("shows nothing when every folder has a cover", () => {
     const { container } = render(<FillMissingCovers collection={row([folder({ coverImageUrl: "https://x.jpg" })])} onChange={vi.fn()} />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("FolderCoverPicker: covers kept by the server (#1647)", () => {
+  // The website's API base in tests is relative, so it resolves against this page.
+  const absolute = (path: string) => expect.stringMatching(new RegExp(`^${window.location.origin}/.*${path.replace(/\./g, "\\.")}$`));
+
+  it("uploads an image for the folder's tile and puts it in by absolute address", async () => {
+    uploadFolderCover.mockResolvedValue({ id: "c", path: COVER_PATH });
+    const onPick = vi.fn();
+    render(<FolderCoverPicker folder={folder({ tileShape: "SQUARE" })} rowTitle="" onPick={onPick} />);
+    const file = new File([new Uint8Array([1, 2, 3])], "cover.png", { type: "image/png" });
+    await userEvent.setup().upload(screen.getByLabelText("Cover image file for Action"), file);
+    await waitFor(() => expect(onPick).toHaveBeenCalledWith(absolute(COVER_PATH)));
+    const [profileId, data, shape] = uploadFolderCover.mock.calls[0]!;
+    expect([profileId, shape]).toEqual([PROFILE.id, "SQUARE"]);
+    expect(data).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it("refuses a file that isn't an image without sending it", async () => {
+    const onPick = vi.fn();
+    render(<FolderCoverPicker folder={folder()} rowTitle="" onPick={onPick} />);
+    const file = new File(["hi"], "notes.txt", { type: "text/plain" });
+    await userEvent.setup({ applyAccept: false }).upload(screen.getByLabelText("Cover image file for Action"), file);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose an image file");
+    expect(uploadFolderCover).not.toHaveBeenCalled();
+  });
+
+  it("offers generating only with an image provider set up, and says it is billed", async () => {
+    render(<FolderCoverPicker folder={folder()} rowTitle="" onPick={vi.fn()} />);
+    await waitFor(() => expect(getImageConfig).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: /Generate a cover/ })).not.toBeInTheDocument();
+  });
+
+  it("generates choices for the folder's name; picking one sets it", async () => {
+    getImageConfig.mockResolvedValue({ configured: true, config: {}, imagesPerRequest: 2, dailyLimit: 20 });
+    generateFolderCovers.mockResolvedValue({ covers: [{ id: "a", path: COVER_PATH }, { id: "b", path: "/images/covers/b.jpg" }], remainingToday: 18 });
+    const onPick = vi.fn();
+    render(<FolderCoverPicker folder={folder({ tileShape: "LANDSCAPE" })} rowTitle="Genres" onPick={onPick} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Generate a cover (2 billed images)" }));
+    expect(generateFolderCovers).toHaveBeenCalledWith(PROFILE.id, "Action", "LANDSCAPE", "Genres");
+    expect(await screen.findByText(/18 images left today/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Use generated cover 1" }));
+    expect(onPick).toHaveBeenCalledWith(absolute(COVER_PATH));
+  });
+
+  it("says why nothing was generated", async () => {
+    getImageConfig.mockResolvedValue({ configured: true, config: {}, imagesPerRequest: 2, dailyLimit: 20 });
+    generateFolderCovers.mockRejectedValue(new ApiError("This account has made its 20 images for today.", 429, "image_quota"));
+    render(<FolderCoverPicker folder={folder()} rowTitle="" onPick={vi.fn()} />);
+    await userEvent.setup().click(await screen.findByRole("button", { name: /Generate a cover/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("20 images for today");
   });
 });

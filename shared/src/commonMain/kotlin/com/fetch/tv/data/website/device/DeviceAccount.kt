@@ -205,6 +205,13 @@ class DeviceAccount(
     private val tokens = HashMap<String, Pair<String, Long>>()
 
     /**
+     * The primary profile's tokens taken only to sync its addons for a profile that reads them
+     * (#1547), by website profile id. Kept apart from [tokens], which open a profile without
+     * its PIN: the primary still asks for its PIN on the picker.
+     */
+    private val addonsTokens = HashMap<String, Pair<String, Long>>()
+
+    /**
      * Profiles whose PIN was checked here against its hash while the website was out of reach,
      * by slot: the website profile and until when. They open without a website token; the
      * website still asks for the PIN when it is back.
@@ -304,6 +311,7 @@ class DeviceAccount(
         sessionCache = session
         remote = emptyList()
         tokens.clear()
+        addonsTokens.clear()
         localUnlocks.clear()
         saveProfiles(profilesFile.copy(signedOutByWebsite = false, uploading = emptyList()))
         return PairingOutcome.Paired(name)
@@ -319,9 +327,13 @@ class DeviceAccount(
         if (secrets.read(SESSION_KEY) != null) secrets.write(SESSION_KEY, null)
         sessionCache = null
         remote = emptyList()
-        (tokens.keys + profilesFile.profiles.mapNotNull { it.websiteId }).forEach { secrets.write(TOKEN_PREFIX + it, null) }
+        (tokens.keys + addonsTokens.keys + profilesFile.profiles.mapNotNull { it.websiteId }).forEach {
+            secrets.write(TOKEN_PREFIX + it, null)
+            secrets.write(ADDONS_TOKEN_PREFIX + it, null)
+        }
         profilesFile.profiles.mapNotNull { it.websiteId }.forEach { secrets.write(PROVIDER_KEYS_PREFIX + it, null) }
         tokens.clear()
+        addonsTokens.clear()
         localUnlocks.clear()
         saveProfiles(
             profilesFile.copy(
@@ -455,6 +467,8 @@ class DeviceAccount(
     private fun forgetToken(profileId: String) {
         tokens.remove(profileId)
         secrets.write(TOKEN_PREFIX + profileId, null)
+        addonsTokens.remove(profileId)
+        secrets.write(ADDONS_TOKEN_PREFIX + profileId, null)
     }
 
     /**
@@ -493,6 +507,66 @@ class DeviceAccount(
             return opened(profile, pin)
         }
         return checkLocally(profile, pin, trust)
+    }
+
+    /**
+     * Checks the primary profile's PIN so that [slot], which reads the primary's addons, can sync
+     * them with the website (#1547). The website's token is kept for the addons alone: the
+     * primary still asks for its PIN on the picker. It needs the website, since only the website
+     * gives a token; a PIN it can't check is [UnlockResult.CantCheck]. Wrong PINs count towards
+     * the primary's lockout, as they do on the picker.
+     */
+    suspend fun unlockAddons(slot: Int, pin: String): UnlockResult {
+        val owner = addonsSlot(slot)
+        val profile = profile(owner) ?: return UnlockResult.WrongPin
+        if (canSyncAddons(slot)) return UnlockResult.Opened
+        val lockedUntil = profilesFile.pinLockedUntil[owner] ?: 0L
+        if (lockedUntil > now()) return UnlockResult.LockedOut(PinAttemptPolicy.retryAfterSeconds(lockedUntil, now()))
+        val id = profile.websiteId
+        if (id == null || !isPaired) return UnlockResult.CantCheck
+        val token = try {
+            client.verifyPin(id, pin)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FetchWebsiteException) {
+            if (profile(owner)?.websiteId == id && e.status == 429) return UnlockResult.LockedOut(e.retryAfterSec ?: 60)
+            return UnlockResult.CantCheck
+        } catch (_: Exception) {
+            return UnlockResult.CantCheck
+        }
+        // Another website profile took the slot meanwhile: the answer was about the one that left.
+        if (profile(owner)?.websiteId != id) return UnlockResult.CantCheck
+        if (token == null) return wrongPin(owner)
+        val until = now() + TOKEN_TRUST_MS
+        addonsTokens[id] = token to until
+        secrets.write(ADDONS_TOKEN_PREFIX + id, "$until|$token")
+        return opened(profile, pin)
+    }
+
+    /**
+     * Whether [slot]'s addons can sync with the website now: its own list, or the primary's
+     * while the primary opens without its PIN or its PIN was entered for the addons
+     * ([unlockAddons]). Otherwise the list held here is used as it is.
+     */
+    fun canSyncAddons(slot: Int): Boolean {
+        val owner = addonsSlot(slot)
+        if (owner == slot || canOpenWithoutPin(owner)) return true
+        val id = profile(owner)?.websiteId ?: return false
+        return addonsToken(id) != null
+    }
+
+    private fun addonsToken(profileId: String): String? {
+        val held = addonsTokens[profileId] ?: run {
+            val raw = secrets.read(ADDONS_TOKEN_PREFIX + profileId) ?: return null
+            val until = raw.substringBefore('|').toLongOrNull() ?: return null
+            (raw.substringAfter('|') to until).also { addonsTokens[profileId] = it }
+        }
+        if (held.second <= now()) {
+            addonsTokens.remove(profileId)
+            secrets.write(ADDONS_TOKEN_PREFIX + profileId, null)
+            return null
+        }
+        return held.first
     }
 
     private fun checkLocally(profile: DeviceProfile, pin: String, trust: Boolean): UnlockResult = when {
@@ -622,7 +696,8 @@ class DeviceAccount(
     suspend fun syncAddons(slot: Int): Boolean {
         val owner = addonsSlot(slot)
         val profile = profileFor(owner) ?: return false
-        val token = profileToken(profile.id)
+        // Another profile's list: with the token its PIN gave for the addons when it isn't open.
+        val token = profileToken(profile.id) ?: if (owner != slot) addonsToken(profile.id) else null
         val path = DeviceProfile.folderOf(owner) + ADDONS
         val started = addonsFile(owner)
         // What was agreed with another website profile means nothing to this one.
@@ -871,6 +946,7 @@ class DeviceAccount(
 
         private const val SESSION_KEY = "website.session"
         private const val TOKEN_PREFIX = "website.profile-token."
+        private const val ADDONS_TOKEN_PREFIX = "website.addons-token."
         private const val PROVIDER_KEYS_PREFIX = "website.provider-keys."
         private val PROVIDER_KEYS = MapSerializer(String.serializer(), String.serializer())
 

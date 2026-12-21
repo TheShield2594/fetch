@@ -1140,7 +1140,7 @@ class AppState(
             com.fetch.desktop.ui.availableProgressSources(this)
         )
         val nextUp = if (websiteKeepsProgress) FetchWebsiteProgress.nextUp(projection, settings.nextUpFromFurthest) else emptyList()
-        val merged = FetchWebsiteProgress.merge(progress, playback, FetchWebsiteProgress.watchedIds(projection), nextUp)
+        val merged = FetchWebsiteProgress.merge(progress, playback, FetchWebsiteProgress.watchedIds(projection), nextUp, FetchWebsiteProgress.movieWatchedAt(projection))
         if (merged == progress) return
         val moved = WatchHistory.changedCaughtUp(progress, merged)
         saveImportedProgress(merged)

@@ -359,6 +359,7 @@
   "The TV’s clock is right.": "Часовникът на телевизора е верен.",
   "The TV’s clock looks badly wrong, so secure sites won’t open.": "Часовникът на телевизора изглежда силно грешен, затова защитените сайтове няма да се отварят.",
   "Theme": "Тема",
+  "These are %@'s addons. They sync with the Fetch website after that profile's PIN is entered.": "Това са добавките на %@. Те се синхронизират с уебсайта на Fetch, след като бъде въведен PIN кодът на този профил.",
   "These lists can't be changed here": "Тези списъци не могат да се променят тук",
   "These lists can't be put in order": "Тези списъци не могат да се подреждат",
   "This Apple TV": "Този Apple TV",

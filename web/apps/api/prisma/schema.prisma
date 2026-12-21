@@ -271,6 +271,7 @@ model Profile {
   // Helpers let in to fix this profile from a TV (Ask a helper).
   helpSessions      HelpSession[]
   setupShares       SetupShare[]
+  coverImages       CoverImage[]
 
   @@index([accountId])
 }
@@ -994,4 +995,33 @@ model SetupShare {
   revokedAt   DateTime? @db.Timestamptz(6)
 
   @@index([accountId])
+}
+
+// A Home folder's cover kept here (#1647): uploaded from the website, or made
+// by the account's image-generation provider. Stored resized and re-encoded
+// (lib/cover-images.ts) and served at /images/covers/<id>.jpg without a
+// sign-in, so the TV loads it as it loads TMDB artwork; the random id is what
+// keeps it private.
+//
+// A generated image is offered as a choice first (`pendingUntil` set) and
+// goes a day later unless a save of the profile's folders uses it. A kept one
+// that no folder uses any more is marked (`unusedSince`) and deleted a week
+// later, so a TV that saves an older copy of the folders meanwhile doesn't
+// leave the newer copy pointing at nothing.
+model CoverImage {
+  id           String    @id @default(uuid()) @db.Uuid
+  profileId    String    @db.Uuid
+  contentType  String
+  data         Bytes
+  width        Int
+  height       Int
+  // "upload" or "generated".
+  source       String
+  pendingUntil DateTime? @db.Timestamptz(6)
+  unusedSince  DateTime? @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
 }

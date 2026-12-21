@@ -16,6 +16,19 @@ import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
 import type { Device, SmartListRules } from "./types";
 import { SMART_LIST_RESOLVE_TIMEOUT_MS } from "./lists";
 import { request } from "./client";
+import { runtimeConfig } from "./runtime";
+
+export type FolderTileShape = "POSTER" | "LANDSCAPE" | "SQUARE";
+/** A cover the API keeps (#1647): `path` is where it is served, under the API. */
+export type StoredFolderCover = { id: string; path: string };
+
+/**
+ * The address a stored cover goes into the folder with: absolute, because the
+ * TV loads it, and built from where this browser reaches the API (a relative
+ * API base is resolved against this page).
+ */
+export const folderCoverUrl = (path: string): string =>
+  new URL(`${runtimeConfig.getApiBase().replace(/\/+$/, "")}${path}`, `${window.location.origin}/`).toString();
 
 export type TvAddonCatalog = { type: string; id: string; name: string };
 
@@ -218,6 +231,41 @@ export const tvApi = {
       body: JSON.stringify({ rows, ...(requestId ? { requestId } : {}) }),
       timeoutMs: SMART_LIST_RESOLVE_TIMEOUT_MS,
     });
+  },
+  /**
+   * TV display settings from a request in plain words (#1648): changes for the
+   * page to apply as an unsaved edit. [values] are the page's current values of
+   * the settings the assistant may change, unsaved edits included.
+   */
+  suggestTvSettings(profileId: string, instruction: string, values: Record<string, string | number | boolean>) {
+    return request<{ summary: string; changes: { id: string; value: string | number | boolean }[] }>(
+      profilePath(profileId, "tv-settings/assistant"),
+      { method: "POST", body: JSON.stringify({ instruction, values }), timeoutMs: AI_ASSISTANT_TIMEOUT_MS }
+    );
+  },
+  /**
+   * Keeps an image chosen on this device as a folder's cover (#1647), cropped
+   * to the tile. [data] is the file as a data: URL or base64. The cover is a
+   * choice until a save of the folders uses it.
+   */
+  uploadFolderCover(profileId: string, data: string, shape: FolderTileShape) {
+    return request<StoredFolderCover>(profilePath(profileId, "collections/cover-images"), {
+      method: "POST",
+      body: JSON.stringify({ data, shape }),
+      timeoutMs: 60_000,
+    });
+  },
+  /** Original covers for a folder from the account's image-generation provider (#1647), each billed to it. */
+  generateFolderCovers(profileId: string, title: string, shape: FolderTileShape, rowTitle?: string) {
+    return request<{ covers: StoredFolderCover[]; remainingToday: number }>(
+      profilePath(profileId, "collections/cover-images/generate"),
+      {
+        method: "POST",
+        body: JSON.stringify({ title, shape, ...(rowTitle?.trim() ? { rowTitle } : {}) }),
+        // Two images side by side, each up to the API's two minutes.
+        timeoutMs: 150_000,
+      }
+    );
   },
   /** Artwork for folders by their names: titles the AI picks, with TMDB's images. At most 12 folders a call. */
   suggestFolderCovers(profileId: string, folders: { id: string; title: string }[], rowTitle?: string) {

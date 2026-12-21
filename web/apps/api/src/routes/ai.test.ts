@@ -35,6 +35,7 @@ const getAiRecommendations = vi.fn();
 const loadRecommendations = vi.fn();
 const validateAiProviderUrl = vi.fn();
 const resolveAiProviderUrl = vi.fn();
+const getImageConfig = vi.fn();
 
 // Every caller is the account "owner-1" (lib/test-fixtures/integration-owner-mock.ts).
 vi.mock("../lib/integration-owner.js", async () =>
@@ -62,6 +63,10 @@ vi.mock("../lib/ai.js", async (importOriginal) => ({
   getAiConfig: (owner: string) => getAiConfig(owner),
   isAiConfiguredForProfile: (profileId: string) => isAiConfigured(profileId),
   getAiRecommendations: (...a: unknown[]) => getAiRecommendations(...a),
+}));
+vi.mock("../lib/image-generation.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/image-generation.js")>()),
+  getImageConfig: (owner: string) => getImageConfig(owner),
 }));
 vi.mock("../lib/recommendations.js", () => ({
   loadRecommendations: (...a: unknown[]) => loadRecommendations(...a),
@@ -112,6 +117,7 @@ describe("ai routes", () => {
     prismaMock.profile.findMany.mockResolvedValue([{ id: PROFILE_ID }, { id: "22222222-2222-4222-8222-222222222222" }]);
     isAiConfigured.mockResolvedValue(false);
     getAiConfig.mockResolvedValue(null);
+    getImageConfig.mockResolvedValue(null);
     loadRecommendations.mockResolvedValue({ metas: [] });
     validateAiProviderUrl.mockReturnValue(true);
     resolveAiProviderUrl.mockResolvedValue(true);
@@ -767,6 +773,69 @@ describe("ai routes", () => {
       expect(res.json()).toEqual({ refreshed: true });
       // Only the requesting profile's: any account could call this.
       expect(aiRecsCacheDeleteForProfiles).toHaveBeenCalledWith([PROFILE_ID]);
+    });
+  });
+
+  describe("image-generation provider (#1647)", () => {
+    const imageConfig = {
+      url: "https://api.example.com/v1/images/generations",
+      headers: { Authorization: "Bearer sk-img" },
+      payload: { model: "gpt-image-1" },
+    };
+
+    it("shows the account's provider with its key hidden, and what each request costs", async () => {
+      getImageConfig.mockResolvedValue(imageConfig);
+      const app = await buildApp();
+      const body = (await app.inject({ method: "GET", url: "/ai/image-config" })).json();
+      expect(getImageConfig).toHaveBeenCalledWith("owner-1");
+      expect(body).toMatchObject({ configured: true, imagesPerRequest: 2, dailyLimit: 20 });
+      expect(body.config.headers.Authorization).toBe("Bearer ****");
+      expect(JSON.stringify(body)).not.toContain("sk-img");
+    });
+
+    it("saves it for the account, without a prompt or count of its own", async () => {
+      const app = await buildApp();
+      const res = await app.inject({
+        method: "POST",
+        url: "/ai/image-config",
+        payload: { config: { ...imageConfig, payload: { model: " gpt-image-1 ", quality: "low", prompt: "x", n: 9 } } },
+      });
+      expect(res.statusCode).toBe(200);
+      const call = first(prismaMock.kV.upsert.mock.calls, "prismaMock.kV.upsert call")[0];
+      expect(call.where.key).toBe("ai:imageConfig:owner-1");
+      const saved = JSON.parse(call.create.value);
+      expect(saved).toEqual({ ...imageConfig, payload: { model: "gpt-image-1", quality: "low" } });
+    });
+
+    it("keeps the stored key when saved back redacted, and only for the same address", async () => {
+      getImageConfig.mockResolvedValue(imageConfig);
+      const app = await buildApp();
+      const loaded = (await app.inject({ method: "GET", url: "/ai/image-config" })).json().config;
+      expect((await app.inject({ method: "POST", url: "/ai/image-config", payload: { config: loaded } })).statusCode).toBe(200);
+      const saved = JSON.parse(first(prismaMock.kV.upsert.mock.calls, "prismaMock.kV.upsert call")[0].create.value);
+      expect(saved.headers).toEqual({ Authorization: "Bearer sk-img" });
+
+      const moved = await app.inject({
+        method: "POST",
+        url: "/ai/image-config",
+        payload: { config: { ...loaded, url: "https://elsewhere.example.net/v1/images/generations" } },
+      });
+      expect(moved.statusCode).toBe(400);
+    });
+
+    it("refuses an address it may not reach and a config with no model", async () => {
+      const app = await buildApp();
+      validateAiProviderUrl.mockReturnValueOnce(false);
+      expect((await app.inject({ method: "POST", url: "/ai/image-config", payload: { config: { ...imageConfig, url: "http://169.254.169.254/" } } })).statusCode).toBe(400);
+      expect((await app.inject({ method: "POST", url: "/ai/image-config", payload: { config: { ...imageConfig, payload: {} } } })).statusCode).toBe(400);
+      expect(prismaMock.kV.upsert).not.toHaveBeenCalled();
+    });
+
+    it("removes it", async () => {
+      const app = await buildApp();
+      const res = await app.inject({ method: "DELETE", url: "/ai/image-config" });
+      expect(res.json()).toEqual({ configured: false });
+      expect(prismaMock.kV.deleteMany).toHaveBeenCalledWith({ where: { key: "ai:imageConfig:owner-1" } });
     });
   });
 });

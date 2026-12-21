@@ -105,10 +105,11 @@ struct ProfileAvatar: View {
 
 /// What a PIN is asked for. [open]: to open the profile, which then opens without it for a while.
 /// [setting]: the profile's own PIN to change one of its settings (Simple); [parent]: the main
-/// profile's PIN for a parent's say-so (more screen time). Both of those check the PIN only, so
-/// the profile still asks for it on the profile picker after.
+/// profile's PIN for a parent's say-so (more screen time); [addons]: the main profile's PIN so
+/// the open profile, which reads its addons, can sync them with the website. Those check the PIN
+/// only, so the profile still asks for it on the profile picker after.
 enum PinPurpose {
-    case open, setting, parent
+    case open, setting, parent, addons
 }
 
 /// A profile's PIN, on a number pad (the remote has no digits), or on the keyboard for a PIN set
@@ -200,6 +201,7 @@ struct PinEntryView: View {
             case .open: result = try await store.kit.unlockProfile(slot: profile.slot, pin: pin)
             case .setting: result = try await store.kit.checkProfilePinAsync(slot: profile.slot, pin: pin)
             case .parent: result = try await store.kit.checkParentPinAsync(pin)
+            case .addons: result = try await store.kit.unlockAddonsAsync(pin)
             }
             // Left the screen meanwhile: the answer opens nothing.
             guard !Task.isCancelled else { return }

@@ -338,6 +338,7 @@
   "The TV’s clock is right.": "Apple TV settings",
   "The TV’s clock looks badly wrong, so secure sites won’t open.": "Apple TV settings",
   "Theme": "Settings: the page to pick the app's colour theme",
+  "These are %@'s addons. They sync with the Fetch website after that profile's PIN is entered.": "On the Addons tab of a profile that uses the main profile's addons, while the main profile is locked; %@ is the main profile's name",
   "These lists can't be changed here": "An error shown on the Apple TV: lists from this service can't be edited on the Apple TV",
   "These lists can't be put in order": "An error shown on the Apple TV: lists from this service can't be reordered",
   "This Apple TV": "Label before the Apple TV's name",

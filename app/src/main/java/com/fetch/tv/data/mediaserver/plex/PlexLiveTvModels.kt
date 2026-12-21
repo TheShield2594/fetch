@@ -67,6 +67,10 @@ internal data class PlexGuideItem(
     val title: String? = null,
     val grandparentTitle: String? = null,
     val summary: String? = null,
+    val art: String? = null,
+    val thumb: String? = null,
+    val grandparentArt: String? = null,
+    val grandparentThumb: String? = null,
     @SerialName("Media") val media: List<PlexAiring> = emptyList()
 )
 

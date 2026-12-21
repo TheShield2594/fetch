@@ -14,7 +14,8 @@ import { getProfileDocument, writeProfileDocument } from "./profile-document.js"
  *     custom list), so a list made here can sit on Home like any catalog.
  *   - `collection:<id>` — one of the profile's collections (`/collections`),
  *     the TV's custom Home rows, by the id the TV gave it.
- *   - `builtin:<name>` — a row the TV draws itself, such as Continue Watching.
+ *   - `builtin:<name>` — a row the TV draws itself, such as Continue Watching
+ *     or Live now ([BUILTIN_ROWS]).
  *
  * Any other prefix is a row this server doesn't know how to resolve. Those are
  * kept exactly as sent: the TV owns them.
@@ -23,14 +24,41 @@ import { getProfileDocument, writeProfileDocument } from "./profile-document.js"
  * every row the profile's addons and lists provide that isn't placed yet (at
  * the end, visible) and drops rows whose addon or list is gone, so removing an
  * addon takes its rows with it without disturbing the rest of the order.
+ *
+ * The TV's own rows (Live now, Watchlist, New episodes; #1683) were each TV's to
+ * place before they were listed here. Until one is really arranged it isn't
+ * stored, and it is given as `placed: false` near the top, where a TV starts
+ * with it. A TV takes such a row to mean "not decided", keeps its own place for
+ * it, and sends that up. [dropUndecidedRows] keeps a client that only sends
+ * every row back from deciding it by accident.
  */
 
 export const MAX_HOME_ROWS = 500;
 export const MAX_ROW_KEY_LENGTH = 600;
 
-export const BUILTIN_ROWS: readonly { key: string; title: string }[] = [
-  { key: "builtin:continue_watching", title: "Continue Watching" },
+const CONTINUE_WATCHING_KEY = "builtin:continue_watching";
+
+/** `about` tells the Home layout assistant what the row holds. `tvOwned` rows are described above. */
+export const BUILTIN_ROWS: readonly { key: string; title: string; about: string; tvOwned?: true }[] = [
+  { key: CONTINUE_WATCHING_KEY, title: "Continue Watching", about: "films and episodes that were started" },
+  {
+    key: "builtin:live_now",
+    title: "Live now",
+    about: "sports being played now on the profile's Live TV channels; only on screen while a game is on",
+    tvOwned: true,
+  },
+  { key: "builtin:watchlist", title: "Watchlist", about: "the profile's watchlist, most recently added first", tvOwned: true },
+  {
+    key: "builtin:new_episodes",
+    title: "New episodes",
+    about: "unwatched episodes of followed shows from the last 7 days",
+    tvOwned: true,
+  },
 ];
+
+const TV_OWNED_KEYS: ReadonlySet<string> = new Set(BUILTIN_ROWS.filter((row) => row.tvOwned).map((row) => row.key));
+
+export const builtinRowAbout = (key: string): string | undefined => BUILTIN_ROWS.find((row) => row.key === key)?.about;
 
 export type StoredRow = { key: string; hidden: boolean; title?: string };
 
@@ -57,6 +85,8 @@ export type HomeRow = {
    * couldn't be read, or the catalog is no longer in it. Kept, by name.
    */
   available: boolean;
+  /** Only on a row nobody has arranged yet, which is listed where it would go by default. */
+  placed?: false;
 };
 
 const enc = encodeURIComponent;
@@ -119,7 +149,7 @@ export const readStoredRows = (document: unknown): StoredRow[] => {
   });
 };
 
-type SourceRow = Omit<HomeRow, "hidden" | "defaultTitle">;
+type SourceRow = Omit<HomeRow, "hidden" | "defaultTitle" | "placed">;
 
 /** What a profile's addons and lists can put on Home, plus what decides pruning. */
 export type HomeRowContext = {
@@ -247,7 +277,10 @@ export const pruneRows = (rows: StoredRow[], context: HomeRowContext): StoredRow
   });
 };
 
-/** The full ordered layout: what was arranged, then everything not yet placed. */
+/**
+ * The full ordered layout: what was arranged, then everything not yet placed,
+ * except the TV's own rows, which start at the top, under Continue Watching.
+ */
 export const mergeHomeLayout = (stored: StoredRow[], context: HomeRowContext): HomeRow[] => {
   const sourcesByKey = new Map(context.sources.map((row) => [row.key, row]));
   const placed = pruneRows(stored, context).map((row): HomeRow => {
@@ -270,8 +303,29 @@ export const mergeHomeLayout = (stored: StoredRow[], context: HomeRowContext): H
   const placedKeys = new Set(placed.map((row) => row.key));
   const unplaced = context.sources
     .filter((row) => !placedKeys.has(row.key))
-    .map((row): HomeRow => ({ ...row, hidden: false, defaultTitle: row.title }));
-  return [...placed, ...unplaced];
+    .map((row): HomeRow => ({ ...row, hidden: false, defaultTitle: row.title, placed: false }));
+  const tvOwned = unplaced.filter((row) => TV_OWNED_KEYS.has(row.key));
+  const rows = [...placed, ...unplaced.filter((row) => !TV_OWNED_KEYS.has(row.key))];
+  rows.splice(rows[0]?.key === CONTINUE_WATCHING_KEY ? 1 : 0, 0, ...tvOwned);
+  return rows;
+};
+
+/**
+ * [rows] about to be saved, without the TV's own rows that nobody has decided on:
+ * not in [stored], shown, and sent just where [mergeHomeLayout] puts them by
+ * itself. Leaving one out changes nothing about how the layout reads, but a TV
+ * that has its own place for the row still gets to keep it.
+ */
+export const dropUndecidedRows = (rows: StoredRow[], stored: StoredRow[], context: HomeRowContext): StoredRow[] => {
+  const decided = new Set(stored.map((row) => row.key));
+  const reading = (candidate: StoredRow[]) => JSON.stringify(mergeHomeLayout(candidate, context).map((row) => [row.key, row.hidden]));
+  const wanted = reading(rows);
+  return rows
+    .filter((row) => TV_OWNED_KEYS.has(row.key) && !decided.has(row.key))
+    .reduce((kept, undecided) => {
+      const without = kept.filter((row) => row.key !== undecided.key);
+      return reading(without) === wanted ? without : kept;
+    }, rows);
 };
 
 /**

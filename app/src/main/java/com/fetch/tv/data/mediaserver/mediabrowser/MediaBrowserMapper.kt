@@ -187,7 +187,8 @@ internal class MediaBrowserMapper(
             } else {
                 item.genres
             },
-            isRepeat = item.isRepeat == true
+            isRepeat = item.isRepeat == true,
+            image = item.programImage()
         )
     }
 
@@ -219,6 +220,10 @@ internal class MediaBrowserMapper(
                 "quality" to "90"
             )
         )
+
+    /** A programme's picture for a wide card and the hero: its thumb or backdrop, else its poster. */
+    private fun BaseItem.programImage(): String? =
+        imageTags["Thumb"]?.let { image(id, "Thumb", it, maxWidth = 1280) } ?: backdropImage() ?: primaryImage()
 
     private fun BaseItem.primaryImage(): String? =
         imageTags["Primary"]?.let { image(id, "Primary", it, maxHeight = 600) }

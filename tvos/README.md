@@ -467,9 +467,15 @@ Turn on Settings › Live TV and, once an addon with live channels is installed 
 - Pick the source (each live catalog of your addons, and each Jellyfin, Emby or Plex server of
   yours that has Live TV) and narrow it to a genre, a country or your favourites. A genre with no
   channels lists them all instead. The last genre picked is kept.
-- Each channel shows what is on now and next from its addon's XMLTV guide, when one is set for
-  the addon in Settings › Live TV (matched by tvg-id or channel name, `.xml` or `.xml.gz`), else
-  when its addon lists programmes in the channel's page, or from the server's own guide. Hold Select on a channel to make it a favourite.
+- The guide has a row per channel with its programmes across two hours; the arrows at the ends of
+  a row show an hour earlier or later, up to a day ahead. Programmes come from the addon's XMLTV
+  guide, when one is set for it in Settings › Live TV (matched by tvg-id or channel name, `.xml`
+  or `.xml.gz`), else from the channel's page when its addon lists them there, or from the
+  server's own guide. Select a programme for its picture, times and description. Hold Select on a
+  channel or programme to add the channel to your favourites or take it out.
+- **Channel number** goes to a channel by its number, on a pad (the Siri Remote has no number
+  keys): the channel's own, or its place in the list when none has one. **Last channel** goes
+  back to the one you watched last.
 - Select plays the channel through its sources, as a title would. A channel keeps no resume point,
   and isn't added to Continue Watching or sent to the website or your trackers.
 
@@ -479,10 +485,19 @@ still counts toward its day. A server's channel is opened on the server (a tuner
 list, and closed when you stop playing it or leave its sources without playing (Plex's by ending
 the transcode of the tuned session). While a channel plays in the mpv player, left and right on
 the remote change to the channel before or after it in the list it was picked from (as Channel
-Down and Up do on the Android TV), playing the source Play best match would. Under the guide, a
+Down and Up do on the Android TV); Up lists the channels, with Last channel first. Apple's player,
+which Plex's channels use, keeps left and right for itself, so there Previous channel, Next
+channel, Last channel and Channels are buttons over its progress bar. A channel plays as soon as
+one of your sources has something for it; when nothing of it plays, the channel before comes back
+and the player says why. Under the guide, a
 **Recordings** row lists the finished recordings of your Jellyfin, Emby and Plex servers that have
-Live TV; one plays from its server like any of its titles, with a resume point. Not yet: typed
-channel numbers (the Siri Remote has no number keys).
+Live TV; one plays from its server like any of its titles, with a resume point.
+
+Home's **Live now** row shows the games on now on your channels, found from their guides by the
+Android TV's rules (`core/livetv/LiveSports.kt`), favourite channels first, while Live TV is on.
+Hiding Live now, Watchlist or New episodes in the website's Home rows hides it here too. Not yet:
+moving them, as this app keeps those rows in a fixed place above the catalogs, and programme
+reminders (Android TV only).
 
 ## Playing sources
 

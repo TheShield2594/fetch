@@ -484,5 +484,12 @@
   "Waiting for you to approve on your phone…": "Telefonunda onaylaman bekleniyor…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Her iki oynatıcıda da çalışır. Açıkken bir HLS yayını mpv'de oynatılır: Apple'ın oynatıcısı sesini sıkıştıramaz.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio oturumun kapatıldığını onaylamadı. İçe aktarma yine de tamamlandı."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio oturumun kapatıldığını onaylamadı. İçe aktarma yine de tamamlandı.",
+  "Add to favourites": "Favorilere ekle",
+  "Remove from favourites": "Favorilerden kaldır",
+  "Last channel": "Son kanal",
+  "Channel number": "Kanal numarası",
+  "Next channel": "Sonraki kanal",
+  "Previous channel": "Önceki kanal",
+  "No guide": "Rehber yok"
 }

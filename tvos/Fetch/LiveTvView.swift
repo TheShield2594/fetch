@@ -2,10 +2,12 @@ import FetchShared
 import SwiftUI
 
 /// The Live TV tab, as the Android TV's guide: the live channels of the profile's addons (their
-/// `tv` catalogs) and of its Jellyfin and Emby servers, one source at a time, narrowed by the catalog's genres or to the profile's
-/// favourites, with what's on now and next where the addon says. Selecting a channel lists its
-/// sources; hold OK on one to make it a favourite. Playing a channel isn't watching a title: it
-/// leaves no resume point and isn't scrobbled.
+/// `tv` catalogs) and of its media servers, one source at a time, narrowed by the catalog's
+/// genres or to the profile's favourites, each with its programmes across the time shown.
+/// Selecting a channel lists its sources, a programme says what it is; hold OK on either to make
+/// the channel a favourite. A channel can also be asked for by number, and the last one watched
+/// is one press away. Playing a channel isn't watching a title: it leaves no resume point and
+/// isn't scrobbled.
 struct LiveTvView: View {
     @EnvironmentObject private var store: AddonStore
     @State private var path = NavigationPath()
@@ -18,6 +20,15 @@ struct LiveTvView: View {
     @State private var recordings: [LiveRecordingSummary] = []
     @State private var loading = false
     @State private var error: String?
+    /// The numbers the channels show, by channel key.
+    @State private var numbers: [String: String] = [:]
+    /// Where the time shown starts, in epoch milliseconds: on a half hour, never one gone by.
+    @State private var windowStart = GuideWindow.slot(of: Date())
+    /// The programme whose details are open.
+    @State private var showing: LiveProgrammeChoice?
+    @State private var enteringNumber = false
+    /// The channel to play once the details or the number pad has closed.
+    @State private var pending: LiveChannelSummary?
 
     /// What the guide lists: every channel, the favourites, or one of the catalog's genres.
     enum LiveFilter: Hashable {
@@ -59,6 +70,30 @@ struct LiveTvView: View {
             // A server that fails just has no recordings here.
             recordings = (try? await store.kit.loadLiveTvRecordings()) ?? []
         }
+        .fullScreenCover(item: $showing, onDismiss: playPending) { choice in
+            LiveProgrammeView(
+                choice: choice,
+                favourite: favourites.contains(choice.channel.key),
+                watch: {
+                    pending = choice.channel
+                    showing = nil
+                },
+                toggleFavourite: { toggle(choice.channel) }
+            )
+        }
+        .fullScreenCover(isPresented: $enteringNumber, onDismiss: playPending) {
+            LiveNumberEntry(find: { store.kit.liveChannelByNumber(channels: channels, entry: $0) }) { channel in
+                pending = channel
+                enteringNumber = false
+            }
+        }
+        // The time shown moves on with the clock.
+        .task {
+            while !Task.isCancelled {
+                windowStart = max(windowStart, GuideWindow.slot(of: Date()))
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
+        }
         // An addon sync can change a source's channels while its key and filter stay the same.
         .task(id: "\(sourceKey)-\(filter)-\(store.addonsVersion)") { await load() }
     }
@@ -85,6 +120,21 @@ struct LiveTvView: View {
                 }
             }
             .pickerStyle(.menu)
+            Spacer()
+            if let last = store.lastLiveChannel(besides: nil) {
+                Button {
+                    play(last.channel, from: last.lineup)
+                } label: {
+                    Label(tr("Last channel") + " · " + last.channel.name, systemImage: "arrow.uturn.backward").lineLimit(1)
+                }
+            }
+            if !channels.isEmpty {
+                Button {
+                    enteringNumber = true
+                } label: {
+                    Label("Channel number", systemImage: "number")
+                }
+            }
         }
     }
 
@@ -105,13 +155,22 @@ struct LiveTvView: View {
                 .frame(maxWidth: .infinity)
                 .padding(60)
         } else {
-            LazyVStack(alignment: .leading, spacing: 16) {
-                ForEach(shown, id: \.key) { channel in
-                    LiveChannelRow(channel: channel, favourite: favourites.contains(channel.key)) {
-                        play(channel)
-                    } toggleFavourite: {
-                        toggle(channel)
+            LazyVStack(alignment: .leading, spacing: 12, pinnedViews: .sectionHeaders) {
+                Section {
+                    ForEach(shown, id: \.key) { channel in
+                        LiveGuideRow(
+                            channel: channel,
+                            number: numbers[channel.key],
+                            favourite: favourites.contains(channel.key),
+                            windowStart: windowStart,
+                            play: { play(channel) },
+                            open: { showing = LiveProgrammeChoice(channel: channel, programme: $0) },
+                            move: { windowStart = GuideWindow.moved(windowStart, slots: $0) },
+                            toggleFavourite: { toggle(channel) }
+                        )
                     }
+                } header: {
+                    LiveGuideTimes(windowStart: windowStart)
                 }
             }
         }
@@ -204,6 +263,7 @@ struct LiveTvView: View {
             }
             guard key == sourceKey else { return }
             channels = list.channels
+            numbers = store.kit.liveChannelNumbers(channels: list.channels)
             widened = list.genreWidened
         } catch is CancellationError {
             return
@@ -213,11 +273,18 @@ struct LiveTvView: View {
         }
     }
 
-    private func play(_ channel: LiveChannelSummary) {
+    /// [lineup] is what the player steps through with left and right, as the Android TV's: the
+    /// guide's channels, unless [channel] was played from others (Last channel).
+    private func play(_ channel: LiveChannelSummary, from lineup: [LiveChannelSummary]? = nil) {
         guard let meta = store.kit.liveChannelPage(channelKey: channel.key) else { return }
-        // What the player steps through with left and right, as the Android TV's lineup.
-        store.liveLineup = channels
+        store.liveLineup = lineup ?? channels
         path.append(Route.sources(meta, videoId: channel.videoId, title: channel.name))
+    }
+
+    private func playPending() {
+        guard let channel = pending else { return }
+        pending = nil
+        play(channel)
     }
 
     private func toggle(_ channel: LiveChannelSummary) {
@@ -227,60 +294,144 @@ struct LiveTvView: View {
     }
 }
 
-/// One channel: its logo and name, what's on now with its times, and what's next.
-private struct LiveChannelRow: View {
+/// A programme picked in the guide, with its channel.
+struct LiveProgrammeChoice: Identifiable {
     let channel: LiveChannelSummary
+    let programme: LiveProgrammeSummary
+    var id: String { "\(channel.key)|\(programme.startMs)" }
+}
+
+/// The two hours the guide shows, in half-hour slots: from the one now is in, up to a day ahead.
+enum GuideWindow {
+    static let slotMs: Int64 = 30 * 60 * 1000
+    static let slots = 4
+    static let widthMs = slotMs * Int64(slots)
+    private static let aheadMs: Int64 = 24 * 60 * 60 * 1000
+
+    static let channelWidth: CGFloat = 340
+    static let timelineWidth: CGFloat = 1320
+    static let arrowWidth: CGFloat = 48
+    static let gap: CGFloat = 8
+    static let rowHeight: CGFloat = 104
+
+    static func ms(_ date: Date) -> Int64 { Int64(date.timeIntervalSince1970 * 1000) }
+    static func date(_ ms: Int64) -> Date { Date(timeIntervalSince1970: Double(ms) / 1000) }
+
+    /// The half hour [date] is in.
+    static func slot(of date: Date) -> Int64 {
+        let now = ms(date)
+        return now - now % slotMs
+    }
+
+    /// [start] moved by [slots] half hours, never before now or more than a day ahead.
+    static func moved(_ start: Int64, slots: Int) -> Int64 {
+        let first = slot(of: Date())
+        return min(max(start + Int64(slots) * slotMs, first), first + aheadMs - widthMs)
+    }
+
+    /// The width [length] milliseconds take.
+    static func width(_ length: Int64) -> CGFloat { timelineWidth * CGFloat(length) / CGFloat(widthMs) }
+
+    static func times(_ programme: LiveProgrammeSummary) -> String {
+        tr("%@–%@", clock.string(from: date(programme.startMs)), clock.string(from: date(programme.endMs)))
+    }
+
+    static let clock: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.timeStyle = .short
+        formatter.dateStyle = .none
+        return formatter
+    }()
+
+    static let day: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("EEEE")
+        return formatter
+    }()
+
+    /// A piece of a row: a programme as wide as the part of it in the window, or the time between two.
+    struct Piece: Identifiable {
+        let id: Int64
+        let programme: LiveProgrammeSummary?
+        let width: CGFloat
+    }
+
+    /// The [programmes] in the window from [start], with the gaps between them; empty when none is in it.
+    static func pieces(_ programmes: [LiveProgrammeSummary], from start: Int64) -> [Piece] {
+        let end = start + widthMs
+        var at = start
+        var pieces: [Piece] = []
+        for programme in programmes.sorted(by: { $0.startMs < $1.startMs }) {
+            // One that overlaps the last starts where that ends.
+            let from = max(programme.startMs, at)
+            let to = min(programme.endMs, end)
+            guard to > from else { continue }
+            if from > at { pieces.append(Piece(id: at, programme: nil, width: width(from - at))) }
+            pieces.append(Piece(id: from, programme: programme, width: width(to - from)))
+            at = to
+        }
+        return pieces
+    }
+}
+
+/// The half hours over the guide's rows, with the day when it isn't today.
+private struct LiveGuideTimes: View {
+    let windowStart: Int64
+
+    var body: some View {
+        HStack(spacing: GuideWindow.gap) {
+            Text(verbatim: dayLabel)
+                .foregroundStyle(.secondary)
+                .frame(width: GuideWindow.channelWidth, alignment: .leading)
+            Color.clear.frame(width: GuideWindow.arrowWidth, height: 1)
+            HStack(spacing: 0) {
+                ForEach(0..<GuideWindow.slots, id: \.self) { slot in
+                    Text(verbatim: GuideWindow.clock.string(from: GuideWindow.date(windowStart + Int64(slot) * GuideWindow.slotMs)))
+                        .frame(width: GuideWindow.width(GuideWindow.slotMs), alignment: .leading)
+                }
+            }
+        }
+        .font(.callout)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial)
+    }
+
+    private var dayLabel: String {
+        let date = GuideWindow.date(windowStart)
+        return Calendar.current.isDateInToday(date) ? tr("Today") : GuideWindow.day.string(from: date)
+    }
+}
+
+/// One channel's row: the channel, then its programmes across the window. The arrows at the ends
+/// of the row show an hour earlier or later in every row, so the time moves from wherever focus is.
+private struct LiveGuideRow: View {
+    let channel: LiveChannelSummary
+    let number: String?
     let favourite: Bool
+    let windowStart: Int64
     let play: () -> Void
+    let open: (LiveProgrammeSummary) -> Void
+    /// Moves the window by that many half hours.
+    let move: (Int) -> Void
     let toggleFavourite: () -> Void
     @EnvironmentObject private var store: AddonStore
     @State private var programmes: [LiveProgrammeSummary] = []
-    /// The time now and next are worked out for, moved on each minute even when a read fails.
+    /// The time what's on is worked out for, moved on each minute even when a read fails.
     @State private var clockNow = Date()
 
     var body: some View {
-        Button(action: play) {
-            HStack(spacing: 30) {
-                AsyncImage(url: channel.logo.flatMap(URL.init(string:))) { image in
-                    image.resizable().scaledToFit()
-                } placeholder: {
-                    Image(systemName: "tv").font(.title2).foregroundStyle(.secondary)
-                }
-                .frame(width: 120, height: 80)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 12) {
-                        Text(verbatim: channel.name).font(.headline)
-                        if favourite {
-                            Image(systemName: "star.fill").foregroundStyle(.yellow).font(.caption)
-                        }
-                    }
-                    let onAir = nowAndNext
-                    if let now = onAir.0 {
-                        HStack(spacing: 10) {
-                            Text("Live now").bold()
-                            Text(verbatim: "\(now.title) · \(times(now))")
-                        }
-                        .font(.callout)
-                        .lineLimit(1)
-                    }
-                    if let next = onAir.1 {
-                        Text(tr("Next: %@", "\(next.title) · \(times(next))"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer()
-            }
+        HStack(spacing: GuideWindow.gap) {
+            channelCell
+            arrow("chevron.left", label: tr("Earlier"), slots: -2)
+                .disabled(windowStart <= GuideWindow.slot(of: clockNow))
+            timeline
+                .frame(width: GuideWindow.timelineWidth, alignment: .leading)
+            arrow("chevron.right", label: tr("Later"), slots: 2)
         }
-        .buttonStyle(.card)
-        .contextMenu {
-            Button(action: toggleFavourite) {
-                Label("Favourite", systemImage: "star.fill")
-            }
-        }
-        // Read again every minute while the row shows, so now and next move on with the clock;
-        // the kit keeps a channel's guide for half an hour, so this rarely asks the addon.
+        .frame(height: GuideWindow.rowHeight)
+        // Read again every minute while the row shows, so what's on moves with the clock; the
+        // kit keeps a channel's guide for half an hour, so this rarely asks the addon.
         .task(id: channel.key) {
             while !Task.isCancelled {
                 if let loaded = try? await store.kit.loadLiveTvProgrammes(channelKey: channel.key) {
@@ -292,23 +443,248 @@ private struct LiveChannelRow: View {
         }
     }
 
-    private var nowAndNext: (LiveProgrammeSummary?, LiveProgrammeSummary?) {
-        let nowMs = Int64(clockNow.timeIntervalSince1970 * 1000)
-        let current = programmes.first { $0.startMs <= nowMs && nowMs < $0.endMs }
-        let next = programmes.first { $0.startMs >= (current?.endMs ?? nowMs) }
-        return (current, next)
+    private var channelCell: some View {
+        Button(action: play) {
+            HStack(spacing: 16) {
+                AsyncImage(url: channel.logo.flatMap(URL.init(string:))) { image in
+                    image.resizable().scaledToFit()
+                } placeholder: {
+                    Image(systemName: "tv").foregroundStyle(.secondary)
+                }
+                .frame(width: 84, height: 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        if let number, number != channel.name {
+                            Text(verbatim: number).foregroundStyle(.secondary)
+                        }
+                        if favourite {
+                            Image(systemName: "star.fill").foregroundStyle(.yellow)
+                        }
+                    }
+                    .font(.caption2)
+                    Text(verbatim: channel.name).font(.caption).bold().lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .frame(width: GuideWindow.channelWidth, height: GuideWindow.rowHeight)
+        }
+        .buttonStyle(.card)
+        .contextMenu { favouriteButton }
     }
 
-    private func times(_ programme: LiveProgrammeSummary) -> String {
-        tr("%@–%@", Self.clock.string(from: date(programme.startMs)), Self.clock.string(from: date(programme.endMs)))
+    @ViewBuilder
+    private var timeline: some View {
+        let pieces = GuideWindow.pieces(programmes, from: windowStart)
+        if pieces.isEmpty {
+            // No guide for this time: the row still plays the channel.
+            Button(action: play) {
+                Text("No guide")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+                    .frame(width: GuideWindow.timelineWidth, height: GuideWindow.rowHeight, alignment: .leading)
+            }
+            .buttonStyle(.card)
+            .contextMenu { favouriteButton }
+        } else {
+            HStack(spacing: 0) {
+                ForEach(pieces) { piece in
+                    if let programme = piece.programme {
+                        programmeCell(programme, width: max(piece.width - GuideWindow.gap, 12))
+                            .padding(.trailing, GuideWindow.gap)
+                    } else {
+                        Color.clear.frame(width: piece.width, height: 1)
+                    }
+                }
+            }
+        }
     }
 
-    private func date(_ ms: Int64) -> Date { Date(timeIntervalSince1970: Double(ms) / 1000) }
+    private func programmeCell(_ programme: LiveProgrammeSummary, width: CGFloat) -> some View {
+        let now = GuideWindow.ms(clockNow)
+        let onNow = programme.startMs <= now && now < programme.endMs
+        return Button { open(programme) } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                // Too short to read: the details say what it is.
+                if width > 70 {
+                    Text(verbatim: programme.title).font(.caption).bold(onNow).lineLimit(1)
+                    Text(verbatim: GuideWindow.times(programme)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .padding(.horizontal, width > 70 ? 16 : 0)
+            .frame(width: width, height: GuideWindow.rowHeight, alignment: .leading)
+            .background(onNow ? Color.accentColor.opacity(0.3) : Color.clear)
+        }
+        .buttonStyle(.card)
+        .accessibilityLabel(Text(verbatim: "\(programme.title), \(GuideWindow.times(programme))"))
+        .contextMenu { favouriteButton }
+    }
 
-    private static let clock: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.timeStyle = .short
-        formatter.dateStyle = .none
-        return formatter
-    }()
+    private func arrow(_ symbol: String, label: String, slots: Int) -> some View {
+        Button { move(slots) } label: {
+            Image(systemName: symbol)
+                .font(.caption)
+                .frame(width: GuideWindow.arrowWidth, height: GuideWindow.rowHeight)
+        }
+        .buttonStyle(.card)
+        .accessibilityLabel(Text(verbatim: label))
+    }
+
+    private var favouriteButton: some View {
+        Button(action: toggleFavourite) {
+            Label(tr(favourite ? "Remove from favourites" : "Add to favourites"), systemImage: favourite ? "star.slash" : "star")
+        }
+    }
+}
+
+/// A programme's details, as the Android TV's: its picture, when it's on, what it's about, and
+/// its channel to watch now or keep as a favourite.
+private struct LiveProgrammeView: View {
+    let choice: LiveProgrammeChoice
+    let favourite: Bool
+    let watch: () -> Void
+    let toggleFavourite: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let programme = choice.programme
+        let start = GuideWindow.date(programme.startMs)
+        let day = Calendar.current.isDateInToday(start) ? nil : GuideWindow.day.string(from: start)
+        HStack(alignment: .top, spacing: 60) {
+            // The picture, else the channel's logo, whole.
+            AsyncImage(url: (programme.image ?? choice.channel.logo).flatMap(URL.init(string:))) { image in
+                image.resizable().aspectRatio(contentMode: programme.image == nil ? .fit : .fill)
+            } placeholder: {
+                Image(systemName: "tv").font(.largeTitle).foregroundStyle(.secondary)
+            }
+            .frame(width: 640, height: 360)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            VStack(alignment: .leading, spacing: 24) {
+                Text(verbatim: programme.title).font(.title2.bold())
+                Text(verbatim: [choice.channel.name, day, GuideWindow.times(programme)].compactMap { $0 }.joined(separator: " · "))
+                    .foregroundStyle(.secondary)
+                if start > Date() {
+                    Text("This hasn’t started yet. The channel plays what’s on now.").foregroundStyle(.secondary)
+                }
+                if let overview = programme.overview, !overview.isEmpty {
+                    Text(verbatim: overview).lineLimit(10)
+                }
+                Button(tr("Watch %@ now", choice.channel.name), action: watch)
+                Button(action: toggleFavourite) {
+                    Label(tr(favourite ? "Remove from favourites" : "Add to favourites"), systemImage: favourite ? "star.slash" : "star")
+                }
+                Button("Back") { dismiss() }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(100)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(.regularMaterial)
+    }
+}
+
+/// A channel by its number, on a pad, as the remote has no digits: it says which channel the
+/// number means as it's typed.
+private struct LiveNumberEntry: View {
+    let find: (String) -> LiveChannelSummary?
+    let onWatch: (LiveChannelSummary) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var entry = ""
+
+    private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"]
+
+    var body: some View {
+        let channel = entry.isEmpty ? nil : find(entry)
+        VStack(spacing: 40) {
+            Text(verbatim: entry.isEmpty ? tr("Channel number") : tr("Channel %@", entry)).font(.title2.bold())
+            Text(verbatim: channel?.name ?? (entry.isEmpty ? " " : tr("No channel %@", entry)))
+                .foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(160), spacing: 30), count: 3), spacing: 30) {
+                ForEach(keys, id: \.self) { key in
+                    Button {
+                        press(key, channel: channel)
+                    } label: {
+                        Text(key == "OK" ? tr("OK") : key).font(.title2).frame(width: 120, height: 70)
+                    }
+                    .disabled(key == "OK" && channel == nil)
+                }
+            }
+            Button("Cancel") { dismiss() }
+        }
+        .padding(60)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.regularMaterial)
+    }
+
+    private func press(_ key: String, channel: LiveChannelSummary?) {
+        switch key {
+        case "⌫": if !entry.isEmpty { entry.removeLast() }
+        case "OK": if let channel { onWatch(channel) }
+        default: if entry.count < 5 { entry.append(key) }
+        }
+    }
+}
+
+/// Home's Live now row (the Android TV's `builtin_live_now`): the games being played now on the
+/// profile's channels, each with its picture (or the channel's logo), league, and how far on it is.
+struct LiveNowRow: View {
+    let games: [LiveSportsSummary]
+    let open: (LiveSportsSummary) -> Void
+
+    var body: some View {
+        PosterRow(title: tr("Live now"), items: games) { game in
+            LiveNowCard(game: game) { open(game) }
+        }
+    }
+}
+
+private struct LiveNowCard: View {
+    let game: LiveSportsSummary
+    let open: () -> Void
+
+    private static let width: CGFloat = 420
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 8) {
+                AsyncImage(url: (game.image ?? game.channel.logo).flatMap(URL.init(string:))) { image in
+                    image.resizable().aspectRatio(contentMode: game.image == nil ? .fit : .fill)
+                } placeholder: {
+                    Image(systemName: "sportscourt").font(.title).foregroundStyle(.secondary)
+                }
+                // A logo stays whole, with room round it; a picture fills the card.
+                .padding(game.image == nil ? 40 : 0)
+                .frame(width: Self.width, height: Self.width * 9 / 16)
+                .clipped()
+                .overlay(alignment: .topLeading) {
+                    if let league = game.league {
+                        Text(verbatim: league)
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(.regularMaterial, in: Capsule())
+                            .padding(12)
+                    }
+                }
+                ProgressView(value: progress)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: game.title).font(.caption).bold().lineLimit(1)
+                    Text(verbatim: game.channel.name + " · " + tr("Ends %@", GuideWindow.clock.string(from: GuideWindow.date(game.endMs))))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .padding([.horizontal, .bottom], 14)
+            }
+            .frame(width: Self.width)
+        }
+        .buttonStyle(.card)
+    }
+
+    private var progress: Double {
+        let length = Double(game.endMs - game.startMs)
+        guard length > 0 else { return 0 }
+        return min(max(Double(GuideWindow.ms(Date()) - game.startMs) / length, 0), 1)
+    }
 }

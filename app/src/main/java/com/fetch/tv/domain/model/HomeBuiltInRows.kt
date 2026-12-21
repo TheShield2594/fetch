@@ -5,10 +5,10 @@ package com.fetch.tv.domain.model
  * sits in Home's row order under its [key], next to catalog and collection keys, so it can be
  * moved, pinned and turned off in Customise Home like any other row.
  *
- * Their keys are local to this device: the Home layout sync only carries addon catalogs and
- * collections, so a push leaves them out and a pull keeps them where they were (see
- * `withLocalOnlyKeys`). Other apps never see them, and an order holding a key this version
- * doesn't know simply skips it.
+ * The Home layout sync carries them as the website's `builtin:` rows (#1683), so the website can
+ * move and hide them. A website that doesn't list one (an older version), or lists it as not
+ * arranged yet, leaves it where this device has it (see `withLocalOnlyKeys`). Other apps leave
+ * the rows alone, and an order holding a key this version doesn't know simply skips it.
  */
 enum class HomeBuiltInRow(val key: String) {
     /**

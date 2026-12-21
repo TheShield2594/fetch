@@ -484,5 +484,12 @@
   "Waiting for you to approve on your phone…": "Väntar på att du godkänner på telefonen …",
   "%@ Mbps": "%@ Mbit/s",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Fungerar i båda spelarna. När den är på spelas en HLS-ström i mpv: Apples spelare kan inte komprimera ljudet.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio bekräftade inte utloggningen. Importen slutfördes ändå."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio bekräftade inte utloggningen. Importen slutfördes ändå.",
+  "Add to favourites": "Lägg till i favoriter",
+  "Remove from favourites": "Ta bort från favoriter",
+  "Last channel": "Senaste kanalen",
+  "Channel number": "Kanalnummer",
+  "Next channel": "Nästa kanal",
+  "Previous channel": "Föregående kanal",
+  "No guide": "Ingen programguide"
 }

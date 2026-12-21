@@ -477,5 +477,12 @@
   "Waiting for you to approve on your phone…": "Menunggu persetujuan Anda di ponsel…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Berfungsi di kedua pemutar. Jika aktif, stream HLS diputar di mpv: pemutar Apple tidak dapat mengompresi suaranya.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio tidak mengonfirmasi proses keluar. Impor tetap selesai."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio tidak mengonfirmasi proses keluar. Impor tetap selesai.",
+  "Add to favourites": "Tambahkan ke favorit",
+  "Remove from favourites": "Hapus dari favorit",
+  "Last channel": "Saluran terakhir",
+  "Channel number": "Nomor saluran",
+  "Next channel": "Saluran berikutnya",
+  "Previous channel": "Saluran sebelumnya",
+  "No guide": "Tidak ada panduan"
 }

@@ -484,5 +484,12 @@
   "Waiting for you to approve on your phone…": "Wachten tot je goedkeurt op je telefoon…",
   "%@ Mbps": "%@ Mbit/s",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Werkt in beide spelers. Staat het aan, dan speelt een HLS-stream in mpv: de speler van Apple kan het geluid daarvan niet comprimeren.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio heeft het afmelden niet bevestigd. Het importeren is wel voltooid."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio heeft het afmelden niet bevestigd. Het importeren is wel voltooid.",
+  "Add to favourites": "Toevoegen aan favorieten",
+  "Remove from favourites": "Verwijderen uit favorieten",
+  "Last channel": "Laatste zender",
+  "Channel number": "Zendernummer",
+  "Next channel": "Volgende zender",
+  "Previous channel": "Vorige zender",
+  "No guide": "Geen gids"
 }

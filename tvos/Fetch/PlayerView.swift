@@ -244,7 +244,10 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 DispatchQueue.main.async {
                     switch player.timeControlStatus {
                     case .playing:
-                        self?.started = true
+                        if let self, !self.started {
+                            self.started = true
+                            MainActor.assumeIsolated { self.extras?.liveStarted?() }
+                        }
                         self?.report(.started)
                     case .paused: self?.report(.paused)
                     default: break
@@ -363,6 +366,14 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                         ? CGSize(width: (Double(height) * 16 / 9).rounded(.up), height: Double(height))
                         : .zero
                 }
+                // Why the channel before is back, once the player is on screen to say it.
+                if let text = extras.openingAlert {
+                    extras.openingAlert = nil
+                    Task { @MainActor [weak extras] in
+                        try? await Task.sleep(nanoseconds: 1_000_000_000)
+                        extras?.announce?(text)
+                    }
+                }
                 if let asset = player?.currentItem?.asset as? AVURLAsset { extras.loadQualities(of: asset.url) }
                 // The Sources menu fills in as the addons answer.
                 extras.loadSources()
@@ -439,7 +450,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                                     return UIAction(title: choice.label, state: timer.choice == choice ? .on : .off) { _ in timer.set(choice) }
                                 })
             let menu = UIMenu(title: timer.status ?? tr("Sleep timer"), image: UIImage(systemName: "moon.zzz"), options: .singleSelection, children: rows + [custom])
-            var menus: [UIMenuElement] = []
+            var menus: [UIMenuElement] = channelMenus(extras)
             if let sources = sourcesMenu(extras, on: controller) { menus.append(sources) }
             if let episodes = episodesMenu(extras) { menus.append(episodes) }
             if let queue = queueMenu(extras) { menus.append(queue) }
@@ -449,6 +460,33 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             if let night = nightModeAction(extras, on: controller) { menus.append(night) }
             menus.append(menu)
             controller.transportBarCustomMenuItems = menus
+        }
+
+        /// Most channels the Channels menu lists, from the one playing on.
+        private static let menuChannels = 60
+
+        /// A Live TV channel's: the channel before and after, Last channel, and the channels from
+        /// this one on. Apple's player keeps left and right for itself, so they are on its bar.
+        @MainActor
+        private static func channelMenus(_ extras: PlayerExtrasModel) -> [UIMenuElement] {
+            guard let tuneTo = extras.tuneTo else { return [] }
+            var items: [UIMenuElement] = []
+            if let zap = extras.zap {
+                items.append(UIAction(title: tr("Previous channel"), image: UIImage(systemName: "chevron.down")) { _ in zap(-1) })
+                items.append(UIAction(title: tr("Next channel"), image: UIImage(systemName: "chevron.up")) { _ in zap(1) })
+            }
+            if let last = extras.lastChannel {
+                items.append(UIAction(title: tr("Last channel"), subtitle: last.name, image: UIImage(systemName: "arrow.uturn.backward")) { _ in tuneTo(last) })
+            }
+            if !extras.channels.isEmpty {
+                let rows = extras.channels.prefix(menuChannels).enumerated().map { index, channel in
+                    UIAction(title: extras.channelLabel(channel), state: index == 0 ? .on : .off) { _ in
+                        if index > 0 { tuneTo(channel) }
+                    }
+                }
+                items.append(UIMenu(title: tr("Channels"), image: UIImage(systemName: "list.bullet"), children: rows))
+            }
+            return items
         }
 
         /// Night mode, as in the Android TV's Audio panel and mpv's: kept for every video. Not for

@@ -6,18 +6,19 @@ import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.Video
 
-/**
- * A channel in the Live TV guide, as the Android TV's `LiveTvChannel`. [videoId] and [type] are
- * what its sources are asked for with.
- */
+/** A channel in the Live TV guide. [videoId] and [type] are what its sources are asked for with. */
 data class LiveChannel(
     val sourceKey: String,
     val videoId: String,
     val type: String,
     val name: String,
+    val number: String? = null,
     val logo: String? = null,
     val description: String? = null,
-    /** Its id in an XMLTV guide (a playlist's `tvg-id`): addons build channel ids from it. */
+    /**
+     * Its id in an XMLTV guide (a playlist's `tvg-id`). Addons usually build channel ids from it,
+     * so it is the part after the addon's prefix; the guide also tries the name (#684).
+     */
     val tvgId: String? = null
 ) {
     /** One key for each channel of each source, for favourites and the guide. */
@@ -30,8 +31,20 @@ data class LiveProgramme(
     val title: String,
     val startMs: Long,
     val endMs: Long,
-    val description: String? = null
+    /** What it's about, when the source says (#751). */
+    val description: String? = null,
+    /** The guide's categories or genres ("Sports", "Football"), when it gives any (Live Now). */
+    val categories: List<String> = emptyList(),
+    /** The guide marks it as a repeat (XMLTV `<previously-shown>`). */
+    val previouslyShown: Boolean = false,
+    /** A picture of it, when the guide has one (#1676); an http(s) address. */
+    val image: String? = null
 )
+
+/** [url] as a picture's address: trimmed, and only when it is an http(s) one, as guides also hold file names. */
+fun guideImageUrl(url: String?): String? = url?.trim()?.takeIf {
+    it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+}
 
 /**
  * The guide's time window, as the Android TV's: three hours wide, starting on a half hour, moving
@@ -144,7 +157,16 @@ object LiveTvAddons {
         return timed.mapIndexedNotNull { index, (video, start) ->
             val next = timed.getOrNull(index + 1)?.second
             val end = video.runtime?.takeIf { it > 0 }?.let { start + it * 60_000L } ?: next ?: (start + LAST_PROGRAMME_FALLBACK_MS)
-            if (end <= start) null else LiveProgramme(channelKey, video.title.trim(), start, end, video.overview?.takeIf { it.isNotBlank() })
+            if (end <= start) null else {
+                LiveProgramme(
+                    channelKey = channelKey,
+                    title = video.title.trim(),
+                    startMs = start,
+                    endMs = end,
+                    description = video.overview?.takeIf { it.isNotBlank() },
+                    image = guideImageUrl(video.thumbnail)
+                )
+            }
         }
     }
 

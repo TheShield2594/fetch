@@ -484,5 +484,12 @@
   "Waiting for you to approve on your phone…": "En attente de votre approbation sur le téléphone…",
   "%@ Mbps": "%@ Mb/s",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Fonctionne dans les deux lecteurs. Activé, un flux HLS est lu dans mpv : le lecteur d’Apple ne peut pas compresser son son.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio n’a pas confirmé la déconnexion. L’importation s’est tout de même terminée."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio n’a pas confirmé la déconnexion. L’importation s’est tout de même terminée.",
+  "Add to favourites": "Ajouter aux favoris",
+  "Remove from favourites": "Retirer des favoris",
+  "Last channel": "Dernière chaîne",
+  "Channel number": "Numéro de chaîne",
+  "Next channel": "Chaîne suivante",
+  "Previous channel": "Chaîne précédente",
+  "No guide": "Aucun guide"
 }

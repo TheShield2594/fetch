@@ -5,4 +5,10 @@
     <string name="live_tv_xmltv_not_set">Не е зададено</string>
     <string name="live_tv_xmltv_dialog_subtitle">За %1$s. Постави XMLTV адреса, който дава IPTV доставчикът ти (често завършва на .xml или .xml.gz). Остави празно, за да ползваш само данните от добавката.</string>
     <string name="live_tv_xmltv_invalid">Въведи http:// или https:// адрес.</string>
+    <string name="live_tv_remind_me">Напомни ми, когато започне</string>
+    <string name="live_tv_reminder_remove">Премахване на напомнянето</string>
+    <string name="live_tv_reminder_set">Напомнянето е зададено</string>
+    <string name="live_tv_reminder_started">%1$s започна</string>
+    <string name="live_tv_reminder_watch">Гледане сега</string>
+    <string name="live_tv_reminder_dismiss">Затваряне</string>
 </resources>

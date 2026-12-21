@@ -26,6 +26,13 @@
     <string name="live_tv_program_time">%1$s–%2$s</string>
     <string name="live_tv_watch_channel">Watch %1$s now</string>
     <string name="live_tv_later_hint">This hasn’t started yet. The channel plays what’s on now.</string>
+    <!-- Programme reminders (#1680). -->
+    <string name="live_tv_remind_me">Remind me when it starts</string>
+    <string name="live_tv_reminder_remove">Remove reminder</string>
+    <string name="live_tv_reminder_set">Reminder set</string>
+    <string name="live_tv_reminder_started">%1$s has started</string>
+    <string name="live_tv_reminder_watch">Watch now</string>
+    <string name="live_tv_reminder_dismiss">Dismiss</string>
     <!-- The channel banner in the player (#751). -->
     <string name="live_tv_banner_next">Next: %1$s</string>
     <string name="live_tv_banner_entry">Channel %1$s</string>

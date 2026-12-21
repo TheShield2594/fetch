@@ -498,5 +498,12 @@
   "Waiting for you to approve on your phone…": "Čaká sa na vaše schválenie v telefóne…",
   "%@ Mbps": "%@ Mb/s",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funguje v oboch prehrávačoch. Keď je zapnutý, stream HLS sa prehrá v mpv: prehrávač Apple nedokáže skomprimovať jeho zvuk.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nepotvrdil odhlásenie. Import sa napriek tomu dokončil."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nepotvrdil odhlásenie. Import sa napriek tomu dokončil.",
+  "Add to favourites": "Pridať k obľúbeným",
+  "Remove from favourites": "Odstrániť z obľúbených",
+  "Last channel": "Posledný kanál",
+  "Channel number": "Číslo kanála",
+  "Next channel": "Ďalší kanál",
+  "Previous channel": "Predchádzajúci kanál",
+  "No guide": "Bez programu"
 }

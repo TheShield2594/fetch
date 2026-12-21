@@ -89,6 +89,8 @@ export type HomeRow = {
   addonName: string | null;
   type: string | null;
   available: boolean;
+  /** Only on a row nobody has arranged yet, listed where it would go by default. */
+  placed?: false;
 };
 
 export type FolderCoverCandidate = {

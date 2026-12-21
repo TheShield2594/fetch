@@ -25,7 +25,8 @@ import javax.inject.Singleton
  * that turns it on with neither still sees nothing.
  *
  * Also the XMLTV guide address set for each live-TV addon (#684), by the addon's base URL, and
- * the profile's favourite channels and last genre filter per source (#751).
+ * the profile's favourite channels and last genre filter per source (#751), and its programme
+ * reminders (#1680).
  */
 @Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -67,6 +68,26 @@ class LiveTvSettingsDataStore @Inject constructor(
         factory.get(profileManager.activeProfileId.value, FEATURE).edit { prefs ->
             val current = prefs[favouritesKey].orEmpty()
             prefs[favouritesKey] = if (channelKey in current) current - channelKey else current + channelKey
+        }
+    }
+
+    private val remindersKey = stringPreferencesKey("live_tv_reminders")
+
+    /** This profile's programme reminders (#1680), earliest first; ones already past may be among them. */
+    val reminders: Flow<List<LiveTvReminder>> = preferences.map { LiveTvReminder.decode(it[remindersKey]) }
+
+    /** Sets [reminder], or takes it out when it is set, from what is stored when this runs. */
+    suspend fun toggleReminder(reminder: LiveTvReminder, nowMs: Long = System.currentTimeMillis()) =
+        editReminders { LiveTvReminder.toggled(it, reminder, nowMs) }
+
+    /** Takes out the reminder with [key], and any whose programme is over. */
+    suspend fun removeReminder(key: String, nowMs: Long = System.currentTimeMillis()) =
+        editReminders { list -> LiveTvReminder.upcoming(list, nowMs).filterNot { it.key == key } }
+
+    private suspend fun editReminders(edit: (List<LiveTvReminder>) -> List<LiveTvReminder>) {
+        factory.get(profileManager.activeProfileId.value, FEATURE).edit { prefs ->
+            val edited = edit(LiveTvReminder.decode(prefs[remindersKey]))
+            if (edited.isEmpty()) prefs.remove(remindersKey) else prefs[remindersKey] = LiveTvReminder.encode(edited)
         }
     }
 

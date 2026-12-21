@@ -28,10 +28,15 @@ class XmltvTest {
             <title lang="cy">Y Newyddion</title>
             <desc>Headlines &amp; weather.</desc>
             <category>News</category>
+            <icon src="https://img/news.jpg?a=1&amp;b=2" width="640"/>
           </programme>
           <programme start="20261202190000 +0000" stop="20261202200000 +0000" channel="bbc1.uk">
             <title><![CDATA[EastEnders <Live>]]></title>
             <sub-title>Episode &#55;012</sub-title>
+            <category lang="en">Soap</category>
+            <category lang="cy">Soap</category>
+            <icon src="file:///logos/eastenders.png"/>
+            <previously-shown/>
           </programme>
           <programme start="20261202170000 +0100" stop="20261202180000 +0100" channel="Channel4.uk">
             <title>Countdown</title>
@@ -65,6 +70,18 @@ class XmltvTest {
         // +0100 is an hour ahead of UTC.
         assertEquals(from + 4 * 3_600_000L, guide.programmesFor("Channel4.uk").single().startMs)
         assertEquals("EastEnders <Live>: Episode 7012", bbc[1].toProgramme("k").title)
+    }
+
+    @Test
+    fun picturesCategoriesAndRepeatsAreRead() {
+        val (news, soap) = XmltvParser.parse(xml, from, to).programmesFor("bbc1.uk").map { it.toProgramme("k") }
+        assertEquals("https://img/news.jpg?a=1&b=2", news.image)
+        assertEquals(listOf("News"), news.categories)
+        assertEquals(false, news.previouslyShown)
+        // A picture on the guide maker's own disk is no use here.
+        assertNull(soap.image)
+        assertEquals(listOf("Soap"), soap.categories)
+        assertEquals(true, soap.previouslyShown)
     }
 
     @Test

@@ -491,5 +491,12 @@
   "Waiting for you to approve on your phone…": "Čeka se vaše odobrenje na telefonu…",
   "%@ Mbps": "%@ Mbit/s",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Radi u oba reproduktora. Kad je uključeno, HLS stream reproducira se u mpv-u: Appleov reproduktor ne može komprimirati njegov zvuk.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nije potvrdio odjavu. Uvoz je ipak dovršen."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nije potvrdio odjavu. Uvoz je ipak dovršen.",
+  "Add to favourites": "Dodaj u favorite",
+  "Remove from favourites": "Ukloni iz favorita",
+  "Last channel": "Posljednji kanal",
+  "Channel number": "Broj kanala",
+  "Next channel": "Sljedeći kanal",
+  "Previous channel": "Prethodni kanal",
+  "No guide": "Nema vodiča"
 }

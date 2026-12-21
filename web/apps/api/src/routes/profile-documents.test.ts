@@ -204,6 +204,9 @@ describe("profile document routes", () => {
       expect(response.statusCode).toBe(200);
       expect(response.json().rows.map((row: { key: string }) => row.key)).toEqual([
         "builtin:continue_watching",
+        "builtin:live_now",
+        "builtin:watchlist",
+        "builtin:new_episodes",
         "addon:com.cinemeta:movie:top",
         `list:${LIST_ID}`,
         "collection:c1",
@@ -239,11 +242,37 @@ describe("profile document routes", () => {
         }),
       });
       expect(response.json().rows.map((row: { key: string; hidden: boolean }) => [row.key, row.hidden])).toEqual([
+        ["builtin:live_now", false],
+        ["builtin:watchlist", false],
+        ["builtin:new_episodes", false],
         [`list:${LIST_ID}`, false],
         ["addon:com.cinemeta:movie:top", true],
         ["builtin:continue_watching", false],
         ["collection:c1", false],
       ]);
+    });
+
+    it("stores a TV row once it is really arranged, not when it is only sent back where it was listed", async () => {
+      prismaMock.profileDocument.updateMany.mockResolvedValue({ count: 1 });
+      const app = await buildApp();
+      const listed = (await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/home-layout` })).json().rows as {
+        key: string;
+        hidden: boolean;
+      }[];
+      const put = async (rows: { key: string; hidden: boolean }[]) => {
+        prismaMock.profileDocument.updateMany.mockClear();
+        await app.inject({
+          method: "PUT",
+          url: `/profiles/${PROFILE_ID}/home-layout`,
+          headers: { "if-match": '"2"' },
+          payload: { rows: rows.map(({ key, hidden }) => ({ key, hidden })) },
+        });
+        return prismaMock.profileDocument.updateMany.mock.calls[0]![0].data.document.rows.map((row: { key: string }) => row.key);
+      };
+      const others = ["builtin:continue_watching", "addon:com.cinemeta:movie:top", `list:${LIST_ID}`, "collection:c1"];
+      expect(await put(listed)).toEqual(others);
+      const moved = [...listed.filter((row) => row.key !== "builtin:live_now"), listed.find((row) => row.key === "builtin:live_now")!];
+      expect(await put(moved)).toEqual([...others, "builtin:live_now"]);
     });
 
     it("rejects a row key with no source", async () => {

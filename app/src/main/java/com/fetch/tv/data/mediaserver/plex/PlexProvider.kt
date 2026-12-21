@@ -341,6 +341,7 @@ internal class PlexProvider(
         val wanted = channelItemIds.mapNotNull(PlexLiveChannelId::parse).groupBy({ it.dvrKey }, { it.channelIdentifier })
         if (wanted.isEmpty()) return emptyList()
         val dvrs = dvrs(session).associateBy { it.key }
+        val mapper = mapper(session)
         return wanted.flatMap { (dvrKey, channels) ->
             val epg = dvrs[dvrKey]?.epgIdentifier?.takeIf { it.isNotBlank() } ?: return@flatMap emptyList()
             // The grid is the whole lineup for the window; Plex has no filter by channel, so it is narrowed here.
@@ -353,7 +354,7 @@ internal class PlexProvider(
                     "endsAt>" to (fromMs / 1_000L).toString()
                 )
             ).metadata
-            PlexLiveTv.programs(dvrKey, grid, channels.toSet(), fromMs, toMs)
+            PlexLiveTv.programs(dvrKey, grid, channels.toSet(), fromMs, toMs) { mapper.image(it, width = 1280) }
         }
     }
 

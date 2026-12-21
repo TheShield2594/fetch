@@ -25,11 +25,12 @@ overrides:
   # the sole dependent, via vite via vitest — so nothing shipped in an image
   # was affected, but it fails `pnpm audit --audit-level=high` in CI.
   nanoid: "^3.3.17"
-  # GHSA-3f6p-5ww8-9rcr (mysql2) and GHSA-ggr8-5vv4-36mx (deepmerge-ts). Both
+  # GHSA-3f6p-5ww8-9rcr and GHSA-f763-mv98-7rv9 (mysql2), and
+  # GHSA-ggr8-5vv4-36mx (deepmerge-ts). Both
   # are reached only through the `prisma` CLI — mysql2 via its connectors,
   # deepmerge-ts via @prisma/config — which a Postgres-only install never
   # exercises, but they fail `pnpm audit --audit-level=high` in CI.
-  mysql2: "^3.22.0"
+  mysql2: "^3.24.7"
   deepmerge-ts: "^8.0.0"
   # GHSA-7589-6fvf-x4pw (effect). Also reached only through @prisma/config, part
   # of the `prisma` CLI, and only the migrate image ships that.

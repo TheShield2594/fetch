@@ -115,7 +115,14 @@ describe("addons and the Home layout", () => {
 
     const layout = await app.inject({ method: "GET", url: `/profiles/${id}/home-layout` });
     const keys = layout.json().rows.map((row: { key: string }) => row.key);
-    expect(keys).toEqual(["builtin:continue_watching", "addon:com.example.a:movie:top", `list:${list.id}`]);
+    expect(keys).toEqual([
+      "builtin:continue_watching",
+      "builtin:live_now",
+      "builtin:watchlist",
+      "builtin:new_episodes",
+      "addon:com.example.a:movie:top",
+      `list:${list.id}`,
+    ]);
 
     const saved = await app.inject({
       method: "PUT",

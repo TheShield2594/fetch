@@ -245,7 +245,7 @@ class PlexServerClient(
                     "endsAt>" to (fromMs / 1_000L).toString()
                 )
             ).metadata
-            PlexLiveTv.programs(dvrKey, grid, channels.toSet(), fromMs, toMs)
+            PlexLiveTv.programs(dvrKey, grid, channels.toSet(), fromMs, toMs) { image(account, it, width = 1280) }
         }
     }
 

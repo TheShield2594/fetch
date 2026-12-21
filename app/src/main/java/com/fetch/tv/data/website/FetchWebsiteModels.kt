@@ -152,7 +152,9 @@ data class WebsiteHomeRow(
     val title: String? = null,
     val source: String? = null,
     /** The name the row's catalog, list or folder gives it; only read, never sent. */
-    val defaultTitle: String? = null
+    val defaultTitle: String? = null,
+    /** False for a row nobody has arranged yet, listed where it goes by default; only read, never sent. */
+    val placed: Boolean = true
 )
 
 @Serializable

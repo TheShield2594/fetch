@@ -29,14 +29,20 @@ class LiveTvViewModelTest {
     private val source = LiveTvSource.MediaServer("jf", "Jellyfin")
     private val channel = LiveTvChannel(source.key, "jf:1", "tv", "One")
 
-    private fun TestScope.withViewModel(repository: LiveTvRepository, block: (LiveTvViewModel) -> Unit) {
+    private fun settings() = mockk<com.fetch.tv.core.livetv.LiveTvSettingsDataStore>(relaxed = true) {
+        every { favourites } returns kotlinx.coroutines.flow.flowOf(emptySet())
+        every { reminders } returns kotlinx.coroutines.flow.flowOf(emptyList())
+        coEvery { genre(any()) } returns null
+    }
+
+    private fun TestScope.withViewModel(
+        repository: LiveTvRepository,
+        settings: com.fetch.tv.core.livetv.LiveTvSettingsDataStore = settings(),
+        block: (LiveTvViewModel) -> Unit
+    ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val store = ViewModelStore()
         try {
-            val settings = mockk<com.fetch.tv.core.livetv.LiveTvSettingsDataStore>(relaxed = true) {
-                every { favourites } returns kotlinx.coroutines.flow.flowOf(emptySet())
-                coEvery { genre(any()) } returns null
-            }
             val viewModel = LiveTvViewModel(repository, settings)
             store.put("live", viewModel)
             runCurrent()
@@ -124,6 +130,18 @@ class LiveTvViewModelTest {
             assertEquals("Sports", viewModel.state.value.selectedGenre)
             assertTrue(viewModel.state.value.genreWidened)
             assertEquals(listOf(addonChannel), viewModel.state.value.channels)
+        }
+    }
+
+    @Test
+    fun `Remind me saves the programme with its channel`() = runTest {
+        val settings = settings()
+        withViewModel(repository(), settings) { viewModel ->
+            val start = viewModel.state.value.windowStartMs + LiveTvGuideWindow.WIDTH_MS
+            val program = LiveTvProgram(channel.key, "Final", start, start + LiveTvGuideWindow.SLOT_MS)
+            viewModel.toggleReminder(channel, program)
+            runCurrent()
+            coVerify { settings.toggleReminder(com.fetch.tv.core.livetv.LiveTvReminder.of(channel, program), any()) }
         }
     }
 }

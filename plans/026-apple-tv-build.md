@@ -643,6 +643,11 @@ exists there.
 - Live TV, part 6 (recordings): a Recordings row under the guide lists each Live TV server's
   finished recordings (`/LiveTv/Recordings`; Plex's completed grabs from `/media/subscriptions`),
   as the Android TV does; a recording plays as the server's item, so it keeps a resume point.
+- Live TV, part 7 (#1694): a grid guide with programme details, a channel number pad and Last
+  channel; channel changes from Apple's player's transport bar; a change plays the first source
+  that answers, tries the next when it won't start, and goes back to the channel before when
+  nothing plays; episode titles in server guides; Home's Live now row (`FetchKit.liveNow`, over
+  the shared `core/livetv/LiveSports.kt`).
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

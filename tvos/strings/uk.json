@@ -498,5 +498,12 @@
   "Waiting for you to approve on your phone…": "Очікування підтвердження на телефоні…",
   "%@ Mbps": "%@ Мбіт/с",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Працює в обох плеєрах. Коли увімкнено, HLS-потік відтворюється в mpv: плеєр Apple не може стиснути його звук.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio не підтвердив вихід з акаунта. Імпорт однаково завершено."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio не підтвердив вихід з акаунта. Імпорт однаково завершено.",
+  "Add to favourites": "Додати до обраного",
+  "Remove from favourites": "Вилучити з обраного",
+  "Last channel": "Останній канал",
+  "Channel number": "Номер каналу",
+  "Next channel": "Наступний канал",
+  "Previous channel": "Попередній канал",
+  "No guide": "Немає програми"
 }

@@ -49,16 +49,32 @@ object LiveStreamTuning {
      * A live channel that reaches its end (a plain MPEG-TS feed that drops, an HLS playlist that
      * stops updating) didn't finish: a live stream has no end to watch to. It is opened again at the
      * live edge this many times in a row, waiting a little longer each time, before it fails over to
-     * another source or shows the error. The count starts again once playback has been steady.
+     * another source or shows the error. A channel cut off by a network or server error draws on the
+     * same count (#1687), which starts again once playback has been steady.
      */
-    const val MAX_LIVE_END_RECONNECTS = 3
+    const val MAX_LIVE_RECONNECTS = 3
 
-    /** Whether a live stream that ended after [reconnectsSoFar] reconnects in a row is opened again. */
-    fun reconnectsEndedLiveStream(reconnectsSoFar: Int): Boolean = reconnectsSoFar < MAX_LIVE_END_RECONNECTS
+    /** Whether a dropped live stream is opened again after [reconnectsSoFar] reconnects in a row. */
+    fun reconnectsLiveStream(reconnectsSoFar: Int): Boolean = reconnectsSoFar < MAX_LIVE_RECONNECTS
+
+    /**
+     * Whether [errorCode] is a hiccup of the network or the server, which the same URL may well
+     * outlive: a lost or timed-out connection, a broken read, or an HTTP 5xx ([httpStatus]). A 4xx
+     * (an expired or removed link) or an unreadable stream fails the same way again, so it goes on
+     * to the rest of the chain at once.
+     */
+    fun isTransientLiveError(errorCode: Int, httpStatus: Int?): Boolean = when (errorCode) {
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> true
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
+            if (httpStatus != null) httpStatus in 500..599 else errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+        else -> false
+    }
 
     /** How long to wait before reconnect [reconnectsSoFar] + 1: 1 s, then 2 s, then 4 s. */
-    fun liveEndReconnectDelayMs(reconnectsSoFar: Int): Long =
-        LIVE_END_RECONNECT_BASE_DELAY_MS shl reconnectsSoFar.coerceIn(0, MAX_LIVE_END_RECONNECTS)
+    fun liveReconnectDelayMs(reconnectsSoFar: Int): Long =
+        LIVE_RECONNECT_BASE_DELAY_MS shl reconnectsSoFar.coerceIn(0, MAX_LIVE_RECONNECTS)
 
-    private const val LIVE_END_RECONNECT_BASE_DELAY_MS = 1_000L
+    private const val LIVE_RECONNECT_BASE_DELAY_MS = 1_000L
 }

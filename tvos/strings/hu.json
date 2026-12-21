@@ -484,5 +484,12 @@
   "Waiting for you to approve on your phone…": "Várakozás a jóváhagyásodra a telefonon…",
   "%@ Mbps": "%@ Mbit/s",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Mindkét lejátszóban működik. Bekapcsolva a HLS-stream az mpv-ben szól: az Apple lejátszója nem tudja tömöríteni a hangját.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "A Stremio nem erősítette meg a kijelentkezést. Az importálás ettől függetlenül befejeződött."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "A Stremio nem erősítette meg a kijelentkezést. Az importálás ettől függetlenül befejeződött.",
+  "Add to favourites": "Hozzáadás a kedvencekhez",
+  "Remove from favourites": "Eltávolítás a kedvencekből",
+  "Last channel": "Legutóbbi csatorna",
+  "Channel number": "Csatornaszám",
+  "Next channel": "Következő csatorna",
+  "Previous channel": "Előző csatorna",
+  "No guide": "Nincs műsorújság"
 }

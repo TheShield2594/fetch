@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +49,7 @@ import kotlinx.coroutines.delay
 private const val LIVE_NOW_PROGRESS_TICK_MS = 30_000L
 
 /**
- * A Live Now card: the channel's logo, a LIVE tag and the league, the game's title, the channel
+ * A Live Now card: the programme's picture when the guide has one, the channel's logo, a LIVE tag and the league, the game's title, the channel
  * and when it ends, and how far through the broadcast it is. OK tunes to the channel.
  */
 @Composable
@@ -115,6 +116,17 @@ internal fun ModernLiveNowRowItem(
                 .fillMaxSize()
                 .clip(shape)
         ) {
+            // Under the logo and text, so a picture that is missing or fails leaves the plain card.
+            val picture = program.image
+            if (!picture.isNullOrBlank()) {
+                AsyncImage(
+                    model = picture,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(modifier = Modifier.fillMaxSize().background(FetchTheme.colors.ImageScrim))
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()

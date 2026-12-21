@@ -33,10 +33,10 @@ class HomeCatalogSyncSupportTest {
             )
         )
 
-        assertEquals("series-list", payload.items.first().catalogId)
-        assertEquals("Series", payload.items.first().type)
-        assertEquals("My shows", payload.items.first().customTitle)
-        assertFalse(payload.items.first().enabled)
+        assertEquals("series-list", payload.catalogItems.first().catalogId)
+        assertEquals("Series", payload.catalogItems.first().type)
+        assertEquals("My shows", payload.catalogItems.first().customTitle)
+        assertFalse(payload.catalogItems.first().enabled)
         assertEquals(oldKey, homeCatalogKey("aio-metadata", "Series", "series-list"))
         assertEquals(
             homeLegacyDisabledCatalogKey(addon.baseUrl, "series", "series-list", "Series"),
@@ -75,9 +75,9 @@ class HomeCatalogSyncSupportTest {
             )
         )
 
-        assertEquals(1, payload.items.size)
-        assertEquals("com.test.addon", payload.items.single().addonId)
-        assertFalse(payload.items.single().enabled)
+        assertEquals(1, payload.catalogItems.size)
+        assertEquals("com.test.addon", payload.catalogItems.single().addonId)
+        assertFalse(payload.catalogItems.single().enabled)
     }
 
     @Test
@@ -120,9 +120,9 @@ class HomeCatalogSyncSupportTest {
                 homeCatalogKey("com.test.first", "movie", "top"),
                 homeCatalogKey("com.test.second", "series", "latest")
             ),
-            payload.items.map { homeCatalogKey(it.addonId, it.type, it.catalogId) }
+            payload.catalogItems.map { homeCatalogKey(it.addonId, it.type, it.catalogId) }
         )
-        assertTrue(payload.items.all { it.enabled })
+        assertTrue(payload.catalogItems.all { it.enabled })
     }
 
     @Test
@@ -134,7 +134,7 @@ class HomeCatalogSyncSupportTest {
         )
 
         assertTrue(payload.hideUnreleasedContent)
-        assertEquals(emptyList<SyncCatalogItem>(), payload.items)
+        assertEquals(emptyList<SyncCatalogItem>(), payload.catalogItems)
     }
 
     @Test
@@ -159,7 +159,7 @@ class HomeCatalogSyncSupportTest {
             localState = LocalHomeCatalogSettingsState()
         )
 
-        assertEquals(emptyList<SyncCatalogItem>(), payload.items)
+        assertEquals(emptyList<SyncCatalogItem>(), payload.catalogItems)
     }
 
     @Test
@@ -187,10 +187,10 @@ class HomeCatalogSyncSupportTest {
             )
         )
 
-        assertEquals(2, payload.items.size)
-        assertTrue(payload.items.last().isCollection)
-        assertEquals("col-1", payload.items.last().collectionId)
-        assertFalse(payload.items.last().enabled)
+        assertEquals(2, payload.catalogItems.size)
+        assertTrue(payload.catalogItems.last().isCollection)
+        assertEquals("col-1", payload.catalogItems.last().collectionId)
+        assertFalse(payload.catalogItems.last().enabled)
     }
 
     private fun testAddon(
@@ -210,5 +210,27 @@ class HomeCatalogSyncSupportTest {
             types = listOf(ContentType.MOVIE, ContentType.SERIES),
             resources = listOf(AddonResource(name = "catalog", types = emptyList(), idPrefixes = null))
         )
+    }
+
+    /** What the payload says beyond the built-in rows, which are always in it. */
+    private val SyncHomeCatalogPayload.catalogItems: List<SyncCatalogItem>
+        get() = items.filter { it.builtIn.isEmpty() }
+
+    @Test
+    fun `built-in rows go where Home has them, on or off`() {
+        val payload = buildHomeCatalogSyncPayload(
+            addons = emptyList(),
+            collections = listOf(Collection(id = "c1", title = "Mine")),
+            localState = LocalHomeCatalogSettingsState(
+                orderKeys = listOf("collection_c1", "builtin_live_now"),
+                disabledKeys = setOf("builtin_live_now")
+            )
+        )
+        assertEquals(
+            listOf("builtin_watchlist" to true, "builtin_new_episodes" to true, "collection_c1" to true, "builtin_live_now" to false),
+            payload.items.map { it.homeKey to it.enabled }
+        )
+        assertTrue(payload.hasOwnRows)
+        assertFalse(buildHomeCatalogSyncPayload(emptyList(), emptyList(), LocalHomeCatalogSettingsState()).hasOwnRows)
     }
 }

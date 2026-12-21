@@ -369,6 +369,12 @@ final class AddonStore: ObservableObject {
     private func refreshAccount() {
         isPaired = kit.isPaired
         profiles = kit.profiles()
+        if currentSlot != kit.currentSlot {
+            // The channels another profile watched aren't this one's last channel.
+            liveCurrent = nil
+            livePrevious = nil
+            liveLineup = []
+        }
         currentSlot = kit.currentSlot
         addonsPinProfile = kit.addonsPinProfile()
         if kit.wasSignedOutByWebsite { signedOutNotice = true }
@@ -439,6 +445,34 @@ final class AddonStore: ObservableObject {
 
     /// The guide's channels as they were listed when one was played, for changing channel in the player.
     var liveLineup: [LiveChannelSummary] = []
+
+    /// A channel that played, with the channels it was one of.
+    struct LiveTuned {
+        let slot: Int32
+        let channel: LiveChannelSummary
+        let lineup: [LiveChannelSummary]
+    }
+
+    /// The channel watched last, and the one before it, for Last channel; kept until the app closes.
+    @Published private var liveCurrent: LiveTuned?
+    private var livePrevious: LiveTuned?
+
+    /// The channel [videoId] of the lineup started playing.
+    func liveStarted(videoId: String) {
+        guard let channel = liveChannel(videoId: videoId) else { return }
+        if let liveCurrent, liveCurrent.channel.key != channel.key { livePrevious = liveCurrent }
+        liveCurrent = LiveTuned(slot: currentSlot, channel: channel, lineup: liveLineup)
+    }
+
+    /// The last channel this profile watched other than [videoId], the one playing (nil in the guide).
+    func lastLiveChannel(besides videoId: String?) -> LiveTuned? {
+        [liveCurrent, livePrevious].compactMap { $0 }.first { $0.slot == currentSlot && $0.channel.videoId != videoId }
+    }
+
+    /// The channel [videoId] is in the lineup, or as it last played.
+    func liveChannel(videoId: String) -> LiveChannelSummary? {
+        liveLineup.first { $0.videoId == videoId } ?? [liveCurrent, livePrevious].compactMap { $0?.channel }.first { $0.videoId == videoId }
+    }
 
     /// Moves on when a media server turns out to have Live TV channels, or no longer has them.
     @Published private(set) var liveTvServersVersion = 0

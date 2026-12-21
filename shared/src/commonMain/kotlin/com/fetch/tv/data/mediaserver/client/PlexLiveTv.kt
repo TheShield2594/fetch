@@ -67,10 +67,14 @@ internal object PlexLiveTv {
         grid: List<PlexGuideItem>,
         channels: Set<String>,
         fromMs: Long,
-        toMs: Long
+        toMs: Long,
+        image: (String?) -> String? = { null }
     ): List<ServerLiveProgram> = grid.flatMap { item ->
         val series = item.grandparentTitle?.takeIf { it.isNotBlank() }
         val title = series ?: item.title?.takeIf { it.isNotBlank() } ?: return@flatMap emptyList()
+        // Wide art first, as it fills a card and the hero; a poster is better than nothing (#1676).
+        val picture = listOf(item.art, item.grandparentArt, item.thumb, item.grandparentThumb)
+            .firstOrNull { !it.isNullOrBlank() }?.let(image)
         item.media.mapNotNull { airing ->
             val channel = airing.channelIdentifier?.takeIf { it in channels } ?: return@mapNotNull null
             val start = airing.beginsAt?.times(1_000L) ?: return@mapNotNull null
@@ -82,7 +86,8 @@ internal object PlexLiveTv {
                 startMs = start,
                 endMs = end,
                 overview = item.summary,
-                episodeTitle = item.title?.takeIf { series != null && it.isNotBlank() && it != series }
+                episodeTitle = item.title?.takeIf { series != null && it.isNotBlank() && it != series },
+                image = picture
             )
         }
     }.distinctBy { Triple(it.channelItemId, it.startMs, it.title) }.sortedBy { it.startMs }
@@ -182,6 +187,10 @@ internal data class PlexGuideItem(
     val title: String? = null,
     val grandparentTitle: String? = null,
     val summary: String? = null,
+    val art: String? = null,
+    val thumb: String? = null,
+    val grandparentArt: String? = null,
+    val grandparentThumb: String? = null,
     @SerialName("Media") val media: List<PlexAiring> = emptyList()
 )
 

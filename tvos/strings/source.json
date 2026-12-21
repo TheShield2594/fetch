@@ -111,7 +111,7 @@
   "Dolby Vision with HDR10+ isn't supported here": "Why a video source isn't auto-played: this Apple TV can't show that combination",
   "Don’t wait for slow addons": "Settings › Advanced: switch name; keep it the same as in the next strings",
   "Each style matches one of the themes.": "App icon page: explains the icon styles",
-  "Earlier": "Button moving subtitles earlier in time",
+  "Earlier": "Button moving subtitles earlier in time; also in the Live TV guide, to show an hour earlier",
   "End Credits": "Playback setting: auto-skip a movie's end credits",
   "End of this title": "Sleep timer choice: sleep when the film or episode ends",
   "Ending help…": "Check everything: while a help session is being stopped",
@@ -167,7 +167,7 @@
   "Keep Watching": "Button dismissing the next-episode card",
   "Kept on this Apple TV. Once you sign in to your Fetch website, its settings are used instead.": "Footer of Settings' synced settings links while the Apple TV isn't signed in to the Fetch website",
   "Last sync failed: %@": "%@ is an error message",
-  "Later": "Button moving subtitles later in time",
+  "Later": "Button moving subtitles later in time; also in the Live TV guide, to show an hour later",
   "Libraries": "Section heading: a media server's libraries",
   "License texts": "Section heading",
   "Lightened a little so buttons stay visible on dark backgrounds": "Custom theme editor: a picked colour was lightened",
@@ -463,5 +463,12 @@
   "Waiting for you to approve on your phone…": "Import from a Stremio account: while waiting for approval",
   "%@ Mbps": "Stream speed test result; %@ is a number like '42.5'",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Settings › Playback: footer under Night mode. HLS and mpv are names; keep them",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Import from a Stremio account: summary line when Stremio didn't confirm that Fetch signed out after the import. Stremio is a name; keep it"
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Import from a Stremio account: summary line when Stremio didn't confirm that Fetch signed out after the import. Stremio is a name; keep it",
+  "Add to favourites": "Live TV: the menu of a channel, to make it a favourite",
+  "Remove from favourites": "Live TV: the menu of a channel that is a favourite",
+  "Last channel": "Live TV: the TV channel watched before this one; a button",
+  "Channel number": "Live TV: a button that opens a number pad to go to a TV channel by its number, and that pad's title",
+  "Next channel": "Player menu for a live TV channel: goes to the channel after this one in the list",
+  "Previous channel": "Player menu for a live TV channel: goes to the channel before this one in the list",
+  "No guide": "Live TV guide: in place of the programmes, for a channel that has none listed"
 }

@@ -457,6 +457,7 @@ class MediaBrowserServerClientTest {
                 200 to """{"Items":[
                     {"Id":"p2","Name":"Later","ChannelId":"c1","StartDate":"2026-12-18T06:00:00.0000000Z","EndDate":"2026-12-18T07:00:00.0000000Z"},
                     {"Id":"p1","Name":"News","ChannelId":"c1","Overview":"Headlines","EpisodeTitle":"Morning",
+                      "ImageTags":{"Primary":"t1","Thumb":"t2"},"Genres":["News"],"IsRepeat":true,
                       "StartDate":"2026-12-18T05:00:00.0000000Z","EndDate":"2026-12-18T06:00:00.0000000Z"},
                     {"Id":"p3","Name":"No times","ChannelId":"c1"},
                     {"Id":"p4","Name":"Backwards","ChannelId":"c1","StartDate":"2026-12-18T08:00:00Z","EndDate":"2026-12-18T07:00:00Z"}]}"""
@@ -469,6 +470,11 @@ class MediaBrowserServerClientTest {
         assertEquals(listOf("News", "Later"), programmes.map { it.title })
         assertEquals("Headlines", programmes[0].overview)
         assertEquals("Morning", programmes[0].episodeTitle)
+        // The wide picture over the poster, for a card and the hero (#1676).
+        assertTrue(programmes[0].image!!.startsWith("http://den:8096/Items/p1/Images/Thumb?tag=t2"))
+        assertNull(programmes[1].image)
+        assertEquals(listOf("News"), programmes[0].genres)
+        assertTrue(programmes[0].isRepeat)
         assertEquals(programmes[0].endMs, programmes[1].startMs)
         val sent = fake.sentTo("/LiveTv/Programs").single()
         assertEquals("c1", sent.query("channelIds"))

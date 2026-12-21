@@ -440,6 +440,11 @@ extension FetchKit {
         try await bridge { completion in self.liveTvFavouriteChannels(sourceKey: sourceKey, completion: completion) }
     }
 
+    /// Home's Live now row: the games on now on the profile's channels; empty when there are none.
+    func loadLiveNow() async throws -> [LiveSportsSummary] {
+        try await bridge { completion in self.liveNow(completion: completion) }
+    }
+
     /// The finished recordings of the profile's servers with Live TV; empty when there are none.
     func loadLiveTvRecordings() async throws -> [LiveRecordingSummary] {
         try await bridge { completion in self.liveTvRecordings(completion: completion) }

@@ -1070,6 +1070,10 @@ fun ModernHomeContent(
             SideEffect { heroPresenter.bind(heroLiveInputState) }
             LaunchedEffect(heroPresenter) { heroPresenter.run() }
             val heroSceneStateLambda = remember(heroPresenter) { { heroPresenter.scene.value } }
+            // Every logo the rows have shown, so one still fading out isn't cropped halfway through.
+            val channelLogos = remember { mutableSetOf<String>() }
+            remember(carouselRows) { channelLogos.addAll(channelLogoBackdrops(carouselRows.list)) }
+            val showBackdropWholeLambda = remember { { url: String -> url in channelLogos } }
             val onBackdropDisplayedLambda = remember(heroPresenter) { { url: String -> heroPresenter.onBackdropDisplayed(url) } }
 
             val isFullScreenState = remember {
@@ -1186,7 +1190,8 @@ fun ModernHomeContent(
                 modifier = heroMediaModifier,
                 onTrailerEnded = onTrailerEndedLambda,
                 onFirstFrameRendered = onFirstFrameRenderedLambda,
-                onBackdropDisplayed = onBackdropDisplayedLambda
+                onBackdropDisplayed = onBackdropDisplayedLambda,
+                showBackdropWhole = showBackdropWholeLambda
             )
 
             // Fade content rows when ANY hero media (catalog trailer or collection
@@ -1429,7 +1434,8 @@ private fun ModernHeroSection(
     modifier: Modifier,
     onTrailerEnded: () -> Unit,
     onFirstFrameRendered: () -> Unit,
-    onBackdropDisplayed: (String) -> Unit
+    onBackdropDisplayed: (String) -> Unit,
+    showBackdropWhole: (String) -> Boolean
 ) {
     val highlighterEnabled = LocalRecompositionHighlighterEnabled.current
     val bgColor = FetchTheme.colors.Background
@@ -1443,6 +1449,7 @@ private fun ModernHeroSection(
         onTrailerEnded = onTrailerEnded,
         onFirstFrameRendered = onFirstFrameRendered,
         onBackdropDisplayed = onBackdropDisplayed,
+        showBackdropWhole = showBackdropWhole
     )
 }
 

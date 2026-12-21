@@ -257,7 +257,8 @@ final class PlayerExtrasModel: ObservableObject {
     /// Set by whoever opened the player: this source didn't open ([started] false) or stopped
     /// mid-way ([started] true). True when another source is being tried in its place; [manual]
     /// is the error screen's "Choose another source", else it's the player's own failure.
-    /// Nil where there's nothing else to try (a Live TV channel).
+    /// Nil where there's nothing else to try (a Live TV channel opened from its sources; one
+    /// changed to from the player tries its next source, then goes back to the channel before).
     var recoverFromFailure: ((_ started: Bool, _ manual: Bool) -> Bool)?
     /// Set by whoever opened the player: play this source of the same video from this position
     /// (in seconds), chosen in the player's Sources panel; nil before playback had a position,
@@ -309,6 +310,25 @@ final class PlayerExtrasModel: ObservableObject {
     var isLive = false
     /// Moves a playing channel that many channels on in the guide's list (-1 is the one before); nil when it can't.
     var zap: ((Int) -> Void)?
+    /// Live TV: the channels to change to, the one playing first and then those after it, wrapping round.
+    var channels: [LiveChannelSummary] = []
+    /// The numbers they show, by channel key ([FetchKit.liveChannelNumbers]).
+    var channelNumbers: [String: String] = [:]
+    /// The channel watched before this one; nil when there is none.
+    var lastChannel: LiveChannelSummary?
+    /// Changes to a channel from the player; nil when it can't.
+    var tuneTo: ((LiveChannelSummary) -> Void)?
+    /// Set for a Live TV channel: it shows a picture. A live stream has no length, so the start
+    /// the players report for a title (with where it is of how long) may never come.
+    var liveStarted: (() -> Void)?
+    /// Said as the player opens, in Apple's player too, which draws no notes: why the channel before is back.
+    var openingAlert: String?
+
+    /// A channel as the player's lists name it: its number, then its name.
+    func channelLabel(_ channel: LiveChannelSummary) -> String {
+        guard let number = channelNumbers[channel.key], number != channel.name else { return channel.name }
+        return "\(number) · \(channel.name)"
+    }
     private var sourcesTask: Task<Void, Never>?
     private let type: String
     /// The next episode's sources, asked for before this one ends (the profile's "Preload next

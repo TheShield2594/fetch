@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.fetch.tv.core.livetv.LiveTvChannel
 import com.fetch.tv.core.livetv.LiveTvChannels
 import com.fetch.tv.core.livetv.LiveTvProgram
+import com.fetch.tv.core.livetv.LiveTvReminder
 import com.fetch.tv.core.livetv.LiveTvRecording
 import com.fetch.tv.core.livetv.LiveTvRepository
 import com.fetch.tv.core.livetv.LiveTvSettingsDataStore
@@ -45,7 +46,9 @@ data class LiveTvUiState(
     val genreWidened: Boolean = false,
     /** This profile's favourite channels, by [LiveTvChannel.key]. */
     val favourites: Set<String> = emptySet(),
-    val favouritesOnly: Boolean = false
+    val favouritesOnly: Boolean = false,
+    /** Keys of the programmes with a reminder set (#1680), by [LiveTvReminder.keyOf]. */
+    val reminders: Set<String> = emptySet()
 ) {
     val selectedSource: LiveTvSource? get() = sources.firstOrNull { it.key == selectedKey }
 
@@ -156,6 +159,9 @@ class LiveTvViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             settings.favourites.collect { favourites -> _state.update { it.copy(favourites = favourites) } }
+        }
+        viewModelScope.launch {
+            settings.reminders.collect { reminders -> _state.update { it.copy(reminders = reminders.mapTo(HashSet()) { r -> r.key }) } }
         }
         repository.probeServers()
         refreshSources()
@@ -360,6 +366,11 @@ class LiveTvViewModel @Inject constructor(
         _state.update { it.copy(favourites = if (favourite) it.favourites + channel.key else it.favourites - channel.key) }
         // The store flips what it holds, so quick taps each count even while a write is in flight.
         viewModelScope.launch { runSuspendCatching { settings.toggleFavourite(channel.key) } }
+    }
+
+    /** Sets a reminder for [program] on [channel], or takes it out (#1680). */
+    fun toggleReminder(channel: LiveTvChannel, program: LiveTvProgram) {
+        viewModelScope.launch { runSuspendCatching { settings.toggleReminder(LiveTvReminder.of(channel, program)) } }
     }
 
     fun setFavouritesOnly(on: Boolean) {

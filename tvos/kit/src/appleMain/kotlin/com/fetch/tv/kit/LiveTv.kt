@@ -1,5 +1,6 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.core.livetv.LiveSportsProgram
 import com.fetch.tv.domain.livetv.LiveChannel
 import com.fetch.tv.domain.livetv.LiveProgramme
 import kotlinx.serialization.Serializable
@@ -27,6 +28,8 @@ class LiveChannelSummary(
     val videoId: String,
     val type: String,
     val name: String,
+    /** Its own channel number ("101"), when its source gives one; [FetchKit.liveChannelNumbers] has what to show. */
+    val number: String?,
     val logo: String?,
     val overview: String?
 )
@@ -35,11 +38,33 @@ class LiveChannelSummary(
 class LiveChannelList(val channels: List<LiveChannelSummary>, val genreWidened: Boolean)
 
 /** A programme on a channel, in epoch milliseconds. */
-class LiveProgrammeSummary(val title: String, val startMs: Long, val endMs: Long, val overview: String?)
+class LiveProgrammeSummary(val title: String, val startMs: Long, val endMs: Long, val overview: String?, val image: String?)
 
-internal fun LiveChannel.toSummary() = LiveChannelSummary(key, videoId, type, name, logo, description)
+/** A game being played now on one of the profile's channels, for Home's Live now row. */
+class LiveSportsSummary(
+    /** One for each game: its channel and when it started. */
+    val key: String,
+    val channel: LiveChannelSummary,
+    val title: String,
+    /** The league's short name ("NFL"); null when it isn't one Fetch knows. */
+    val league: String?,
+    val startMs: Long,
+    val endMs: Long,
+    /** The programme's picture; null when the guide has none (the card shows the channel's logo). */
+    val image: String?
+)
 
-internal fun LiveProgramme.toSummary() = LiveProgrammeSummary(title, startMs, endMs, description)
+internal fun LiveChannel.toSummary() = LiveChannelSummary(key, videoId, type, name, number, logo, description)
+
+/** The channel [LiveChannel.toSummary] was made of, for what the shared lineup works out from a list of them. */
+internal fun LiveChannelSummary.toChannel() = LiveChannel(
+    sourceKey = key.removeSuffix("|$videoId"), videoId = videoId, type = type, name = name, number = number, logo = logo, description = overview
+)
+
+internal fun LiveProgramme.toSummary() = LiveProgrammeSummary(title, startMs, endMs, description, image)
+
+internal fun LiveSportsProgram.toSummary() =
+    LiveSportsSummary(key, channel.toSummary(), program.title, league?.shortName, program.startMs, program.endMs, program.image)
 
 /**
  * A profile's Live TV choices, as the Android TV keeps them for each profile on the device:

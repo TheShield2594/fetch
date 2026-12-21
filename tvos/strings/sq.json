@@ -484,5 +484,12 @@
   "Waiting for you to approve on your phone…": "Në pritje të miratimit tënd në telefon…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funksionon në të dy luajtësit. Kur është aktiv, një transmetim HLS luhet në mpv: luajtësi i Apple nuk mund ta kompresojë zërin e tij.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nuk e konfirmoi daljen. Importimi përfundoi gjithsesi."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nuk e konfirmoi daljen. Importimi përfundoi gjithsesi.",
+  "Add to favourites": "Shto te të preferuarat",
+  "Remove from favourites": "Hiq nga të preferuarat",
+  "Last channel": "Kanali i fundit",
+  "Channel number": "Numri i kanalit",
+  "Next channel": "Kanali tjetër",
+  "Previous channel": "Kanali i mëparshëm",
+  "No guide": "Nuk ka guidë"
 }

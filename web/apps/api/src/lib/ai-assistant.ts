@@ -4,7 +4,7 @@ import { callAiProvider, getAiConfig } from "./ai.js";
 import { accountOwnerForProfile, outboundScopeForOwner } from "./integration-owner.js";
 import { getTmdb } from "./tmdb-client.js";
 import { isTmdbNotConfiguredError } from "./tmdb-errors.js";
-import { listRowKey, type HomeRow } from "./home-layout.js";
+import { builtinRowAbout, listRowKey, type HomeRow } from "./home-layout.js";
 import { validateSource } from "./collections.js";
 import { parseSmartRules, resolveSmartList, type SmartListRules } from "./smart-lists.js";
 import { prisma } from "./prisma.js";
@@ -148,6 +148,7 @@ export const buildLayoutPrompt = (
     title: row.title,
     ...(row.defaultTitle && row.defaultTitle !== row.title ? { originalTitle: row.defaultTitle } : {}),
     kind: SOURCE_LABELS[row.source],
+    ...(row.source === "builtin" && builtinRowAbout(row.key) ? { holds: builtinRowAbout(row.key) } : {}),
     ...(row.addonName ? { addon: row.addonName } : {}),
     ...(row.type ? { contentType: row.type } : {}),
     ...(row.source === "collection" && folderTitles?.get(row.key)?.length

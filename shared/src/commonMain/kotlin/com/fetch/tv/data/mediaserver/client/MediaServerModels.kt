@@ -269,5 +269,11 @@ data class ServerLiveProgram(
     val startMs: Long,
     val endMs: Long,
     val overview: String? = null,
-    val episodeTitle: String? = null
+    val episodeTitle: String? = null,
+    /** The guide's genres, with "Sports" added when the server flags it as sports (Live Now). */
+    val genres: List<String> = emptyList(),
+    /** The server says it's a repeat. */
+    val isRepeat: Boolean = false,
+    /** A picture of the programme, wide when the server has one (#1676). */
+    val image: String? = null
 )

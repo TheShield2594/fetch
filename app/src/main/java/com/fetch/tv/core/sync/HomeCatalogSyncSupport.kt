@@ -7,7 +7,9 @@ import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.Collection
 import com.fetch.tv.domain.model.enabledAddons
+import com.fetch.tv.domain.model.HomeBuiltInRow
 import com.fetch.tv.domain.model.isBuiltInHomeRowKey
+import com.fetch.tv.domain.model.withBuiltInHomeRows
 
 internal data class LocalHomeCatalogSettingsState(
     val orderKeys: List<String> = emptyList(),
@@ -24,7 +26,8 @@ private data class HomeCatalogSyncEntry(
     val catalogId: String = "",
     val catalogName: String = "",
     val isCollection: Boolean = false,
-    val collectionId: String = ""
+    val collectionId: String = "",
+    val builtIn: String = ""
 )
 
 internal fun homeCatalogKey(addonId: String, type: String, catalogId: String): String {
@@ -36,19 +39,22 @@ internal fun homeCollectionKey(collectionId: String): String {
 }
 
 /**
- * Home row keys the layout sync never carries: media-server rows and Fetch's built-in rows
- * (#815). A push leaves them out, and a pull keeps them as this device has them.
+ * Home row keys a pulled layout ([remote]) leaves to this device: media-server rows, which the
+ * sync never carries, and any of Fetch's built-in rows (#815) the layout doesn't place, because
+ * the website is older than them or nobody has arranged them there yet (#1683).
  */
-internal fun isLocalOnlyHomeKey(key: String): Boolean =
-    ServerCatalog.isServerKey(key) || isBuiltInHomeRowKey(key)
+internal fun isLocalOnlyHomeKey(key: String, remote: Set<String>): Boolean =
+    ServerCatalog.isServerKey(key) || (isBuiltInHomeRowKey(key) && key !in remote)
 
 /** This remote order with [local]'s local-only keys put back at their local places. */
-internal fun List<String>.withLocalOnlyKeys(local: List<String>): List<String> =
-    local.withIndex()
-        .filter { isLocalOnlyHomeKey(it.value) }
-        .fold(filterNot(::isLocalOnlyHomeKey).toMutableList()) { keys, (index, key) ->
+internal fun List<String>.withLocalOnlyKeys(local: List<String>): List<String> {
+    val remote = toSet()
+    return local.withIndex()
+        .filter { isLocalOnlyHomeKey(it.value, remote) }
+        .fold(filterNot(ServerCatalog::isServerKey).toMutableList()) { keys, (index, key) ->
             keys.apply { add(index.coerceAtMost(size), key) }
         }
+}
 
 internal fun homeLegacyDisabledCatalogKey(
     addonBaseUrl: String,
@@ -88,7 +94,8 @@ internal fun buildHomeCatalogSyncPayload(
             collectionId = collection.id
         )
     }
-    val entryByKey = (catalogEntries + collectionEntries).associateBy { it.key }
+    val builtInEntries = HomeBuiltInRow.keys.map { HomeCatalogSyncEntry(key = it, builtIn = it) }
+    val entryByKey = (builtInEntries + catalogEntries + collectionEntries).associateBy { it.key }
     val catalogKeys = catalogEntries.map { it.key }
     val collectionKeys = collectionEntries.map { it.key }
 
@@ -98,13 +105,24 @@ internal fun buildHomeCatalogSyncPayload(
         .distinct()
         .toList()
     val savedSet = savedValid.toSet()
-    val mergedOrder = savedValid +
-        catalogKeys.filterNot { it in savedSet } +
-        collectionKeys.filterNot { it in savedSet }
+    val mergedOrder = withBuiltInHomeRows(
+        savedValid +
+            catalogKeys.filterNot { it in savedSet } +
+            collectionKeys.filterNot { it in savedSet }
+    )
 
     val items = mergedOrder.mapIndexedNotNull { index, key ->
         val entry = entryByKey[key] ?: return@mapIndexedNotNull null
-        if (entry.isCollection) {
+        if (entry.builtIn.isNotEmpty()) {
+            SyncCatalogItem(
+                addonId = "",
+                type = "",
+                catalogId = "",
+                enabled = key !in localState.disabledKeys,
+                order = index,
+                builtIn = entry.builtIn
+            )
+        } else if (entry.isCollection) {
             SyncCatalogItem(
                 addonId = "",
                 type = "",

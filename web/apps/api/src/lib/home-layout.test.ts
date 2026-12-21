@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./prisma.js", () => ({ prisma: {} }));
 import {
+  dropUndecidedRows,
   addonRowKey,
   isValidRowKey,
   keepRenamedTitles,
@@ -119,6 +120,54 @@ describe("mergeHomeLayout", () => {
     expect(plain).toMatchObject({ title: "Popular", defaultTitle: "Popular" });
     const unplaced = mergeHomeLayout([], context()).find((row) => row.key === listRowKey(LIST_ID));
     expect(unplaced).toMatchObject({ title: "Watchlist", defaultTitle: "Watchlist" });
+  });
+});
+
+describe("the TV's own rows (#1683)", () => {
+  const CW = "builtin:continue_watching";
+  const TV_ROWS = ["builtin:live_now", "builtin:watchlist", "builtin:new_episodes"];
+  const withTvRows = context({
+    sources: [
+      { key: CW, title: "Continue Watching", source: "builtin", addonName: null, type: null, available: true },
+      ...TV_ROWS.map((key) => ({ key, title: key, source: "builtin" as const, addonName: null, type: null, available: true })),
+      { key: listRowKey(LIST_ID), title: "Watchlist", source: "list", addonName: null, type: null, available: true },
+    ],
+  });
+  const shown = (...keys: string[]) => keys.map((key) => ({ key, hidden: false }));
+  const list = listRowKey(LIST_ID);
+
+  it("start under Continue Watching, marked as not placed, ahead of a layout from before them", () => {
+    const merged = mergeHomeLayout(shown(CW, list), withTvRows);
+    expect(merged.map((row) => [row.key, row.placed])).toEqual([[CW, undefined], ...TV_ROWS.map((key) => [key, false]), [list, undefined]]);
+    expect(mergeHomeLayout(shown(list, CW), withTvRows).map((row) => row.key)).toEqual([...TV_ROWS, list, CW]);
+  });
+
+  it("stay where they were put once arranged", () => {
+    const merged = mergeHomeLayout(shown(CW, list, "builtin:live_now"), withTvRows);
+    expect(merged.map((row) => row.key)).toEqual([CW, "builtin:watchlist", "builtin:new_episodes", list, "builtin:live_now"]);
+  });
+
+  it("aren't decided by a client that only sends them back", () => {
+    const everything = shown(CW, ...TV_ROWS, list);
+    expect(dropUndecidedRows(everything, shown(CW, list), withTvRows)).toEqual(shown(CW, list));
+  });
+
+  it("are stored when moved, hidden or stored before", () => {
+    const moved = shown(CW, "builtin:watchlist", "builtin:new_episodes", list, "builtin:live_now");
+    expect(dropUndecidedRows(moved, [], withTvRows)).toEqual(shown(CW, list, "builtin:live_now"));
+    const hidden = shown(CW, ...TV_ROWS, list).map((row) => (row.key === "builtin:watchlist" ? { ...row, hidden: true } : row));
+    expect(dropUndecidedRows(hidden, [], withTvRows)).toContainEqual({ key: "builtin:watchlist", hidden: true });
+    const back = shown(CW, ...TV_ROWS, list);
+    expect(dropUndecidedRows(back, shown("builtin:live_now"), withTvRows).map((row) => row.key)).toContain("builtin:live_now");
+  });
+
+  it("read the same whichever of them are left out", () => {
+    const all = [CW, ...TV_ROWS, list];
+    for (let shift = 0; shift < all.length; shift++) {
+      const rows = shown(...all.slice(shift), ...all.slice(0, shift));
+      const keys = (stored: typeof rows) => mergeHomeLayout(stored, withTvRows).map((row) => row.key);
+      expect(keys(dropUndecidedRows(rows, [], withTvRows))).toEqual(rows.map((row) => row.key));
+    }
   });
 });
 

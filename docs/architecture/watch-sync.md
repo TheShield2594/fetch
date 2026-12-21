@@ -187,6 +187,17 @@ their own (`FetchKit.upcomingEpisodes`), as the TV's `splitUpcomingItems`. Both 
 shared `WatchHistory.continueWatchingRows`, after the merge: they only choose what shows, never
 what the progress holds, so the rules above are unchanged. An upcoming episode is never what a
 title page's Play or Continue starts (no addon has it yet), and Home's ready check skips it.
+A show that shuffles shows as on the TV's Home (`applyHomeShuffle`; #1639, the owner's go-ahead
+given): caught up, it keeps a Next Up card in Continue Watching while it shuffles (within the
+profile's Continue Watching window, until removed from Continue Watching, which holds until it is
+watched again, even when a newly listed episode makes it a real Next Up again; the removal is
+kept with the show's shuffle setting, not in the progress), and its
+Next Up card names Home's own shuffled pick for the visit, which the card plays, once the show's
+episodes are known (from its open page or the Next Up episode lookup). Both are made by the shared
+`ShuffleContinueWatching` on a copy of the progress that `continueWatchingRows` reads and nothing
+saves: the caught-up seed, the Next Up entry and every watched mark stay exactly as above, and the
+pick is never scrobbled or marked until it is played. A picked card is not upcoming (the pick has
+aired), and the ready check still skips a shuffling show's card.
 A Continue Watching entry also keeps its episode's still (`episodeThumbnail`, from the episode
 list it was recorded with) for the card; a merge that replaces the entry may drop it, and the
 card then uses the open title's episode list or the show's art.
@@ -298,7 +309,9 @@ watched marks, so it would bring an unmark back); it is read again on the next r
   `app/.../ui/screens/home/HomeViewModelContinueWatching.kt`
 - Continue Watching's unaired and Upcoming rules (TV layout settings, shared):
   `shared/src/commonMain/kotlin/com/fetch/tv/data/history/WatchHistory.kt` (`continueWatchingRows`),
-  read on the Apple TV with `shared/.../core/sync/SyncedLayoutSettings.kt`
+  read on the Apple TV with `shared/.../core/sync/SyncedLayoutSettings.kt`, and its shuffle cards,
+  `shared/src/commonMain/kotlin/com/fetch/tv/data/history/ShuffleContinueWatching.kt` (with the
+  Apple TV's `tvos/kit/.../Shuffle.kt`)
 - Desktop and Apple TV: `shared/src/commonMain/kotlin/com/fetch/tv/data/website/api/WebsiteWatchTracker.kt`
   (the tracker, its bodies and the progress merge), the desktop's wrapper
   `desktop/src/main/kotlin/com/fetch/desktop/website/FetchWebsiteTracking.kt`, and the Apple TV's
@@ -319,7 +332,7 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 ```
 
 ```bash
-./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*'
+./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*' --tests '*WatchHistory*' --tests '*ShuffleContinueWatching*'
 ```
 
 ```bash

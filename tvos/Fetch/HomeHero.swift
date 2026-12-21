@@ -45,8 +45,21 @@ struct HeroTitle: Equatable {
         background = item.background
         logo = nil
         description = nil
-        facts = item.shuffle && item.upNext ? tr("Shuffle") : item.label
+        facts = Self.progressFacts(item)
         isProgress = true
+    }
+
+    /// Where a Continue Watching card is: its shuffled pick, "Shuffle" before one, else its label.
+    static func progressFacts(_ item: ProgressSummary) -> String {
+        item.shufflePick ? "\(tr("Shuffle")) · S\(item.season) E\(item.episode)"
+            : item.shuffle && item.upNext ? tr("Shuffle") : item.label
+    }
+
+    /// The card this hero shows was read again (a new Home visit's shuffle pick, or its episodes
+    /// loaded): its line follows, keeping the artwork and details already filled in.
+    mutating func refresh(from item: ProgressSummary) {
+        guard isProgress, item.contentId == id else { return }
+        facts = Self.progressFacts(item)
     }
 
     /// The page's details, keeping what the card already had; TMDB's, when the profile uses TMDB

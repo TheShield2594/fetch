@@ -496,10 +496,13 @@ exists there.
     shuffled episode unless one is part-watched. In the player, Up Next and autoplay go on to a
     shuffled episode while the show shuffles (`nextEpisode`, the `PLAYBACK` surface), as the
     Android TV's `EpisodeShufflePlayback`. On Home, a shuffling show's Continue Watching card
-    has the shuffle badge, and its Next Up card says Shuffle rather than the next episode
-    (`ProgressSummary.shuffle`): the card opens the show's page, which plays the shuffled
-    episode. Not yet: Home's own shuffled pick on the card, and a caught-up show staying in
-    Continue Watching while it shuffles.
+    has the shuffle badge (`ProgressSummary.shuffle`). As on the Android TV's Home (#1639, shared
+    `ShuffleContinueWatching`): its Next Up card names Home's own shuffled pick for the visit
+    (the `HOME` surface, a new visit each time Home shows; `ProgressSummary.shufflePick`) and
+    plays it, once the show's episodes are known (else it says Shuffle and opens the page, which
+    plays its own pick); and a caught-up show keeps a card in Continue Watching while it
+    shuffles, until it is removed from there (back once watched again). Display only: the saved
+    progress is unchanged (`docs/architecture/watch-sync.md`).
 - [~] **Sources.** Every addon's sources in one list, ranked as each answer arrives by the
   shared `StreamRanker` with the profile's Stream Selection rules (synced from the website;
   defaults while unpaired). "Play best match" on top; each source has its parsed chips (4K,

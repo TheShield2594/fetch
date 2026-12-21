@@ -69,6 +69,7 @@
   "Couldn't play the next episode": "",
   "Couldn't reach the server": "An error shown on the Apple TV in the sources list: a media server (Jellyfin, Emby, Plex) didn't answer",
   "Couldn't reach YouTube.": "Trailer error",
+  "Couldn't remove it from Continue Watching. Try again.": "Home: removing a shuffling show's card from Continue Watching couldn't be saved, so it stays",
   "Couldn't save that watched mark. Try again.": "Calendar: shown when marking an episode watched or unwatched failed",
   "Couldn't save the change": "An error shown on the Apple TV: a setting change wasn't saved",
   "Couldn't save the queue. Try again.": "Play queue: shown when adding to, removing from or reordering the queue failed",

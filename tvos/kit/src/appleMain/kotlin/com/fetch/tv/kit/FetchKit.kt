@@ -21,6 +21,7 @@ import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
 import com.fetch.tv.data.history.WatchHistory
+import com.fetch.tv.data.history.NextToWatch
 import com.fetch.tv.data.history.ShuffleContinueWatching
 import com.fetch.tv.data.history.episodeTag
 import com.fetch.tv.data.history.remainingLabel
@@ -240,6 +241,7 @@ import kotlin.time.Instant
 import com.fetch.tv.data.collections.CollectionSources
 import com.fetch.tv.data.collections.CollectionEdits
 import com.fetch.tv.domain.model.TmdbCollectionSort
+import com.fetch.tv.domain.model.TmdbCollectionFilters
 import com.fetch.tv.domain.model.TmdbCollectionSourceType
 import kotlinx.serialization.json.JsonArray
 import kotlin.random.Random
@@ -6202,6 +6204,164 @@ class FetchKit internal constructor(
 
     /** Cancels everything in flight; the kit can't be used afterwards. */
     fun close() = scope.cancel()
+
+    // --- Title page and poster menus: what Play starts, ratings and watched marks (Apple TV parity) ---
+
+    /**
+     * What show [contentId]'s Play starts when Continue Watching has nothing for it, as the
+     * Android TV's next-to-watch ([NextToWatch]): its part-watched episode, the one after the
+     * episode watched last, else its first (or the addon's default). Null for a movie, a show
+     * listing no episodes, or a title whose page wasn't opened through [meta]. Reads the
+     * progress only; changes nothing.
+     */
+    fun nextToWatch(contentId: String): NextToWatchSummary? {
+        val meta = metas[contentId] ?: return null
+        val episodes = meta.videos.filter { it.season != null && it.episode != null }
+        if (episodes.isEmpty()) return null
+        val entry = progress.entries.firstOrNull { it.contentId == contentId }
+        return NextToWatch.pick(
+            episodes, entry, progress.watched.toSet(), meta.behaviorHints?.defaultVideoId,
+            fromFurthest = trackingOptions().nextUpFromFurthest,
+            today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        )?.toSummary()
+    }
+
+    /** [block]'s answer, or null when it failed (a cancellation still cancels). */
+    private suspend fun <T> readQuietly(block: suspend () -> T?): T? = try {
+        block()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    /** The trackers a rating goes to, connected now: Trakt, then Simkl. Empty: no Rate. */
+    val ratingProviders: List<String>
+        get() = buildList {
+            if (trakt.available && trakt.account(currentSlot) != null) add("Trakt")
+            if (simkl.available && simkl.account(currentSlot) != null) add("Simkl")
+        }
+
+    /** Ratings made here, by profile and title, until a read sees them (Simkl's library can lag). */
+    private val ratedHere = HashMap<String, Int>()
+
+    /**
+     * The open profile's rating of [id] (the show or movie, never an episode): Trakt's, else
+     * Simkl's; 0 when it has none or none can be read.
+     */
+    fun titleRating(type: String, id: String, completion: (TitleRatingSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val providers = ratingProviders
+        if (providers.isEmpty()) error(RatingMessages.NOT_CONNECTED)
+        val imdb = imdbOf(id) ?: error(RatingMessages.NOT_RATABLE)
+        val slot = currentSlot
+        ratedHere["$slot|$imdb"]?.let { return@run TitleRatingSummary(it, providers) }
+        val isMovie = type == "movie"
+        val rating = readQuietly { trakt.withTokens(slot) { tokens -> trakt.client.rating(tokens, imdb, isMovie) } }
+            ?: readQuietly { simkl.withTokens(slot) { tokens -> simkl.client.rating(tokens, imdb, isMovie) } }
+        TitleRatingSummary(rating ?: 0, providers)
+    }
+
+    /**
+     * Rates [id] 1 to 10 on every connected tracker that takes ratings, or takes the rating off
+     * ([rating] 0), as the Android TV's rating picker does. Fails when none took it.
+     */
+    fun rateTitle(type: String, id: String, name: String, rating: Int, completion: (TitleRatingSummary?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val limits = limits()
+            if (limits.filters || limits.rules != null) error(RatingMessages.BLOCKED)
+            val providers = ratingProviders
+            if (providers.isEmpty()) error(RatingMessages.NOT_CONNECTED)
+            val imdb = imdbOf(id) ?: error(RatingMessages.NOT_RATABLE)
+            require(rating in 0..10) { "A rating is 1 to 10" }
+            val value = rating.takeIf { it > 0 }
+            val item = TrackedItem(imdb, if (type == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES, title = name)
+            val slot = currentSlot
+            var saved = false
+            var failure: Exception? = null
+            for (write in listOf<suspend () -> Boolean?>(
+                { trakt.withTokens(slot) { tokens -> trakt.client.setRating(tokens, item, value) } },
+                { simkl.withTokens(slot) { tokens -> simkl.client.setRating(tokens, item, value, now()) } },
+            )) {
+                try {
+                    if (write() == true) saved = true
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = e
+                }
+            }
+            if (!saved) throw failure ?: IllegalStateException(RatingMessages.REJECTED)
+            ratedHere["$slot|$imdb"] = rating
+            TitleRatingSummary(rating, providers)
+        }
+
+    /**
+     * Whether a poster's title is watched, as its menu says it: a movie marked watched, or a show
+     * whose every listed episode is (known once its page was read; otherwise not).
+     */
+    fun titleWatched(type: String, id: String): Boolean {
+        if (type == "movie") return id in progress.watched
+        val meta = metas[id] ?: return false
+        val watched = progress.watched.toSet()
+        val episodes = meta.videos.filter { (it.season ?: 0) > 0 && it.episode != null && it.available != false }
+        return episodes.isNotEmpty() && episodes.all { it.id in watched }
+    }
+
+    /**
+     * Marks a poster's title watched or unwatched, as its menu does on the Android TV: a movie,
+     * or every listed episode of a show (specials aside). Reads the title first when its page
+     * wasn't, then goes through [setWatched], so it reaches the website and the trackers the same way.
+     */
+    fun setTitleWatched(type: String, id: String, watched: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val meta = metas[id] ?: loadMeta(type, id)
+        val episodes = meta.videos.filter { (it.season ?: 0) > 0 && it.episode != null && it.available != false }
+        val videoIds = if (type == "movie" || episodes.isEmpty()) emptyList() else episodes.map { it.id }
+        setWatched(meta.id, videoIds, watched) != null
+    }
+
+    /**
+     * The networks and studios a title's page names (TMDB's, as the profile's switches allow),
+     * networks first, three of each, that TMDB knows by id, so each opens its titles
+     * ([companyPage]), as the Android TV's company logos. Needs the page opened through [meta].
+     */
+    fun titleCompanies(contentId: String): List<CompanySummary> {
+        val meta = tmdbMetas[contentId] ?: metas[contentId] ?: return emptyList()
+        fun of(list: List<com.fetch.tv.domain.model.MetaCompany>, kind: String) = list
+            .filter { it.name.isNotBlank() && it.tmdbId != null }
+            .distinctBy { it.tmdbId }
+            .take(3)
+            .map { CompanySummary(kind, it.tmdbId!!, it.name, it.logo?.takeIf { logo -> logo.isNotBlank() }) }
+        return of(meta.networks, CompanySummary.KIND_NETWORK) + of(meta.productionCompanies, CompanySummary.KIND_COMPANY)
+    }
+
+    /**
+     * A page of a studio's or network's titles on TMDB, as the Android TV's TmdbEntityBrowseScreen
+     * rows: a network's shows, or a studio's movies ([movies]) or shows; most popular first, or
+     * best rated ([topRated], with enough votes to count). Needs the profile's TMDB key; the
+     * profile's parental limits apply.
+     */
+    fun companyPage(
+        kind: String,
+        tmdbId: Int,
+        movies: Boolean,
+        topRated: Boolean,
+        page: Int,
+        language: String,
+        completion: (FolderPage?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val network = kind == CompanySummary.KIND_NETWORK
+        val source = TmdbCollectionSource(
+            sourceType = if (network) TmdbCollectionSourceType.NETWORK else TmdbCollectionSourceType.COMPANY,
+            title = "",
+            tmdbId = tmdbId,
+            mediaType = if (network || !movies) TmdbCollectionMediaType.TV else TmdbCollectionMediaType.MOVIE,
+            sortBy = if (topRated) TmdbCollectionSort.VOTE_AVERAGE_DESC.value else TmdbCollectionSort.POPULAR_DESC.value,
+            filters = if (topRated) TmdbCollectionFilters(voteCountGte = 200) else TmdbCollectionFilters()
+        )
+        val loaded = tmdbCollections.resolve(source, page, language)
+        val visible = parental.filter(loaded.items, limits()) { it.toRef() }
+        FolderPage(shownTitles(visible, CustomPosterScreens.COLLECTIONS), loaded.hasMore)
+    }
 
     // --- Internals ---
 

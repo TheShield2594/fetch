@@ -39,6 +39,11 @@ class NextToWatchTest {
         assertEquals(ep(1, 2), NextToWatch.pick(unaired, null, emptySet())?.video)
         assertEquals(NextToWatch.Pick(ep(0, 1), Kind.PLAY), NextToWatch.pick(listOf(ep(0, 1)), null, emptySet()))
         assertNull(NextToWatch.pick(emptyList(), null, emptySet()))
+        // Given today, an episode released after it isn't next: nothing plays it yet.
+        val dated = listOf(ep(1, 1), ep(1, 2).copy(released = "2030-01-01T00:00:00.000Z"))
+        val today = kotlinx.datetime.LocalDate(2026, 12, 21)
+        assertEquals(NextToWatch.Pick(ep(1, 1), Kind.PLAY), NextToWatch.pick(dated, null, setOf("tt1:1:1"), today = today))
+        assertEquals(dated[1], NextToWatch.pick(dated, null, setOf("tt1:1:1"))?.video)
     }
 
     @Test

@@ -2,14 +2,16 @@ package com.fetch.tv.data.history
 
 import com.fetch.tv.domain.model.Video
 import com.fetch.tv.domain.model.WatchProgress
+import kotlinx.datetime.LocalDate
 
 /**
  * What a show's Play button starts on its page, and how it says it, as the Android TV's
  * `MetaDetailsViewModel.computeNextToWatch` decides it: an episode part-watched resumes ("Resume
  * S1 E3"), after the episode watched last comes the next one ("Next S1 E4"), and a show not
  * started plays its first episode, or the one the addon names (`behaviorHints.defaultVideoId`),
- * ("Play S1 E1"). Only listed episodes count (an addon's `available: false`, one not out yet,
- * doesn't), and specials (season 0) only when the show has nothing else.
+ * ("Play S1 E1"). Only listed episodes count (an addon's `available: false` doesn't, nor, given
+ * [today], one whose release date is after it: no addon has it yet), and specials (season 0) only
+ * when the show has nothing else.
  *
  * Worked out from the desktop's saved progress, which keeps one entry per show (its latest
  * episode) and the episodes watched to the end, rather than the TV's position for every episode,
@@ -34,10 +36,11 @@ object NextToWatch {
         entry: ProgressEntry?,
         watched: Set<String>,
         defaultVideoId: String? = null,
-        fromFurthest: Boolean = true
+        fromFurthest: Boolean = true,
+        today: LocalDate? = null
     ): Pick? {
         val listed = episodes
-            .filter { it.season != null && it.episode != null && it.available != false }
+            .filter { it.season != null && it.episode != null && it.available != false && !(today != null && airsAfter(it, today)) }
             .sortedWith(compareBy({ it.season }, { it.episode }))
         if (listed.isEmpty()) return null
         val pool = listed.filter { (it.season ?: 0) > 0 }.ifEmpty { listed }
@@ -75,6 +78,9 @@ object NextToWatch {
         // Every episode watched: from the start again.
         return Pick(pool.first(), Kind.PLAY)
     }
+
+    private fun airsAfter(video: Video, today: LocalDate): Boolean =
+        video.released?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { it > today } == true
 
     /**
      * Whether [entry] holds a point to resume from, as the TV's `shouldResumeProgress`: a

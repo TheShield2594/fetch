@@ -154,4 +154,25 @@ class TraktClientCommonTest {
         assertEquals(true, client(Fake { HttpResponse(201, "") }).setWatchlisted(tokens, movie, on = true))
         assertEquals(true, client(Fake { HttpResponse(200, unknown) }).setWatchlisted(tokens, movie, on = false))
     }
+
+    @Test
+    fun `ratings - read yours, rate and remove`() = runTest {
+        val read = Fake {
+            HttpResponse(200, """[{"rating":8,"type":"show","show":{"title":"S","ids":{"imdb":"tt2"}}},{"rating":6,"type":"show","show":{"ids":{"imdb":"tt3"}}}]""")
+        }
+        assertEquals(8, client(read).rating(tokens, "tt2", isMovie = false))
+        assertEquals("https://api.trakt.tv/sync/ratings/shows", read.sent.single().url)
+        assertNull(client(read).rating(tokens, "tt9", isMovie = false))
+
+        val write = Fake { HttpResponse(201, """{"added":{"movies":1},"not_found":{"movies":[]}}""") }
+        assertTrue(client(write).setRating(tokens, TrackedItem("tt1", TrackedItem.TYPE_MOVIE), 7))
+        assertEquals("https://api.trakt.tv/sync/ratings", write.sent.last().url)
+        assertEquals(Json.parseToJsonElement("""{"movies":[{"ids":{"imdb":"tt1"},"rating":7}]}"""), Json.parseToJsonElement(write.sent.last().body!!))
+        assertTrue(client(write).setRating(tokens, TrackedItem("tt2", TrackedItem.TYPE_SERIES), null))
+        assertEquals("https://api.trakt.tv/sync/ratings/remove", write.sent.last().url)
+        assertEquals(Json.parseToJsonElement("""{"shows":[{"ids":{"imdb":"tt2"}}]}"""), Json.parseToJsonElement(write.sent.last().body!!))
+
+        val unknown = Fake { HttpResponse(201, """{"added":{"movies":0},"not_found":{"movies":[{"ids":{"imdb":"tt1"}}]}}""") }
+        assertEquals(false, client(unknown).setRating(tokens, TrackedItem("tt1", TrackedItem.TYPE_MOVIE), 7))
+    }
 }

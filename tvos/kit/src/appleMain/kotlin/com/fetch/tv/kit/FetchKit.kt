@@ -152,6 +152,11 @@ import com.fetch.tv.core.player.RememberedBingeGroup
 import com.fetch.tv.core.player.StreamAutoPlaySelection
 import com.fetch.tv.core.player.AudioLanguagePreference
 import com.fetch.tv.core.player.AutoPlayPattern
+import com.fetch.tv.core.player.RememberedTrackPick
+import com.fetch.tv.core.player.RememberedTrackStore
+import com.fetch.tv.core.player.RememberedTracks
+import com.fetch.tv.core.player.SubtitleLanguages
+import com.fetch.tv.core.player.TrackCandidate
 import com.fetch.tv.core.player.DirectAutoPlay
 import com.fetch.tv.core.player.MpvAudioDynamicsFilter
 import com.fetch.tv.core.player.PlayerControlSettings
@@ -4303,6 +4308,70 @@ class FetchKit internal constructor(
         account.editSettings(currentSlot) { settings -> SyncedPlayerControls.with(settings, summary.toSettings()) }
     }
 
+    // --- The tracks you chose for a title, kept on this Apple TV (the Android TV's track memory) ---
+
+    private fun trackMemoryPath(slot: Int = currentSlot) = DeviceProfile.folderOf(slot) + TRACK_MEMORY_FILE
+
+    private fun trackMemory(): RememberedTrackStore = RememberedTrackStore.decode(files.read(trackMemoryPath()))
+
+    private fun editTrackMemory(contentId: String, change: (RememberedTracks) -> RememberedTracks) {
+        files.write(trackMemoryPath(), trackMemory().with(contentId, change).encode())
+    }
+
+    /** The audio track chosen in the player for [contentId] (a show's episodes share it): its language and name. */
+    fun rememberAudioTrack(contentId: String, language: String, name: String) = editTrackMemory(contentId) {
+        it.copy(audioLanguage = language.ifBlank { null }, audioName = name.ifBlank { null })
+    }
+
+    /** Subtitles turned off in the player for [contentId]. */
+    fun rememberSubtitlesOff(contentId: String) = editTrackMemory(contentId) {
+        it.copy(subtitle = RememberedTracks.SUBTITLE_OFF, subtitleLanguage = null, subtitleName = null, subtitleForced = false, subtitleUrl = null)
+    }
+
+    /** One of the file's subtitle tracks chosen in the player for [contentId]. */
+    fun rememberFileSubtitle(contentId: String, language: String, name: String, forced: Boolean) = editTrackMemory(contentId) {
+        it.copy(subtitle = RememberedTracks.SUBTITLE_FILE, subtitleLanguage = language.ifBlank { null }, subtitleName = name.ifBlank { null }, subtitleForced = forced, subtitleUrl = null)
+    }
+
+    /** An addon's subtitle chosen in the player for [contentId]. */
+    fun rememberAddonSubtitle(contentId: String, language: String, url: String) = editTrackMemory(contentId) {
+        it.copy(subtitle = RememberedTracks.SUBTITLE_ADDON, subtitleLanguage = language.ifBlank { null }, subtitleName = null, subtitleForced = false, subtitleUrl = url)
+    }
+
+    /**
+     * The audio track chosen before for [contentId], found again among the file's (their
+     * [languages], [names] and [codecs] in the player's order, "" for none): its index, or -1.
+     */
+    fun rememberedAudioIndex(contentId: String, languages: List<String>, names: List<String>, codecs: List<String>): Int =
+        RememberedTrackPick.audio(trackMemory()[contentId], candidates(languages, names, codecs, emptyList())) ?: -1
+
+    /** What was chosen for subtitles for [contentId]: "off", "file", "addon", or "" for nothing. */
+    fun rememberedSubtitleKind(contentId: String): String = trackMemory()[contentId]?.subtitle.orEmpty()
+
+    /** The file subtitle chosen before for [contentId], found again among the file's; its index, or -1. */
+    fun rememberedFileSubtitleIndex(contentId: String, languages: List<String>, names: List<String>, forced: List<Boolean>): Int =
+        RememberedTrackPick.subtitle(trackMemory()[contentId], candidates(languages, names, emptyList(), forced)) ?: -1
+
+    /**
+     * The addon subtitle chosen before for [contentId], among the addons' ([urls] and their
+     * [languages]): the same link, else the first in the same language; its index, or -1.
+     */
+    fun rememberedAddonSubtitleIndex(contentId: String, urls: List<String>, languages: List<String>): Int {
+        val remembered = trackMemory()[contentId]?.takeIf { it.subtitle == RememberedTracks.SUBTITLE_ADDON } ?: return -1
+        urls.indexOf(remembered.subtitleUrl).takeIf { it >= 0 }?.let { return it }
+        return languages.indexOfFirst { SubtitleLanguages.matches(it, remembered.subtitleLanguage) }
+    }
+
+    private fun candidates(languages: List<String>, names: List<String>, codecs: List<String>, forced: List<Boolean>) =
+        languages.indices.map { i ->
+            TrackCandidate(
+                language = languages[i].ifBlank { null },
+                name = names.getOrNull(i)?.ifBlank { null },
+                codec = codecs.getOrNull(i)?.ifBlank { null },
+                forced = forced.getOrNull(i) ?: false,
+            )
+        }
+
     /**
      * Which of the file's audio tracks to start on, by their [trackLanguages] in the player's
      * order ("" when a track names none): its index, or -1 to keep the file's default track.
@@ -6780,6 +6849,8 @@ internal fun ServerResume.toProgressEntry(source: String): ProgressEntry {
 
 /** The profile's theme on this Apple TV, beside its other files. */
 internal const val THEME_FILE = "theme.json"
+/** The tracks chosen in the player, by title ([RememberedTrackStore]), in each profile's folder. */
+internal const val TRACK_MEMORY_FILE = "track-memory.json"
 
 @Serializable
 private data class StoredTheme(val theme: String, val custom: String? = null)

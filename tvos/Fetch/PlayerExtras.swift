@@ -23,7 +23,16 @@ final class SleepTimer: ObservableObject {
     /// The list after "Off": 15, 30, 45, 60, 90 minutes, then the end of the title.
     static let choices: [Choice] = [.minutes(15), .minutes(30), .minutes(45), .minutes(60), .minutes(90), .endOfTitle]
 
+    /// The Android TV's "Custom…" lengths: every 5 minutes up to four hours.
+    static let customMinutes = Array(stride(from: 5, through: 240, by: 5))
+
     @Published private(set) var choice: Choice?
+
+    /// A length from "Custom…", not one of [choices].
+    var isCustom: Bool {
+        guard let choice, case .minutes = choice else { return false }
+        return !Self.choices.contains(choice)
+    }
     private var endsAt: TimeInterval?
 
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
@@ -363,6 +372,50 @@ final class PlayerExtrasModel: ObservableObject {
 
     /// mpv's commands that put Night mode's compressor in its audio filters, or take it out.
     func nightModeCommands(_ on: Bool) -> [[String]] { kit.nightModeCommands(on: on) }
+
+    // MARK: Tracks chosen for this title (kept on this Apple TV, as the Android TV keeps them)
+
+    func rememberAudio(_ track: MPVTrack) {
+        kit.rememberAudioTrack(contentId: contentId, language: track.language ?? "", name: track.memoryName)
+    }
+
+    func rememberSubtitlesOff() { kit.rememberSubtitlesOff(contentId: contentId) }
+
+    func rememberSubtitle(_ track: MPVTrack) {
+        // A loaded addon subtitle shows as an external track: it's kept by its link instead.
+        guard !track.isExternal else { return }
+        kit.rememberFileSubtitle(contentId: contentId, language: track.language ?? "", name: track.memoryName, forced: track.isForced)
+    }
+
+    func rememberSubtitle(_ subtitle: AddonSubtitleSummary) {
+        kit.rememberAddonSubtitle(contentId: contentId, language: subtitle.language, url: subtitle.url)
+    }
+
+    /// The audio track chosen for this title before, among [tracks]; -1 for none.
+    func rememberedAudioIndex(_ tracks: [MPVTrack]) -> Int {
+        Int(kit.rememberedAudioIndex(
+            contentId: contentId,
+            languages: tracks.map { $0.language ?? "" },
+            names: tracks.map(\.memoryName),
+            codecs: tracks.map { $0.codec ?? "" }
+        ))
+    }
+
+    /// What was chosen for subtitles for this title: "off", "file", "addon", or "" for nothing.
+    var rememberedSubtitleKind: String { kit.rememberedSubtitleKind(contentId: contentId) }
+
+    func rememberedSubtitleIndex(_ tracks: [MPVTrack]) -> Int {
+        Int(kit.rememberedFileSubtitleIndex(
+            contentId: contentId,
+            languages: tracks.map { $0.language ?? "" },
+            names: tracks.map(\.memoryName),
+            forced: tracks.map { KotlinBoolean(value: $0.isForced) }
+        ))
+    }
+
+    func rememberedAddonSubtitleIndex(_ subtitles: [AddonSubtitleSummary]) -> Int {
+        Int(kit.rememberedAddonSubtitleIndex(contentId: contentId, urls: subtitles.map(\.url), languages: subtitles.map(\.language)))
+    }
 
     /// Which of the file's audio tracks (by their languages, "" for none) has the first of
     /// [languages]; -1 for none, so the file's default stays.

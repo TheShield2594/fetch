@@ -1,5 +1,6 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.core.player.AspectScale
 import com.fetch.tv.core.player.MpvMidPlaybackStallPolicy
 import com.fetch.tv.core.player.MpvStartupWatchdogPolicy
 
@@ -115,4 +116,25 @@ class PlayerWatchdog {
         cacheStallTicks = 0
         midBaselineSec = 0.0
     }
+}
+
+/**
+ * The player's aspect modes, as the Android TV's Aspect ratio choice offers them (shared
+ * [AspectScale]): [modes] by name, in its order, and the scale each puts on the video's surface.
+ */
+class AspectModes {
+    /** "ORIGINAL" (Fit), "FULL_SCREEN" (Crop), "STRETCH", "SLIGHT_ZOOM", "CINEMA_ZOOM", "VERTICAL_STRETCH" (Fit Height), "HORIZONTAL_STRETCH" (Fit Width). */
+    val modes: List<String> = AspectScale.Mode.entries.map { it.name }
+
+    /** How far across [mode] scales a surface [viewAspect] wide showing a video [videoAspect] wide (0 while unknown). */
+    fun scaleX(mode: String, viewAspect: Double, videoAspect: Double): Double = scale(mode, viewAspect, videoAspect).x
+
+    /** How far down; see [scaleX]. */
+    fun scaleY(mode: String, viewAspect: Double, videoAspect: Double): Double = scale(mode, viewAspect, videoAspect).y
+
+    private fun scale(mode: String, viewAspect: Double, videoAspect: Double) = AspectScale.of(
+        AspectScale.Mode.entries.firstOrNull { it.name == mode } ?: AspectScale.Mode.ORIGINAL,
+        viewAspect,
+        videoAspect.takeIf { it > 0 },
+    )
 }

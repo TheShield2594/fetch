@@ -572,8 +572,8 @@ exists there.
     last played from. A link that didn't open is forgotten.
   - "Try the next stream when one fails": a source that doesn't open is followed by the next one
     Best match would take (`FetchKit.sourceAfterFailure`, at most 5 in a row); the error screen
-    has "Choose another source" either way. The Apple TV has no auto-play on Play (Play opens
-    the sources list), so these apply to the next episode, failures and Best match.
+    has "Choose another source" either way. With Auto stream selection, Play picks by itself
+    too (below).
   - Sleep timer as on the Android TV (`SleepTimer` in `PlayerExtras.swift`).
   - mpv draws Skip and Up Next itself; AVPlayer uses `contextualActions` and
     `transportBarCustomMenuItems`.
@@ -581,9 +581,21 @@ exists there.
     autoplay, "Are you still watching?", post-play, best-match and ready-check switches on the
     website (`SyncedPlayerExtras.with`, through `DeviceAccount.editSettings`), stored as the
     Android TV stores them; its other player keys are kept.
-  - Not done: the Up Next threshold, the movie recommendation timing and Anime-Skip can't be
-    changed on the Apple TV (change them on another device), marker submitting and "wrong
-    marker" reports, and `stream_auto_play_regex` (blocked on #1541).
+  - The Up Next threshold and the movie recommendation timing are edited in Settings ›
+    Playback too. Not done: Anime-Skip can't be changed on the Apple TV (change it on another
+    device).
+  - Play's own pick (the Android TV's direct auto-play, shared `DirectAutoPlay`): Auto stream
+    selection's mode, wait, allowed addons and start-early switch (`SyncedStreamAutoPlay`,
+    `stream_auto_play_*`), edited in Settings › Playback; `SourcesView` shows "Finding stream
+    source" and plays the pick. Regex match runs on RE2 (`SafeRegex.apple.kt`), so #1541 no
+    longer blocks it.
+  - Audio language (shared `AudioLanguagePreference`, `preferred_audio_language`,
+    `secondary_preferred_audio_language`), skip steps and control timings
+    (`SyncedPlayerControls`), Night mode and Number of channels (kept on the device, as
+    `keptOnDevice` on the Android TV); mpv no longer selects subtitles before Fetch does.
+  - The Android TV's mpv startup and mid-playback stall watchdogs, ported to shared
+    (`MpvStartupWatchdogPolicy`, `MpvMidPlaybackStallPolicy`) and run by the kit's
+    `PlayerWatchdog` for mpv and AVPlayer.
   - **Stopgap for MKV: "Open in Infuse/VLC"** (#1544, item 1).
     - Implementation: `tvos/Fetch/ExternalPlayers.swift`, using `infuse://x-callback-url/play`
       and `vlc-x-callback://x-callback-url/stream`.

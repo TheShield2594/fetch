@@ -73,6 +73,10 @@ struct MPVPlayer: View {
     /// "Keep the seek time up for".
     @State private var seekFeedback: String?
     @State private var seekFeedbackTask: Task<Void, Never>?
+    /// The sleep timer's custom lengths are listed.
+    @State private var customSleepShown = false
+    /// The aspect mode for this video ("Fit (Original)" until another is chosen), as the Android TV's.
+    @State private var aspectMode = "ORIGINAL"
 
     private enum Focus: Hashable {
         case player
@@ -649,12 +653,14 @@ struct MPVPlayer: View {
                     VStack(alignment: .leading, spacing: 8) {
                         trackButton(label: tr("Off"), selected: !subtitles.contains { $0.selected }, key: MPVTrack.subtitlesOffKey) {
                             subtitlesChosen = true
+                            extras.rememberSubtitlesOff()
                             wantedAddonSubtitle = nil
                             state.controller?.selectSubtitles(nil)
                         }
                         ForEach(subtitles, id: \.key) { track in
                             trackButton(label: track.label, selected: track.selected, key: track.key) {
                                 subtitlesChosen = true
+                                extras.rememberSubtitle(track)
                                 wantedAddonSubtitle = nil
                                 state.controller?.selectSubtitles(track.id)
                             }
@@ -692,6 +698,7 @@ struct MPVPlayer: View {
         ForEach(waiting, id: \.url) { subtitle in
             trackButton(label: "\(subtitle.languageName) · \(subtitle.addonName)", selected: false, key: "addon:" + subtitle.url) {
                 subtitlesChosen = true
+                extras.rememberSubtitle(subtitle)
                 load(subtitle)
             }
         }
@@ -721,16 +728,48 @@ struct MPVPlayer: View {
 
     /// The Android TV's automatic choice: the file's track or an addon's in the profile's
     /// language, forced ones only when the audio is already in it, or none.
+    /// What was chosen for this title's subtitles before, found again: true once chosen (or
+    /// while the addons it came from are still answering).
+    private func chooseRememberedSubtitles() -> Bool {
+        switch extras.rememberedSubtitleKind {
+        case "off":
+            subtitlesChosen = true
+            state.controller?.selectSubtitles(nil)
+            return true
+        case "file":
+            let subtitles = state.tracks.filter { $0.kind == .subtitle && !$0.isExternal }
+            let index = extras.rememberedSubtitleIndex(subtitles)
+            guard subtitles.indices.contains(index) else { return false }
+            subtitlesChosen = true
+            state.controller?.selectSubtitles(subtitles[index].id)
+            return true
+        case "addon":
+            guard extras.addonSubtitlesLoaded else { return true }
+            let index = extras.rememberedAddonSubtitleIndex(extras.addonSubtitles)
+            guard extras.addonSubtitles.indices.contains(index) else { return false }
+            subtitlesChosen = true
+            load(extras.addonSubtitles[index])
+            state.controller?.selectSubtitles(nil)
+            return true
+        default:
+            return false
+        }
+    }
+
     /// The audio track in the profile's languages ("Preferred" and "Secondary audio language"),
     /// once the file's tracks are known, as the Android TV picks it; the file's default when it
     /// has none of them. Once per file: a track chosen in the panel stays.
     private func chooseAudio() {
         guard !audioChosen, state.tracksLoaded else { return }
         audioChosen = true
-        let languages = extras.audioLanguages
-        guard !languages.isEmpty else { return }
         let audio = state.tracks.filter { $0.kind == .audio }
-        let index = extras.audioTrackIndex(languages: languages, tracks: audio.map { $0.language ?? "" })
+        // The track chosen for this title before comes first, as on the Android TV.
+        var index = extras.rememberedAudioIndex(audio)
+        if index < 0 {
+            let languages = extras.audioLanguages
+            guard !languages.isEmpty else { return }
+            index = extras.audioTrackIndex(languages: languages, tracks: audio.map { $0.language ?? "" })
+        }
         guard audio.indices.contains(index), !audio[index].selected else { return }
         chosenAudioLanguage = audio[index].language
         state.controller?.selectAudio(audio[index].id)
@@ -738,6 +777,7 @@ struct MPVPlayer: View {
 
     private func chooseSubtitles() {
         guard !subtitlesChosen, state.tracksLoaded else { return }
+        if chooseRememberedSubtitles() { return }
         let fileTracks = state.tracks
             .filter { $0.kind == .subtitle && !$0.isExternal }
             .map { FileSubtitleTrack(id: Int32($0.id), language: $0.language, forced: $0.isForced) }
@@ -793,9 +833,11 @@ struct MPVPlayer: View {
     /// Playback speed, for this video; and the sleep timer, which carries on into the next episode.
     private var sleepColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Playback speed").font(.headline).foregroundStyle(.secondary)
+            Text("Aspect ratio").font(.headline).foregroundStyle(.secondary)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
+                    // Above the speeds, so it's reached without scrolling past them.
+                    aspectRows
                     ForEach(Self.speeds, id: \.self) { choice in
                         Button {
                             speed = choice
@@ -813,6 +855,23 @@ struct MPVPlayer: View {
                     sleepButton(nil, key: "sleep:off")
                     ForEach(SleepTimer.choices, id: \.self) { choice in
                         sleepButton(choice, key: "sleep:\(choice.label)")
+                    }
+                    // The Android TV's "Custom…": any length, every 5 minutes up to four hours.
+                    Button {
+                        customSleepShown.toggle()
+                    } label: {
+                        HStack(spacing: 16) {
+                            Image(systemName: "checkmark").opacity(sleepTimer.isCustom ? 1 : 0)
+                            Text(sleepTimer.isCustom ? sleepTimer.choice?.label ?? tr("Custom…") : tr("Custom…")).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .focused($focus, equals: .track("sleep:custom"))
+                    if customSleepShown {
+                        ForEach(SleepTimer.customMinutes, id: \.self) { minutes in
+                            sleepButton(.minutes(minutes), key: "sleep:custom:\(minutes)")
+                                .padding(.leading, 40)
+                        }
                     }
                     if let status = sleepTimer.status {
                         Text(status).font(.caption).foregroundStyle(.secondary)
@@ -846,6 +905,36 @@ struct MPVPlayer: View {
             let total = deviceAudioDelayMs + streamAudioDelayMs
             Text(total == 0 ? tr("In time with the video") : String(format: "%+d ms", total))
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    /// The Android TV's aspect modes: Fit, Crop, Stretch, the two zooms and the two fits.
+    @ViewBuilder private var aspectRows: some View {
+        ForEach(MPVViewController.aspectModes.modes, id: \.self) { mode in
+            Button {
+                aspectMode = mode
+                state.controller?.setAspect(mode)
+            } label: {
+                HStack(spacing: 16) {
+                    Image(systemName: "checkmark").opacity(aspectMode == mode ? 1 : 0)
+                    Text(Self.aspectLabel(mode)).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .focused($focus, equals: .track("aspect:\(mode)"))
+        }
+        Text("Playback speed").font(.headline).foregroundStyle(.secondary).padding(.top, 12)
+    }
+
+    static func aspectLabel(_ mode: String) -> String {
+        switch mode {
+        case "FULL_SCREEN": return tr("Crop")
+        case "STRETCH": return tr("Stretch")
+        case "SLIGHT_ZOOM": return tr("Slight Zoom")
+        case "CINEMA_ZOOM": return tr("Cinema Zoom")
+        case "VERTICAL_STRETCH": return tr("Fit Height")
+        case "HORIZONTAL_STRETCH": return tr("Fit Width")
+        default: return tr("Fit (Original)")
         }
     }
 
@@ -930,6 +1019,7 @@ struct MPVPlayer: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(tracks, id: \.key) { track in
                         trackButton(label: track.label, selected: track.selected, key: track.key) {
+                            extras.rememberAudio(track)
                             state.controller?.selectAudio(track.id)
                         }
                     }
@@ -1264,6 +1354,19 @@ struct MPVTrack: Equatable {
         if isForced { parts.append(tr("Forced")) }
         if isExternal { parts.append(tr("External")) }
         return parts.isEmpty ? tr("Track %@", String(id)) : parts.joined(separator: " · ")
+    }
+
+    /// The track as the title's track memory keeps it, the same in every language: its title,
+    /// format and layout ("Commentary E-AC3 5.1"), which a new release's tracks are matched on.
+    var memoryName: String {
+        var parts: [String] = []
+        if let title, !title.isEmpty { parts.append(title) }
+        if let codec, !codec.isEmpty {
+            var format = Self.codecName(codec)
+            if let channels, channels > 0 { format += " " + Self.layout(channels) }
+            parts.append(format)
+        }
+        return parts.joined(separator: " ")
     }
 
     /// The same track with [key]'s choice applied in its own column.
@@ -1747,7 +1850,8 @@ final class MPVViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        metalLayer.frame = view.bounds
+        metalLayer.bounds = view.bounds
+        metalLayer.position = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         metalLayer.contentsScale = UIScreen.main.nativeScale
         metalLayer.framebufferOnly = true
         metalLayer.backgroundColor = UIColor.black.cgColor
@@ -1789,7 +1893,10 @@ final class MPVViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        metalLayer.frame = view.bounds
+        // Bounds and position, not frame: the aspect mode may have scaled the layer.
+        metalLayer.bounds = view.bounds
+        metalLayer.position = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        applyAspect()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -1817,6 +1924,30 @@ final class MPVViewController: UIViewController {
     }
 
     func setPaused(_ paused: Bool) { engine?.set("pause", paused ? "yes" : "no") }
+
+    /// The aspect modes and their scales (shared with the Android TV's).
+    static let aspectModes = AspectModes()
+    private var aspectMode = "ORIGINAL"
+    /// The video's width for each unit of height, once its first frame is decoded; 0 until then.
+    private var videoAspect = 0.0
+
+    /// Scales the video's surface for [mode], as the Android TV scales its player's.
+    func setAspect(_ mode: String) {
+        aspectMode = mode
+        applyAspect()
+    }
+
+    private func applyAspect() {
+        let size = view.bounds.size
+        guard size.height > 0 else { return }
+        let viewAspect = Double(size.width / size.height)
+        let x = Self.aspectModes.scaleX(mode: aspectMode, viewAspect: viewAspect, videoAspect: videoAspect)
+        let y = Self.aspectModes.scaleY(mode: aspectMode, viewAspect: viewAspect, videoAspect: videoAspect)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        metalLayer.setAffineTransform(CGAffineTransform(scaleX: CGFloat(x), y: CGFloat(y)))
+        CATransaction.commit()
+    }
 
     /// Night mode turned on or off in the player's panel.
     func setNightMode(_ commands: [[String]]) { commands.forEach { engine?.command($0) } }
@@ -1999,6 +2130,10 @@ final class MPVViewController: UIViewController {
         case .chapters(let chapters):
             state.chapters = chapters
         case .videoFormat(let format):
+            if format.height > 0 {
+                videoAspect = Double(format.width) / Double(format.height)
+                applyAspect()
+            }
             // HDR video takes the profile's HDR subtitle colours.
             let hdr = DisplayMatch.dynamicRange(of: format) != .sdr
             if hdr != isHdrVideo {

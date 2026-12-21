@@ -435,11 +435,28 @@ In both players:
 
 - **Settings › Playback** (once signed in to the website) changes the profile's switches for
   what follows, as the Android TV's settings do: Skip intro, what skips automatically, Auto-play
-  next episode and its countdown, Are You Still Watching? and after how many episodes,
-  Post-play recommendations, the Play button's pick and the ready check. They are saved in the
-  profile's settings on the website, so the Android TV and the phone hub see the change. The
-  Up Next threshold, the movie recommendation timing and Anime-Skip are still set on another
-  device.
+  next episode and its countdown, Are You Still Watching? and after how many episodes, the next
+  episode threshold (a percentage or minutes before the end), Post-play recommendations and the
+  movie recommendation timing, the Play button's pick and the ready check, Auto stream
+  selection, the skip steps and control timings, and the preferred and secondary audio
+  language. They are saved in the profile's settings on the website, so the Android TV and the
+  phone hub see the change. Night mode and Number of channels are kept on this Apple TV, as each
+  Android TV keeps its own. Anime-Skip is still set on another device.
+- **Play picks a source itself**, as on the Android TV, unless Auto stream selection is Manual:
+  "Finding stream source" shows while the addons answer, up to the profile's wait (3 s unless
+  changed; Instant or Unlimited too, and only the allowed addons count), then First source,
+  Best match or the first Regex match plays. **Play now** starts the best so far and **Show all
+  sources** shows the list; nothing fitting shows the list too, and after a minute it shows
+  whatever came. A show's remembered release (Reuse binge group) plays at once, and so does the
+  last link with Reuse last link. Leaving a player Play picked goes back to the title's page.
+- **Audio language.** The file's audio track in the profile's Preferred audio language (the
+  Apple TV's languages, the title's original one from TMDB, or a chosen one), else the
+  Secondary one, else the file's default, as on the Android TV: mpv's `alang` and its track
+  list, AVPlayer's media selection. Subtitles are only ever chosen by Fetch, never by mpv first.
+- **Stalls.** The Android TV's watchdogs: a source that mpv gives up on, that stops loading or
+  doesn't start within its limits is left for the next one (with "Try the next stream when one
+  fails"); one that stops mid-way, or ends well short of its length, is reopened where it was
+  once, then left. Apple's player gives up the same way on what it has buffered.
 - **Skip Intro, Recap, Ending and Credits.** The times come from
   [IntroDB](https://introdb.app) for anything with an IMDb id and, for anime, also
   [Anime-Skip](https://anime-skip.com) and [AniSkip](https://aniskip.com), merged as on the

@@ -126,11 +126,11 @@ class TraktClientTest {
             listOf(
                 RemotePlayback(
                     TrackedItem("tt0903747", "series", 1, 3, "Breaking Bad", 2008),
-                    42f, 1_706_781_600_000L, "Breaking Bad", "...And the Bag's in the River"
+                    42f, 1_706_781_600_000L, "Breaking Bad", "...And the Bag's in the River", playbackId = 2L
                 ),
                 RemotePlayback(
                     TrackedItem("tt1375666", "movie", title = "Inception", year = 2010),
-                    10.5f, 1_704_103_200_000L, null, null
+                    10.5f, 1_704_103_200_000L, null, null, playbackId = 1L
                 ),
             ),
             playback

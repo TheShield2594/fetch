@@ -31,7 +31,7 @@ class LiveSportsTest {
     }
 
     @Test
-    fun `leagues are found in titles, the more specific first`() {
+    fun `leagues are found in titles - the more specific first`() {
         assertEquals(SportsLeague.NFL, LiveSports.leagueOf("NFL: Bears at Packers"))
         assertEquals(SportsLeague.NFL, LiveSports.leagueOf("Sunday Night Football"))
         assertEquals(SportsLeague.WNBA, LiveSports.leagueOf("WNBA Finals: Game 3"))
@@ -58,7 +58,7 @@ class LiveSportsTest {
     }
 
     @Test
-    fun `a sports category or a league is sports, a sport in the title only on a sports channel`() {
+    fun `a sports category or a league is sports - a sport in the title only on a sports channel`() {
         assertTrue(sports("Chiefs at Bills", categories = listOf("Sports")))
         assertTrue(sports("Monday Night Football"))
         assertTrue(sports("NBA: Lakers vs. Celtics"))
@@ -68,7 +68,7 @@ class LiveSportsTest {
     }
 
     @Test
-    fun `a fixture counts on a sports channel or in a sports genre, not elsewhere`() {
+    fun `a fixture counts on a sports channel or in a sports genre - not elsewhere`() {
         assertTrue(sports("Bears at Packers", channelName = "ESPN2"))
         assertTrue(sports("Arsenal v Chelsea", channelName = "Sky Sports Main Event"))
         assertTrue(sports("Duke @ UNC", genre = true))
@@ -78,7 +78,7 @@ class LiveSportsTest {
     }
 
     @Test
-    fun `replays, highlights, news and talk are not games on now`() {
+    fun `replays and highlights and news and talk are not games on now`() {
         assertFalse(sports("NFL Highlights", channelName = "NFL Network"))
         assertFalse(sports("Classic Super Bowl", channelName = "NFL Network"))
         assertFalse(sports("SportsCenter", channelName = "ESPN"))
@@ -110,7 +110,7 @@ class LiveSportsTest {
     }
 
     @Test
-    fun `on now keeps what is airing, favourites and known leagues first, each game once`() {
+    fun `on now keeps what is airing - favourites and known leagues first - each game once`() {
         val espn = channel("ESPN")
         val espn2 = channel("ESPN2")
         val fav = channel("Local Sports")

@@ -39,6 +39,18 @@ struct FetchApp: App {
                                 .tabItem { Label("Servers", systemImage: "server.rack") }
                                 .tag(AppTab.servers)
                         }
+                        // YouTube while the profile is signed in to it (Settings › YouTube), and YouTube
+                        // Kids instead on a kids profile whose parent turned it on, as on the Android TV.
+                        if store.kit.youTubeTabShown() {
+                            YouTubeView()
+                                .tabItem { Label { Text(verbatim: "YouTube") } icon: { Image(systemName: "play.rectangle") } }
+                                .tag(AppTab.youtube)
+                        }
+                        if store.kit.youTubeKidsShown() {
+                            YouTubeKidsView()
+                                .tabItem { Label { Text(verbatim: "YouTube Kids") } icon: { Image(systemName: "play.rectangle") } }
+                                .tag(AppTab.youtubeKids)
+                        }
                         if store.showsLiveTv {
                             LiveTvView()
                                 .tabItem { Label("Live TV", systemImage: "tv") }
@@ -94,7 +106,7 @@ struct SimpleProfileText: ViewModifier {
 
 /// The app's tabs, for [AddonStore.tab].
 enum AppTab: Hashable {
-    case home, search, discover, library, servers, liveTv, calendar, addons, settings
+    case home, search, discover, library, servers, youtube, youtubeKids, liveTv, calendar, addons, settings
 }
 
 /// Where a screen can lead; each tab's NavigationStack resolves these.

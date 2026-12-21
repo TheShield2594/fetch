@@ -472,5 +472,9 @@
   "The source took too long to respond.": "Šaltinis per ilgai neatsakė.",
   "This stream couldn't be played.": "Šio srauto nepavyko paleisti.",
   "Fetch couldn't reach the source.": "Fetch nepavyko pasiekti šaltinio.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Garsas, subtitrai ir miego laikmatis"
+  "YouTube subscriptions": "YouTube prenumeratos",
+  "Channel": "Kanalas",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Prisijungus, YouTube skirtukas rodo jūsų pradžios srautą, prenumeratas, istoriją ir grojaraščius.",
+  "YouTube row on Home": "YouTube eilutė pradžios ekrane",
+  "The sign-in was turned down.": "Prisijungimas atmestas."
 }

@@ -458,5 +458,9 @@
   "The source took too long to respond.": "Källan tog för lång tid att svara.",
   "This stream couldn't be played.": "Den här strömmen kunde inte spelas upp.",
   "Fetch couldn't reach the source.": "Fetch kunde inte nå källan.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ljud, undertexter och insomningstimer"
+  "YouTube subscriptions": "YouTube-prenumerationer",
+  "Channel": "Kanal",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Inloggad visar fliken YouTube ditt startflöde, dina prenumerationer, din historik och dina spellistor.",
+  "YouTube row on Home": "YouTube-rad på Hem",
+  "The sign-in was turned down.": "Inloggningen nekades."
 }

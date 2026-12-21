@@ -458,5 +458,9 @@
   "The source took too long to respond.": "स्रोत ने जवाब देने में बहुत देर की।",
   "This stream couldn't be played.": "यह स्ट्रीम चलाई नहीं जा सकी।",
   "Fetch couldn't reach the source.": "Fetch स्रोत तक नहीं पहुँच सका।",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 से.  ▶︎ 30 से.  ▼ ऑडियो, सबटाइटल और स्लीप टाइमर"
+  "YouTube subscriptions": "YouTube सदस्यताएँ",
+  "Channel": "चैनल",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "साइन इन होने पर YouTube टैब आपकी होम फ़ीड, सदस्यताएँ, इतिहास और प्लेलिस्ट दिखाता है।",
+  "YouTube row on Home": "होम पर YouTube पंक्ति",
+  "The sign-in was turned down.": "साइन इन अस्वीकार कर दिया गया।"
 }

@@ -451,5 +451,9 @@
   "The source took too long to respond.": "ソースの応答に時間がかかりすぎました。",
   "This stream couldn't be played.": "このストリームを再生できませんでした。",
   "Fetch couldn't reach the source.": "Fetchがソースに接続できませんでした。",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10秒  ▶︎ 30秒  ▼ 音声、字幕、スリープタイマー"
+  "YouTube subscriptions": "YouTube の登録チャンネル",
+  "Channel": "チャンネル",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "ログインすると、YouTube タブにホームフィード、登録チャンネル、履歴、再生リストが表示されます。",
+  "YouTube row on Home": "ホームに YouTube の列を表示",
+  "The sign-in was turned down.": "ログインが拒否されました。"
 }

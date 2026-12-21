@@ -458,5 +458,9 @@
   "The source took too long to respond.": "Kilden var for længe om at svare.",
   "This stream couldn't be played.": "Denne stream kunne ikke afspilles.",
   "Fetch couldn't reach the source.": "Fetch kunne ikke nå kilden.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Lyd, undertekster og sovetimer"
+  "YouTube subscriptions": "YouTube-abonnementer",
+  "Channel": "Kanal",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Når du er logget ind, viser fanen YouTube dit startfeed, dine abonnementer, din historik og dine playlister.",
+  "YouTube row on Home": "YouTube-række på Hjem",
+  "The sign-in was turned down.": "Login blev afvist."
 }

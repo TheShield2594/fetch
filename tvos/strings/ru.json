@@ -472,5 +472,9 @@
   "The source took too long to respond.": "Источник слишком долго не отвечал.",
   "This stream couldn't be played.": "Не удалось воспроизвести этот поток.",
   "Fetch couldn't reach the source.": "Fetch не удалось связаться с источником.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 с  ▶︎ 30 с  ▼ Аудио, субтитры и таймер сна"
+  "YouTube subscriptions": "Подписки YouTube",
+  "Channel": "Канал",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "После входа вкладка YouTube показывает вашу главную ленту, подписки, историю и плейлисты.",
+  "YouTube row on Home": "Ряд YouTube на главном экране",
+  "The sign-in was turned down.": "Вход отклонён."
 }

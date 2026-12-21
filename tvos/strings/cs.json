@@ -472,5 +472,9 @@
   "The source took too long to respond.": "Zdroji trvalo příliš dlouho, než odpověděl.",
   "This stream couldn't be played.": "Tento stream nelze přehrát.",
   "Fetch couldn't reach the source.": "Fetch se nemohl spojit se zdrojem.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Zvuk, titulky a časovač vypnutí"
+  "YouTube subscriptions": "Odběry YouTube",
+  "Channel": "Kanál",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Po přihlášení karta YouTube ukazuje váš domovský kanál, odběry, historii a playlisty.",
+  "YouTube row on Home": "Řádek YouTube na úvodní obrazovce",
+  "The sign-in was turned down.": "Přihlášení bylo zamítnuto."
 }

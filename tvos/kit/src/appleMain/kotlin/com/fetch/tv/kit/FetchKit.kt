@@ -4362,7 +4362,10 @@ class FetchKit internal constructor(
      * Whether the YouTube tab shows: the profile is signed in to YouTube and is neither a kids
      * profile nor one with an age limit, as the Android TV's sidebar.
      */
-    fun youTubeTabShown(): Boolean = limits().allowsLiveTv && youtube.auth.load(currentSlot).signedIn
+    fun youTubeTabShown(): Boolean = youTubeAllowed() && youtube.auth.load(currentSlot).signedIn
+
+    /** Whether the profile may use regular YouTube at all (Settings › YouTube): not a kids profile or one with an age limit. */
+    fun youTubeAllowed(): Boolean = limits().allowsLiveTv
 
     /** Whether the YouTube Kids tab shows: a kids profile whose parent turned YouTube Kids on in its rules. */
     fun youTubeKidsShown(): Boolean = limits().rules?.youTubeKids == true
@@ -4411,9 +4414,9 @@ class FetchKit internal constructor(
     fun youTubeSuggestions(query: String, completion: (List<String>?, String?) -> Unit): FetchRequest =
         run(completion) { youtube.client.searchSuggestions(query) }
 
-    /** Home's YouTube row: the Home feed's first videos, when the profile turned the row on (Settings › YouTube). */
+    /** Home's "YouTube subscriptions" row, when the profile turned it on (Settings › YouTube). */
     fun youTubeHomeRow(completion: (List<YouTubeVideoSummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!limits().allowsLiveTv) emptyList() else youtube.homeRow()
+        if (!youTubeAllowed()) emptyList() else youtube.homeRow()
     }
 
     fun youTubeKidsHome(completion: (YouTubeKidsSummary?, String?) -> Unit): FetchRequest = run(completion) {

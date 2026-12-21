@@ -458,5 +458,9 @@
   "The source took too long to respond.": "A fonte demorou demais para responder.",
   "This stream couldn't be played.": "Não foi possível reproduzir esta transmissão.",
   "Fetch couldn't reach the source.": "O Fetch não conseguiu acessar a fonte.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Áudio, legendas e timer para dormir"
+  "YouTube subscriptions": "Inscrições do YouTube",
+  "Channel": "Canal",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Com o login feito, a aba YouTube mostra seu feed inicial, inscrições, histórico e playlists.",
+  "YouTube row on Home": "Fileira do YouTube no Início",
+  "The sign-in was turned down.": "O login foi recusado."
 }

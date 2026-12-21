@@ -451,5 +451,9 @@
   "The source took too long to respond.": "Sumber terlalu lama merespons.",
   "This stream couldn't be played.": "Stream ini tidak dapat diputar.",
   "Fetch couldn't reach the source.": "Fetch tidak dapat menjangkau sumber.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitle & timer tidur"
+  "YouTube subscriptions": "Langganan YouTube",
+  "Channel": "Channel",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Setelah login, tab YouTube menampilkan beranda, langganan, histori, dan playlist Anda.",
+  "YouTube row on Home": "Baris YouTube di Beranda",
+  "The sign-in was turned down.": "Login ditolak."
 }

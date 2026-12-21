@@ -451,5 +451,9 @@
   "The source took too long to respond.": "Nguồn phản hồi quá lâu.",
   "This stream couldn't be played.": "Không thể phát luồng này.",
   "Fetch couldn't reach the source.": "Fetch không thể kết nối tới nguồn.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Âm thanh, phụ đề & hẹn giờ tắt"
+  "YouTube subscriptions": "Kênh đăng ký YouTube",
+  "Channel": "Kênh",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Khi đã đăng nhập, thẻ YouTube hiển thị bảng tin, kênh đăng ký, lịch sử và danh sách phát của bạn.",
+  "YouTube row on Home": "Hàng YouTube trên Trang chủ",
+  "The sign-in was turned down.": "Yêu cầu đăng nhập đã bị từ chối."
 }

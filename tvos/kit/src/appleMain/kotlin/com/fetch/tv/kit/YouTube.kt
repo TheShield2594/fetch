@@ -422,10 +422,13 @@ internal class YouTubeKit(
     suspend fun browse(browseId: String, params: String?): YouTubePageSummary =
         settings().filter.apply(client.loadBrowse(YouTubeBrowseTarget(browseId, params)), YouTubeFeed.HOME).toSummary()
 
-    /** The first row of the Home feed's videos, for Home's YouTube row; none when it's off or signed out. */
+    /**
+     * The newest videos of the profile's subscriptions, for Home's "YouTube subscriptions" row, as
+     * the Android TV's; none when the row is off or the profile is signed out.
+     */
     suspend fun homeRow(): List<YouTubeVideoSummary> {
         if (!settings().homeRow || !auth.load(slot()).signedIn) return emptyList()
-        val page = settings().filter.apply(client.loadFeed(YouTubeFeed.HOME), YouTubeFeed.HOME)
+        val page = settings().filter.apply(client.loadFeed(YouTubeFeed.SUBSCRIPTIONS), YouTubeFeed.SUBSCRIPTIONS)
         return page.shelves.flatMap { it.videos }.take(HOME_ROW_SIZE).map { it.toSummary() }
     }
 

@@ -1044,16 +1044,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   Search searches each picked library too (`MediaServerClient.search`: Jellyfin/Emby
   `searchTerm`, Plex's section `title` filter), each a server row the shared merger folds into the
   addons' results on IMDb ids, as the Android TV's server search does.
-- YouTube (not done, parity track E, checked December 2026): the Android TV's YouTube and YouTube
-  Kids tabs run on `YouTubeApiClient`, which is jvmMain (OkHttp, `java.util`), with the TV
-  client's OAuth device-code sign-in. Signed out, YouTube's TV home (`browse` "default") answers
-  only a "Make YouTube your own" sign-in nudge with no videos; only search answers signed out. A
-  tab worth having needs that client ported to commonMain over `HttpTransport` (InnerTube
-  requests, the device-code sign-in and token refresh, the youtube.com/tv client config), the
-  sign-in kept in the Keychain, and a player for any video (the trailer path,
-  `YouTubeTrailers.resolve`, plays one stream with no resume, chapters, captions, quality or
-  watch-time reports). The shared parser (`YouTubeResponseParser`), models and InnerTube
-  constants are already commonMain. Until then the Apple TV has no YouTube tab.
+- YouTube (done, parity track E): the Android TV's `YouTubeApiClient` moved from jvmMain to
+  commonMain on `HttpTransport` (the Android TV and desktop pass `OkHttpTransport`; only captions
+  and community calls stay JVM). The kit's `YouTube.kt`: the device-code sign-in per profile in the
+  Keychain (`youtube.auth.<slot>`), settings and resume points in the profile's `youtube.json`,
+  feeds, browse, search suggestions, YouTube Kids (kids rules' `youTubeKids`), SponsorBlock (shared
+  `SponsorBlockApi`), watch-history reports, playback through `YouTubeTrailers.resolve`.
+  `YouTubeView.swift` (tab, pages, player, Kids, Home's subscriptions row) and
+  `YouTubeSettingsView.swift`. Not yet: captions, quality choice, Up next/autoplay, like,
+  subscribe, save to playlist, comments, DeArrow, Return YouTube Dislike.
 - Kept on the device, never synced (#1644), each in Settings › This Apple TV:
   - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
     the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with

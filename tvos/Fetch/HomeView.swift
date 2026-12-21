@@ -306,6 +306,10 @@ struct HomeView: View {
                 // The Android TV's built-in rows (#815), ahead of the catalogs as a new profile has them.
                 builtInWatchlistRow(shown: shown)
                 newEpisodesRow(shown: shown)
+                // The profile's newest YouTube subscription videos, when turned on in Settings › YouTube.
+                if shown == HomeFilter.shared.ALL {
+                    YouTubeHomeRow()
+                }
                 // "Because you watched": TMDB's picks for the last titles finished, each with why.
                 suggestionRowsView(shown: shown)
                 // The profile's collections from the website: pinned ones above the catalogs.

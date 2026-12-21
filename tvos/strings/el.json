@@ -458,5 +458,9 @@
   "The source took too long to respond.": "Η πηγή άργησε πολύ να απαντήσει.",
   "This stream couldn't be played.": "Δεν ήταν δυνατή η αναπαραγωγή αυτής της ροής.",
   "Fetch couldn't reach the source.": "Το Fetch δεν μπόρεσε να συνδεθεί με την πηγή.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ήχος, υπότιτλοι και χρονοδιακόπτης ύπνου"
+  "YouTube subscriptions": "Συνδρομές YouTube",
+  "Channel": "Κανάλι",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Με σύνδεση, η καρτέλα YouTube δείχνει την αρχική σας ροή, τις συνδρομές, το ιστορικό και τις λίστες αναπαραγωγής.",
+  "YouTube row on Home": "Σειρά YouTube στην αρχική",
+  "The sign-in was turned down.": "Η σύνδεση απορρίφθηκε."
 }

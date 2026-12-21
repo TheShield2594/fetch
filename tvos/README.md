@@ -619,10 +619,23 @@ instead, where it keeps playing as you move about and pauses while the page is s
 
 ## YouTube
 
-Not available yet. The Android TV's YouTube and YouTube Kids tabs (feeds, subscriptions,
-history, playlists, channels and the YouTube player) need a YouTube sign-in: signed out, YouTube's
-TV home has no videos, only search. The Apple TV doesn't have that sign-in or a YouTube player
-beyond trailers yet. Trailers play as described above.
+Settings › YouTube signs the profile in to YouTube the way YouTube's own TV app does, as on the
+Android TV: scan the QR code, or open youtube.com/activate, and enter the code shown. The sign-in
+is kept in the Keychain, one per profile, and refreshed by itself. A **YouTube** tab then shows
+**Home**, **Subscriptions**, **History**, **Library** (Watch later, Liked videos and your
+playlists) and **Search**; a channel or playlist opens its own page, and **View all** opens all of
+a row. An account with several channels picks the one Fetch acts as. Not offered to a kids profile
+or one with an age limit; a kids profile whose parent turned YouTube Kids on in its rules gets a
+**YouTube Kids** tab instead (no sign-in, no channels, no history).
+
+A video plays full screen in Apple's player through the same stream finding as trailers: from
+where this profile stopped it (or further, when YouTube's own progress is ahead), skipping the
+parts SponsorBlock users marked (sponsors, self-promotion, reminders to subscribe), and telling
+YouTube how far you got so it shows in your history. Settings › YouTube turns SponsorBlock and
+Watch history off, leaves Shorts, live streams or watched videos out of the feeds, and turns on a
+**YouTube subscriptions** row on Home. Not yet as on the Android TV: captions and a quality
+choice (the stream YouTube gives Apple's player chooses its own quality), Up next and autoplay,
+liking, subscribing, saving to playlists, comments, DeArrow and Return YouTube Dislike.
 
 ## Because you watched
 

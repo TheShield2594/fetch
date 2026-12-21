@@ -458,5 +458,9 @@
   "The source took too long to respond.": "Burimit iu desh shumë kohë të përgjigjej.",
   "This stream couldn't be played.": "Ky transmetim nuk mund të luhej.",
   "Fetch couldn't reach the source.": "Fetch nuk arriti ta kapte burimin.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, titrat dhe kohëmatësi i gjumit"
+  "YouTube subscriptions": "Abonimet në YouTube",
+  "Channel": "Kanali",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Pasi të identifikoheni, skeda YouTube shfaq faqen kryesore, abonimet, historikun dhe listat tuaja.",
+  "YouTube row on Home": "Rresht YouTube në Kreu",
+  "The sign-in was turned down.": "Identifikimi u refuzua."
 }

@@ -472,5 +472,9 @@
   "The source took too long to respond.": "Vir se je predolgo odzival.",
   "This stream couldn't be played.": "Tega toka ni bilo mogoče predvajati.",
   "Fetch couldn't reach the source.": "Fetch ni mogel doseči vira.",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Zvok, podnapisi in časovnik za izklop"
+  "YouTube subscriptions": "Naročnine YouTube",
+  "Channel": "Kanal",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Ko ste prijavljeni, zavihek YouTube prikazuje vaš začetni vir, naročnine, zgodovino in sezname predvajanja.",
+  "YouTube row on Home": "Vrstica YouTube na začetnem zaslonu",
+  "The sign-in was turned down.": "Prijava je bila zavrnjena."
 }

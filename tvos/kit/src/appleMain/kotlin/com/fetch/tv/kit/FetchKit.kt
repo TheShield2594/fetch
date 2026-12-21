@@ -8312,13 +8312,15 @@ class FetchKit internal constructor(
         }.awaitAll().filterNotNull()
     }
 
+    private val subtitleHttp: HttpTransport = http
+
     /**
      * The lines of the subtitle file at [url] (SRT, WebVTT or ASS), for the player's Sync Line,
      * read by the Android TV's parser (shared [PlayerSubtitleCueParser]). Fails when the file
      * can't be fetched or has no lines.
      */
     fun subtitleLines(url: String, completion: (List<SubtitleSyncCue>?, String?) -> Unit): FetchRequest = run(completion) {
-        val response = withTimeoutOrNull(SUBTITLE_LINES_TIMEOUT_MS) { http.execute(HttpRequest.get(url)) }
+        val response = withTimeoutOrNull(SUBTITLE_LINES_TIMEOUT_MS) { subtitleHttp.execute(HttpRequest.get(url)) }
             ?: error(SUBTITLE_LINES_FAILED)
         if (!response.isSuccessful) error(SUBTITLE_LINES_FAILED)
         PlayerSubtitleCueParser.parseFromText(response.body, url).ifEmpty { error(SUBTITLE_LINES_NONE) }

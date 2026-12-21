@@ -62,7 +62,7 @@ struct PlayerView: View {
             } else if let url = URL(string: link) {
                 switch engine ?? Self.engine(for: link) {
                 case .apple:
-                    SystemPlayer(url: url, title: title, resume: resume, extras: extras, onProgress: onProgress, onPlayback: onPlayback,
+                    SystemPlayer(url: url, title: title, resume: resume, extras: extras, onProgress: recordProgress, onPlayback: onPlayback,
                                  onEnded: { if !extras.ended() { dismiss() } }) { message, started in
                         if started {
                             // Failed mid-way: mpv would start again from the old resume point.
@@ -74,12 +74,24 @@ struct PlayerView: View {
                     }
                     .ignoresSafeArea()
                 case .mpv:
-                    MPVPlayer(url: url, title: title, resume: resume, extras: extras, streamAudioDelayMs: audioDelayMs, onProgress: onProgress, onPlayback: onPlayback) { message in
+                    MPVPlayer(url: url, title: title, resume: resume, extras: extras, streamAudioDelayMs: audioDelayMs, onProgress: recordProgress, onPlayback: onPlayback) { message in
                         fail(message, started: extras.hasPlayed)
                     }
                 }
             }
         }
+        .onAppear {
+            if LastPlayedStream.link != link {
+                LastPlayedStream.link = link
+                LastPlayedStream.durationMs = 0
+            }
+        }
+    }
+
+    /// Passes progress on, keeping the length for Settings › Advanced's speed test.
+    private func recordProgress(_ position: Int64, _ duration: Int64) {
+        if duration > 0 { LastPlayedStream.durationMs = duration }
+        onProgress(position, duration)
     }
 
     /// Shows why the source failed, unless the profile's "Try the next stream when one fails"

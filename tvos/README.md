@@ -734,7 +734,15 @@ sources from a phone, as the Android TV's first-run sources step.
 **Don't wait for slow addons** (8 s), which bound how long each addon's sources are waited for,
 and **Clear Continue Watching cache** (its TMDB art and the episode lists Next Up uses, read again;
 progress stays). Kept on this Apple TV. Catalog and detail requests keep the Apple TV's own 15 s
-limit; the Android TV's speed test, performance switches and Experience mode aren't here.
+limit; the Android TV's performance switches and Experience mode aren't here.
+
+Its **Network tests** run the Android TV's stream speed test on the link last played (kept in
+memory while the app runs, never saved): the server's name, the file's average bitrate (its size
+over its length, once it has played a little), and what one connection reads from it after a
+warm-up, up to 64 MB or 8 seconds (shared `StreamThroughputMeter`). It measures one connection,
+as both players here read a file over one; the Android TV's parallel rows measure its own
+multi-connection reader, which this Apple TV hasn't got. A result well above the bitrate means
+the link isn't what makes playback stall.
 - **Back up this Apple TV:** saves a file with every profile's watch progress and watched titles,
   and their synced settings when signed in to your website (and, if you tick it, each profile's addons, whose links can hold account keys).
   It's the Android TV app's backup file, so a backup made on either restores on the other.

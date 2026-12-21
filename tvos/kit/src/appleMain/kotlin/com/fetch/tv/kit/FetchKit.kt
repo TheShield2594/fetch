@@ -4123,6 +4123,9 @@ class FetchKit internal constructor(
     // --- Trailers ---
 
     private val trailers = YouTubeTrailers(http, now = now)
+    /** This Apple TV's language and region for YouTube's feeds, as the app sets it ([setYouTubeLocale]). */
+    private var youTubeLocale = com.fetch.tv.data.youtube.YouTubeLocale.DEFAULT
+    private val youtube = YouTubeKit(http, secrets, files, scope, { currentSlot }, now) { youTubeLocale }
 
     /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
     val showsTrailerButton: Boolean
@@ -4352,6 +4355,95 @@ class FetchKit internal constructor(
 
     /** TMDB's trailers for a title, by [approvalTypeKey] of its id and the language asked in. */
     private val tmdbTrailerIds = HashMap<String, List<String>>()
+
+    // --- YouTube ---
+
+    /**
+     * Whether the YouTube tab shows: the profile is signed in to YouTube and is neither a kids
+     * profile nor one with an age limit, as the Android TV's sidebar.
+     */
+    fun youTubeTabShown(): Boolean = limits().allowsLiveTv && youtube.auth.load(currentSlot).signedIn
+
+    /** Whether the YouTube Kids tab shows: a kids profile whose parent turned YouTube Kids on in its rules. */
+    fun youTubeKidsShown(): Boolean = limits().rules?.youTubeKids == true
+
+    /** The language and region ("en", "US") YouTube's feeds and search come in. */
+    fun setYouTubeLocale(language: String, region: String) {
+        youTubeLocale = com.fetch.tv.data.youtube.YouTubeLocale(language.ifBlank { "en" }, region)
+    }
+
+    /** The open profile's YouTube sign-in and settings, for Settings › YouTube. */
+    fun youTubeSettings(): YouTubeSettingsSummary = youtube.summary()
+
+    /** Turns one of the profile's YouTube settings ([YouTubeSettingKeys]) on or off. */
+    fun setYouTubeSetting(key: String, on: Boolean) = youtube.set(key, on)
+
+    /** Starts the device sign-in: a code to enter at youtube.com/activate (or the QR). */
+    fun startYouTubeSignIn(completion: (YouTubeSignInCode?, String?) -> Unit): FetchRequest = run(completion) { youtube.startSignIn() }
+
+    /** One poll of the pending sign-in; on approval it is saved to the profile that started it. */
+    fun pollYouTubeSignIn(completion: (YouTubeSignInPoll?, String?) -> Unit): FetchRequest = run(completion) { youtube.pollSignIn() }
+
+    fun cancelYouTubeSignIn() = youtube.cancelSignIn()
+
+    /** Signs the profile out of YouTube here, and tells Google to drop the sign-in. */
+    fun signOutOfYouTube() = youtube.signOut()
+
+    /** The channels the signed-in account can act as. */
+    fun youTubeChannels(completion: (List<YouTubeChannelSummary>?, String?) -> Unit): FetchRequest = run(completion) { youtube.channels() }
+
+    /** Acts as [pageId]'s channel (null: the account's own) for feeds, history and search. */
+    fun selectYouTubeChannel(pageId: String?, name: String) = youtube.selectChannel(pageId, name)
+
+    /** A feed of the YouTube tab ([YouTubeFeeds]); [query] for Search. Left out per the profile's filter. */
+    fun youTubeFeed(feed: String, query: String?, completion: (YouTubePageSummary?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.feed(feed, query) }
+
+    /** The page after [token] of [feed]. */
+    fun youTubeMore(feed: String, token: String, completion: (YouTubePageSummary?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.more(feed, token) }
+
+    /** A channel's or playlist's page, or all of a row. */
+    fun youTubeBrowse(browseId: String, params: String?, completion: (YouTubePageSummary?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.browse(browseId, params) }
+
+    /** What YouTube's search box would suggest for [query]. */
+    fun youTubeSuggestions(query: String, completion: (List<String>?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.client.searchSuggestions(query) }
+
+    /** Home's YouTube row: the Home feed's first videos, when the profile turned the row on (Settings › YouTube). */
+    fun youTubeHomeRow(completion: (List<YouTubeVideoSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!limits().allowsLiveTv) emptyList() else youtube.homeRow()
+    }
+
+    fun youTubeKidsHome(completion: (YouTubeKidsSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!youTubeKidsShown()) error("YouTube Kids is off for this profile")
+        youtube.kidsHome()
+    }
+
+    fun youTubeKidsTab(params: String, completion: (List<YouTubeVideoSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!youTubeKidsShown()) error("YouTube Kids is off for this profile")
+        youtube.kidsTab(params)
+    }
+
+    /**
+     * How to play YouTube video [videoId] in Apple's player: its stream (as trailers are found),
+     * where to start, and SponsorBlock's segments. [watchedPercent] is the card's progress (-1:
+     * none), [durationLabel] its length ("4:13"); [kids] for YouTube Kids, which never reports
+     * history.
+     */
+    fun youTubePlay(
+        videoId: String,
+        watchedPercent: Int,
+        durationLabel: String?,
+        language: String,
+        region: String,
+        kids: Boolean,
+        completion: (YouTubePlaybackSummary?, String?) -> Unit
+    ): FetchRequest = run(completion) { youtube.play(videoId, watchedPercent, durationLabel, language, region, kids) }
+
+    /** Where a YouTube video got to: the profile's resume point, and YouTube's watch history. */
+    fun youTubeReport(videoId: String, positionMs: Long, durationMs: Long) = youtube.report(videoId, positionMs, durationMs)
 
     /**
      * The YouTube trailers of [contentId] (a title [meta] opened) to try, best first, as the

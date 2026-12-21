@@ -219,6 +219,17 @@ export const tvApi = {
       timeoutMs: SMART_LIST_RESOLVE_TIMEOUT_MS,
     });
   },
+  /**
+   * TV display settings from a request in plain words (#1648): changes for the
+   * page to apply as an unsaved edit. [values] are the page's current values of
+   * the settings the assistant may change, unsaved edits included.
+   */
+  suggestTvSettings(profileId: string, instruction: string, values: Record<string, string | number | boolean>) {
+    return request<{ summary: string; changes: { id: string; value: string | number | boolean }[] }>(
+      profilePath(profileId, "tv-settings/assistant"),
+      { method: "POST", body: JSON.stringify({ instruction, values }), timeoutMs: AI_ASSISTANT_TIMEOUT_MS }
+    );
+  },
   /** Artwork for folders by their names: titles the AI picks, with TMDB's images. At most 12 folders a call. */
   suggestFolderCovers(profileId: string, folders: { id: string; title: string }[], rowTitle?: string) {
     return request<{ covers: FolderCoverSuggestion[] }>(profilePath(profileId, "collections/cover-suggestions"), {

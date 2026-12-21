@@ -9,9 +9,9 @@ episodes and Stats are part of the website, not extras (a decision recorded in
 recommendations, left over from its start as a standalone tracker, are off by
 default: turn them on by saving a provider in Settings › AI recommendations
 (search Settings for "AI"). The same provider can also arrange a profile's Home rows from a
-request in plain words (proposing new smart-list rows when none fits) and find
-cover artwork for Home folders; both only suggest, and nothing is made or saved
-until you confirm it.
+request in plain words (proposing new smart-list rows when none fits), suggest
+the TV's display settings the same way, and find cover artwork for Home folders;
+all only suggest, and nothing is made or saved until you confirm it.
 
 This was a separate project called Cataloggy until it moved into the Fetch
 repository. Its environment variables (`FETCH_*`), addon ID, catalog IDs,

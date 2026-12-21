@@ -57,6 +57,8 @@ const {
   readCoverAnswer,
   suggestFolderCovers,
   suggestHomeLayout,
+  suggestTvSettings,
+  buildTvSettingsPrompt,
 } = await import("./ai-assistant.js");
 
 const row = (key: string, over: Partial<HomeRow> = {}): HomeRow => ({
@@ -535,5 +537,45 @@ describe("new rows (#1649)", () => {
       await expect(createProposedRows("p1", [{ title: "x", rules: { mediaType: "TV", filters: { withGenres: "16" } } }], log)).rejects.toThrow();
       expect(listCreate).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("TV display settings (#1648)", () => {
+  it("offers only the allowlisted settings, with their values, and the request", () => {
+    const prompt = buildTvSettingsPrompt({}, "bigger cards, no trailers on focus");
+    expect(prompt).toContain('"layout_settings.poster_card_width_dp"');
+    expect(prompt).toContain("bigger cards, no trailers on focus");
+    expect(prompt).not.toContain("player_settings");
+    expect(prompt).not.toContain("continue_watching_sort_mode");
+  });
+
+  it("keeps only allowed changes from the profile's own provider, and says what it left out", async () => {
+    callAiProvider.mockResolvedValue(
+      JSON.stringify({
+        summary: "Bigger cards and no trailer previews.",
+        changes: [
+          { id: "layout_settings.poster_card_width_dp", value: 140 },
+          { id: "layout_settings.focused_poster_backdrop_trailer_enabled", value: false },
+          { id: "player_settings.stream_auto_play_next_episode_enabled", value: false },
+          { id: "layout_settings.continue_watching_sort_mode", value: "STREAMING_STYLE" },
+        ],
+      })
+    );
+    const start = { features: { layout_settings: { focused_poster_backdrop_trailer_enabled: { type: "boolean", value: true } } } };
+    const result = await suggestTvSettings("p1", start, "bigger cards, no trailers on focus");
+    expect(accountOwnerForProfile).toHaveBeenCalledWith("p1");
+    expect(result.changes).toEqual([
+      { id: "layout_settings.poster_card_width_dp", value: 140 },
+      { id: "layout_settings.focused_poster_backdrop_trailer_enabled", value: false },
+    ]);
+    expect(result.summary).toContain("Bigger cards");
+    expect(result.summary).toContain("2 suggested changes were left out");
+  });
+
+  it("refuses an answer with no changes list, and needs a provider", async () => {
+    callAiProvider.mockResolvedValue('{"summary":"hi"}');
+    await expect(suggestTvSettings("p1", {}, "x")).rejects.toBeInstanceOf(AiAnswerError);
+    getAiConfig.mockResolvedValue(null);
+    await expect(suggestTvSettings("p1", {}, "x")).rejects.toBeInstanceOf(AiNotConfiguredError);
   });
 });

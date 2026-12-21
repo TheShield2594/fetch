@@ -48,6 +48,7 @@ import { AutoPlayAddonsPicker } from "./AutoPlayAddonsPicker";
 import { SubtitlePreview } from "./SubtitlePreview";
 import { AppearancePreview } from "./AppearancePreview";
 import { HomeLayoutPreview } from "./HomeLayoutPreview";
+import { TvSettingsAssistant } from "./TvSettingsAssistant";
 import { compileAutoPlayPattern } from "@fetch/shared/auto-play-pattern";
 
 const AUTO_PLAY_PATTERN_KEY = "stream_auto_play_regex";
@@ -416,17 +417,21 @@ export function TvSettingsForm({
 
 function ActiveProfileTvSettingsForm({ section }: { section: TvSettingSectionId }) {
   const { profile } = useTvProfile();
-  return <TvSettingsFormFor section={section} profile={profile} />;
+  // The AI assistant asks this account's own provider: not offered on Ask a helper's page.
+  return <TvSettingsFormFor section={section} profile={profile} assistant />;
 }
 
 function TvSettingsFormFor({
   section,
   profile,
   addonsProfileId,
+  assistant = false,
 }: {
   section: TvSettingSectionId;
   profile: { id: string; name: string } | null;
   addonsProfileId?: string | undefined;
+  /** Offer the AI assistant for display settings (#1648). */
+  assistant?: boolean;
 }) {
   const profileId = profile?.id ?? null;
 
@@ -559,6 +564,10 @@ function TvSettingsFormFor({
       )}
 
       {/* At the top, by the Home and Posters fields it follows most. */}
+      {assistant && (section === "appearance" || section === "layout") && (
+        <TvSettingsAssistant profileId={profileId} document={document} disabled={saving} onChange={change} />
+      )}
+
       {section === "layout" && (
         <section className="space-y-3" aria-labelledby="tv-settings-layout-preview">
           <h4 id="tv-settings-layout-preview" className={`${groupHeading} text-ink-mute`}>

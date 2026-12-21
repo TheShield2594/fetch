@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TvSettingSectionId } from "@fetch/shared/tv-settings";
+import { MemoryRouter } from "react-router";
 import { TvSettingsForm } from "./TvSettingsForm";
 import { APPLY_POLL_MS } from "./DeviceApplyStatus";
 import type { Device } from "../../api";
@@ -18,6 +19,8 @@ vi.mock("../../api", async (importOriginal) => {
       getTvAddons: vi.fn(),
       getHomeLayout: vi.fn(),
       getDevices: vi.fn(),
+      getAiConfig: vi.fn(),
+      suggestTvSettings: vi.fn(),
     },
   };
 });
@@ -28,6 +31,8 @@ const saveTvSettings = vi.mocked(api.saveTvSettings);
 const getTvAddons = vi.mocked(api.getTvAddons);
 const getHomeLayout = vi.mocked(api.getHomeLayout);
 const getDevices = vi.mocked(api.getDevices);
+const getAiConfig = vi.mocked(api.getAiConfig);
+const suggestTvSettings = vi.mocked(api.suggestTvSettings);
 
 const tvAddon = (id: string, name: string, enabled = true, position = 0) => ({
   id,
@@ -92,7 +97,12 @@ const HIDDEN_TITLES = {
 };
 
 async function renderForm(section: TvSettingSectionId = "playback") {
-  const result = render(<TvSettingsForm section={section} />);
+  // The AI assistant's "set up a provider" note links to Settings.
+  const result = render(
+    <MemoryRouter>
+      <TvSettingsForm section={section} />
+    </MemoryRouter>
+  );
   await waitFor(() => expect(screen.queryByText("Loading TV settings…")).not.toBeInTheDocument());
   return result;
 }
@@ -105,6 +115,7 @@ describe("TvSettingsForm", () => {
     getTvAddons.mockResolvedValue({ addons: [], updatedAt: null });
     getHomeLayout.mockResolvedValue({ rows: [], version: 0, updatedAt: null });
     getDevices.mockResolvedValue({ devices: [] });
+    getAiConfig.mockResolvedValue({ configured: false, config: null, lastGeneratedAt: null });
   });
 
   it("shows the stored values", async () => {
@@ -618,6 +629,76 @@ describe("TvSettingsForm", () => {
       expect((settings.features?.player_settings as Record<string, { value: unknown }>).stream_auto_play_mode?.value).toBe(
         "BEST_MATCH"
       );
+    });
+  });
+
+  describe("asking AI for display settings (#1648)", () => {
+    beforeEach(() => {
+      getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+    });
+
+    it("applies the suggestion as an unsaved edit, which Save keeps", async () => {
+      suggestTvSettings.mockResolvedValue({
+        summary: "Bigger cards.",
+        changes: [{ id: "layout_settings.poster_card_width_dp", value: 140 }],
+      });
+      await renderForm("layout");
+      await userEvent.type(await screen.findByLabelText(/Describe how the TV should look/), "bigger cards");
+      await userEvent.click(screen.getByRole("button", { name: "Suggest" }));
+
+      expect(await screen.findByText(/Bigger cards\. Changed: Card size\./)).toBeInTheDocument();
+      expect(screen.getByLabelText("Card size")).toHaveValue("140");
+      const [profileId, instruction, values] = suggestTvSettings.mock.calls[0]!;
+      expect(profileId).toBe(PROFILE.id);
+      expect(instruction).toBe("bigger cards");
+      expect(values["layout_settings.poster_card_width_dp"]).toBe(126);
+      expect(values).not.toHaveProperty("player_settings.stream_auto_play_mode");
+      expect(saveTvSettings).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+      await waitFor(() => expect(saveTvSettings).toHaveBeenCalled());
+      const saved = saveTvSettings.mock.calls[0]![1] as typeof STORED & { features: Record<string, Record<string, { value: unknown }>> };
+      expect(saved.features.layout_settings!.poster_card_width_dp!.value).toBe(140);
+      // Everything else is carried through as it was.
+      expect(saved.features.player_settings!.a_setting_from_a_newer_tv!.value).toBe(7);
+    });
+
+    it("undoes the suggestion while its settings still hold what it set", async () => {
+      suggestTvSettings.mockResolvedValue({
+        summary: "Bigger cards.",
+        changes: [{ id: "layout_settings.poster_card_width_dp", value: 140 }],
+      });
+      await renderForm("layout");
+      await userEvent.type(await screen.findByLabelText(/Describe how the TV should look/), "bigger cards");
+      await userEvent.click(screen.getByRole("button", { name: "Suggest" }));
+      await userEvent.click(await screen.findByRole("button", { name: /Undo suggestion/ }));
+      expect(screen.getByLabelText("Card size")).toHaveValue("126");
+
+      await userEvent.click(screen.getByRole("button", { name: "Suggest" }));
+      await screen.findByRole("button", { name: /Undo suggestion/ });
+      // Changed by hand since: Undo would throw that away too, so it goes.
+      await userEvent.selectOptions(screen.getByLabelText("Card size"), "104");
+      expect(screen.queryByRole("button", { name: /Undo suggestion/ })).not.toBeInTheDocument();
+    });
+
+    it("isn't offered on Ask a helper's page, whose AI calls the server refuses", async () => {
+      render(
+        <MemoryRouter>
+          <TvSettingsForm section="layout" profile={{ id: PROFILE.id, name: "Sam" }} />
+        </MemoryRouter>
+      );
+      await waitFor(() => expect(screen.queryByText("Loading TV settings…")).not.toBeInTheDocument());
+      expect(screen.getByLabelText("Card size")).toBeInTheDocument();
+      expect(screen.queryByLabelText(/Describe how the TV should look/)).not.toBeInTheDocument();
+    });
+
+    it("isn't offered on the playback page, and says where to set a provider up", async () => {
+      await renderForm("playback");
+      expect(screen.queryByLabelText(/Describe how the TV should look/)).not.toBeInTheDocument();
+      cleanup();
+      getAiConfig.mockResolvedValue({ configured: false, config: null, lastGeneratedAt: null });
+      await renderForm("appearance");
+      expect(await screen.findByRole("link", { name: /AI recommendations/ })).toBeInTheDocument();
     });
   });
 });

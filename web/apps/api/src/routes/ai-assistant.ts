@@ -19,11 +19,15 @@ import {
   createProposedRows,
   suggestFolderCovers,
   suggestHomeLayout,
+  suggestTvSettings,
 } from "../lib/ai-assistant.js";
+import { applyAssistantChanges, assistantField, checkAssistantValue } from "@fetch/shared/tv-settings-assistant";
+import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
 
 /**
- * The website's AI helpers (lib/ai-assistant.ts): a Home layout from a request
- * in plain words, and cover artwork for Home folders. Both only suggest; the
+ * The website's AI helpers (lib/ai-assistant.ts): a Home layout and TV display
+ * settings from a request in plain words, and cover artwork for Home folders.
+ * All only suggest; the
  * website saves through the usual documents once the person keeps the result.
  *
  * Each call is a paid request to the account's own provider, so they are
@@ -72,6 +76,20 @@ const newRowsBodySchema = {
           rules: { type: "object" },
         },
       },
+    },
+  },
+} as const;
+
+const tvSettingsBodySchema = {
+  type: "object",
+  required: ["instruction"],
+  properties: {
+    instruction: { type: "string", minLength: 1, maxLength: MAX_INSTRUCTION_LENGTH },
+    // The page's unsaved values for the settings the assistant may change, so it builds on them.
+    values: {
+      type: "object",
+      maxProperties: 100,
+      additionalProperties: { type: ["string", "number", "boolean"] },
     },
   },
 } as const;
@@ -173,6 +191,31 @@ const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
           return reply.code(409).send({ error: "New rows are filled from TMDB, which needs a TMDB key.", code: "tmdb_not_configured" });
         }
         throw error;
+      }
+    }
+  );
+
+  // Display settings from a request in plain words (#1648): returned as changes
+  // for the page to apply as an unsaved edit; nothing is saved here.
+  app.post<{ Params: { id: string }; Body: { instruction: string; values?: Record<string, string | number | boolean> } }>(
+    "/profiles/:id/tv-settings/assistant",
+    { schema: { body: tvSettingsBodySchema }, config: AI_RATE_LIMIT },
+    async (request, reply) => {
+      const profileId = requireProfileId(request);
+      const instruction = request.body.instruction.trim();
+      if (!instruction) return reply.code(400).send({ error: "Say what to change.", code: "no_instruction" });
+      const stored = await getProfileDocument(profileId, "tv-settings");
+      const saved = (stored?.document && typeof stored.document === "object" ? stored.document : {}) as TvSettingsDocument;
+      // The page's draft, but only values of settings the assistant may change, as the form takes them.
+      const draft = Object.entries(request.body.values ?? {}).flatMap(([id, value]) => {
+        const field = assistantField(id);
+        const checked = field ? checkAssistantValue(field, value) : undefined;
+        return checked === undefined ? [] : [{ id, value: checked }];
+      });
+      try {
+        return await suggestTvSettings(profileId, applyAssistantChanges(saved, draft), instruction);
+      } catch (error) {
+        return sendAiFailure(reply, error, (e) => request.log.warn(e, "AI TV settings suggestion failed"));
       }
     }
   );

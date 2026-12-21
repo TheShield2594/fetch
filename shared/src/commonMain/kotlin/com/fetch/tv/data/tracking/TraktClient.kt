@@ -428,6 +428,17 @@ class TraktClient(
         return result.requireOk(SERVICE, "comments").decodeTraktList<TraktCommentDto>().mapNotNull { it.toComment() }
     }
 
+    /**
+     * The most liked comments on one episode of show [imdb] (GET
+     * shows/{id}/seasons/{season}/episodes/{episode}/comments/likes), as the TV's "Open episode
+     * comments".
+     */
+    suspend fun episodeComments(tokens: TrackingTokens?, imdb: String, season: Int, episode: Int, limit: Int = 20): List<TraktComment> {
+        val result = send("GET", "${base}shows/$imdb/seasons/$season/episodes/$episode/comments/likes?limit=$limit&extended=full", tokens)
+        if (result.code == 404) return emptyList()
+        return result.requireOk(SERVICE, "comments").decodeTraktList<TraktCommentDto>().mapNotNull { it.toComment() }
+    }
+
     private fun listBody(name: String, description: String?, privacy: String) = buildJsonObject {
         put("name", name)
         put("description", description.orEmpty())

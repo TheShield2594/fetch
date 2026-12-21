@@ -449,9 +449,14 @@
   "YouTube only plays this trailer when signed in.": "YouTube এই ট্রেলারটি শুধু সাইন ইন করা থাকলে চালায়।",
   "▲ Sources": "▲ উৎস",
   "▲ Sources & episodes": "▲ উৎস ও পর্ব",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 সে.  ▶︎ 30 সে.  ▼ অডিও, সাবটাইটেল ও স্লিপ টাইমার",
   "Removed %@": "%@ সরানো হয়েছে",
   "Removed from Continue Watching": "দেখা চালিয়ে যান থেকে সরানো হয়েছে",
   "Choose libraries": "লাইব্রেরি বেছে নিন",
-  "Open server settings": "সার্ভারের সেটিংস খুলুন"
+  "Open server settings": "সার্ভারের সেটিংস খুলুন",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ সে.  ▶︎ %@ সে.  ▼ অডিও, সাবটাইটেল ও স্লিপ টাইমার",
+  "Show all sources": "সব উৎস দেখান",
+  "The source took too long to respond.": "উৎসটি সাড়া দিতে খুব বেশি সময় নিয়েছে।",
+  "This stream couldn't be played.": "এই স্ট্রিমটি চালানো যায়নি।",
+  "Fetch couldn't reach the source.": "Fetch উৎসে পৌঁছাতে পারেনি।",
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 সে.  ▶︎ 30 সে.  ▼ অডিও, সাবটাইটেল ও স্লিপ টাইমার"
 }

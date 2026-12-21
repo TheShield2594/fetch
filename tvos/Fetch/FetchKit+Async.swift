@@ -429,6 +429,24 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Saves "Auto stream selection" in the profile's settings on the website.
+    func saveAutoPlay(_ settings: AutoPlaySettingsSummary) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.saveAutoPlaySettings(summary: settings, completion: completion) }
+        return saved.boolValue
+    }
+
+    /// The title's original language from TMDB ("ja"); nil when TMDB is off or doesn't say.
+    func titleOriginalLanguage(type: String, contentId: String) async -> String? {
+        let found: String? = try? await bridge { completion in self.originalLanguage(type: type, contentId: contentId, completion: completion) }
+        return found.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Saves the player's seek steps, timings and audio languages in the profile's settings on the website.
+    func saveControls(_ settings: PlayerControlsSummary) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.savePlayerControls(summary: settings, completion: completion) }
+        return saved.boolValue
+    }
+
     /// Saves the player's subtitle style in the profile's settings on the website; false while
     /// this Apple TV isn't signed in (it keeps the style itself then).
     func saveSubtitles(_ style: SubtitleStyleSummary) async throws -> Bool {
@@ -688,5 +706,26 @@ extension FetchKit {
             self.setTitleWatched(type: type, id: id, watched: watched, completion: completion)
         }
         return done.boolValue
+    }
+}
+
+// MARK: - Home's built-in rows and the episode menu
+
+extension FetchKit {
+    /// Home's built-in Watchlist row: the profile's watchlist, newest first (none on a kids Home).
+    func loadHomeWatchlist() async throws -> [MetaSummary] {
+        try await bridge { completion in self.homeWatchlist(completion: completion) }
+    }
+
+    /// The show's episodes' IMDb ratings, for its page's Ratings section.
+    func loadEpisodeRatings(_ meta: MetaDetail) async throws -> [EpisodeRatingSummary] {
+        try await bridge { completion in self.episodeRatings(contentId: meta.id, completion: completion) }
+    }
+
+    /// Trakt's most liked comments on one of the show's episodes.
+    func loadEpisodeComments(_ meta: MetaDetail, season: Int, episode: Int) async throws -> [TraktCommentSummary] {
+        try await bridge { completion in
+            self.traktEpisodeComments(id: meta.id, season: Int32(season), episode: Int32(episode), completion: completion)
+        }
     }
 }

@@ -463,9 +463,14 @@
   "YouTube only plays this trailer when signed in.": "YouTube מפעיל את הטריילר הזה רק לאחר התחברות.",
   "▲ Sources": "▲ מקורות",
   "▲ Sources & episodes": "▲ מקורות ופרקים",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 שנ׳  ▶︎ 30 שנ׳  ▼ שמע, כתוביות וטיימר שינה",
   "Removed %@": "%@ הוסר",
   "Removed from Continue Watching": "הוסר מהמשך צפייה",
   "Choose libraries": "בחירת ספריות",
-  "Open server settings": "פתיחת הגדרות השרת"
+  "Open server settings": "פתיחת הגדרות השרת",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ שנ׳  ▶︎ %@ שנ׳  ▼ שמע, כתוביות וטיימר שינה",
+  "Show all sources": "הצג את כל המקורות",
+  "The source took too long to respond.": "למקור לקח יותר מדי זמן להגיב.",
+  "This stream couldn't be played.": "לא ניתן היה להפעיל את הזרם הזה.",
+  "Fetch couldn't reach the source.": "Fetch לא הצליח להגיע למקור.",
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 שנ׳  ▶︎ 30 שנ׳  ▼ שמע, כתוביות וטיימר שינה"
 }

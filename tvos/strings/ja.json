@@ -442,9 +442,14 @@
   "YouTube only plays this trailer when signed in.": "この予告編はYouTubeにログインしないと再生できません。",
   "▲ Sources": "▲ ソース",
   "▲ Sources & episodes": "▲ ソースとエピソード",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10秒  ▶︎ 30秒  ▼ 音声、字幕、スリープタイマー",
   "Removed %@": "%@を削除しました",
   "Removed from Continue Watching": "視聴を続けるから削除しました",
   "Choose libraries": "ライブラリを選択",
-  "Open server settings": "サーバーの設定を開く"
+  "Open server settings": "サーバーの設定を開く",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@秒  ▶︎ %@秒  ▼ 音声、字幕、スリープタイマー",
+  "Show all sources": "すべてのソースを表示",
+  "The source took too long to respond.": "ソースの応答に時間がかかりすぎました。",
+  "This stream couldn't be played.": "このストリームを再生できませんでした。",
+  "Fetch couldn't reach the source.": "Fetchがソースに接続できませんでした。",
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10秒  ▶︎ 30秒  ▼ 音声、字幕、スリープタイマー"
 }

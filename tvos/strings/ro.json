@@ -456,9 +456,14 @@
   "YouTube only plays this trailer when signed in.": "YouTube redă acest trailer doar dacă ești conectat.",
   "▲ Sources": "▲ Surse",
   "▲ Sources & episodes": "▲ Surse și episoade",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitrări și temporizator de oprire",
   "Removed %@": "%@ a fost eliminat",
   "Removed from Continue Watching": "Eliminat din Continuă vizionarea",
   "Choose libraries": "Alege bibliotecile",
-  "Open server settings": "Deschide setările serverului"
+  "Open server settings": "Deschide setările serverului",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitrări și temporizator de oprire",
+  "Show all sources": "Afișează toate sursele",
+  "The source took too long to respond.": "Sursa a răspuns prea greu.",
+  "This stream couldn't be played.": "Acest flux nu a putut fi redat.",
+  "Fetch couldn't reach the source.": "Fetch nu a putut accesa sursa.",
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitrări și temporizator de oprire"
 }

@@ -477,9 +477,14 @@
   "YouTube only plays this trailer when signed in.": "لا يشغّل YouTube هذا الإعلان إلا بعد تسجيل الدخول.",
   "▲ Sources": "▲ المصادر",
   "▲ Sources & episodes": "▲ المصادر والحلقات",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 ث  ▶︎ 30 ث  ▼ الصوت والترجمة ومؤقت النوم",
   "Removed %@": "تمت إزالة %@",
   "Removed from Continue Watching": "تمت الإزالة من متابعة المشاهدة",
   "Choose libraries": "اختيار المكتبات",
-  "Open server settings": "فتح إعدادات الخادم"
+  "Open server settings": "فتح إعدادات الخادم",
+  "◀︎ %@ s  ▶︎ %@ s  ▼ Audio, subtitles & sleep timer": "◀︎ %@ ث  ▶︎ %@ ث  ▼ الصوت والترجمة ومؤقت النوم",
+  "Show all sources": "عرض كل المصادر",
+  "The source took too long to respond.": "استغرق المصدر وقتًا طويلًا للرد.",
+  "This stream couldn't be played.": "تعذّر تشغيل هذا البث.",
+  "Fetch couldn't reach the source.": "تعذّر على Fetch الوصول إلى المصدر.",
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 ث  ▶︎ 30 ث  ▼ الصوت والترجمة ومؤقت النوم"
 }

@@ -31,6 +31,8 @@ import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.WatchProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -170,9 +172,19 @@ object FetchWebsiteProgress {
     /**
      * Adds the website's [remote] resume points, [watchedIds] and [nextUp] shows to [file]: newer
      * activity there wins over an entry here, as for Trakt and Simkl, keeping the artwork held
-     * here. A show watched there since its entry here becomes caught up, then Next Up.
+     * here. A show watched there since its entry here becomes caught up, then Next Up. A film
+     * watched there ([movieWatchedAt]) since its resume point here was saved leaves Continue
+     * Watching: a stop between the website's 80% and this device's own finish line recorded the
+     * watch there while the point stayed here, and a film has no Next Up to replace it (#1547).
+     * One saved after that watch (a rewatch) stays.
      */
-    fun merge(file: ProgressFile, remote: List<ProgressEntry>, watchedIds: Set<String>, nextUp: List<CaughtUpShow>): ProgressFile {
+    fun merge(
+        file: ProgressFile,
+        remote: List<ProgressEntry>,
+        watchedIds: Set<String>,
+        nextUp: List<CaughtUpShow>,
+        movieWatchedAt: Map<String, Long> = emptyMap()
+    ): ProgressFile {
         val local = file.entries.associateBy { it.contentId }
         val dressed = remote.map { incoming ->
             val held = local[incoming.contentId] ?: return@map incoming
@@ -183,8 +195,27 @@ object FetchWebsiteProgress {
                 episodeTitle = held.episodeTitle.takeIf { held.videoId == incoming.videoId } ?: incoming.episodeTitle
             )
         }
-        return WatchHistory.mergeNextUp(WatchHistory.mergeRemote(file, dressed, watchedIds), nextUp)
+        val merged = WatchHistory.mergeNextUp(WatchHistory.mergeRemote(file, dressed, watchedIds), nextUp)
+        return withoutWatchedFilms(merged, movieWatchedAt)
     }
+
+    /** The resume points of films [movieWatchedAt] says were watched since they were saved. */
+    fun movieWatchedAt(projection: FetchWebsiteProgressProjection): Map<String, Long> = projection.movieWatchedAt
+
+    private fun withoutWatchedFilms(file: ProgressFile, movieWatchedAt: Map<String, Long>): ProgressFile {
+        if (movieWatchedAt.isEmpty()) return file
+        val kept = file.entries.filterNot { entry ->
+            if (entry.upNext || entry.hidden || entry.season != null || entry.episode != null) return@filterNot false
+            val watchedAt = movieWatchedAt[entry.contentId]?.takeIf { it > 0L } ?: return@filterNot false
+            // The watch is the website's clock and the point this device's: a device clock up to
+            // [CLOCK_SKEW_MS] ahead still reads the stop's watch as the same moment.
+            watchedAt >= entry.lastWatched - CLOCK_SKEW_MS
+        }
+        return if (kept.size == file.entries.size) file else file.copy(entries = kept)
+    }
+
+    /** As the website's own tolerance for a client clock (`SAME_FINISH_WINDOW_MS`, 15 min). */
+    const val CLOCK_SKEW_MS = 15 * 60_000L
 
     private fun metahub(kind: String, imdb: String) = "https://images.metahub.space/$kind/$imdb/img"
 }
@@ -399,12 +430,26 @@ class WebsiteWatchTracker(
     /** Tells the website what is playing; a pause or stop moves its resume point or records the watch. */
     suspend fun scrobble(target: PlaybackTarget, action: WebsiteScrobbleAction, percent: Float) {
         val title = WebsiteTitle.of(target) ?: return
-        val sent = quietly { asProfile { id, token -> scrobble(id, token, action.name.lowercase(), FetchWebsiteBodies.scrobble(title, percent)) } }
+        // A resume point saved earlier in this playback goes up first (#1547): one landing after
+        // the pause or stop would move the resume point back, or bring one back after the watch
+        // the stop recorded (the website's own guard only covers points at 80% and past).
+        if (action != WebsiteScrobbleAction.START) positionsOnTheirWay[target.videoId]?.join()
+        // The website profile this playback belongs to: the one the stop goes to, else the one in
+        // the slot when it was sent. A sync that gives the slot to another profile while the stop
+        // is out doesn't send its retry to that one (#1547).
+        val playedAs = websiteProfileId()
+        var sentAs: String? = null
+        val sent = quietly {
+            asProfile { id, token ->
+                sentAs = id
+                scrobble(id, token, action.name.lowercase(), FetchWebsiteBodies.scrobble(title, percent))
+            }
+        }
         if (sent == null && action == WebsiteScrobbleAction.STOP && percent >= FETCH_WEBSITE_COMPLETION_PERCENT) {
             // The play didn't reach the website: kept, and sent again as a watch with its time.
             // `replay`: the stop may have been recorded after all, its answer lost; the website
             // then answers that play instead of counting another.
-            keep(UnsentWrite(websiteProfileId(), title, target, now(), replay = true))
+            keep(UnsentWrite(sentAs ?: playedAs, title, target, now(), replay = true))
         }
         if (action != WebsiteScrobbleAction.START) invalidate()
     }
@@ -440,7 +485,9 @@ class WebsiteWatchTracker(
     private val unsentLock = SyncLock()
 
     private fun keep(write: UnsentWrite) = unsentLock.withLock {
-        unsent.removeAll { it.title == write.title }
+        // Two finishes of a title are two plays (#1547): an earlier one waiting stays. Anything
+        // else done to the title replaces what waits for it.
+        unsent.removeAll { it.title == write.title && !(it.replay && write.replay) }
         unsent += write
     }
 
@@ -546,8 +593,23 @@ class WebsiteWatchTracker(
         val last = positionSentAt[target.videoId]
         if (last != null && at - last in 0 until POSITION_INTERVAL_MS) return
         positionSentAt[target.videoId] = at
-        scope.launch { quietly { asProfile { id, token -> putPlayback(id, token, body) } } }
+        val previous = positionsOnTheirWay[target.videoId]
+        lateinit var job: Job
+        job = scope.launch(start = CoroutineStart.LAZY) {
+            // In the order they were saved, and before the playback's pause or stop ([scrobble]).
+            previous?.join()
+            try {
+                quietly { asProfile { id, token -> putPlayback(id, token, body) } }
+            } finally {
+                positionsOnTheirWay.remove(target.videoId, job)
+            }
+        }
+        positionsOnTheirWay[target.videoId] = job
+        job.start()
     }
+
+    /** Each title's latest resume point still on its way, which its pause or stop waits for. */
+    private val positionsOnTheirWay = ConcurrentMap<String, Job>()
 
     /** Drops the website's resume points for [contentId] (every episode's without [season] and [episode]). */
     suspend fun forgetPosition(contentId: String, season: Int?, episode: Int?) {

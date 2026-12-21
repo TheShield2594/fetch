@@ -5792,7 +5792,8 @@ class FetchKit internal constructor(
                     progress,
                     playbackForSource(FetchWebsiteProgress.entries(projection), source, available),
                     FetchWebsiteProgress.watchedIds(projection),
-                    if (source == WatchProgressSourceOption.FETCH_WEBSITE) FetchWebsiteProgress.nextUp(projection, preferFurthest = false) else emptyList()
+                    if (source == WatchProgressSourceOption.FETCH_WEBSITE) FetchWebsiteProgress.nextUp(projection, preferFurthest = false) else emptyList(),
+                    FetchWebsiteProgress.movieWatchedAt(projection)
                 )
             )
         }

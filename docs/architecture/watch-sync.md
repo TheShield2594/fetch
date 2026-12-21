@@ -232,7 +232,20 @@ one disconnected, or the choice changed) was last merged without its resume poin
 read again at the next refresh rather than up to five minutes later.
 
 Uses the shared projection and edits. A finished stop that fails is kept in memory and sent
-before each read as a dated watch with `replay: true` (lost if the app quits first). On the Apple
+before each read as a dated watch with `replay: true` (lost if the app quits first). It is kept
+for the website profile the stop went to (else the one in the slot when it was sent), so a sync
+that gives the slot to another website profile while the stop is out can't send its retry there
+(#1547). Two finishes of a title that both fail are two plays: a finish doesn't replace an
+earlier finish still waiting, only a mark or unmark made by hand replaces what waits (#1547).
+A resume point (`savePosition`) goes up in the order it was saved, and a pause or stop waits
+for the title's point still on its way before it is sent: a save landing after the stop would
+move the resume point back, or bring one back after the watch the stop recorded, which the
+server's late-save guard (rule 4) only refuses at 80% and past (#1547).
+A film the website has watched since its resume point here was saved (`movieWatchedAt`, the
+website's clock allowed to be up to 15 min behind this device's) leaves Continue Watching in
+`FetchWebsiteProgress.merge`: a stop between the website's 80% and this device's own 90% records
+the watch there while the point stays here, and a film has no Next Up to replace it. A point
+saved after that watch (a rewatch) stays, and an episode is left to Next Up (#1547). On the Apple
 TV each profile keeps its own tracker, and so its own queue, for as long as the sign-in lasts
 (by slot and website profile), so a stop still waiting when another profile opens is sent the
 next time its own profile is open; and a stop goes through the tracker of the profile that
@@ -243,7 +256,7 @@ same queue when the website doesn't take it (#1523): a mark with its own time an
 not as a replay, and with a `clientWriteId` made when the write was created and sent on every
 attempt of it (#1532), so a retry after a lost answer is answered by the server rather than
 counted again; an unmark as the matching `DELETE`. A title holds **one** waiting write, the last
-thing done to it. Every read lays the waiting writes over what the website says (`withUnsent`), so
+thing done to it, except that several failed finishes (above) each wait as their own play. Every read lays the waiting writes over what the website says (`withUnsent`), so
 the minute poll doesn't undo them on screen, and they are sent before the read. An answer that
 means "never" (a 4xx other than 401, 408, 425, 429 or a locked profile) drops the write, and the
 website is read again so what it holds shows; anything else keeps it. Each write carries the website
@@ -289,7 +302,9 @@ watched marks, so it would bring an unmark back); it is read again on the next r
   read from a tracker and Next Up cards aren't in a backup.
 - On the desktop and the Apple TV, a resume point removed on the website stays in Continue
   Watching here until it is replaced or watched: `FetchWebsiteProgress.merge` adds and updates
-  but never removes, so a failed or partial read can't take a title away either.
+  but never removes, so a failed or partial read can't take a title away either. The one thing
+  it removes is a film's point the website has watched since (above), which a read only shows
+  once the watch is there.
 
 ## Where it lives
 

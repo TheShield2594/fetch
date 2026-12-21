@@ -85,7 +85,7 @@ class SimklClientCommonTest {
     }
 
     @Test
-    fun `ratings - read from the library, rate and remove`() = runTest {
+    fun `ratings - read from the library - rate and remove`() = runTest {
         val read = Fake { request ->
             if (request.url.contains("/movies")) HttpResponse(200, """{"movies":[{"user_rating":9,"movie":{"title":"M","ids":{"imdb":"tt1"}}}]}""")
             else HttpResponse(200, "null")

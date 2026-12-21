@@ -55,11 +55,8 @@ struct CatalogView: View {
                         PosterLabel(name: title.name, poster: title.poster, fallback: title.posterFallback)
                     }
                     .buttonStyle(.card)
-                    .contextMenu {
-                        if !isServerLibrary {
-                            Button("Not interested") { store.notInterested(title) }
-                        }
-                    }
+                    // A media server's library is the profile's own: no Not interested there.
+                    .posterActions(title, notInterested: !isServerLibrary)
                     .onAppear {
                         if index >= shown.count - 6 { Task { await loadMore() } }
                     }

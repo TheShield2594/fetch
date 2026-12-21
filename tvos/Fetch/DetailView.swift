@@ -12,6 +12,11 @@ struct DetailView: View {
     var playOnLoad = false
     /// With [playOnLoad], the episode to start (from the queue) instead of the one Play would pick.
     var playVideoId: String? = nil
+    /// With [playOnLoad], start it from the beginning rather than where it was stopped
+    /// (Continue Watching's "Start from beginning").
+    var fromStart = false
+    /// With [playOnLoad], open the sources list rather than Play's own pick ("Play manually").
+    var manual = false
 
     @EnvironmentObject private var store: AddonStore
     /// Handed on to the sources this page opens itself, for the card that ends a movie.
@@ -22,6 +27,15 @@ struct DetailView: View {
     @State private var startedMovie: MetaDetail?
     /// [playOnLoad] ran: coming back from the sources page doesn't open them again.
     @State private var autoStarted = false
+    /// What [started] or [startedMovie] opens plays from the beginning ("Start from beginning").
+    @State private var startsOver = false
+    /// What [started] or [startedMovie] opens is the sources list, not Play's own pick ("Play manually").
+    @State private var startsManual = false
+    /// The profile's rating of the title (0: none), once read, while Trakt or Simkl is connected.
+    @State private var userRating: Int?
+    @State private var rating = false
+    /// The whole plot, opened from "Read more".
+    @State private var readingPlot = false
     @State private var error: String?
     @State private var season = 0
     /// Where it is on Trakt: the watchlist and each list. Nil until read, or without Trakt.
@@ -39,7 +53,17 @@ struct DetailView: View {
     @State private var choosingSimkl = false
     /// The service whose lists sheet is open.
     @State private var choosingLists: ListService?
+    /// The profile's lists kept on this Apple TV (no website account), as the Android TV's local library.
+    @State private var localMembership: ListMembership?
+    @State private var choosingLocalLists = false
     @State private var openComment: TraktCommentSummary?
+    /// "Mark as watched on…" open for a movie or an episode.
+    @State private var watchedOn: WatchedOnTarget?
+    /// The episode whose Trakt comments are open.
+    @State private var episodeComments: EpisodeSummary?
+    /// The show's episodes' IMDb ratings (the Android TV's Ratings section), once read.
+    @State private var episodeRatings: [EpisodeRatingSummary] = []
+    @State private var ratingsSeason: Int?
     /// A Trakt or MDBList change that didn't go through, and why.
     @State private var traktError: String?
     /// MDBList's ratings, in the profile's order; none while they load or when they're off.
@@ -118,6 +142,16 @@ struct DetailView: View {
                 bestMatch.show(kit: store.kit, type: meta.type, contentId: meta.id, videoId: videoId)
             }
         }
+        .sheet(isPresented: $choosingLocalLists) {
+            if let meta, let localMembership {
+                ListsSheet(title: tr("Lists"), membership: localMembership, apply: { list in
+                    // A list deleted meanwhile: the sheet shows the lists as they are now.
+                    store.kit.setLocalListed(
+                        listId: list.key, type: meta.type, id: meta.id, name: meta.name, poster: meta.poster, on: !list.contains
+                    ) ?? store.kit.localListMembership(type: meta.type, id: meta.id)
+                }) { self.localMembership = $0 }
+            }
+        }
         .sheet(item: $choosingLists) { service in
             if let meta {
                 switch service {
@@ -170,12 +204,44 @@ struct DetailView: View {
                 .environment(\.openRoute, openRoute)
         }
         .navigationDestination(item: $started) { target in
-            SourcesView(meta: target.meta, videoId: target.episode.id, title: target.title)
+            SourcesView(meta: target.meta, videoId: target.episode.id, title: target.title, fromStart: startsOver, manual: startsManual)
                 .environment(\.openRoute, openRoute)
         }
         .navigationDestination(item: $startedMovie) { movie in
-            SourcesView(meta: movie, videoId: movie.id, title: movie.name)
+            SourcesView(meta: movie, videoId: movie.id, title: movie.name, fromStart: startsOver, manual: startsManual)
                 .environment(\.openRoute, openRoute)
+        }
+        .sheet(item: $watchedOn) { target in
+            if let meta {
+                WatchedOnSheet(target: target, hasReleaseDate: store.kit.hasReleaseDate(contentId: meta.id, videoId: target.videoId)) { choice, day in
+                    if let updated = store.kit.setWatchedOn(contentId: meta.id, videoIds: target.videoIds, choice: choice, day: day) {
+                        self.meta = updated
+                    }
+                    store.refreshProgress()
+                }
+            }
+        }
+        .sheet(item: Binding(get: { episodeComments.map(EpisodeItem.init) }, set: { episodeComments = $0?.episode })) { item in
+            if let meta {
+                EpisodeCommentsSheet(meta: meta, episode: item.episode)
+            }
+        }
+        .sheet(isPresented: $rating) {
+            if let meta {
+                RatingSheet(type: meta.type, id: meta.id, name: meta.name) { userRating = $0 }
+            }
+        }
+        .sheet(isPresented: $readingPlot) {
+            if let overview = meta?.overview {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        Text(verbatim: meta?.name ?? name).font(.title2.bold())
+                        Text(verbatim: overview)
+                    }
+                    .frame(maxWidth: 1200, alignment: .leading)
+                    .padding(80)
+                }
+            }
         }
         .fullScreenCover(item: $trailer) { item in
             TrailerPlayer(ytIds: item.ytIds, title: meta?.name ?? name)
@@ -241,9 +307,25 @@ struct DetailView: View {
                     ratingsRow
                 }
                 if let overview = meta.overview {
-                    Text(overview).frame(maxWidth: 1100, alignment: .leading).lineLimit(6)
+                    // A long plot is cut at six lines; selecting it reads the rest, as the
+                    // Android TV's "Read more".
+                    if overview.count > 420 {
+                        Button { readingPlot = true } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(overview).lineLimit(6)
+                                Text(tr("Read more")).font(.caption.bold()).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: 1100, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text(overview).frame(maxWidth: 1100, alignment: .leading).lineLimit(6)
+                    }
                 }
-                if let madeBy = madeBy(meta) {
+                let companies = shownCompanies(meta)
+                if !companies.isEmpty {
+                    companiesRow(companies)
+                } else if let madeBy = madeBy(meta) {
                     Text(verbatim: madeBy).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                 }
                 actions(meta)
@@ -255,6 +337,9 @@ struct DetailView: View {
                 }
                 if meta.isSeries {
                     seasons(meta)
+                    if !episodeRatings.isEmpty {
+                        ratingsSection(meta)
+                    }
                 }
                 if !meta.cast.isEmpty {
                     PosterRow(title: tr("Cast"), items: meta.cast) { person in
@@ -279,6 +364,7 @@ struct DetailView: View {
                                 PosterLabel(name: item.name, poster: item.poster, fallback: item.posterFallback)
                             }
                             .buttonStyle(.card)
+                            .posterActions(item)
                             Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
                         }
                     }
@@ -291,9 +377,7 @@ struct DetailView: View {
                                 PosterLabel(name: item.name, poster: item.poster, fallback: item.posterFallback)
                             }
                             .buttonStyle(.card)
-                            .contextMenu {
-                                Button("Not interested") { store.notInterested(item) }
-                            }
+                            .posterActions(item, notInterested: true)
                             Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
                         }
                     }
@@ -338,6 +422,42 @@ struct DetailView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    /// The networks and studios the page names that TMDB knows by id, each opening its titles.
+    private func shownCompanies(_ meta: MetaDetail) -> [CompanySummary] {
+        let named = Set(meta.networks + meta.studios)
+        return store.kit.titleCompanies(contentId: meta.id).filter { named.contains($0.name) }
+    }
+
+    /// The networks and studios as the Android TV's company logos: each opens its titles on TMDB.
+    private func companiesRow(_ companies: [CompanySummary]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 24) {
+                ForEach(Array(companies.enumerated()), id: \.offset) { _, company in
+                    NavigationLink(value: Route.company(kind: company.kind, id: Int(company.tmdbId), name: company.name)) {
+                        Group {
+                            if let logo = company.logo {
+                                AsyncImage(url: URL(string: logo)) { image in
+                                    image.resizable().scaledToFit()
+                                } placeholder: {
+                                    Text(verbatim: company.name).font(.callout)
+                                }
+                                .frame(width: 160, height: 56)
+                            } else {
+                                Text(verbatim: company.name).font(.callout).lineLimit(1)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(.white.opacity(company.logo == nil ? 0 : 0.85), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.card)
+                    .accessibilityLabel(Text(verbatim: "\(company.isNetwork ? tr("Network") : tr("Production")): \(company.name)"))
+                }
+            }
+            .padding(.vertical, 12)
+        }
+    }
+
     /// The title's Continue Watching entry, for Play and Continue: never a Next Up episode that
     /// hasn't aired (it shows on Home with the profile's unaired Next Up on, but nothing plays it yet).
     private func watchingEntry(_ id: String) -> ProgressSummary? {
@@ -345,12 +465,67 @@ struct DetailView: View {
     }
 
     /// The video Play (or Continue) starts: the shuffled episode, the one Continue Watching
-    /// names, or the movie; none for a show with nothing to continue, whose episodes play from the list.
+    /// names, the movie, or for a show with nothing in Continue Watching its next to watch.
     private func playVideoId(_ meta: MetaDetail) -> String? {
         let progress = watchingEntry(meta.id)
         if progress == nil || progress?.upNext == true, let episode = shufflePick?.episode { return episode.id }
         if let progress { return progress.videoId }
-        return meta.isSeries ? nil : meta.id
+        return meta.isSeries ? nextToWatch(meta)?.videoId : meta.id
+    }
+
+    /// A show's Play with nothing in Continue Watching (removed from it, watched to the end, or
+    /// not started), as the Android TV's next to watch: "Resume S1 E3", "Next S1 E4" or "Play S1 E1".
+    private func nextToWatch(_ meta: MetaDetail) -> NextToWatchSummary? {
+        guard meta.isSeries else { return nil }
+        // Read again when a mark changes the page or Continue Watching changes.
+        _ = store.continueWatching.count
+        return store.kit.nextToWatch(contentId: meta.id)
+    }
+
+    private func nextLabel(_ next: NextToWatchSummary) -> String {
+        let season = "\(next.season)", episode = "\(next.episode)"
+        if next.isResume { return tr("Resume S%@ E%@", season, episode) }
+        if next.isNext { return tr("Next S%@ E%@", season, episode) }
+        return tr("Play S%@ E%@", season, episode)
+    }
+
+    /// The episode [videoId] of [meta], with its title for the sources page.
+    private func episodeTarget(_ meta: MetaDetail, _ videoId: String) -> ShuffleTarget? {
+        meta.seasons.flatMap(\.episodes).first { $0.id == videoId }.map { ShuffleTarget(meta: meta, episode: $0) }
+    }
+
+    /// Whether Play would resume a point part-way through rather than start.
+    private func resumes(_ meta: MetaDetail, progress: ProgressSummary?, next: NextToWatchSummary?) -> Bool {
+        if let progress { return !progress.upNext }
+        return next?.isResume == true
+    }
+
+    /// "Start from beginning" on Play's long press, when it would resume, as the Android TV's.
+    private func startOver(_ meta: MetaDetail, videoId: String) {
+        startsOver = true
+        startsManual = false
+        if meta.isSeries {
+            started = episodeTarget(meta, videoId)
+        } else {
+            startedMovie = meta
+        }
+    }
+
+    /// "Play manually" on Play's long press, as the Android TV offers it: only when Play would
+    /// otherwise pick a source by itself (Auto stream selection, or a show's remembered release).
+    private func canPlayManually(_ meta: MetaDetail, videoId: String) -> Bool {
+        !store.isSimple && store.kit.autoPlayActive(contentId: meta.id, videoId: videoId)
+    }
+
+    /// Opens [videoId]'s sources list, without Play's own pick or the last link.
+    private func playManually(_ meta: MetaDetail, videoId: String) {
+        startsOver = false
+        startsManual = true
+        if meta.isSeries {
+            started = episodeTarget(meta, videoId)
+        } else {
+            startedMovie = meta
+        }
     }
 
     /// "4K · DV · Atmos · Cached" under the buttons once the pick for Play's video is known, or
@@ -391,17 +566,45 @@ struct DetailView: View {
         let progress = watchingEntry(meta.id)
         // While shuffle is on, Play is its episode, unless one is part-watched (as on the Android TV).
         let shuffled = (progress == nil || progress?.upNext == true) ? shufflePick?.episode : nil
+        let next = shuffled == nil && progress == nil ? nextToWatch(meta) : nil
         HStack(spacing: 30) {
             if let shuffled {
                 NavigationLink(value: Route.sources(meta, videoId: shuffled.id, title: ShuffleTarget(meta: meta, episode: shuffled).title)) {
                     Label(tr("Play %@", "S\(shuffled.season) E\(shuffled.episode)"), systemImage: "shuffle")
                 }
                 .focused($firstButtonFocused)
+                .contextMenu {
+                    if canPlayManually(meta, videoId: shuffled.id) {
+                        Button(tr("Play manually")) { playManually(meta, videoId: shuffled.id) }
+                    }
+                }
             } else if let progress {
                 NavigationLink(value: Route.sources(meta, videoId: progress.videoId, title: title(meta, progress))) {
                     Label(resumeLabel(progress), systemImage: "play.fill")
                 }
                 .focused($firstButtonFocused)
+                .contextMenu {
+                    if canPlayManually(meta, videoId: progress.videoId) {
+                        Button(tr("Play manually")) { playManually(meta, videoId: progress.videoId) }
+                    }
+                    if resumes(meta, progress: progress, next: nil) {
+                        Button(tr("Start from beginning")) { startOver(meta, videoId: progress.videoId) }
+                    }
+                }
+            } else if let next, let target = episodeTarget(meta, next.videoId) {
+                // Nothing in Continue Watching: Play still starts the show, as on the Android TV.
+                NavigationLink(value: Route.sources(meta, videoId: next.videoId, title: target.title)) {
+                    Label(nextLabel(next), systemImage: "play.fill")
+                }
+                .focused($firstButtonFocused)
+                .contextMenu {
+                    if canPlayManually(meta, videoId: next.videoId) {
+                        Button(tr("Play manually")) { playManually(meta, videoId: next.videoId) }
+                    }
+                    if next.isResume {
+                        Button(tr("Start from beginning")) { startOver(meta, videoId: next.videoId) }
+                    }
+                }
             }
             // A Simple profile sees no sources: a part-watched movie has Continue alone.
             if !meta.isSeries && !(store.isSimple && progress != nil) {
@@ -409,12 +612,26 @@ struct DetailView: View {
                     Label(progress == nil ? tr("Play") : sourcesLabel(meta), systemImage: progress == nil ? "play.fill" : "list.bullet")
                 }
                 .firstButton(progress == nil, $firstButtonFocused)
+                // With progress this is already the list; as Play it can pick by itself.
+                .contextMenu {
+                    if progress == nil, canPlayManually(meta, videoId: meta.id) {
+                        Button(tr("Play manually")) { playManually(meta, videoId: meta.id) }
+                    }
+                }
             }
             if !meta.isSeries {
                 Button {
                     setWatched(meta, videoIds: [], watched: !meta.watched)
                 } label: {
                     Label(meta.watched ? tr("Watched") : tr("Mark watched"), systemImage: meta.watched ? "checkmark.circle.fill" : "checkmark.circle")
+                }
+                // Hold Select: "Mark as watched on…", as the Android TV's.
+                .contextMenu {
+                    if !meta.watched && !store.isSimple {
+                        Button(tr("Mark as watched on…")) {
+                            watchedOn = WatchedOnTarget(videoIds: [], videoId: meta.id, title: tr("When did you watch %@?", meta.name))
+                        }
+                    }
                 }
             }
             // TMDB's trailers, then the addon's, as on the Android TV (Settings > Layout turns it off).
@@ -425,13 +642,25 @@ struct DetailView: View {
                 } label: {
                     Label("Trailer", systemImage: "film")
                 }
-                .firstButton(progress == nil && shuffled == nil && meta.isSeries, $firstButtonFocused)
+                .firstButton(progress == nil && shuffled == nil && next == nil && meta.isSeries, $firstButtonFocused)
             }
             if meta.isSeries, let shuffle {
                 Button {
                     choosingShuffle = true
                 } label: {
                     Label(shuffleLabel(shuffle), systemImage: "shuffle")
+                }
+            }
+            // Rate on Trakt and Simkl while one is connected, as the Android TV's title page.
+            if !store.isSimple, !store.kit.ratingProviders.isEmpty {
+                Button {
+                    rating = true
+                } label: {
+                    if let userRating, userRating > 0 {
+                        Label(tr("Your rating: %@/10", "\(userRating)"), systemImage: "star.fill")
+                    } else {
+                        Label(tr("Rate"), systemImage: "star")
+                    }
                 }
             }
             if let fetchMembership {
@@ -442,6 +671,13 @@ struct DetailView: View {
             }
             if let mdbListMembership {
                 listButtons(meta, service: .mdblist, membership: mdbListMembership)
+            }
+            if let localMembership, !localMembership.lists.isEmpty {
+                Button {
+                    choosingLocalLists = true
+                } label: {
+                    Label(tr("Lists"), systemImage: "list.bullet.rectangle")
+                }
             }
             if let simklPlacement {
                 Button {
@@ -550,6 +786,8 @@ struct DetailView: View {
     /// Play, as the page's first button would: a movie's sources; a show's shuffle pick unless
     /// an episode is part-watched, else its episode in Continue Watching, else its first.
     private func start(_ meta: MetaDetail) {
+        startsOver = fromStart
+        startsManual = manual
         guard meta.isSeries else {
             startedMovie = meta
             return
@@ -561,11 +799,14 @@ struct DetailView: View {
         // A queued episode the catalog no longer lists: the page stays, rather than another
         // episode playing in its place.
         if playVideoId != nil, queued == nil { return }
-        let episode = queued
-            ?? shuffled
-            ?? progress.flatMap { p in episodes.first { $0.id == p.videoId } }
-            ?? meta.seasons.first { $0.number != 0 }?.episodes.first
-            ?? episodes.first
+        // In order: the queued one, the shuffled pick, the one in progress, the next to watch, the
+        // first of the first real season, the first of all. (Spelled out: one ?? chain is too
+        // much for Swift's type checker.)
+        let inProgress: EpisodeSummary? = progress.flatMap { p in episodes.first { $0.id == p.videoId } }
+        let next: EpisodeSummary? = nextToWatch(meta).flatMap { n in episodes.first { $0.id == n.videoId } }
+        let firstOfSeason: EpisodeSummary? = meta.seasons.first { $0.number != 0 }?.episodes.first
+        let candidates: [EpisodeSummary?] = [queued, shuffled, inProgress, next, firstOfSeason, episodes.first]
+        let episode: EpisodeSummary? = candidates.compactMap { $0 }.first
         if let episode { started = ShuffleTarget(meta: meta, episode: episode) }
     }
 
@@ -607,6 +848,12 @@ struct DetailView: View {
                                 .frame(width: 280, height: 158)
                                 .blur(radius: hidden ? 24 : 0)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                                // How far the part-watched episode got, as on the Android TV's episode cards.
+                                .overlay(alignment: .bottom) {
+                                    if let fraction = partWatched(meta, episode) {
+                                        ProgressView(value: fraction).tint(.white).padding(10)
+                                    }
+                                }
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(verbatim: hidden ? tr("Episode") + " \(episode.episode)" : "\(episode.episode). \(episode.title)").font(.headline)
                                 if let released = episode.released {
@@ -625,8 +872,23 @@ struct DetailView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
+                        if canPlayManually(meta, videoId: episode.id) {
+                            Button(tr("Play manually")) { playManually(meta, videoId: episode.id) }
+                        }
+                        if partWatched(meta, episode) != nil {
+                            Button(tr("Start from beginning")) { startOver(meta, videoId: episode.id) }
+                        }
                         Button(episode.watched ? tr("Mark unwatched") : tr("Mark watched")) {
                             setWatched(meta, videoIds: [episode.id], watched: !episode.watched)
+                        }
+                        if !episode.watched {
+                            Button(tr("Mark as watched on…")) {
+                                watchedOn = WatchedOnTarget(videoIds: [episode.id], videoId: episode.id,
+                                                            title: tr("When did you watch S%@ E%@?", String(episode.season), String(episode.episode)))
+                            }
+                        }
+                        if !comments.isEmpty {
+                            Button(tr("Open episode comments")) { episodeComments = episode }
                         }
                         Button("Mark watched up to here") {
                             // Every earlier episode, earlier seasons included; specials only up to a special.
@@ -638,6 +900,47 @@ struct DetailView: View {
                 }
             }
         }
+    }
+
+    /// The show's episodes' IMDb ratings, a season at a time, as the Android TV's Ratings section:
+    /// each episode's chip in the Android TV grid's colours.
+    private func ratingsSection(_ meta: MetaDetail) -> some View {
+        let seasons = Array(Set(episodeRatings.map { Int($0.season) })).sorted()
+        let shown = ratingsSeason.flatMap { seasons.contains($0) ? $0 : nil } ?? seasons.first ?? 1
+        let chips = episodeRatings.filter { Int($0.season) == shown }
+        return VStack(alignment: .leading, spacing: 16) {
+            Text(tr("Ratings")).font(.headline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 16) {
+                    ForEach(seasons, id: \.self) { number in
+                        Button(tr("S%@", String(number))) { ratingsSeason = number }
+                            .buttonStyle(.bordered)
+                            .tint(number == shown ? .white : .gray)
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+            Text(tr("Season %@ - %@ episodes", String(shown), String(chips.count))).font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(130), spacing: 16), count: 10), alignment: .leading, spacing: 16) {
+                ForEach(chips, id: \.episode) { chip in
+                    VStack(spacing: 4) {
+                        Text(tr("E%@", String(chip.episode))).font(.caption2)
+                        Text(verbatim: chip.rating.formatted(.number.precision(.fractionLength(1)))).font(.headline)
+                    }
+                    .foregroundStyle(Color(argb: chip.textColor))
+                    .frame(width: 130, height: 80)
+                    .background(Color(argb: chip.color), in: RoundedRectangle(cornerRadius: 12))
+                    .focusable()
+                }
+            }
+        }
+    }
+
+    /// How far [episode] got, when it's the show's part-watched one (the progress keeps one per show).
+    private func partWatched(_ meta: MetaDetail, _ episode: EpisodeSummary) -> Double? {
+        guard let entry = store.continueWatching.first(where: { $0.contentId == meta.id && $0.videoId == episode.id }),
+              !entry.upNext, entry.fraction > 0 else { return nil }
+        return entry.fraction
     }
 
     /// Marks here, on the website and on Trakt; the page shows the new marks at once.
@@ -679,6 +982,14 @@ struct DetailView: View {
         comments = (try? await store.kit.loadTraktComments(meta)) ?? []
     }
 
+    /// The profile's rating for the Rate button; fails quietly (the button says Rate).
+    private func loadRating(_ meta: MetaDetail) async {
+        guard !store.isSimple, !store.kit.ratingProviders.isEmpty, meta.imdbId != nil else { return }
+        if let read = try? await store.kit.loadTitleRating(type: meta.type, id: meta.id) {
+            userRating = Int(read.rating)
+        }
+    }
+
     private func load() async {
         error = nil
         do {
@@ -690,10 +1001,16 @@ struct DetailView: View {
                 if let ids = try? await store.kit.loadTrailerIds(contentId: loaded.id) { trailerIds = ids }
             }
             Task { await loadTrakt(loaded) }
+            Task { await loadRating(loaded) }
+            if loaded.isSeries, store.kit.episodeRatingsAvailable {
+                // Fails quietly: no Ratings section.
+                Task { episodeRatings = (try? await store.kit.loadEpisodeRatings(loaded)) ?? [] }
+            }
             if store.isPaired {
                 // Fails quietly, as Trakt's: the page doesn't depend on it.
                 Task { fetchMembership = try? await store.kit.loadFetchMembership(loaded) }
             }
+            localMembership = store.kit.usesLocalLists() ? store.kit.localListMembership(type: loaded.type, id: loaded.id) : nil
             if store.mdbListConnected, loaded.imdbId != nil {
                 // Fails quietly, as Trakt's: the page doesn't depend on it.
                 Task { mdbListMembership = try? await store.kit.loadMdbListMembership(loaded) }
@@ -1098,5 +1415,144 @@ final class BestMatchPreviewLookup: ObservableObject {
         dwell?.cancel()
         hold?.cancel()
         search?.cancel()
+    }
+}
+
+/// What "Mark as watched on…" marks: a movie (no video ids) or an episode.
+private struct WatchedOnTarget: Identifiable {
+    let videoIds: [String]
+    /// The video whose release date "Release date" uses (the movie's own id for a movie).
+    let videoId: String
+    let title: String
+    var id: String { videoId }
+}
+
+/// "Mark as watched on…", as the Android TV's dialog: the release date, a day picked (Left and
+/// Right change a value), or an unknown date. Logged here, on the website, Trakt and Simkl.
+private struct WatchedOnSheet: View {
+    let target: WatchedOnTarget
+    let hasReleaseDate: Bool
+    let mark: (String, String?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var picking = false
+    @State private var day = Calendar.current.startOfDay(for: Date())
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text(verbatim: target.title).font(.title2.bold())
+            Text(picking ? tr("Left and right change a value") : tr("Logs the watch on a date instead of today"))
+                .foregroundStyle(.secondary)
+            if picking {
+                stepper(tr("Day"), .day, Self.dayFormat)
+                stepper(tr("Month"), .month, Self.monthFormat)
+                stepper(tr("Year"), .year, Self.yearFormat)
+                Button(tr("Log watch")) { done(WatchedOnChoice.shared.DAY, Self.isoDay.string(from: day)) }
+            } else {
+                Button(hasReleaseDate ? tr("Release date") : tr("No release date")) { done(WatchedOnChoice.shared.RELEASE, nil) }
+                    .disabled(!hasReleaseDate)
+                Button(tr("Pick a date")) { picking = true }
+                Button(tr("Unknown date")) { done(WatchedOnChoice.shared.UNKNOWN, nil) }
+            }
+        }
+        .padding(80)
+        .frame(maxWidth: 1000)
+    }
+
+    /// One part of the date, changed with Left and Right; never past today.
+    private func stepper(_ label: String, _ unit: Calendar.Component, _ format: DateFormatter) -> some View {
+        HStack(spacing: 30) {
+            Text(verbatim: label).frame(width: 200, alignment: .leading)
+            Button { move(unit, by: -1) } label: { Image(systemName: "chevron.left") }
+            Text(verbatim: format.string(from: day)).font(.headline).frame(width: 260)
+            Button { move(unit, by: 1) } label: { Image(systemName: "chevron.right") }
+        }
+    }
+
+    private func move(_ unit: Calendar.Component, by step: Int) {
+        guard let moved = Calendar.current.date(byAdding: unit, value: step, to: day) else { return }
+        day = min(moved, Calendar.current.startOfDay(for: Date()))
+    }
+
+    private func done(_ choice: String, _ picked: String?) {
+        mark(choice, picked)
+        dismiss()
+    }
+
+    private static func formatter(_ template: String) -> DateFormatter {
+        let format = DateFormatter()
+        format.setLocalizedDateFormatFromTemplate(template)
+        return format
+    }
+
+    private static let dayFormat = formatter("d")
+    private static let monthFormat = formatter("MMMM")
+    private static let yearFormat = formatter("y")
+    private static let isoDay: DateFormatter = {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return format
+    }()
+}
+
+/// An episode whose comments are open.
+private struct EpisodeItem: Identifiable {
+    let episode: EpisodeSummary
+    var id: String { episode.id }
+}
+
+/// Trakt's most liked comments on one episode, as the Android TV's "Open episode comments".
+private struct EpisodeCommentsSheet: View {
+    let meta: MetaDetail
+    let episode: EpisodeSummary
+    @EnvironmentObject private var store: AddonStore
+    @State private var comments: [TraktCommentSummary]?
+    @State private var open: TraktCommentSummary?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                Text(verbatim: "\(meta.name) · S\(episode.season) E\(episode.episode)").font(.title2.bold())
+                if let comments {
+                    if comments.isEmpty {
+                        Text(tr("No comments")).foregroundStyle(.secondary)
+                    }
+                    ForEach(Array(comments.enumerated()), id: \.offset) { _, comment in
+                        Button { open = comment } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(verbatim: comment.author).font(.headline)
+                                Text(comment.spoiler ? tr("Contains spoilers. Open to read.") : comment.text)
+                                    .font(.callout).lineLimit(3)
+                                    .foregroundStyle(comment.spoiler ? .secondary : .primary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                } else {
+                    ProgressView()
+                }
+            }
+            .padding(80)
+        }
+        .task {
+            comments = (try? await store.kit.loadEpisodeComments(meta, season: Int(episode.season), episode: Int(episode.episode))) ?? []
+        }
+        .sheet(item: Binding(get: { open.map(CommentItem.init) }, set: { open = $0?.comment })) { item in
+            CommentSheet(comment: item.comment)
+        }
+    }
+}
+
+private extension Color {
+    /// `0xAARRGGBB`, as the kit gives the rating chips' colours.
+    init(argb: Int64) {
+        let value = UInt32(truncatingIfNeeded: argb)
+        self.init(
+            .sRGB,
+            red: Double((value >> 16) & 0xFF) / 255,
+            green: Double((value >> 8) & 0xFF) / 255,
+            blue: Double(value & 0xFF) / 255,
+            opacity: Double((value >> 24) & 0xFF) / 255
+        )
     }
 }

@@ -418,6 +418,16 @@ class PlexServerClient(
         )
     }
 
+    override suspend fun search(account: ServerAccount, lib: ServerLib, query: String, limit: Int): List<MetaPreview> {
+        // The section's titles whose name holds [query], as Plex's own library search narrows it.
+        val items = container(
+            account,
+            "/library/sections/${pathSegment(lib.id)}/all",
+            mapOf("type" to plexType(lib), "title" to query, "sort" to "titleSort", "includeGuids" to "1") + page(0, limit.coerceIn(1, 100))
+        ).metadata
+        return items.mapNotNull { preview(account, it) }.take(limit)
+    }
+
     override suspend fun filteredPage(
         account: ServerAccount,
         lib: ServerLib,
@@ -615,6 +625,48 @@ class PlexServerClient(
         )
     }
 
+    override suspend fun setPlayed(account: ServerAccount, itemId: String, played: Boolean): Boolean = bestEffort {
+        http.send(
+            LABEL,
+            "GET",
+            buildUrl(account.address, if (played) "/:/scrobble" else "/:/unscrobble", mapOf("identifier" to LIBRARY_IDENTIFIER, "key" to itemId)),
+            headers(account.token)
+        )
+    }
+
+    override suspend fun playedStates(account: ServerAccount, itemId: String): Map<String, Boolean> {
+        val item = metadata(account, itemId) ?: return emptyMap()
+        val items = if (item.contentType() == ContentType.SERIES) {
+            container(account, "/library/metadata/${pathSegment(item.ratingKey)}/allLeaves").metadata.filter { it.type == "episode" }
+        } else {
+            listOf(item)
+        }
+        return items.associate { ServerItemRef(account.id, it.ratingKey).encode() to ((it.viewCount ?: 0) > 0) }
+    }
+
+    /** Plex hears playing and paused as timeline states, as the Android TV sends them. A live channel keeps none. */
+    override suspend fun reportPlaying(account: ServerAccount, stream: ServerStream, positionMs: Long, event: ServerPlayEvent): Boolean = bestEffort {
+        if (stream.liveStreamId != null) return@bestEffort
+        http.send(
+            LABEL,
+            "GET",
+            buildUrl(
+                account.address,
+                "/:/timeline",
+                mapOf(
+                    "ratingKey" to stream.itemId,
+                    "key" to "/library/metadata/${stream.itemId}",
+                    "identifier" to LIBRARY_IDENTIFIER,
+                    "state" to if (event.paused) "paused" else "playing",
+                    "time" to positionMs.coerceAtLeast(0L).toString(),
+                    "duration" to stream.durationMs?.toString(),
+                    "X-Plex-Session-Identifier" to stream.playSessionId
+                )
+            ),
+            headers(account.token)
+        )
+    }
+
     /** Plex server tokens are not session-bound, so there is nothing to end on the server. */
     override suspend fun signOut(account: ServerAccount) = Unit
 
@@ -784,6 +836,8 @@ internal data class PlexMetadata(
     val duration: Long? = null,
     val viewOffset: Long? = null,
     val lastViewedAt: Long? = null,
+    /** How many times the user has played it: played at all when over 0. */
+    val viewCount: Int? = null,
     val parentIndex: Int? = null,
     val index: Int? = null,
     val grandparentRatingKey: String? = null,

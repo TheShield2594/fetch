@@ -32,6 +32,25 @@ struct FetchApp: App {
                         LibraryView()
                             .tabItem { Label("Library", systemImage: "books.vertical") }
                             .tag(AppTab.library)
+                        // A shelf for each picked library of the profile's media servers, while
+                        // one is enabled, as the Android TV's sidebar has Servers.
+                        if store.showsServers {
+                            ServersView()
+                                .tabItem { Label("Servers", systemImage: "server.rack") }
+                                .tag(AppTab.servers)
+                        }
+                        // YouTube while the profile is signed in to it (Settings › YouTube), and YouTube
+                        // Kids instead on a kids profile whose parent turned it on, as on the Android TV.
+                        if store.kit.youTubeTabShown() {
+                            YouTubeView()
+                                .tabItem { Label { Text(verbatim: "YouTube") } icon: { Image(systemName: "play.rectangle") } }
+                                .tag(AppTab.youtube)
+                        }
+                        if store.kit.youTubeKidsShown() {
+                            YouTubeKidsView()
+                                .tabItem { Label { Text(verbatim: "YouTube Kids") } icon: { Image(systemName: "play.rectangle") } }
+                                .tag(AppTab.youtubeKids)
+                        }
                         if store.showsLiveTv {
                             LiveTvView()
                                 .tabItem { Label("Live TV", systemImage: "tv") }
@@ -46,6 +65,10 @@ struct FetchApp: App {
                         SettingsView()
                             .tabItem { Label("Settings", systemImage: "gear") }
                             .tag(AppTab.settings)
+                    }
+                    // Servers goes with the last enabled server: Home takes its place, as on the Android TV.
+                    .onChange(of: store.showsServers) { _, shows in
+                        if !shows && store.tab == .servers { store.tab = .home }
                     }
                     .modifier(SimpleProfileText(isSimple: store.isSimple))
                     // The profile's theme (Settings › Theme): its accent and its ground.
@@ -83,7 +106,7 @@ struct SimpleProfileText: ViewModifier {
 
 /// The app's tabs, for [AddonStore.tab].
 enum AppTab: Hashable {
-    case home, search, discover, library, liveTv, calendar, addons, settings
+    case home, search, discover, library, servers, youtube, youtubeKids, liveTv, calendar, addons, settings
 }
 
 /// Where a screen can lead; each tab's NavigationStack resolves these.
@@ -94,6 +117,12 @@ enum Route: Hashable {
     case play(type: String, id: String, name: String)
     /// A title's page, which starts [videoId] (an episode from the queue) as soon as it's read.
     case playVideo(type: String, id: String, name: String, videoId: String)
+    /// As [playVideo], from the beginning rather than where it was stopped ("Start from beginning").
+    case playFromStart(type: String, id: String, name: String, videoId: String)
+    /// As [playVideo], to the sources list rather than Play's own pick ("Play manually").
+    case playVideoManually(type: String, id: String, name: String, videoId: String)
+    /// A studio's or network's titles on TMDB ([kind] "company" or "network").
+    case company(kind: String, id: Int, name: String)
     case sources(MetaDetail, videoId: String, title: String)
     /// A cast page: TMDB's id for the person (0 when the addon gave only the name).
     case person(id: Int, name: String)
@@ -131,6 +160,12 @@ private struct RouteView: View {
             DetailView(type: type, id: id, name: name, playOnLoad: true)
         case .playVideo(let type, let id, let name, let videoId):
             DetailView(type: type, id: id, name: name, playOnLoad: true, playVideoId: videoId)
+        case .playFromStart(let type, let id, let name, let videoId):
+            DetailView(type: type, id: id, name: name, playOnLoad: true, playVideoId: videoId, fromStart: true)
+        case .playVideoManually(let type, let id, let name, let videoId):
+            DetailView(type: type, id: id, name: name, playOnLoad: true, playVideoId: videoId, manual: true)
+        case .company(let kind, let id, let name):
+            CompanyView(kind: kind, id: id, name: name)
         case .sources(let meta, let videoId, let title):
             SourcesView(meta: meta, videoId: videoId, title: title)
         case .person(let id, let name):

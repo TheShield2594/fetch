@@ -70,6 +70,14 @@ targets:
         # MAL_REDIRECT_URI (blank is this repository's GitHub Pages page).
         FetchMalClientId: "${MAL_CLIENT_ID}"
         FetchMalRedirectUri: "${MAL_REDIRECT_URI}"
+        # TMDB's key, from TMDB_API_KEY, as the Android build reads it: the calendar of a
+        # profile without the Fetch website looks its shows up with it. Blank: no such calendar.
+        FetchTmdbApiKey: "${TMDB_API_KEY}"
+        # The episode ratings services' addresses (a show's Ratings section), from
+        # IMDB_TAPFRAME_API_BASE_URL and IMDB_RATINGS_API_BASE_URL as the Android and desktop
+        # builds read them. Blank leaves the section out.
+        FetchImdbRatingsBaseUrl: "${IMDB_TAPFRAME_API_BASE_URL}"
+        FetchSeriesGraphBaseUrl: "${IMDB_RATINGS_API_BASE_URL}"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UIRequiredDeviceCapabilities: [arm64]

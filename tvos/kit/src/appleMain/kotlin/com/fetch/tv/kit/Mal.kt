@@ -87,11 +87,13 @@ internal class MalLink(
      * A finished [media] (80% or more) on [slot]'s profile: its MyAnimeList entry's progress moves
      * to the episode, when MyAnimeList is connected and the entry can be found. Nothing is guessed,
      * and nothing is written once the sign-in it was heard under ([connection]) has changed.
+     * True when it was heard (written, or nothing to write); false when the profile isn't
+     * connected now, or the service signed it out. Throws when the service couldn't be reached.
      */
-    suspend fun finished(slot: Int, media: TrackingMediaReference, connection: Int = revision(slot)) {
+    suspend fun finished(slot: Int, media: TrackingMediaReference, connection: Int = revision(slot)): Boolean =
         withTokens(slot) { tokens ->
-            val target = lookup.forMal(media) ?: return@withTokens
-            val malId = target.malId ?: return@withTokens
+            val target = lookup.forMal(media) ?: return@withTokens true
+            val malId = target.malId ?: return@withTokens true
             updateLock.withLock {
                 val entry = client.entry(tokens.accessToken, malId) ?: return@withLock
                 val update = nextAnimeProgress(entry, target.episode) ?: return@withLock
@@ -99,8 +101,8 @@ internal class MalLink(
                 if (revision(slot) != connection) return@withLock
                 client.saveProgress(tokens.accessToken, malId, update.progress, update.status)
             }
-        }
-    }
+            true
+        } != null
 
     /**
      * The watched marks [slot]'s MyAnimeList list stands for ([animeListWatchedIds]), for an

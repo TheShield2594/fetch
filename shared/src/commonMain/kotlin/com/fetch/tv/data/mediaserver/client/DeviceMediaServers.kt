@@ -265,6 +265,13 @@ class DeviceMediaServers(
         return client(account.kind).browse(account, lib, start, limit).items
     }
 
+    /** [libId]'s titles matching [query], for Search; null when the server or library is gone. */
+    suspend fun search(slot: Int, accountId: String, libId: String, query: String, limit: Int = SEARCH_LIMIT): List<MetaPreview>? {
+        val account = enabled(slot).firstOrNull { it.id == accountId } ?: return null
+        val lib = account.libraries.firstOrNull { it.id == libId } ?: return null
+        return client(account.kind).search(account, lib, query, limit)
+    }
+
     /** A filter row's page of [libId], narrowed and sorted by the server; null when either is gone. */
     suspend fun filtered(slot: Int, accountId: String, libId: String, filters: ServerRowFilters, start: Int, limit: Int): List<MetaPreview>? {
         val account = enabled(slot).firstOrNull { it.id == accountId } ?: return null
@@ -301,7 +308,95 @@ class DeviceMediaServers(
         return unplayed.size
     }
 
+    /**
+     * Marks the server movie or episode [id] (a [ServerItemRef]) played or unplayed on its
+     * server, for a mark made by hand here; false when its server is gone or didn't take it.
+     */
+    suspend fun setPlayed(slot: Int, id: String, played: Boolean): Boolean {
+        val ref = ServerItemRef.parse(id) ?: return false
+        val account = accountFor(slot, ref) ?: return false
+        return client(account.kind).setPlayed(account, ref.itemId, played)
+    }
+
+    /**
+     * Copies a watched mark made on a catalog title ([videoId]: an IMDb id, or `tt…:season:episode`)
+     * to each enabled server's copies of it, found as its sources are, as the Android TV's
+     * `ServerWatched.mirror` does: a title a server lists under its IMDb id shows as that catalog
+     * title here, so its server should say played too. True when every copy found took it (none
+     * found counts); false when a server couldn't be asked or refused one.
+     */
+    suspend fun mirrorPlayed(slot: Int, type: String, videoId: String, played: Boolean): Boolean {
+        val imdb = videoId.substringBefore(':').takeIf { it.startsWith("tt") } ?: return true
+        val parts = videoId.split(':')
+        val season = parts.getOrNull(1)?.toIntOrNull()
+        val episode = parts.getOrNull(2)?.toIntOrNull()
+        val kind = if (type == "movie") "movie" else "series"
+        // A show's mark without an episode would need every episode: the Android TV leaves those too.
+        if (kind == "series" && (season == null || episode == null)) return true
+        return coroutineScope {
+            enabled(slot).map { account ->
+                async {
+                    try {
+                        val copies = withTimeoutOrNull(STREAM_TIMEOUT_MS) {
+                            client(account.kind).streams(account, imdb, kind, season, episode, null, null)
+                        } ?: return@async false
+                        copies.map { it.itemId }.distinct().all { client(account.kind).setPlayed(account, it, played) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+            }.awaitAll().all { it }
+        }
+    }
+
+    /**
+     * The server title [id]'s played state, by movie or episode id; null when its server is gone
+     * or can't be read now.
+     */
+    suspend fun playedStates(slot: Int, id: String): Map<String, Boolean>? {
+        val ref = ServerItemRef.parse(id) ?: return null
+        val account = accountFor(slot, ref) ?: return null
+        return try {
+            client(account.kind).playedStates(account, ref.itemId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** When each playing stream was last reported, by URL: its start has been sent once it is here. */
+    private val reportedAt = HashMap<String, Long>()
+
+    /**
+     * Tells [url]'s server (a stream handed out by [streams]) that it is playing at
+     * [positionMs], as the Android TV's `ServerPlayback` does, so the server shows this device
+     * as playing it: the first report starts its playback session, a pause or a resume is sent
+     * at once, and progress at most every [PROGRESS_INTERVAL_MS]. A live channel's stream isn't
+     * reported (only its stop is, which closes it). Best effort; false when nothing was sent.
+     */
+    suspend fun reportPlaying(slot: Int, url: String, positionMs: Long, paused: Boolean? = null): Boolean {
+        val stream = issued[url] ?: return false
+        if (stream.liveStreamId != null) return false
+        val account = accounts(slot).firstOrNull { it.id == stream.accountId } ?: return false
+        val at = now()
+        val last = reportedAt[url]
+        val event = when {
+            last == null -> ServerPlayEvent.START
+            paused == true -> ServerPlayEvent.PAUSE
+            paused == false -> ServerPlayEvent.RESUME
+            at - last in 0 until PROGRESS_INTERVAL_MS -> return false
+            else -> ServerPlayEvent.PROGRESS
+        }
+        reportedAt[url] = at
+        return client(account.kind).reportPlaying(account, stream, positionMs, event)
+    }
+
     suspend fun reportStopped(slot: Int, url: String, positionMs: Long, durationMs: Long): Boolean {
+        // The next play of this stream starts a new session.
+        reportedAt.remove(url)
         val stream = issued[url] ?: return false
         // A live stream is closed once; it isn't released again as unplayed.
         if (stream.liveStreamId != null) issued.remove(url)
@@ -318,7 +413,11 @@ class DeviceMediaServers(
 
     companion object {
         const val STREAM_TIMEOUT_MS = 12_000L
+        /** Progress goes to the server at most this often while playing, as the Android TV's `ServerPlayback`. */
+        const val PROGRESS_INTERVAL_MS = 10_000L
         const val ROW_SIZE = 30
+        /** Titles one library gives a search, as the Android TV's `SEARCH_LIMIT`. */
+        const val SEARCH_LIMIT = 30
         const val PLEX_POLL_MS = 2_000L
         const val SIGN_IN_AGAIN = "Sign in again in Settings › Media servers"
         const val DEVICE_ID_FILE = "media-server-device-id"

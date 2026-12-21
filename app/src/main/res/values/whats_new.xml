@@ -6,10 +6,9 @@
          stays hidden, so a release that skips this never repeats the previous one's lines.
          At most three lines, in plain words a household understands: what they can now do or
          what got better, not how. No issue numbers, no feature names from the code. -->
-    <string name="whats_new_version" translatable="false">2.0.0-beta.4</string>
+    <string name="whats_new_version" translatable="false">2.0.0-beta.5</string>
     <string-array name="whats_new_lines">
-        <item>Finish an episode and the next one is ready to play right away, on the TV, the desktop app and the website.</item>
-        <item>Something you watch is counted once, even when the connection drops.</item>
-        <item>Changes you make while offline wait and go through later, instead of being lost or undoing changes made elsewhere.</item>
+        <item>Home folders can show covers you pick, upload or have made on your Fetch website.</item>
+        <item>Ask your Fetch website for display changes in plain words, like “bigger cards, no trailers on focus”, and the TV follows.</item>
     </string-array>
 </resources>

@@ -96,8 +96,8 @@ class SimklClientTest {
         )
         assertEquals(
             listOf(
-                RemotePlayback(TrackedItem("tt9", "series", 1, 4, "Show", 2020), 33.3f, 1_704_103_200_000L, "Show", "Ep"),
-                RemotePlayback(TrackedItem("tt8", "movie", title = "Film", year = 2001), 5f, 1_672_567_200_000L, null, null),
+                RemotePlayback(TrackedItem("tt9", "series", 1, 4, "Show", 2020), 33.3f, 1_704_103_200_000L, "Show", "Ep", playbackId = 1L),
+                RemotePlayback(TrackedItem("tt8", "movie", title = "Film", year = 2001), 5f, 1_672_567_200_000L, null, null, playbackId = 2L),
             ),
             client(fake).playback(testTokens)
         )

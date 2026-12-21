@@ -43,6 +43,12 @@ interface MediaServerClient {
      */
     suspend fun browse(account: ServerAccount, lib: ServerLib, start: Int, limit: Int, sort: ServerSort = ServerSort.ADDED): ServerPageResult
 
+    /**
+     * [lib]'s titles matching [query] by name (at most [limit]), for Search, as the Android TV's
+     * server search. Ids follow [latest]. None from a server that can't search.
+     */
+    suspend fun search(account: ServerAccount, lib: ServerLib, query: String, limit: Int): List<MetaPreview> = emptyList()
+
     /** A page of [lib] narrowed and sorted by a filter row's [filters], applied by the server (TV: `filteredLibraryPage`). */
     suspend fun filteredPage(account: ServerAccount, lib: ServerLib, filters: ServerRowFilters, start: Int, limit: Int): ServerPageResult
 
@@ -78,6 +84,30 @@ interface MediaServerClient {
     suspend fun reportPosition(account: ServerAccount, stream: ServerStream, positionMs: Long, stopped: Boolean = false): Boolean
 
     /**
+     * Marks the server movie or episode [itemId] (a raw server item id) played or unplayed, as
+     * the Android TV's `ServerWatched` does for a mark made by hand. Best effort: false when the
+     * server refused or was unreachable.
+     */
+    suspend fun setPlayed(account: ServerAccount, itemId: String, played: Boolean): Boolean = false
+
+    /**
+     * Whether the user has played the server movie [itemId], or each episode of the series
+     * [itemId], by its [ServerItemRef] id (as [details] names them), as the Android TV's
+     * `ServerUserStateProjection` reads them. Throws when the server can't be read.
+     */
+    suspend fun playedStates(account: ServerAccount, itemId: String): Map<String, Boolean> = emptyMap()
+
+    /**
+     * Tells the server [stream] is playing at [positionMs]: [event] says whether it just
+     * started, paused, went on after a pause, or is still playing, as the Android TV's
+     * `ServerPlayback` reports, so the server lists this device as playing it and keeps its
+     * resume point. Best effort: false when the server refused or was unreachable. By default
+     * a position report.
+     */
+    suspend fun reportPlaying(account: ServerAccount, stream: ServerStream, positionMs: Long, event: ServerPlayEvent): Boolean =
+        reportPosition(account, stream, positionMs, stopped = false)
+
+    /**
      * The account's Live TV channels, in the server's order (at most [LIVE_CHANNEL_LIMIT]); empty
      * when the server has no Live TV. A channel's [ServerLiveChannel.itemId] plays through [streamsForItem].
      */
@@ -107,4 +137,11 @@ const val LIVE_CHANNEL_LIMIT = 1_000
 fun clientFor(kind: ServerKind, http: HttpTransport, client: ServerClientInfo): MediaServerClient = when (kind) {
     ServerKind.JELLYFIN, ServerKind.EMBY -> MediaBrowserServerClient(kind, http, client)
     ServerKind.PLEX -> PlexServerClient(http, client)
+}
+
+/** What a playing report says: started, paused, playing on after a pause, or still playing. */
+enum class ServerPlayEvent {
+    START, PAUSE, RESUME, PROGRESS;
+
+    val paused: Boolean get() = this == PAUSE
 }

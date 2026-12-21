@@ -48,7 +48,7 @@ struct PlayerView: View {
                         ForEach(ExternalPlayer.installed) { player in
                             Button(tr("Open in %@", player.name)) {
                                 Task {
-                                    if await player.open(link) { dismiss() }
+                                    if await player.open(link, subtitle: extras.externalSubtitleUrl) { dismiss() }
                                 }
                             }
                         }
@@ -133,6 +133,13 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         item.textStyleRules = SubtitleTextStyle.rules(for: extras.display.subtitles)
 
         let player = AVPlayer(playerItem: item)
+        // The profile's audio languages, best first ("Preferred" and "Secondary audio language"),
+        // as the Android TV asks its player for them; none leaves the file's default track.
+        let languages = extras.audioLanguages
+        if !languages.isEmpty {
+            let criteria = AVPlayerMediaSelectionCriteria(preferredLanguages: languages, preferredMediaCharacteristics: nil)
+            player.setMediaSelectionCriteria(criteria, forMediaCharacteristic: .audible)
+        }
         let controller = AVPlayerViewController()
         controller.player = player
         context.coordinator.attach(player: player, item: item, resume: resume)
@@ -165,7 +172,22 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         private var started = false
         private var extrasObserver: Any?
         private var extrasChanges: Set<AnyCancellable> = []
+        /// The Android TV's startup and stall watchdogs ([PlayerWatchdog]), on what Apple's player
+        /// has buffered ahead: a source that never starts, or stops mid-way and doesn't recover.
+        private let watchdog = PlayerWatchdog()
+        private var watchdogTimer: Timer?
+        private var failedObserver: NSObjectProtocol?
+        private var gaveUp = false
         private var onEnded: () -> Void = {}
+        private weak var extras: PlayerExtrasModel?
+        /// Track memory in Apple's player: the file's audio and subtitle groups, what was last
+        /// selected in them (by Fetch or by you), and the notice that a selection changed.
+        private var tracksRestored = false
+        private var audibleGroup: AVMediaSelectionGroup?
+        private var legibleGroup: AVMediaSelectionGroup?
+        private var lastAudio: AVMediaSelectionOption?
+        private var lastLegible: AVMediaSelectionOption?
+        private var selectionObserver: NSObjectProtocol?
 
         init(
             onProgress: @escaping (Int64, Int64) -> Void,
@@ -192,8 +214,9 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                             }
                         }
                         player.play()
+                        self?.restoreTracks(item)
                     case .failed:
-                        self?.onFailure(item.error?.localizedDescription ?? "The player couldn't open it.", self?.started == true)
+                        self?.giveUp(item.error?.localizedDescription ?? "The player couldn't open it.")
                     default:
                         break
                     }
@@ -220,23 +243,109 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 10, preferredTimescale: 1), queue: .main) { [weak self] _ in
                 self?.saveNow()
             }
+            // Stopped mid-way (the connection dropped): Apple's player says so with this.
+            failedObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] note in
+                let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+                self?.giveUp(error?.localizedDescription ?? "Fetch couldn't reach the source.")
+            }
+            watchdogTimer = Timer.scheduledTimer(withTimeInterval: Double(watchdog.pollIntervalMs) / 1000, repeats: true) { [weak self] _ in
+                self?.checkWatchdog()
+            }
+        }
+
+        /// Every half second: before the first frame, a source that doesn't open or stops
+        /// loading; after it, a wait on the network that doesn't move (not a live stream, nor a
+        /// pause of yours). Not while the app is in the background.
+        private func checkWatchdog() {
+            guard !gaveUp, let player, let item = player.currentItem, item.status != .failed,
+                  UIApplication.shared.applicationState == .active else { return }
+            let ahead = Self.bufferedAhead(item, at: player.currentTime())
+            if !started {
+                // Paused by you before it started: nothing to time.
+                if item.status == .readyToPlay && player.timeControlStatus == .paused { return }
+                let ready = item.status == .readyToPlay
+                guard let reason = watchdog.startup(
+                    idleActive: false, cacheSec: ready ? ahead : -1,
+                    cacheIdle: item.isPlaybackBufferFull, fileLoaded: ready
+                ) else { return }
+                giveUp(reason == "idle" ? "This stream couldn't be played." : "The source took too long to respond.")
+            } else {
+                guard item.duration.isNumeric, let now = times() else { return }
+                guard let reason = watchdog.midPlayback(
+                    userPaused: player.timeControlStatus == .paused,
+                    pausedForCache: player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
+                    eofReached: false,
+                    cacheSec: ahead,
+                    positionMs: now.position,
+                    durationMs: now.duration
+                ) else { return }
+                giveUp(reason == "early-end" ? "Fetch couldn't reach the source." : "The source took too long to respond.")
+            }
+        }
+
+        /// Seconds loaded ahead of [time]; 0 when nothing past it is.
+        private static func bufferedAhead(_ item: AVPlayerItem, at time: CMTime) -> Double {
+            for value in item.loadedTimeRanges {
+                let range = value.timeRangeValue
+                if range.containsTime(time) { return max(range.end.seconds - time.seconds, 0) }
+            }
+            return 0
+        }
+
+        /// Gives up on this source once: the player shows why, or moves on to another.
+        private func giveUp(_ message: String) {
+            guard !gaveUp else { return }
+            gaveUp = true
+            watchdogTimer?.invalidate()
+            watchdogTimer = nil
+            saveNow()
+            onFailure(message, started)
         }
 
         /// Skip and Up Next as Apple's player offers them: buttons over the video (its contextual
         /// actions); the sources, the show's episodes and the sleep timer in the transport bar's menus.
         func attach(extras: PlayerExtrasModel, to controller: AVPlayerViewController, onEnded: @escaping () -> Void) {
             self.onEnded = onEnded
+            self.extras = extras
             // Built on the main thread (makeUIViewController), as every callback below runs.
             MainActor.assumeIsolated {
                 extras.seek = { [weak self] seconds in
                     self?.player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
                 }
-                extrasObserver = player?.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] _ in
+                extrasObserver = player?.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
+                    // A live stream behind its window's edge offers Go live, as on the Android TV.
+                    if let item = self?.player?.currentItem {
+                        let behind = (Self.secondsBehindLive(item, at: time) ?? 0) > Self.liveEdgeTolerance
+                        MainActor.assumeIsolated {
+                            if extras.behindLive != behind { extras.behindLive = behind }
+                        }
+                    }
                     guard let now = self?.times() else { return }
                     MainActor.assumeIsolated {
                         extras.update(position: Double(now.position) / 1000, duration: Double(now.duration) / 1000, controlsVisible: false)
                     }
                 }
+                extras.goLive = { [weak self] in
+                    guard let player = self?.player, let item = player.currentItem,
+                          let edge = Self.liveEdge(item) else { return }
+                    player.seek(to: edge)
+                    player.play()
+                }
+                // Aspect modes: Fit, Crop and Stretch by the controller's video gravity; the zooms and
+                // the two fits scale its video layer, when one can be found, as mpv scales its own.
+                extras.aspectZooms = Self.playerLayer(in: controller.view.layer) != nil
+                extras.applyAspect = { [weak controller] mode in
+                    guard let controller else { return }
+                    MainActor.assumeIsolated { Self.applyAspect(mode, to: controller) }
+                }
+                // Video quality: the HLS master playlist's sizes, held as a cap on Apple's player.
+                extras.applyMaxHeight = { [weak self] height in
+                    guard let item = self?.player?.currentItem else { return }
+                    item.preferredMaximumResolution = height > 0
+                        ? CGSize(width: (Double(height) * 16 / 9).rounded(.up), height: Double(height))
+                        : .zero
+                }
+                if let asset = player?.currentItem?.asset as? AVURLAsset { extras.loadQualities(of: asset.url) }
                 // The Sources menu fills in as the addons answer.
                 extras.loadSources()
                 extras.loadQueue()
@@ -286,6 +395,16 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 actions.append(UIAction(title: tr("Keep Watching")) { _ in extras.dismissRecommendations() })
             } else if let skip = extras.skipButton {
                 actions.append(UIAction(title: tr(skip.label), image: UIImage(systemName: "forward.end.fill")) { _ in extras.skip() })
+            } else if extras.behindLive {
+                // Back to now after pausing or rewinding a live stream, as on the Android TV.
+                actions.append(UIAction(title: tr("Go live"), image: UIImage(systemName: "dot.radiowaves.left.and.right")) { _ in extras.goLive() })
+            } else if let suggestions = extras.preferSuggestions {
+                // "Prefer this next time?": a button for each, and Not now, as on the Android TV.
+                for (index, suggestion) in suggestions.enumerated() {
+                    let label = PlayerExtrasModel.preferenceLabel(suggestion)
+                    actions.append(UIAction(title: tr("Prefer %@", label), image: UIImage(systemName: "star")) { _ in extras.preferNextTime(index) })
+                }
+                actions.append(UIAction(title: tr("Not now")) { _ in extras.dismissPreferNextTime() })
             }
             if controller.contextualActions.map(\.title) != actions.map(\.title) {
                 controller.contextualActions = actions
@@ -295,14 +414,188 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 SleepTimer.choices.map { choice in
                     UIAction(title: choice.label, state: timer.choice == choice ? .on : .off) { _ in timer.set(choice) }
                 }
-            let menu = UIMenu(title: timer.status ?? tr("Sleep timer"), image: UIImage(systemName: "moon.zzz"), options: .singleSelection, children: rows)
+            // The Android TV's "Custom…": any length, every 5 minutes up to four hours.
+            let custom = UIMenu(title: timer.isCustom ? timer.choice?.label ?? tr("Custom…") : tr("Custom…"), options: .singleSelection,
+                                children: SleepTimer.customMinutes.map { minutes in
+                                    let choice = SleepTimer.Choice.minutes(minutes)
+                                    return UIAction(title: choice.label, state: timer.choice == choice ? .on : .off) { _ in timer.set(choice) }
+                                })
+            let menu = UIMenu(title: timer.status ?? tr("Sleep timer"), image: UIImage(systemName: "moon.zzz"), options: .singleSelection, children: rows + [custom])
             var menus: [UIMenuElement] = []
             if let sources = sourcesMenu(extras, on: controller) { menus.append(sources) }
             if let episodes = episodesMenu(extras) { menus.append(episodes) }
             if let queue = queueMenu(extras) { menus.append(queue) }
             if let markers = SkipMarkerMenu.make(extras) { menus.append(markers) }
+            if let quality = qualityMenu(extras) { menus.append(quality) }
+            menus.append(aspectMenu(extras))
             menus.append(menu)
             controller.transportBarCustomMenuItems = menus
+        }
+
+        /// Video quality for an HLS stream: Auto, then its sizes highest first (the Android TV's
+        /// picker). A size holds Apple's player under it; it may still drop lower on a slow link.
+        @MainActor
+        private static func qualityMenu(_ extras: PlayerExtrasModel) -> UIMenu? {
+            guard !extras.qualityOptions.isEmpty else { return nil }
+            let choice = extras.qualityChoice
+            let rows: [UIAction] = [UIAction(title: tr("Auto"), state: choice == 0 ? .on : .off) { _ in extras.chooseQuality(0) }] +
+                extras.qualityOptions.map { height in
+                    UIAction(title: "\(height)p", state: choice == height ? .on : .off) { _ in extras.chooseQuality(height) }
+                }
+            return UIMenu(title: tr("Video quality"), image: UIImage(systemName: "slider.horizontal.3"), options: .singleSelection, children: rows)
+        }
+
+        /// The Android TV's aspect modes, as mpv offers them; without a video layer to scale, only
+        /// those the video gravity does.
+        @MainActor
+        private static func aspectMenu(_ extras: PlayerExtrasModel) -> UIMenu {
+            let gravityOnly: Set<String> = ["ORIGINAL", "FULL_SCREEN", "STRETCH"]
+            let modes = MPVViewController.aspectModes.modes.filter { extras.aspectZooms || gravityOnly.contains($0) }
+            let rows: [UIAction] = modes.map { mode in
+                UIAction(title: MPVPlayer.aspectLabel(mode), state: extras.aspectMode == mode ? .on : .off) { _ in extras.chooseAspect(mode) }
+            }
+            return UIMenu(title: tr("Aspect ratio"), image: UIImage(systemName: "aspectratio"), options: .singleSelection, children: rows)
+        }
+
+        @MainActor
+        static func applyAspect(_ mode: String, to controller: AVPlayerViewController) {
+            switch mode {
+            case "FULL_SCREEN": controller.videoGravity = .resizeAspectFill
+            case "STRETCH": controller.videoGravity = .resize
+            default: controller.videoGravity = .resizeAspect
+            }
+            guard let layer = playerLayer(in: controller.view.layer) else { return }
+            var transform = CGAffineTransform.identity
+            let bounds = controller.view.bounds.size
+            let video = controller.player?.currentItem?.presentationSize ?? .zero
+            if !["ORIGINAL", "FULL_SCREEN", "STRETCH"].contains(mode), bounds.height > 0, video.height > 0 {
+                let viewAspect = Double(bounds.width / bounds.height)
+                let videoAspect = Double(video.width / video.height)
+                let x = MPVViewController.aspectModes.scaleX(mode: mode, viewAspect: viewAspect, videoAspect: videoAspect)
+                let y = MPVViewController.aspectModes.scaleY(mode: mode, viewAspect: viewAspect, videoAspect: videoAspect)
+                transform = CGAffineTransform(scaleX: CGFloat(x), y: CGFloat(y))
+            }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.setAffineTransform(transform)
+            CATransaction.commit()
+        }
+
+        /// The layer Apple's player draws the video in, found among its view's layers.
+        static func playerLayer(in layer: CALayer) -> AVPlayerLayer? {
+            if let found = layer as? AVPlayerLayer { return found }
+            for sublayer in layer.sublayers ?? [] {
+                if let found = playerLayer(in: sublayer) { return found }
+            }
+            return nil
+        }
+
+        // MARK: Track memory (the Android TV's, per title, as mpv keeps it)
+
+        /// Once the file is open: the audio and subtitles chosen for this title before, found
+        /// again among its options; then each change you make is kept.
+        private func restoreTracks(_ item: AVPlayerItem) {
+            guard !tracksRestored, let extras else { return }
+            tracksRestored = true
+            let asset = item.asset
+            Task { @MainActor [weak self] in
+                let audible = try? await asset.loadMediaSelectionGroup(for: .audible)
+                let legible = try? await asset.loadMediaSelectionGroup(for: .legible)
+                guard let self else { return }
+                var chosenAudio: AVMediaSelectionOption?
+                var chosenLegible: AVMediaSelectionOption?
+                var legibleChosen = false
+                if let audible {
+                    let options = audible.options
+                    let index = extras.rememberedAudioIndex(languages: options.map(Self.language), names: options.map(\.displayName))
+                    if options.indices.contains(index) {
+                        chosenAudio = options[index]
+                        item.select(options[index], in: audible)
+                    }
+                }
+                if let legible {
+                    let options = legible.options
+                    switch extras.rememberedSubtitleKind {
+                    case "off" where legible.allowsEmptySelection:
+                        item.select(nil, in: legible)
+                        legibleChosen = true
+                    case "file":
+                        let index = extras.rememberedSubtitleIndex(
+                            languages: options.map(Self.language), names: options.map(\.displayName), forced: options.map(Self.isForced)
+                        )
+                        if options.indices.contains(index) {
+                            chosenLegible = options[index]
+                            legibleChosen = true
+                            item.select(options[index], in: legible)
+                        }
+                    default:
+                        break
+                    }
+                }
+                self.audibleGroup = audible
+                self.legibleGroup = legible
+                // What Fetch selected (or the file's own choice) isn't yours: only a change from it is kept.
+                self.lastAudio = chosenAudio ?? audible.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0) }
+                self.lastLegible = legibleChosen ? chosenLegible : legible.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0) }
+                self.selectionObserver = NotificationCenter.default.addObserver(
+                    forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: item, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.selectionChanged(item) }
+                }
+            }
+        }
+
+        /// A track picked in Apple's player: kept for this title, as mpv's panel keeps it.
+        @MainActor
+        private func selectionChanged(_ item: AVPlayerItem) {
+            guard let extras else { return }
+            if let audibleGroup {
+                let current = item.currentMediaSelection.selectedMediaOption(in: audibleGroup)
+                if current != lastAudio {
+                    lastAudio = current
+                    if let current { extras.rememberAudio(language: Self.language(current), name: current.displayName) }
+                }
+            }
+            if let legibleGroup {
+                let current = item.currentMediaSelection.selectedMediaOption(in: legibleGroup)
+                if current != lastLegible {
+                    lastLegible = current
+                    if let current {
+                        extras.rememberFileSubtitle(language: Self.language(current), name: current.displayName, forced: Self.isForced(current))
+                    } else {
+                        extras.rememberSubtitlesOff()
+                    }
+                }
+            }
+        }
+
+        /// An option's language as the track memory compares it ("en" of "en-US"); "" for none.
+        static func language(_ option: AVMediaSelectionOption) -> String {
+            let tag = option.extendedLanguageTag ?? option.locale?.identifier ?? ""
+            return String(tag.split(whereSeparator: { $0 == "-" || $0 == "_" }).first ?? "")
+        }
+
+        static func isForced(_ option: AVMediaSelectionOption) -> Bool {
+            option.hasMediaCharacteristic(.containsOnlyForcedSubtitles)
+        }
+
+        /// Closer to the live edge than this counts as live: Go live hides (the Android TV's 10 seconds).
+        static let liveEdgeTolerance = 10.0
+
+        /// Where a live stream plays at its edge: the end of its seekable window, less the offset
+        /// Apple recommends for it; nil for a stream with an end, or no window yet.
+        static func liveEdge(_ item: AVPlayerItem) -> CMTime? {
+            guard item.duration.isIndefinite, let range = item.seekableTimeRanges.last?.timeRangeValue,
+                  range.duration.seconds > 0 else { return nil }
+            let offset = item.recommendedTimeOffsetFromLive
+            let edge = offset.isNumeric ? CMTimeSubtract(range.end, offset) : range.end
+            return CMTimeMaximum(edge, range.start)
+        }
+
+        /// How far [time] is behind [item]'s live edge, in seconds; nil when it isn't live.
+        static func secondsBehindLive(_ item: AVPlayerItem, at time: CMTime) -> Double? {
+            guard let edge = liveEdge(item) else { return nil }
+            return max(edge.seconds - time.seconds, 0)
         }
 
         /// This video's other sources, best first: one plays from where this one is. A Show menu
@@ -395,9 +688,15 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         }
 
         func detach() {
+            watchdogTimer?.invalidate()
+            watchdogTimer = nil
+            if let failedObserver { NotificationCenter.default.removeObserver(failedObserver) }
+            failedObserver = nil
             if let extrasObserver { player?.removeTimeObserver(extrasObserver) }
             extrasObserver = nil
             extrasChanges.removeAll()
+            if let selectionObserver { NotificationCenter.default.removeObserver(selectionObserver) }
+            selectionObserver = nil
             if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
             endObserver = nil
             if let timeObserver { player?.removeTimeObserver(timeObserver) }

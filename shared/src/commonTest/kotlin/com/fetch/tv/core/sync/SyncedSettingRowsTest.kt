@@ -56,4 +56,67 @@ class SyncedSettingRowsTest {
         assertTrue(SyncedSettingRows.available(on, artwork, page))
         assertTrue(SyncedTmdbSettings.of(on).enabled)
     }
+
+    @Test
+    fun `the Layout and Details rows the Apple TV once only followed are editable and read as the apps read them`() {
+        var stored = settings("{}")
+        stored = SyncedSettingRows.withToggle(stored, toggle("layout_settings", "hero_section_enabled"), false)
+        stored = SyncedSettingRows.withToggle(stored, toggle("layout_settings", "modern_hero_full_screen_backdrop"), false)
+        stored = SyncedSettingRows.withToggle(stored, toggle("layout_settings", "random_episode_enabled"), true)
+        stored = SyncedSettingRows.withToggle(stored, toggle("layout_settings", "next_up_from_furthest_episode"), false)
+        stored = SyncedSettingRows.withToggle(stored, toggle("layout_settings", "detail_page_trailer_button_enabled"), false)
+        stored = SyncedSettingRows.withToggle(stored, toggle("layout_settings", "trailer_crop_to_fill"), false)
+        stored = SyncedSettingRows.withChoice(stored, choice("layout_settings", "detail_imdb_ratings_visibility"), "HIDE_UNWATCHED_EPISODES")
+        assertFalse(com.fetch.tv.core.home.SpotlightRules.heroEnabled(stored))
+        assertFalse(com.fetch.tv.core.home.SpotlightRules.fullScreenBackdrop(stored))
+        assertFalse(com.fetch.tv.data.tracking.SyncedTrackingOptions.from(stored).nextUpFromFurthest)
+        assertFalse(com.fetch.tv.data.youtube.SyncedTrailerButton.enabled(stored))
+        assertEquals(
+            com.fetch.tv.domain.model.DetailImdbRatingsVisibility.HIDE_UNWATCHED_EPISODES,
+            SyncedLayoutSettings.of(stored).detailRatings
+        )
+        // The full-screen backdrop is the hero's.
+        val home = SyncedSettingRows.page(SyncedSettingRows.HOME).flatMap { it.rows }
+        assertFalse(SyncedSettingRows.available(stored, home.first { it.key == "modern_hero_full_screen_backdrop" }, home))
+        // An older build's HIDE_ALL reads as Hide.
+        val old = settings("""{"features":{"layout_settings":{"detail_imdb_ratings_visibility":{"type":"string","value":"HIDE_ALL"}}}}""")
+        val ratings = choice("layout_settings", "detail_imdb_ratings_visibility")
+        assertEquals("HIDE_EPISODES", SyncedSettingRows.choice(old, ratings))
+        assertEquals(3, SyncedSettingRows.options(old, ratings).size)
+    }
+
+    @Test
+    fun `choosing a tracking source clears the one the Android TV remembered`() {
+        val stored = settings("""{"features":{"trakt_settings":{"watch_progress_source":{"type":"string","value":"FETCH_SYNC"},
+            "remembered_watch_progress_source":{"type":"string","value":"TRAKT"},"continue_watching_days_cap":{"type":"int","value":60}}}}""")
+        val chosen = SyncedSettingRows.withChoice(stored, choice("trakt_settings", "watch_progress_source"), "SIMKL")
+        assertEquals(
+            settings("""{"features":{"trakt_settings":{"watch_progress_source":{"type":"string","value":"SIMKL"},
+                "continue_watching_days_cap":{"type":"int","value":60}}}}"""),
+            chosen
+        )
+        assertEquals(
+            com.fetch.tv.data.tracking.WatchProgressSourceOption.SIMKL,
+            com.fetch.tv.data.tracking.SyncedTrackingOptions.from(chosen).watchProgressSource
+        )
+        val all = SyncedSettingRows.withChoice(chosen, choice("trakt_settings", "continue_watching_days_cap"), "0")
+        assertEquals(0, com.fetch.tv.data.tracking.SyncedTrackingOptions.from(all).continueWatchingDays)
+    }
+
+    @Test
+    fun `MDBList's switches and rating order are kept as the apps read them`() {
+        var stored = settings("{}")
+        stored = SyncedSettingRows.withToggle(stored, toggle("mdblist_settings", "mdblist_enabled"), true)
+        stored = SyncedSettingRows.withToggle(stored, toggle("mdblist_settings", "mdblist_show_imdb"), false)
+        stored = SyncedSettingRows.withMdbListRatingMoved(stored, "tmdb", -1)
+        // Already first: nothing moves.
+        assertEquals(stored, SyncedSettingRows.withMdbListRatingMoved(stored, "imdb", -1))
+        val read = com.fetch.tv.data.mdblist.mdbListSettingsFromSynced(stored, "key")
+        assertTrue(read.enabled)
+        assertFalse(read.showImdb)
+        assertEquals(listOf("imdb", "tmdb", "trakt"), SyncedSettingRows.mdbListRatingOrder(stored).take(3))
+        assertEquals(SyncedSettingRows.mdbListRatingOrder(stored), read.ratingOrder)
+        val anime = SyncedSettingRows.withToggle(settings("{}"), toggle("animeskip_settings", "animeskip_enabled"), true)
+        assertTrue(com.fetch.tv.core.player.SyncedPlayerExtras.from(anime).animeSkipEnabled)
+    }
 }

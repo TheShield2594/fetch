@@ -147,6 +147,12 @@ class SimklClient(
             .sortedByDescending { it.pausedAtEpochMs }
     }
 
+    /** Removes one resume point (DELETE sync/playback/{id}), as the Android TV does; one already gone is fine. */
+    suspend fun deletePlayback(tokens: TrackingTokens, playbackId: Long) {
+        val result = send("DELETE", "sync/playback/$playbackId", tokens, emptyMap(), null)
+        if (result.code != 404) result.requireOk(SERVICE, "playback removal")
+    }
+
     /**
      * Everything watched, from `sync/all-items` for movies, shows and anime: movies Simkl lists
      * as completed (a movie being watched has a last-watched time too, so that alone isn't
@@ -287,6 +293,30 @@ class SimklClient(
     }
 
     /**
+     * Your rating of the movie or show [imdb], 1 to 10, or null when you haven't rated it: the
+     * `user_rating` Simkl sends with the library, as the TV's SimklRatingWriter reads it (anime too,
+     * which Simkl files apart).
+     */
+    suspend fun rating(tokens: TrackingTokens, imdb: String, isMovie: Boolean): Int? {
+        for (type in if (isMovie) listOf("movies", "anime") else listOf("shows", "anime")) {
+            val entry = allItems(tokens, type, status = null, query = emptyMap()).firstOrNull { it.media?.imdb() == imdb } ?: continue
+            return entry.userRating?.takeIf { it in 1..10 }
+        }
+        return null
+    }
+
+    /**
+     * Rates the movie or series [item] 1 to 10 at [nowMs], or takes your rating off it ([rating]
+     * null) (POST sync/ratings[/remove]); false when it has no IMDb id.
+     */
+    suspend fun setRating(tokens: TrackingTokens, item: TrackedItem, rating: Int?, nowMs: Long): Boolean {
+        require(rating == null || rating in 1..10) { "A rating is 1 to 10" }
+        val body = ratingBody(item, rating, nowMs) ?: return false
+        post(if (rating != null) "sync/ratings" else "sync/ratings/remove", body, tokens).requireOk(SERVICE, "rating update")
+        return true
+    }
+
+    /**
      * The id a list entry opens with: its IMDb id, or for anime the id Settings › Tracking picks
      * (as the TV's `canonicalContentId`). Movies and shows keep needing an IMDb id, as before.
      */
@@ -332,9 +362,14 @@ class SimklClient(
         }.take(limit)
     }
 
-    private suspend fun allItems(tokens: TrackingTokens, type: String, status: String?): List<SimklLibraryEntryDto> {
+    private suspend fun allItems(
+        tokens: TrackingTokens,
+        type: String,
+        status: String?,
+        query: Map<String, String> = ALL_ITEMS_QUERY
+    ): List<SimklLibraryEntryDto> {
         val path = listOfNotNull("sync/all-items", type, status).joinToString("/")
-        val result = get(path, tokens, ALL_ITEMS_QUERY).requireOk(SERVICE, "library")
+        val result = get(path, tokens, query).requireOk(SERVICE, "library")
         val element = simklJson.parseToJsonElement(result.body.ifBlank { "null" })
         if (element is JsonNull || element !is JsonObject) return emptyList()
         return (element[type] as? JsonArray)?.let { simklJson.decodeFromJsonElement<List<SimklLibraryEntryDto>>(it) }
@@ -382,6 +417,19 @@ class SimklClient(
                 item.year?.let { put("year", it) }
                 putJsonObject("ids") { put("imdb", imdb) }
             }
+        }
+
+        /**
+         * The `sync/ratings` body for the movie or series [item] (under "movies" or "shows", where
+         * Simkl files anime too), rated [rating] at [nowMs]; a removal ([rating] null) gives the
+         * title alone. Null without an IMDb id.
+         */
+        fun ratingBody(item: TrackedItem, rating: Int?, nowMs: Long): JsonObject? {
+            val media = mediaObject(item.copy(season = null, episode = null)) ?: return null
+            val rated = if (rating == null) media else JsonObject(
+                media + mapOf("rating" to JsonPrimitive(rating), "rated_at" to JsonPrimitive(epochMillisToIsoInstant(nowMs)))
+            )
+            return buildJsonObject { putJsonArray(if (item.isMovie) "movies" else "shows") { add(rated) } }
         }
 
         /** The TV app's scrobble body, or null when the item can't be scrobbled. */
@@ -443,6 +491,7 @@ private data class SimklPlaybackEpisodeDto(
 
 @Serializable
 private data class SimklPlaybackDto(
+    val id: Long? = null,
     val progress: Double = 0.0,
     @SerialName("paused_at") val pausedAt: String? = null,
     @SerialName("watched_at") val watchedAt: String? = null,
@@ -457,7 +506,7 @@ private data class SimklPlaybackDto(
             val imdb = movie.imdb() ?: return null
             return RemotePlayback(
                 TrackedItem(imdb, TrackedItem.TYPE_MOVIE, title = movie.title, year = movie.year),
-                progress.toFloat(), pausedAt, showTitle = null, episodeTitle = null,
+                progress.toFloat(), pausedAt, showTitle = null, episodeTitle = null, playbackId = id,
             )
         }
         val show = show ?: anime ?: return null
@@ -468,7 +517,7 @@ private data class SimklPlaybackDto(
         val number = episode.tvdbNumber ?: episode.number ?: return null
         return RemotePlayback(
             TrackedItem(imdb, TrackedItem.TYPE_SERIES, season, number, show.title, show.year),
-            progress.toFloat(), pausedAt, showTitle = show.title, episodeTitle = episode.title,
+            progress.toFloat(), pausedAt, showTitle = show.title, episodeTitle = episode.title, playbackId = id,
         )
     }
 }
@@ -495,6 +544,8 @@ private data class SimklLibraryEntryDto(
     val movie: SimklMediaDto? = null,
     @SerialName("anime_type") val animeType: String? = null,
     val seasons: List<SimklLibrarySeasonDto>? = null,
+    /** Your rating of it, 1 to 10, when you rated it. */
+    @SerialName("user_rating") val userRating: Int? = null,
 ) {
     val media: SimklMediaDto? get() = movie ?: show
 

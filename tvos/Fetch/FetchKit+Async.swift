@@ -72,6 +72,21 @@ extension FetchKit {
         try await bridge { completion in self.search(query: query, completion: completion) }
     }
 
+    /// Every searchable catalog's answers to [query], for `arrangeSearch` to merge.
+    func loadSearchResults(_ query: String) async throws -> SearchResultsSummary {
+        try await bridge { completion in self.searchResults(query: query, completion: completion) }
+    }
+
+    /// People TMDB finds as [query], for Search's People row (none without TMDB).
+    func loadSearchPeople(_ query: String) async throws -> [PersonHitSummary] {
+        try await bridge { completion in self.searchPeople(query: query, completion: completion) }
+    }
+
+    /// Titles to complete [query] with, best match first.
+    func loadSearchSuggestions(_ query: String) async throws -> [String] {
+        try await bridge { completion in self.searchSuggestions(query: query, completion: completion) }
+    }
+
     func loadMeta(type: String, id: String) async throws -> MetaDetail {
         try await bridge { completion in self.meta(type: type, id: id, completion: completion) }
     }
@@ -170,6 +185,11 @@ extension FetchKit {
     /// Takes the open profile's MyAnimeList list in as watched marks on this Apple TV.
     func importMal() async throws -> AnimeImportSummary {
         try await bridge { completion in self.importMal(completion: completion) }
+    }
+
+    /// Copies [source]'s watch history into the open profile's source of truth (`importChoices()`).
+    func importHistory(from source: String) async throws -> ImportSummary {
+        try await bridge { completion in self.importHistory(source: source, completion: completion) }
     }
 
     /// The skip segments and Up Next timing for one playback (see `PlayerExtrasModel`).
@@ -309,6 +329,68 @@ extension FetchKit {
         try await bridge { completion in self.mediaServerRows(completion: completion) }
     }
 
+    // MARK: YouTube
+
+    func loadYouTubeSignInCode() async throws -> YouTubeSignInCode {
+        try await bridge { completion in self.startYouTubeSignIn(completion: completion) }
+    }
+
+    func loadYouTubeSignInPoll() async throws -> YouTubeSignInPoll {
+        try await bridge { completion in self.pollYouTubeSignIn(completion: completion) }
+    }
+
+    func loadYouTubeChannels() async throws -> [YouTubeChannelSummary] {
+        try await bridge { completion in self.youTubeChannels(completion: completion) }
+    }
+
+    func loadYouTubeFeed(_ feed: String, query: String? = nil) async throws -> YouTubePageSummary {
+        try await bridge { completion in self.youTubeFeed(feed: feed, query: query, completion: completion) }
+    }
+
+    func loadYouTubeMore(_ feed: String, token: String) async throws -> YouTubePageSummary {
+        try await bridge { completion in self.youTubeMore(feed: feed, token: token, completion: completion) }
+    }
+
+    func loadYouTubeBrowse(browseId: String, params: String?) async throws -> YouTubePageSummary {
+        try await bridge { completion in self.youTubeBrowse(browseId: browseId, params: params, completion: completion) }
+    }
+
+    func loadYouTubeSuggestions(_ query: String) async throws -> [String] {
+        try await bridge { completion in self.youTubeSuggestions(query: query, completion: completion) }
+    }
+
+    func loadYouTubeHomeRow() async throws -> [YouTubeVideoSummary] {
+        try await bridge { completion in self.youTubeHomeRow(completion: completion) }
+    }
+
+    func loadYouTubeKidsHome() async throws -> YouTubeKidsSummary {
+        try await bridge { completion in self.youTubeKidsHome(completion: completion) }
+    }
+
+    func loadYouTubeKidsTab(params: String) async throws -> [YouTubeVideoSummary] {
+        try await bridge { completion in self.youTubeKidsTab(params: params, completion: completion) }
+    }
+
+    func loadYouTubePlayback(_ video: YouTubeVideoSummary, kids: Bool) async throws -> YouTubePlaybackSummary {
+        let locale = Locale.current
+        return try await bridge { completion in
+            self.youTubePlay(
+                videoId: video.videoId,
+                watchedPercent: video.watchedPercent,
+                durationLabel: video.duration,
+                language: locale.language.languageCode?.identifier ?? "en",
+                region: locale.region?.identifier ?? "US",
+                kids: kids,
+                completion: completion
+            )
+        }
+    }
+
+    /// The Servers page: a shelf for each picked library of the open profile's enabled servers.
+    func loadMediaServerShelves() async throws -> [ServerShelfSummary] {
+        try await bridge { completion in self.mediaServerShelves(completion: completion) }
+    }
+
     /// A Live TV source's channels, narrowed to `genre` (nil for all).
     func loadLiveTvChannels(sourceKey: String, genre: String?) async throws -> LiveChannelList {
         try await bridge { completion in self.liveTvChannels(sourceKey: sourceKey, genre: genre, completion: completion) }
@@ -347,9 +429,13 @@ extension FetchKit {
     }
 
     /// A cast page, in this Apple TV's language.
-    func loadPerson(tmdbId: Int, name: String) async throws -> PersonSummary {
+    /// A cast page. [credits]: "crew" to show their work behind the camera first (a title's
+    /// directors and writers), "cast" their acting, "auto" by what they are known for.
+    func loadPerson(tmdbId: Int, name: String, credits: String = "auto") async throws -> PersonSummary {
         let language = Locale.preferredLanguages.first ?? "en"
-        return try await bridge { completion in self.person(tmdbId: Int32(tmdbId), name: name, language: language, completion: completion) }
+        return try await bridge { completion in
+            self.personPage(tmdbId: Int32(tmdbId), name: name, language: language, credits: credits, completion: completion)
+        }
     }
 
     /// The Library's lists: the website's, Trakt's and MDBList's, then the watch history.
@@ -359,6 +445,27 @@ extension FetchKit {
 
     func loadLibraryItems(source: String, listId: String) async throws -> [LibraryItemSummary] {
         try await bridge { completion in self.libraryItems(source: source, listId: listId, completion: completion) }
+    }
+
+    /// Takes a title off a Library list (a title in progress off Continue Watching).
+    func removeFromLibrary(source: String, listId: String, type: String, id: String, name: String) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.removeFromLibraryList(source: source, listId: listId, type: type, id: id, name: name, completion: completion)
+        }
+    }
+
+    /// Puts a title on a Library list, for Select's Add to list and Move to list.
+    func addToLibrary(source: String, listId: String, type: String, id: String, name: String) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.addToLibraryList(source: source, listId: listId, type: type, id: id, name: name, completion: completion)
+        }
+    }
+
+    /// Marks a Library title watched or unwatched, as its page's "Mark as watched" does.
+    func markLibraryWatched(type: String, id: String, watched: Bool) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.setLibraryWatched(type: type, id: id, watched: watched, completion: completion)
+        }
     }
 
     func loadManagedLists(source: String) async throws -> ListManagement {
@@ -391,6 +498,24 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Saves "Auto stream selection" in the profile's settings on the website.
+    func saveAutoPlay(_ settings: AutoPlaySettingsSummary) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.saveAutoPlaySettings(summary: settings, completion: completion) }
+        return saved.boolValue
+    }
+
+    /// The title's original language from TMDB ("ja"); nil when TMDB is off or doesn't say.
+    func titleOriginalLanguage(type: String, contentId: String) async -> String? {
+        let found: String? = try? await bridge { completion in self.originalLanguage(type: type, contentId: contentId, completion: completion) }
+        return found.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Saves the player's seek steps, timings and audio languages in the profile's settings on the website.
+    func saveControls(_ settings: PlayerControlsSummary) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.savePlayerControls(summary: settings, completion: completion) }
+        return saved.boolValue
+    }
+
     /// Saves the player's subtitle style in the profile's settings on the website; false while
     /// this Apple TV isn't signed in (it keeps the style itself then).
     func saveSubtitles(_ style: SubtitleStyleSummary) async throws -> Bool {
@@ -406,6 +531,14 @@ extension FetchKit {
     /// Saves a rule from a source's menu in the profile's Stream Selection rules on the website.
     func saveSourceRule(_ rule: SourceRuleSummary) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in self.addSourceRule(rule: rule, completion: completion) }
+        return saved.boolValue
+    }
+
+    /// Saves "Prefer this next time?"'s suggestion at [index] in the profile's Stream Selection rules.
+    func savePreferenceSuggestion(_ index: Int) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in
+            self.applyPreferenceSuggestion(index: Int32(index), completion: completion)
+        }
         return saved.boolValue
     }
 
@@ -581,7 +714,8 @@ extension FetchKit {
 
     /// Starts a call and waits for its completion. FetchKit completes on the main queue, and a
     /// cancelled call never completes, so cancelling ends the wait here instead.
-    private func bridge<T>(_ start: (@escaping (T?, String?) -> Void) -> FetchRequest) async throws -> T {
+    /// Internal so feature files can add their own `async` wrappers beside their screens.
+    func bridge<T>(_ start: (@escaping (T?, String?) -> Void) -> FetchRequest) async throws -> T {
         let pending = Pending<T>()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
@@ -616,5 +750,59 @@ private final class Pending<T>: @unchecked Sendable {
         guard let continuation else { return }
         self.continuation = nil
         continuation.resume(with: result)
+    }
+}
+
+// MARK: - Title page and poster menus: ratings and watched marks
+
+extension FetchKit {
+    /// The profile's rating of the title (0 for none) and the trackers a rating goes to.
+    func loadTitleRating(type: String, id: String) async throws -> TitleRatingSummary {
+        try await bridge { completion in self.titleRating(type: type, id: id, completion: completion) }
+    }
+
+    /// Rates the title 1 to 10 on Trakt and Simkl, or takes the rating off (0).
+    func rate(type: String, id: String, name: String, rating: Int) async throws -> TitleRatingSummary {
+        try await bridge { completion in
+            self.rateTitle(type: type, id: id, name: name, rating: Int32(rating), completion: completion)
+        }
+    }
+
+    /// A page of a studio's or network's titles on TMDB: its movies or shows, popular or top rated.
+    func loadCompanyPage(_ company: CompanySummary, movies: Bool, topRated: Bool, page: Int) async throws -> FolderPage {
+        let language = Locale.preferredLanguages.first ?? "en"
+        return try await bridge { completion in
+            self.companyPage(kind: company.kind, tmdbId: company.tmdbId, movies: movies, topRated: topRated,
+                             page: Int32(page), language: language, completion: completion)
+        }
+    }
+
+    /// Marks a poster's movie, or every episode of its show, watched or unwatched.
+    func markTitleWatched(type: String, id: String, watched: Bool) async throws -> Bool {
+        let done: KotlinBoolean = try await bridge { completion in
+            self.setTitleWatched(type: type, id: id, watched: watched, completion: completion)
+        }
+        return done.boolValue
+    }
+}
+
+// MARK: - Home's built-in rows and the episode menu
+
+extension FetchKit {
+    /// Home's built-in Watchlist row: the profile's watchlist, newest first (none on a kids Home).
+    func loadHomeWatchlist() async throws -> [MetaSummary] {
+        try await bridge { completion in self.homeWatchlist(completion: completion) }
+    }
+
+    /// The show's episodes' IMDb ratings, for its page's Ratings section.
+    func loadEpisodeRatings(_ meta: MetaDetail) async throws -> [EpisodeRatingSummary] {
+        try await bridge { completion in self.episodeRatings(contentId: meta.id, completion: completion) }
+    }
+
+    /// Trakt's most liked comments on one of the show's episodes.
+    func loadEpisodeComments(_ meta: MetaDetail, season: Int, episode: Int) async throws -> [TraktCommentSummary] {
+        try await bridge { completion in
+            self.traktEpisodeComments(id: meta.id, season: Int32(season), episode: Int32(episode), completion: completion)
+        }
     }
 }

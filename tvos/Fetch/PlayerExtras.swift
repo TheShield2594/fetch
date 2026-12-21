@@ -23,7 +23,16 @@ final class SleepTimer: ObservableObject {
     /// The list after "Off": 15, 30, 45, 60, 90 minutes, then the end of the title.
     static let choices: [Choice] = [.minutes(15), .minutes(30), .minutes(45), .minutes(60), .minutes(90), .endOfTitle]
 
+    /// The Android TV's "Custom…" lengths: every 5 minutes up to four hours.
+    static let customMinutes = Array(stride(from: 5, through: 240, by: 5))
+
     @Published private(set) var choice: Choice?
+
+    /// A length from "Custom…", not one of [choices].
+    var isCustom: Bool {
+        guard let choice, case .minutes = choice else { return false }
+        return !Self.choices.contains(choice)
+    }
     private var endsAt: TimeInterval?
 
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
@@ -138,6 +147,15 @@ final class PlayerExtrasModel: ObservableObject {
     /// What the player shows over the video, and the subtitle style: the profile's synced
     /// player settings (clock, pause overlay, advisory, loading screen, skip silence, resolution cap).
     let display: PlayerDisplaySummary
+    /// How far Left and Right skip, how long the controls stay up, and the audio languages: the
+    /// profile's synced player settings, as on the Android TV.
+    let controls: PlayerControlsSummary
+    /// The title's original language from TMDB, for "Original language" audio, once looked up.
+    private var originalLanguage: String?
+    /// The audio languages to start on, best first; empty keeps the file's default track.
+    var audioLanguages: [String] {
+        controls.audioLanguages(deviceLanguages: Self.deviceLanguages, originalLanguage: originalLanguage)
+    }
     /// The title playing, for the loading screen, the pause overlay and the advisory; set by
     /// whoever opened the player.
     var info: PlayerInfo?
@@ -154,6 +172,35 @@ final class PlayerExtrasModel: ObservableObject {
     @Published private(set) var markStart: Double?
     /// Set by Apple's player, which draws no notes: say how a marker report or submission went.
     var announce: ((String) -> Void)?
+    /// Video quality for an HLS stream in Apple's player (mpv has none): the heights its master
+    /// playlist offers, highest first, and the one chosen (0 is Auto), as the Android TV's picker.
+    @Published private(set) var qualityOptions: [Int] = []
+    @Published private(set) var qualityChoice = 0
+    /// Set by Apple's player: hold the picture under this height; 0 is no limit.
+    var applyMaxHeight: (Int) -> Void = { _ in }
+    /// Apple's player's aspect mode ([AspectModes]), chosen in its transport bar; mpv keeps its own.
+    @Published private(set) var aspectMode = "ORIGINAL"
+    /// Set by Apple's player: show the video in this aspect mode.
+    var applyAspect: (String) -> Void = { _ in }
+    /// Apple's player can do every aspect mode: false leaves only Fit, Crop and Stretch.
+    var aspectZooms = true
+
+    func chooseAspect(_ mode: String) {
+        aspectMode = mode
+        applyAspect(mode)
+    }
+
+    /// Apple's player is behind the edge of a live stream's window: "Go live" shows.
+    @Published var behindLive = false
+    /// Set by Apple's player: back to the live edge.
+    var goLive: () -> Void = {}
+
+    /// "Prefer this next time?": what to offer after a source was picked from the list over Best
+    /// match's choice, a few seconds into playback and for 12 seconds, as on the Android TV.
+    @Published private(set) var preferSuggestions: [PreferenceSuggestionSummary]?
+    /// Seconds played before the prompt is asked for; nil once it was.
+    private var preferPlayed: Double? = 0
+    private var preferTask: Task<Void, Never>?
     /// Markers reported from this playback: not offered again.
     private var reportedMarkers: Set<String> = []
     /// Reports sent and not answered yet: not offered again meanwhile, and offered again if they fail.
@@ -276,8 +323,16 @@ final class PlayerExtrasModel: ObservableObject {
         countdownSeconds = Int(settings.countdownSeconds)
         subtitles = kit.subtitleSession(deviceLanguage: Self.deviceLanguage)
         display = kit.playerDisplay(deviceSubtitleStyle: DeviceSubtitleStyle.encoded)
+        controls = kit.playerControls()
         marking = kit.skipMarking(contentId: contentId, videoId: videoId)
         SleepTimer.shared.clearIfExpired()
+        // Only asked when a choice needs it: TMDB learns nothing otherwise.
+        if [controls.preferredAudioLanguage, controls.secondaryAudioLanguage].contains("original") {
+            Task { [weak self] in
+                let found = await kit.titleOriginalLanguage(type: type, contentId: contentId)
+                self?.originalLanguage = found
+            }
+        }
         Task { [weak self] in
             let session = try? await kit.playbackExtras(contentId: contentId, videoId: videoId)
             self?.providerSession = session
@@ -344,9 +399,102 @@ final class PlayerExtrasModel: ObservableObject {
         }
     }
 
+    /// mpv's commands that put Night mode's compressor in its audio filters, or take it out.
+    func nightModeCommands(_ on: Bool) -> [[String]] { kit.nightModeCommands(on: on) }
+
+    // MARK: Tracks chosen for this title (kept on this Apple TV, as the Android TV keeps them)
+
+    func rememberAudio(_ track: MPVTrack) {
+        kit.rememberAudioTrack(contentId: contentId, language: track.language ?? "", name: track.memoryName)
+    }
+
+    func rememberSubtitlesOff() { kit.rememberSubtitlesOff(contentId: contentId) }
+
+    func rememberSubtitle(_ track: MPVTrack) {
+        // A loaded addon subtitle shows as an external track: it's kept by its link instead.
+        guard !track.isExternal else { return }
+        kit.rememberFileSubtitle(contentId: contentId, language: track.language ?? "", name: track.memoryName, forced: track.isForced)
+    }
+
+    func rememberSubtitle(_ subtitle: AddonSubtitleSummary) {
+        kit.rememberAddonSubtitle(contentId: contentId, language: subtitle.language, url: subtitle.url)
+    }
+
+    /// The addon subtitle the profile's rules would show, handed to another player (Infuse);
+    /// nil while the addons are answering, or when the rules say none or a track in the file.
+    var externalSubtitleUrl: String? {
+        guard addonSubtitlesLoaded else { return nil }
+        return subtitles.decide(fileTracks: [], audioLanguage: nil, addons: addonSubtitles, addonsLoaded: true).addon?.url
+    }
+
+    /// An audio track chosen in Apple's player (its language and name; no codec to go by).
+    func rememberAudio(language: String, name: String) {
+        kit.rememberAudioTrack(contentId: contentId, language: language, name: name)
+    }
+
+    /// A subtitle track of the file chosen in Apple's player.
+    func rememberFileSubtitle(language: String, name: String, forced: Bool) {
+        kit.rememberFileSubtitle(contentId: contentId, language: language, name: name, forced: forced)
+    }
+
+    /// The audio track chosen for this title before, among Apple's player's (by language and
+    /// name); -1 for none.
+    func rememberedAudioIndex(languages: [String], names: [String]) -> Int {
+        Int(kit.rememberedAudioIndex(contentId: contentId, languages: languages, names: names, codecs: names.map { _ in "" }))
+    }
+
+    /// The file subtitle chosen for this title before, among Apple's player's; -1 for none.
+    func rememberedSubtitleIndex(languages: [String], names: [String], forced: [Bool]) -> Int {
+        Int(kit.rememberedFileSubtitleIndex(
+            contentId: contentId, languages: languages, names: names, forced: forced.map { KotlinBoolean(value: $0) }
+        ))
+    }
+
+    /// The audio track chosen for this title before, among [tracks]; -1 for none.
+    func rememberedAudioIndex(_ tracks: [MPVTrack]) -> Int {
+        Int(kit.rememberedAudioIndex(
+            contentId: contentId,
+            languages: tracks.map { $0.language ?? "" },
+            names: tracks.map(\.memoryName),
+            codecs: tracks.map { $0.codec ?? "" }
+        ))
+    }
+
+    /// What was chosen for subtitles for this title: "off", "file", "addon", or "" for nothing.
+    var rememberedSubtitleKind: String { kit.rememberedSubtitleKind(contentId: contentId) }
+
+    func rememberedSubtitleIndex(_ tracks: [MPVTrack]) -> Int {
+        Int(kit.rememberedFileSubtitleIndex(
+            contentId: contentId,
+            languages: tracks.map { $0.language ?? "" },
+            names: tracks.map(\.memoryName),
+            forced: tracks.map { KotlinBoolean(value: $0.isForced) }
+        ))
+    }
+
+    func rememberedAddonSubtitleIndex(_ subtitles: [AddonSubtitleSummary]) -> Int {
+        Int(kit.rememberedAddonSubtitleIndex(contentId: contentId, urls: subtitles.map(\.url), languages: subtitles.map(\.language)))
+    }
+
+    /// Which of the file's audio tracks (by their languages, "" for none) has the first of
+    /// [languages]; -1 for none, so the file's default stays.
+    func audioTrackIndex(languages: [String], tracks: [String]) -> Int {
+        Int(kit.audioTrackIndex(languages: languages, trackLanguages: tracks))
+    }
+
+    /// This Apple TV's languages in its order ("en", "fr"), for "Device language" audio.
+    static var deviceLanguages: [String] {
+        Locale.preferredLanguages.compactMap { identifier -> String? in
+            let locale = Locale(identifier: identifier)
+            guard let code = locale.language.languageCode?.identifier else { return nil }
+            if code == "pt", locale.region?.identifier == "BR" { return "pt-br" }
+            return code
+        }
+    }
+
     /// This Apple TV's language, for the profile's "Same as the TV" ("pt-BR" kept apart from "pt",
     /// as the website's list does).
-    private static var deviceLanguage: String {
+    nonisolated static var deviceLanguage: String {
         let locale = Locale(identifier: Locale.preferredLanguages.first ?? "en")
         let code = locale.language.languageCode?.identifier ?? "en"
         if code == "pt", locale.region?.identifier == "BR" { return "pt-BR" }
@@ -384,6 +532,7 @@ final class PlayerExtrasModel: ObservableObject {
         // Forward movement small enough to be playback, not a seek.
         let played = lastPosition.map { position - $0 }.flatMap { $0 > 0 && $0 <= 2 ? $0 : nil } ?? 0
         lastPosition = position
+        updatePreferNextTime(played: played)
         // Playback moving on means the title loaded and any seek to its resume point is done.
         if duration > 0, played > 0 { positioned = true }
         if duration > 0, !chapters.isEmpty, abs(duration - chapterDuration) >= 1 { applyChapters(duration: duration) }
@@ -447,6 +596,9 @@ final class PlayerExtrasModel: ObservableObject {
         askSources()
     }
 
+    /// What the addons answered for the Sources panel, for "Prefer this next time?".
+    private var sourceAnswers: [AddonStreams] = []
+
     /// Refresh in the Sources panel: every addon is asked again (the Android TV's chip row).
     func refreshSources() {
         guard !isLive else { return }
@@ -467,6 +619,7 @@ final class PlayerExtrasModel: ObservableObject {
             for await answer in kit.sources(type: type, videoId: videoId) {
                 guard !Task.isCancelled else { return }
                 answers.append(answer)
+                self?.sourceAnswers = answers
                 // Ranked by the profile's Stream Selection rules, as on the sources page.
                 self?.sources = kit.rankSources(answers: answers).sources.filter { $0.source.url != nil }
                 self?.sourceStatuses = kit.sourceStatuses(type: type, videoId: videoId, answers: answers, finished: false)
@@ -481,6 +634,8 @@ final class PlayerExtrasModel: ObservableObject {
     func chooseSource(_ source: StreamSummary, at position: Double) {
         guard !advancing, source.url != nil else { return }
         advancing = true
+        // Picked over Best match's choice: the next player offers "Prefer this next time?", as on the Android TV.
+        kit.recordManualPick(source: source, answers: sourceAnswers)
         switchSource(source, positioned ? position : nil)
     }
 
@@ -618,6 +773,68 @@ final class PlayerExtrasModel: ObservableObject {
     func dismissSkip() {
         buttonDismissed = true
         skipButton = nil
+    }
+
+    /// Reads [url]'s HLS master playlist for the Video quality menu; nothing for a file or a
+    /// media playlist, or with fewer than two sizes.
+    func loadQualities(of url: URL) {
+        guard url.absoluteString.lowercased().contains(".m3u8") else { return }
+        Task { [weak self, kit] in
+            guard let answer = try? await URLSession.shared.data(from: url),
+                  let playlist = String(data: answer.0, encoding: .utf8) else { return }
+            self?.qualityOptions = kit.hlsQualityOptions(playlist: playlist).map(\.intValue)
+        }
+    }
+
+    /// A height from the Video quality menu, or 0 for Auto (the profile's resolution cap).
+    func chooseQuality(_ height: Int) {
+        qualityChoice = height
+        applyMaxHeight(Int(kit.hlsMaxHeight(choice: Int32(height), capHeight: display.maxVideoHeight)))
+    }
+
+    /// Asks the kit, once, for what the source picked from the list has that Best match's didn't.
+    private func updatePreferNextTime(played: Double) {
+        guard let sofar = preferPlayed else { return }
+        preferPlayed = sofar + played
+        guard sofar + played >= 4 else { return }
+        preferPlayed = nil
+        let offered = kit.takePreferenceSuggestions()
+        guard !offered.isEmpty else { return }
+        preferSuggestions = offered
+        preferTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.preferSuggestions = nil
+        }
+    }
+
+    /// How "Prefer this next time?" names [suggestion], as on the Android TV.
+    nonisolated static func preferenceLabel(_ suggestion: PreferenceSuggestionSummary) -> String {
+        switch suggestion.kind {
+        case "group": return tr("Group %@", suggestion.value)
+        case "language": return tr("%@ audio", suggestion.value)
+        case "size": return tr("Files up to %@ GB", suggestion.value)
+        default: return suggestion.value
+        }
+    }
+
+    /// Saves the offered suggestion at [index] in the profile's Stream Selection rules, and says so.
+    func preferNextTime(_ index: Int) {
+        guard let offered = preferSuggestions, offered.indices.contains(index) else { return }
+        let label = Self.preferenceLabel(offered[index])
+        dismissPreferNextTime()
+        Task { [weak self, kit] in
+            let saved = (try? await kit.savePreferenceSuggestion(index)) ?? false
+            guard let self else { return }
+            let text = saved ? tr("Best match will prefer: %@", label) : tr("Couldn’t save. Try again.")
+            if let announce { announce(text) } else { show(note: text) }
+        }
+    }
+
+    /// "Not now", Menu, or 12 seconds passing.
+    func dismissPreferNextTime() {
+        preferTask?.cancel()
+        preferSuggestions = nil
     }
 
     /// Tells AniSkip the marker on screen is wrong, then puts its Skip button away, as the Android TV does.
@@ -767,6 +984,24 @@ struct SkipButtonView: View {
         .overlay(alignment: .bottom) {
             Text("Select to skip").font(.caption2).foregroundStyle(.secondary).offset(y: 34)
         }
+    }
+}
+
+/// "Prefer this next time?", as the mpv player draws it: Up chooses what to prefer, Menu puts it
+/// away, and it goes by itself after 12 seconds (the Android TV's prompt).
+struct PreferNextTimeCard: View {
+    let suggestions: [PreferenceSuggestionSummary]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Prefer this next time?").font(.headline)
+            Text(verbatim: suggestions.map(PlayerExtrasModel.preferenceLabel).joined(separator: " · "))
+                .font(.callout)
+            Text("Press Up to choose").font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 32)
+        .padding(.vertical, 20)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
     }
 }
 

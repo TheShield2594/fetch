@@ -541,11 +541,34 @@ class FetchWebsiteTrackingTest {
     fun `leaving Continue Watching drops the title's resume points there`() = runBlocking {
         val fake = FakeHttp(::routes)
         val tracker = tracker(this, fake)
-        tracker.forgetPosition("tt0903747", null, null)
+        tracker.refresh(force = true)
+        assertEquals(true, tracker.forgetPosition("tt0903747", null, null))
 
         val delete = fake.sent.single { it.request.method == "DELETE" }
         assertEquals("/playback/pb-1", delete.request.url.encodedPath)
         assertTrue(tracker.snapshot!!.playback.none { it.imdbId == "tt0903747" })
+    }
+
+    @Test
+    fun `a removal the website can't take now says so, and its retry spares a point saved since`() = runBlocking {
+        var offline = false
+        val fake = FakeHttp { request -> if (offline) throw java.io.IOException("offline") else routes(request) }
+        val tracker = tracker(this, fake)
+        tracker.refresh(force = true)
+        offline = true
+        // Unreachable: try again later (the Apple TV keeps it in its outbox).
+        assertEquals(null, tracker.forgetPosition("tt0903747", null, null))
+
+        offline = false
+        // Sent again, dated well before the point pb-1 was saved (20 Oct 2026 20:15): it stays.
+        assertEquals(true, tracker.forgetPosition("tt0903747", null, null, beforeMs = java.time.Instant.parse("2026-10-20T19:00:00Z").toEpochMilli()))
+        assertTrue(fake.sent.none { it.request.method == "DELETE" })
+        // Dated after it: it goes.
+        assertEquals(true, tracker.forgetPosition("tt0903747", null, null, beforeMs = java.time.Instant.parse("2026-10-20T21:00:00Z").toEpochMilli()))
+        assertEquals("/playback/pb-1", fake.sent.single { it.request.method == "DELETE" }.request.url.encodedPath)
+        // Kept for another website profile than the one in the slot now: dropped unsent.
+        assertEquals(false, tracker.forgetPosition("tt1", null, null, forProfileId = "p-other"))
+        assertEquals(1, fake.sent.count { it.request.method == "DELETE" })
     }
 
     // --- Continue Watching ---

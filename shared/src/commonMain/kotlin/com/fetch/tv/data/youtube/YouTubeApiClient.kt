@@ -5,7 +5,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -22,19 +21,14 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import okhttp3.Call
-import okhttp3.Callback
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
-import java.io.IOException
-import java.util.Locale
-import java.util.UUID
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
+import com.fetch.tv.core.util.formUrlEncode
+import com.fetch.tv.data.remote.http.HttpRequest
+import com.fetch.tv.data.remote.http.HttpTransport
+import kotlin.concurrent.Volatile
+import kotlin.random.Random
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.offsetAt
 
 private val VISITOR_DATA_REGEX = Regex(""""visitorData":"(.*?)"""")
 private val BASE_JS_REGEXES = listOf(
@@ -96,20 +90,19 @@ interface YouTubeAuthStorage {
  * timeout around a feed load really frees it.
  */
 open class YouTubeApiClient(
-    private val http: OkHttpClient,
+    private val http: HttpTransport,
     private val storage: YouTubeAuthStorage,
-    private val locale: () -> Locale = { Locale.getDefault() },
-    private val now: () -> Long = System::currentTimeMillis
+    private val locale: () -> YouTubeLocale = { YouTubeLocale.DEFAULT },
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val jsonMediaType = "application/json".toMediaType()
     private val refreshMutex = Mutex()
 
     /**
      * Refresh tokens Google has replaced, old to new. A rotation keeps the same sign-in, so an
      * identity read before it still matches one read after ([sameSignIn]).
      */
-    private val rotatedRefreshTokens = java.util.concurrent.ConcurrentHashMap<String, String>()
+    @Volatile private var rotatedRefreshTokens: Map<String, String> = emptyMap()
 
     /** Whether [earlier] and [later] are the same sign-in and channel, across refresh-token rotations. */
     private fun sameSignIn(earlier: YouTubeSignInId, later: YouTubeSignInId): Boolean {
@@ -125,7 +118,7 @@ open class YouTubeApiClient(
     private val tvAppMutex = Mutex()
     // One history report at a time, so the periodic one and the one sent on closing never cross.
     private val historyMutex = Mutex()
-    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** What youtube.com/tv tells the TV app at start-up. Read once per run. */
     data class TvAppConfig(val clientId: String, val clientSecret: String, val visitorData: String?)
@@ -144,11 +137,11 @@ open class YouTubeApiClient(
     // --- Sign-in ---
 
     /** Asks Google for a code to show; the user enters it at [YouTubeDeviceCode.verificationUrl]. */
-    suspend fun requestDeviceCode(): YouTubeDeviceCode = withContext(Dispatchers.IO) {
+    suspend fun requestDeviceCode(): YouTubeDeviceCode = withContext(Dispatchers.Default) {
         val config = tvAppConfig()
         val body = buildJsonObject {
             put("client_id", config.clientId)
-            put("device_id", UUID.randomUUID().toString().replace("-", ""))
+            put("device_id", randomHex(32))
             put("model_name", "ytlr::")
             put("scope", YouTubeInnerTube.SCOPE)
         }
@@ -159,7 +152,7 @@ open class YouTubeApiClient(
 
     /** One poll of a pending sign-in. Throws when Google can't be reached. */
     protected suspend fun exchangeDeviceCode(deviceCode: String, clientId: String, clientSecret: String): TokenPoll =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.Default) {
             val (_, response) = post(
                 YouTubeInnerTube.TOKEN_URL,
                 buildJsonObject {
@@ -173,13 +166,9 @@ open class YouTubeApiClient(
         }
 
     /** Tells Google to drop the sign-in [refreshToken] belongs to. Best effort. */
-    protected suspend fun revoke(refreshToken: String) = withContext(Dispatchers.IO) {
+    protected suspend fun revoke(refreshToken: String) = withContext(Dispatchers.Default) {
         try {
-            val request = Request.Builder()
-                .url("${YouTubeInnerTube.REVOKE_URL}?token=${java.net.URLEncoder.encode(refreshToken, "UTF-8")}")
-                .post(ByteArray(0).toRequestBody())
-                .build()
-            http.newCall(request).awaitText()
+            http.execute(HttpRequest("POST", "${YouTubeInnerTube.REVOKE_URL}?token=${formUrlEncode(refreshToken)}"))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -200,7 +189,7 @@ open class YouTubeApiClient(
      * The account the sign-in acts as now, read again, with the sign-in it was read for; null when
      * it can't be read. Save it only while the stored sign-in still has that identity.
      */
-    protected suspend fun currentAccount(): Pair<YouTubeStoredAuth, YouTubeAccount>? = withContext(Dispatchers.IO) {
+    protected suspend fun currentAccount(): Pair<YouTubeStoredAuth, YouTubeAccount>? = withContext(Dispatchers.Default) {
         try {
             val (accessToken, signIn) = validSignIn()
             fetchAccount(accessToken, signIn.pageId)?.let { signIn to it }
@@ -215,7 +204,7 @@ open class YouTubeApiClient(
     // --- Feeds ---
 
     suspend fun loadFeed(feed: YouTubeFeed, query: String? = null, filter: YouTubeSearchFilter = YouTubeSearchFilter()): YouTubePage =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.Default) {
             when (feed) {
                 YouTubeFeed.HOME -> loadHome()
                 YouTubeFeed.SUBSCRIPTIONS -> browse(YouTubeInnerTube.SUBSCRIPTIONS_BROWSE_ID)
@@ -238,7 +227,7 @@ open class YouTubeApiClient(
         }
 
     /** A page opened from a feed: a channel, a playlist, or all of a row. */
-    suspend fun loadBrowse(target: YouTubeBrowseTarget): YouTubePage = withContext(Dispatchers.IO) {
+    suspend fun loadBrowse(target: YouTubeBrowseTarget): YouTubePage = withContext(Dispatchers.Default) {
         YouTubeResponseParser.parsePage(
             innertube("browse") {
                 put("browseId", target.browseId)
@@ -253,7 +242,7 @@ open class YouTubeApiClient(
      * the TV kids client with restricted mode on. Throws [YouTubeKidsUnavailableException] when the
      * answer isn't a kids feed or has no videos.
      */
-    suspend fun loadKidsHome(): YouTubeKidsHome = withContext(Dispatchers.IO) {
+    suspend fun loadKidsHome(): YouTubeKidsHome = withContext(Dispatchers.Default) {
         val home = YouTubeResponseParser.parseKidsHome(kidsBrowse(params = null))
             ?: throw YouTubeKidsUnavailableException("The YouTube Kids home couldn't be read")
         if (home.videos.isEmpty()) throw YouTubeKidsUnavailableException("The YouTube Kids home has no videos")
@@ -261,7 +250,7 @@ open class YouTubeApiClient(
     }
 
     /** The videos of a YouTube Kids home tab ([YouTubeKidsTab.params]), asked as [loadKidsHome] is. */
-    suspend fun loadKidsTab(params: String): List<YouTubeVideo> = withContext(Dispatchers.IO) {
+    suspend fun loadKidsTab(params: String): List<YouTubeVideo> = withContext(Dispatchers.Default) {
         val tab = YouTubeResponseParser.parseKidsHome(kidsBrowse(params))
             ?: throw YouTubeKidsUnavailableException("The YouTube Kids tab couldn't be read")
         tab.videos.ifEmpty { throw YouTubeKidsUnavailableException("The YouTube Kids tab has no videos") }
@@ -274,20 +263,20 @@ open class YouTubeApiClient(
         }
 
     /** The page after [token]. Search pages through the search endpoint; every other feed through browse. */
-    suspend fun loadMore(feed: YouTubeFeed?, token: String): YouTubePage = withContext(Dispatchers.IO) {
+    suspend fun loadMore(feed: YouTubeFeed?, token: String): YouTubePage = withContext(Dispatchers.Default) {
         val endpoint = if (feed == YouTubeFeed.SEARCH) "search" else "browse"
         val page = YouTubeResponseParser.parsePage(innertube(endpoint) { put("continuation", token) })
         if (feed == YouTubeFeed.HISTORY) YouTubeResponseParser.asHistory(page) else page
     }
 
     /** The channels this Google account can act as: its own and any brand accounts. */
-    suspend fun listAccounts(): List<YouTubeAccount> = withContext(Dispatchers.IO) {
+    suspend fun listAccounts(): List<YouTubeAccount> = withContext(Dispatchers.Default) {
         YouTubeResponseParser.parseAccounts(accountsList(null))
     }
 
     /** What plays after [videoId]: YouTube's autoplay pick (the playlist's next, from one) and the related videos. */
     suspend fun loadWatchNext(videoId: String, playlistId: String? = null, playlistIndex: Int? = null): YouTubeWatchNext =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.Default) {
             val response = innertube("next") {
                 put("videoId", videoId)
                 // Played from a playlist, Up Next is the playlist's next video, as on YouTube.
@@ -301,7 +290,7 @@ open class YouTubeApiClient(
      * The video's chapters from the web watch page, for when the TV one leaves them out. Asked
      * signed out: chapters are the same for everyone, and a refusal here can't touch the sign-in.
      */
-    suspend fun loadChapters(videoId: String): List<YouTubeChapter> = withContext(Dispatchers.IO) {
+    suspend fun loadChapters(videoId: String): List<YouTubeChapter> = withContext(Dispatchers.Default) {
         YouTubeResponseParser.parseChapters(innertube("next", Auth.SignedOut, client = Client.WEB) { put("videoId", videoId) })
     }
 
@@ -309,7 +298,7 @@ open class YouTubeApiClient(
      * The video's description, view count and upload date, and the first comments, from the web
      * watch page, asked signed out (the same for everyone). Null when it can't be read.
      */
-    suspend fun loadVideoDetails(videoId: String): YouTubeVideoDetails? = withContext(Dispatchers.IO) {
+    suspend fun loadVideoDetails(videoId: String): YouTubeVideoDetails? = withContext(Dispatchers.Default) {
         try {
             val next = innertube("next", Auth.SignedOut, client = Client.WEB) { put("videoId", videoId) }
             val details = YouTubeDetailsParser.parseVideoDetails(next) ?: return@withContext null
@@ -325,7 +314,7 @@ open class YouTubeApiClient(
     }
 
     /** The comments after [token] (from [loadVideoDetails] or an earlier page). Null when they can't be read. */
-    suspend fun loadComments(token: String): YouTubeCommentsPage? = withContext(Dispatchers.IO) {
+    suspend fun loadComments(token: String): YouTubeCommentsPage? = withContext(Dispatchers.Default) {
         try {
             YouTubeDetailsParser.parseComments(innertube("next", Auth.SignedOut, client = Client.WEB) { put("continuation", token) })
         } catch (e: CancellationException) {
@@ -337,19 +326,19 @@ open class YouTubeApiClient(
     }
 
     /** What YouTube's search box would suggest for [query], from its suggest service. Empty when it can't be read. */
-    suspend fun searchSuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
+    suspend fun searchSuggestions(query: String): List<String> = withContext(Dispatchers.Default) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return@withContext emptyList()
         try {
             val loc = locale()
-            val url = YouTubeInnerTube.SUGGEST_URL.toHttpUrlOrNull()!!.newBuilder()
-                .addQueryParameter("client", "youtube")
-                .addQueryParameter("ds", "yt")
-                .addQueryParameter("hl", loc.language.ifBlank { "en" })
-                .apply { loc.country.takeIf { it.isNotBlank() }?.let { addQueryParameter("gl", it) } }
-                .addQueryParameter("q", trimmed)
-                .build()
-            parseSuggestions(get(url.toString()))
+            val query = listOfNotNull(
+                "client" to "youtube",
+                "ds" to "yt",
+                "hl" to loc.language.ifBlank { "en" },
+                loc.country.takeIf { it.isNotBlank() }?.let { "gl" to it },
+                "q" to trimmed
+            ).joinToString("&") { (key, value) -> "$key=${formUrlEncode(value)}" }
+            parseSuggestions(get("${YouTubeInnerTube.SUGGEST_URL}?$query"))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -378,7 +367,7 @@ open class YouTubeApiClient(
     // --- Actions ---
 
     /** Likes, dislikes, or clears the rating of a video, as the selected channel. Throws if YouTube refuses. */
-    suspend fun setLikeStatus(videoId: String, status: YouTubeLikeStatus) = withContext(Dispatchers.IO) {
+    suspend fun setLikeStatus(videoId: String, status: YouTubeLikeStatus) = withContext(Dispatchers.Default) {
         val endpoint = when (status) {
             YouTubeLikeStatus.LIKE -> "like/like"
             YouTubeLikeStatus.DISLIKE -> "like/dislike"
@@ -389,7 +378,7 @@ open class YouTubeApiClient(
     }
 
     /** Subscribes to [channelId], or unsubscribes, with the params the watch page's button gave. Throws if YouTube refuses. */
-    suspend fun setSubscribed(channelId: String, subscribed: Boolean, params: String?) = withContext(Dispatchers.IO) {
+    suspend fun setSubscribed(channelId: String, subscribed: Boolean, params: String?) = withContext(Dispatchers.Default) {
         innertube(if (subscribed) "subscription/subscribe" else "subscription/unsubscribe") {
             putJsonArray("channelIds") { add(channelId) }
             params?.let { put("params", it) }
@@ -402,14 +391,14 @@ open class YouTubeApiClient(
      * body and the TV context are SmartTube's (FeedbackApiHelper.getNotInterestedQuery). Throws if
      * YouTube refuses.
      */
-    suspend fun sendFeedback(feedbackToken: String) = withContext(Dispatchers.IO) {
+    suspend fun sendFeedback(feedbackToken: String) = withContext(Dispatchers.Default) {
         val response = innertube("feedback") { putJsonArray("feedbackTokens") { add(feedbackToken) } }
         if (!YouTubeResponseParser.parseFeedbackProcessed(response)) throw IllegalStateException("YouTube didn't process the feedback")
         Unit
     }
 
     /** The channel's playlists, Watch Later first, each saying whether it holds [videoId] (YouTube's "Save" menu). */
-    suspend fun loadPlaylistOptions(videoId: String): List<YouTubePlaylistOption> = withContext(Dispatchers.IO) {
+    suspend fun loadPlaylistOptions(videoId: String): List<YouTubePlaylistOption> = withContext(Dispatchers.Default) {
         YouTubeResponseParser.parsePlaylistOptions(
             innertube("playlist/get_add_to_playlist") {
                 putJsonArray("videoIds") { add(videoId) }
@@ -419,7 +408,7 @@ open class YouTubeApiClient(
     }
 
     /** Adds [videoId] to [playlistId], or takes it out. Throws if YouTube refuses. */
-    suspend fun setInPlaylist(playlistId: String, videoId: String, inPlaylist: Boolean) = withContext(Dispatchers.IO) {
+    suspend fun setInPlaylist(playlistId: String, videoId: String, inPlaylist: Boolean) = withContext(Dispatchers.Default) {
         val response = innertube("browse/edit_playlist") {
             put("playlistId", playlistId)
             putJsonArray("actions") {
@@ -447,7 +436,7 @@ open class YouTubeApiClient(
      * body is SmartTube's (PlaylistApiHelper.getCreatePlaylistQuery), sent with the web client as
      * SmartTube does, plus the privacy YouTube's web app sends. Throws if YouTube refuses.
      */
-    suspend fun createPlaylist(title: String, videoId: String, privacy: YouTubePlaylistPrivacy): String = withContext(Dispatchers.IO) {
+    suspend fun createPlaylist(title: String, videoId: String, privacy: YouTubePlaylistPrivacy): String = withContext(Dispatchers.Default) {
         val response = innertube("playlist/create", client = Client.WEB) {
             put("title", title)
             putJsonArray("videoIds") { add(videoId) }
@@ -466,7 +455,7 @@ open class YouTubeApiClient(
      * tracks and storyboard. When the TV response has no storyboard, the web player is asked for
      * one, signed out. Null when the request fails; the video still plays.
      */
-    suspend fun loadPlayerInfo(videoId: String): YouTubePlayerInfo? = withContext(Dispatchers.IO) {
+    suspend fun loadPlayerInfo(videoId: String): YouTubePlayerInfo? = withContext(Dispatchers.Default) {
         try {
             // Tracking links belong to the account that asked for them: the identity is the one this
             // very request went out with, and history goes back to that account alone.
@@ -512,7 +501,7 @@ open class YouTubeApiClient(
      * move its position. Within the last 5% the video is marked watched, as SmartTube does
      * (track/TrackingService.java). Reports go one at a time, in the order they were asked for.
      */
-    suspend fun reportWatchTime(session: YouTubeWatchSession, positionSec: Float, lengthSec: Float) = withContext(Dispatchers.IO) {
+    suspend fun reportWatchTime(session: YouTubeWatchSession, positionSec: Float, lengthSec: Float) = withContext(Dispatchers.Default) {
         if (lengthSec <= 0f) return@withContext
         historyMutex.withLock {
             try {
@@ -554,21 +543,25 @@ open class YouTubeApiClient(
         to: Float? = null,
         final: Boolean = false
     ): String {
-        val url = baseUrl.toHttpUrlOrNull() ?: throw IllegalArgumentException("Bad tracking url")
-        return url.newBuilder()
-            .setQueryParameter("ns", "yt")
-            .setQueryParameter("ver", "2")
-            .setQueryParameter("docid", session.videoId)
-            .setQueryParameter("cpn", session.clientPlaybackNonce)
-            .setQueryParameter("len", formatSeconds(lengthSec))
-            .setQueryParameter("cmt", formatSeconds(cmt))
-            .apply {
-                from?.let { setQueryParameter("st", formatSeconds(it)) }
-                to?.let { setQueryParameter("et", formatSeconds(it)) }
-                if (final) setQueryParameter("final", "1")
-            }
-            .build()
-            .toString()
+        if (!baseUrl.startsWith("https://") && !baseUrl.startsWith("http://")) throw IllegalArgumentException("Bad tracking url")
+        val fragmentless = baseUrl.substringBefore('#')
+        val path = fragmentless.substringBefore('?')
+        val set = linkedMapOf(
+            "ns" to "yt",
+            "ver" to "2",
+            "docid" to session.videoId,
+            "cpn" to session.clientPlaybackNonce,
+            "len" to formatSeconds(lengthSec),
+            "cmt" to formatSeconds(cmt)
+        )
+        from?.let { set["st"] = formatSeconds(it) }
+        to?.let { set["et"] = formatSeconds(it) }
+        if (final) set["final"] = "1"
+        // The link's own parameters stay as YouTube wrote them; the ones set here replace any of the same name.
+        val kept = fragmentless.substringAfter('?', "").split('&')
+            .filter { it.isNotEmpty() && formDecodeName(it.substringBefore('=')) !in set }
+        val added = set.map { (key, value) -> "$key=${formUrlEncode(value)}" }
+        return path + "?" + (kept + added).joinToString("&")
     }
 
     fun parseWatchTracking(response: JsonElement?): Pair<String, String>? {
@@ -580,22 +573,30 @@ open class YouTubeApiClient(
     }
 
     private suspend fun ping(url: String, accessToken: String) {
-        val request = Request.Builder()
-            .url(url)
-            .header("Authorization", "Bearer $accessToken")
-            .header("User-Agent", YouTubeInnerTube.TV_USER_AGENT)
-            .get()
-            .build()
-        http.newCall(request).awaitText()
+        http.execute(
+            HttpRequest.get(url, mapOf("Authorization" to "Bearer $accessToken", "User-Agent" to YouTubeInnerTube.TV_USER_AGENT))
+        )
     }
 
-    private fun formatSeconds(seconds: Float) = String.format(Locale.US, "%.3f", seconds)
+    /** [seconds] with three decimals and a dot, whatever the device's language ("600.000"). */
+    private fun formatSeconds(seconds: Float): String {
+        val millis = kotlin.math.round(seconds.toDouble() * 1000).toLong()
+        val sign = if (millis < 0) "-" else ""
+        val abs = kotlin.math.abs(millis)
+        return "$sign${abs / 1000}.${(abs % 1000).toString().padStart(3, '0')}"
+    }
+
+    private fun formDecodeName(name: String): String = name.replace('+', ' ')
 
     /** YouTube's client playback nonce: 16 random url-safe characters per playback. */
     private fun newClientPlaybackNonce(): String {
         val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-        val random = java.security.SecureRandom()
-        return String(CharArray(16) { alphabet[random.nextInt(alphabet.length)] })
+        return CharArray(16) { alphabet[Random.nextInt(alphabet.length)] }.concatToString()
+    }
+
+    private fun randomHex(length: Int): String {
+        val digits = "0123456789abcdef"
+        return CharArray(length) { digits[Random.nextInt(16)] }.concatToString()
     }
 
     // --- Pages ---
@@ -728,26 +729,23 @@ open class YouTubeApiClient(
             }
             // The channel comes from the same read as the token, so the two always belong together.
             val pageId = if (actAsSelectedChannel) signIn?.second?.pageId else null
-            val request = Request.Builder()
-                .url("${YouTubeInnerTube.INNERTUBE_URL}/$endpoint?prettyPrint=false")
-                .apply { signIn?.let { header("Authorization", "Bearer ${it.first}") } }
-                .header("User-Agent", userAgent)
-                .apply {
-                    // The kids client has no client-name id; SmartTube sends it without these.
-                    when (client) {
-                        Client.TV -> {
-                            header("X-YouTube-Client-Name", YouTubeInnerTube.TV_CLIENT_NAME_ID)
-                            header("X-YouTube-Client-Version", YouTubeInnerTube.TV_CLIENT_VERSION)
-                        }
-                        Client.WEB -> {
-                            header("X-YouTube-Client-Name", YouTubeInnerTube.WEB_CLIENT_NAME_ID)
-                            header("X-YouTube-Client-Version", YouTubeInnerTube.WEB_CLIENT_VERSION)
-                        }
-                        Client.KIDS -> Unit
+            val headers = buildMap {
+                signIn?.let { put("Authorization", "Bearer ${it.first}") }
+                put("User-Agent", userAgent)
+                // The kids client has no client-name id; SmartTube sends it without these.
+                when (client) {
+                    Client.TV -> {
+                        put("X-YouTube-Client-Name", YouTubeInnerTube.TV_CLIENT_NAME_ID)
+                        put("X-YouTube-Client-Version", YouTubeInnerTube.TV_CLIENT_VERSION)
                     }
+                    Client.WEB -> {
+                        put("X-YouTube-Client-Name", YouTubeInnerTube.WEB_CLIENT_NAME_ID)
+                        put("X-YouTube-Client-Version", YouTubeInnerTube.WEB_CLIENT_VERSION)
+                    }
+                    Client.KIDS -> Unit
                 }
-                .header("Origin", "https://www.youtube.com")
-                .header(
+                put("Origin", "https://www.youtube.com")
+                put(
                     "Referer",
                     when (client) {
                         Client.TV -> YouTubeInnerTube.TV_URL
@@ -755,12 +753,15 @@ open class YouTubeApiClient(
                         Client.KIDS -> YouTubeInnerTube.KIDS_URL
                     }
                 )
-                .apply { visitorData?.let { header("X-Goog-Visitor-Id", it) } }
+                visitorData?.let { put("X-Goog-Visitor-Id", it) }
                 // Acts as the chosen brand account, as SmartTube's YouTubeSignInService does.
-                .apply { pageId?.let { header("X-Goog-Pageid", it) } }
-                .post(body.toRequestBody(jsonMediaType))
-                .build()
-            val (code, text) = http.newCall(request).awaitText()
+                pageId?.let { put("X-Goog-Pageid", it) }
+            }
+            val answer = http.execute(
+                HttpRequest("POST", "${YouTubeInnerTube.INNERTUBE_URL}/$endpoint?prettyPrint=false", headers, body, JSON_TYPE)
+            )
+            val code = answer.code
+            val text = answer.body
             if (code == 401 && signIn != null) {
                 val stored = signIn.second
                 // Refused before it ran out (often after the device slept): refresh and ask once more.
@@ -809,7 +810,7 @@ open class YouTubeApiClient(
                     }
                     put("hl", loc.language.ifBlank { "en" })
                     loc.country.takeIf { it.isNotBlank() }?.let { put("gl", it) }
-                    put("utcOffsetMinutes", java.util.TimeZone.getDefault().getOffset(now()) / 60_000)
+                    put("utcOffsetMinutes", utcOffsetMinutes())
                     visitorData?.let { put("visitorData", it) }
                 }
                 putJsonObject("user") {
@@ -855,7 +856,7 @@ open class YouTubeApiClient(
         storage.saveRefreshedToken(state, token, nowMs)
         val old = state.refreshToken
         val new = token.refreshToken?.takeIf { it.isNotBlank() }
-        if (old != null && new != null && new != old) rotatedRefreshTokens[old] = new
+        if (old != null && new != null && new != old) rotatedRefreshTokens = rotatedRefreshTokens + (old to new)
         // The snapshot of what's now stored, so a 401 on the new token can expire it in turn.
         return token.accessToken to state.copy(
             accessToken = token.accessToken,
@@ -921,21 +922,21 @@ open class YouTubeApiClient(
         CLIENT_REGEX.find(script)?.let { it.groupValues[1] to it.groupValues[2] }
 
     private suspend fun get(url: String): String {
-        val request = Request.Builder().url(url).header("User-Agent", YouTubeInnerTube.TV_USER_AGENT).get().build()
-        val (code, text) = http.newCall(request).awaitText()
-        if (code !in 200..299) throw IllegalStateException("GET $url failed ($code)")
-        return text
+        val answer = http.execute(HttpRequest.get(url, mapOf("User-Agent" to YouTubeInnerTube.TV_USER_AGENT)))
+        if (!answer.isSuccessful) throw IllegalStateException("GET $url failed (${answer.code})")
+        return answer.body
     }
 
     private suspend fun post(url: String, body: JsonObject): Pair<Int, JsonElement?> {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", YouTubeInnerTube.TV_USER_AGENT)
-            .post(body.toString().toRequestBody(jsonMediaType))
-            .build()
-        val (code, text) = http.newCall(request).awaitText()
-        return code to runCatching { json.parseToJsonElement(text) }.getOrNull()
+        val answer = http.execute(
+            HttpRequest("POST", url, mapOf("User-Agent" to YouTubeInnerTube.TV_USER_AGENT), body.toString(), JSON_TYPE)
+        )
+        return answer.code to runCatching { json.parseToJsonElement(answer.body) }.getOrNull()
     }
+
+    /** This device's offset from UTC now, in minutes, as YouTube's TV client sends it. */
+    private fun utcOffsetMinutes(): Int =
+        TimeZone.currentSystemDefault().offsetAt(kotlin.time.Instant.fromEpochMilliseconds(now())).totalSeconds / 60
 
     // --- Response parsing, kept apart from the network so it can be tested ---
 
@@ -989,26 +990,11 @@ open class YouTubeApiClient(
     private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
 }
 
-/**
- * Runs the call on OkHttp's dispatcher and reads the answer there, so no coroutine thread blocks
- * on the network: cancelling the waiting coroutine cancels the call, even mid-body. The status
- * code and the body as text.
- */
-internal suspend fun Call.awaitText(): Pair<Int, String> = suspendCancellableCoroutine { continuation ->
-    continuation.invokeOnCancellation { cancel() }
-    enqueue(object : Callback {
-        override fun onResponse(call: Call, response: Response) {
-            val result = try {
-                response.use { it.code to it.body?.string().orEmpty() }
-            } catch (e: IOException) {
-                continuation.resumeWithException(e)
-                return
-            }
-            continuation.resume(result)
-        }
-
-        override fun onFailure(call: Call, e: IOException) {
-            continuation.resumeWithException(e)
-        }
-    })
+/** A language and country for YouTube's `hl` and `gl` ("en", "US"); an empty country sends none. */
+data class YouTubeLocale(val language: String, val country: String) {
+    companion object {
+        val DEFAULT = YouTubeLocale("en", "")
+    }
 }
+
+private const val JSON_TYPE = "application/json"

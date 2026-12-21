@@ -395,8 +395,13 @@ class FetchWebsiteClient(
             )
         )
 
-    suspend fun deleteProfile(profileId: String, profileToken: String?) {
-        authedText("profiles/$profileId", "DELETE", profileId = profileId, profileToken = profileToken)
+    /**
+     * Deletes a website profile. One with a PIN needs its token ([profileToken]) or, from
+     * another profile, its [currentPin]; a 401 means that PIN was wrong.
+     */
+    suspend fun deleteProfile(profileId: String, profileToken: String?, currentPin: String? = null) {
+        val body = currentPin?.takeIf { it.isNotBlank() }?.let { buildJsonObject { put("currentPin", it) }.toString() }
+        authedText("profiles/$profileId", "DELETE", body, profileId = profileId, profileToken = profileToken)
     }
 
     /** Checks a PIN with the website: the profile token on success, null for a wrong PIN. */

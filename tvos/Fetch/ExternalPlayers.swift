@@ -30,15 +30,28 @@ enum ExternalPlayer: String, CaseIterable, Identifiable {
     }
 
     /// The link that opens [stream] in this player, or nil when [stream] isn't an address.
-    func link(for stream: String) -> URL? {
+    /// Infuse's `play` action documents `sub` (a subtitle file's address) and `position` (whole
+    /// seconds to start from), so [subtitle] and [startSeconds] go to it. VLC's x-callback
+    /// `stream` action documents only `url` (and the callbacks), so VLC gets neither.
+    func link(for stream: String, subtitle: String? = nil, startSeconds: Double = 0) -> URL? {
         guard URL(string: stream) != nil, let encoded = Self.encodeComponent(stream) else { return nil }
         switch self {
         case .infuse:
-            return URL(string: "infuse://x-callback-url/play?url=\(encoded)")
+            var link = "infuse://x-callback-url/play?url=\(encoded)"
+            if let subtitle, URL(string: subtitle) != nil, let sub = Self.encodeComponent(subtitle) {
+                link += "&sub=\(sub)"
+            }
+            if startSeconds.isFinite, startSeconds >= 1 {
+                link += "&position=\(Int(startSeconds))"
+            }
+            return URL(string: link)
         case .vlc:
             return URL(string: "vlc-x-callback://x-callback-url/stream?url=\(encoded)")
         }
     }
+
+    /// This player takes a subtitle and a start position ([link]).
+    var takesSubtitleAndPosition: Bool { self == .infuse }
 
     /// Whether the player is installed on this Apple TV.
     @MainActor
@@ -53,8 +66,8 @@ enum ExternalPlayer: String, CaseIterable, Identifiable {
 
     /// Opens [stream] in this player. Returns false when it couldn't.
     @MainActor
-    func open(_ stream: String) async -> Bool {
-        guard let url = link(for: stream) else { return false }
+    func open(_ stream: String, subtitle: String? = nil, startSeconds: Double = 0) async -> Bool {
+        guard let url = link(for: stream, subtitle: subtitle, startSeconds: startSeconds) else { return false }
         return await UIApplication.shared.open(url)
     }
 

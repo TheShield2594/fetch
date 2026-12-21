@@ -41,8 +41,15 @@ Once signed in, as on the Android TV app:
 
 - **Profiles** are your website's, with their PINs. The PIN is checked by the website, then
   trusted on this Apple TV for 11 hours; offline, the last PIN entered here still works.
+  **Settings › Manage profiles** adds, edits and deletes them on the website, as the Android
+  TV's Manage profiles: name, colour, whose addons it reads, kids mode, the age limit and unrated
+  titles, a kids profile's daily screen time, bedtime and what happens at the limit, and its PIN
+  (set from the profile itself; changed, removed or the profile deleted with the current PIN).
+  The website decides who may: a kids profile can't add a profile or loosen a limit, and the
+  last grown-up profile stays one.
 - **Addons** are each profile's list on the website (a profile set to use the main profile's
-  addons uses those). Adding, removing or reordering them here goes back to the website. When
+  addons uses those). Adding, removing, reordering or disabling them here goes back to the
+  website; a disabled addon stays in the list under **Disabled**, to enable again. When
   the main profile has a PIN, a profile using its addons keeps the list it has here, and the
   Addons tab offers **Enter <main profile>'s PIN** to sync it; the main profile still asks for its
   PIN on the profile picker after.
@@ -50,7 +57,10 @@ Once signed in, as on the Android TV app:
   **Settings › Home rows** lists Home's rows (the addons' catalogs and the profile's Home
   folders) with a switch for each, as the Android TV's Home rows list: a row turned off is hidden
   on the profile's Home layout on the website, so it stays off Home on the Android TV and the
-  website too, and one hidden there shows as off here.
+  website too, and one hidden there shows as off here. Holding Select on an addon's catalog
+  moves it up or down among the catalogs, on the same layout (unless the profile follows its
+  addons' order); folders and the website's own rows keep their places. Pinning a catalog above
+  the others, which the Android TV keeps on the device, isn't here yet.
   **View all** under an addon's row pages through the whole catalog, and its **Genre** menu
   narrows it to one of the genres the addon declares, as the Android TV's See all. **Year**,
   **Rating**, **Sort** and **Hide watched** narrow and reorder the titles loaded so far.
@@ -91,6 +101,37 @@ Once signed in, as on the Android TV app:
   them. Both follow the profile through the website, as the Android TV's do.
 - **Watch progress:** what you play is sent as it plays, and finishing something records the
   watch. Continue Watching and Next Up take the website's state on start and every minute.
+- **Play on a title page:** a show with nothing to resume or continue still has Play, named for
+  the episode it starts ("Play S1 E1", "Next S2 E4"), picked as the Android TV picks it (the
+  shared `NextToWatch`): never an episode that hasn't aired. When a title or episode has a resume
+  point, hold Select on Play, the episode or the Continue Watching card for **Start from
+  beginning**. Episode rows show a bar for how far you got.
+- **Continue Watching cards** play their episode at once from where you stopped. Hold Select for
+  Go to details, Start from beginning, Add to queue and Remove; Remove can be undone for six
+  seconds.
+- **Poster menu:** hold Select on a poster on Home, View all, Discover or More like this for Go to
+  details, Manage lists (the website's watchlist and lists, Trakt's and MDBList's), Mark as watched
+  or unwatched, Rate and Not interested. Play/Pause on a Home poster starts it (Best match).
+  A Simple profile has no menu.
+- **Rating:** with Trakt or Simkl connected, **Rate** on a title's page (and in the poster menu)
+  gives it a score from 1 to 10 on both, or removes it; the button shows your rating. A profile
+  with an age limit or kids' rules can't rate.
+- **Studios and networks:** a title's page shows its networks and studios (with TMDB); each opens a
+  page of their popular and top rated movies and shows.
+- **Read more** opens a long synopsis in full.
+- **Built-in rows:** Home shows the Android TV's **Watchlist** (your watchlist, newest first:
+  Trakt's, else MDBList's, else the website's; left out while that Trakt or MDBList watchlist has
+  its own row) and **New episodes** (shows you follow with an episode out in the last week that
+  you haven't watched, saying when it aired; Select plays it) ahead of the catalogs. Hold Select on
+  a catalog row's View all and choose **Show as a Top 10 chart** to show its first ten titles with
+  their places; the button under the chart turns it back. Kept per profile on this Apple TV, as the
+  Android TV keeps them (the website's Home layout doesn't carry them); a kids profile has them only
+  with "approved titles only".
+- **Episode menu:** hold Select on an episode for Start from beginning, Mark watched, **Mark as
+  watched on…** (its release date, a day you pick, or an unknown date; also on a movie's Mark
+  watched), Mark watched up to here and **Open episode comments** (Trakt's). A show's page has a
+  **Ratings** section of its episodes' IMDb ratings, a season at a time, when the build has the
+  ratings services (below) and the profile's synced "Episode ratings" shows them.
 
 - **Parental controls:** a profile's age limit hides titles above it everywhere (Home, search,
   catalogs, lists, Continue Watching, and a title's page). A title's rating is its addon's, else
@@ -100,25 +141,60 @@ Once signed in, as on the Android TV app:
   the daily screen time and bedtime (counted on this Apple TV), stopping at the limit or after
   the title, and the cap on episodes autoplayed in a row. At the limit, a parent (with the main
   profile's PIN, when it has one) can add 15 or 30 minutes or lift the limits until midnight.
+  When the main profile has a PIN, a kids profile or one with an age limit needs that PIN to open
+  the **Settings** and **Addons** tabs, and so to switch profile, sign out, connect or disconnect
+  a tracker or configure from a phone, as on the Android TV. The tab shows **Enter <main
+  profile>'s PIN**; once entered, it stays open while you're on Settings or Addons, and locks
+  again when you go to another tab, open another profile, or leave the app.
 
-- **Library** (its own tab) has the profile's lists on the website (its watchlist first), its
-  Trakt and MDBList watchlists and lists and Simkl's lists (Watching, Plan to watch, On hold,
-  Completed, Dropped) while connected, and its watch history on this Apple TV. A list shows as a poster grid, by type (all, movies, shows), watched or not, in the list's
-  own order or sorted by when added, release year or title, as on the Android TV.
+- **Library** (its own tab) has the Android TV's tabs. **Watchlist**: the profile's watchlist on
+  the website, its Trakt and MDBList watchlists and Simkl's Plan to watch (a choice of them when
+  there are several). **In progress**: what it started on this Apple TV and didn't finish, with
+  how far in. **History**: what it watched here, newest first, by month. **Lists**: its other lists on the
+  website, Trakt, MDBList and Simkl (Watching, On hold, Completed, Dropped) while connected. A
+  tab shows as a poster grid, by type (all, movies, shows), watched or not, in the list's own
+  order or sorted by when added, release year or title, as on the Android TV. Hold Select on a
+  poster for **Go to details**, **Mark as watched** (or unwatched: a show's aired episodes, as
+  its page does) and **Remove** (off the list, or off Continue Watching for a title in
+  progress; Simkl asks first, as taking a title off its lists clears its history there).
+  **Select** chooses several titles at once to remove, mark watched, **Add to list** or **Move
+  to list** (onto the website's, Trakt's or MDBList's lists or Simkl's Plan to watch; Move isn't
+  offered on Simkl's lists, which ask before each removal). **Upcoming** opens the Calendar tab. The Library reads its
+  lists again when you come back to it, so a change made on a title's page, pairing, another
+  profile or a tracker connecting shows at once.
   **Manage lists** (while paired, or while Trakt or MDBList is connected) creates the
   profile's lists there, and edits, deletes or (Trakt's) puts them in order: a name, a
   description on the website and Trakt, and who can see it (the website's are private to the
   profile; Trakt: private, anyone with the link, friends or public; MDBList: private or public).
   Only MDBList's own static lists can be changed, and the website keeps its watchlist and
   collection. Home and the Library show each change at once.
+  A profile without the Fetch website keeps lists of its own on this Apple TV, as the Android
+  TV's local lists: Manage lists makes, edits, orders and deletes them (private, with a
+  description), the Library shows them, and a title's page puts titles on them.
   While paired, a title's page has **Watchlist** and **Lists** buttons for the website's own
   watchlist and lists too (named "Fetch Watchlist", "Fetch Lists" when Trakt or MDBList show
   theirs): titles go on and off them as on the Android TV. Smart lists fill themselves on the
   website, so they aren't offered.
 
 - **Cast pages.** A title's page lists its directors, writers and cast; each opens their page
-  from TMDB (photo, biography, their movies and TV shows, most popular first), with the
-  profile's TMDB key from the website. A title opened from there is found by its IMDb id.
+  from TMDB, with the profile's TMDB key from the website, as on the Android TV: photo, when and
+  where they were born (and died) and their age, biography, then **Known for** (their best-known
+  released titles), their movies and their TV shows (released newest first, then announced,
+  each with the year and their role; appearances as themselves and on talk shows left out).
+  For someone known for directing or writing the rows are their work behind the camera. A title
+  opened from there is found by its IMDb id.
+
+- **Search** asks every addon catalog that takes a search, and each library you picked on your
+  media servers, and merges the answers, as on the Android TV (a title on your server and in an
+  addon shows once, with both as its sources): a **Top result**, then one row each for movies, series and any other type, each
+  title once however many addons found it, best match first (how closely its name matches, how
+  many addons found it, where they put it). **All / Movies / Series / In my library** narrow
+  them ("In my library": titles on the profile's website, Trakt, Simkl or MDBList lists). A
+  **People** row (with the profile's TMDB key and TMDB on) opens cast pages. While you type,
+  tvOS's search field offers titles to complete it with, from the first addon that searches;
+  before you type, **Recent searches** (kept for each profile on this Apple TV, at most eight;
+  hold Select on one to remove it, or **Clear history**) search again. Dictation works as in any
+  tvOS search field.
 
 - **Shuffle.** When the profile's Layout settings turn on the Shuffle button for shows, a show's
   page has **Shuffle**: it picks an episode from those not watched yet, or from all of them,
@@ -131,7 +207,10 @@ Once signed in, as on the Android TV app:
 - **Calendar** (its own tab) shows the upcoming episodes of the series the profile follows, by
   the day they air (14, 30, 60 or 90 days ahead), and what aired in the past week, from the
   Fetch website's calendar as on the Android TV: air times, premiere and finale badges, and a
-  button to mark what has aired watched or not, as the title's page would.
+  button to mark what has aired watched or not, as the title's page would. A profile without
+  the website gets one worked out here, as on the Android TV: the 30 series it watched most
+  recently on this Apple TV, each one's next episode and the past week's from TMDB (with the
+  build's TMDB key, `TMDB_API_KEY`, or the profile's).
 
 - **Collections** from the website show on Home as the Android TV shows them: each a row of
   its folders' tiles (cover, emoji or name, in the folder's shape), pinned ones above the
@@ -142,8 +221,17 @@ Once signed in, as on the Android TV app:
   read here, and an addon switched off for the profile isn't read. Home reads the collections
   again when the app comes back to the foreground, so an edit on the website shows then.
 
-Not yet on Apple TV: editing collections and lists here, and changing
-the synced settings here.
+The synced settings pages (**Settings › Layout, Details, TMDB, MDBList ratings, Anime Skip,
+Tracking**, and Playback) change the profile's settings on the website, as the Android TV's do.
+Without a website, Playback, Layout, Details, TMDB, MDBList ratings and Anime Skip are kept on this
+Apple TV for the profile (once signed in, the website's are used instead), and Tracking isn't
+offered. TMDB, MDBList
+ratings and Anime Skip each take an API key (or Client ID) typed here: signed in, it's saved for
+the profile on the website, where its other devices read it; without a website it stays on this
+Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
+
+Not yet on Apple TV: restoring shows hidden from Up Next, MDBList's library lists, and the
+Android TV's settings with no Apple TV page (stream ranking and badges, card sizes, the sidebar).
 
 ## Trakt
 
@@ -151,9 +239,14 @@ the synced settings here.
 [trakt.tv/activate](https://trakt.tv/activate), or scan the QR code. Each profile connects its
 own Trakt account. While connected:
 
-- What you play scrobbles to Trakt as it plays; finishing it records the watch there.
+- What you play scrobbles to Trakt as it plays; finishing it records the watch there. An anime
+  episode an addon numbers its own way goes to Trakt by Trakt's numbering, as on the Android TV.
+  A finish Trakt (or Simkl, MDBList, AniList or MyAnimeList) couldn't take is kept on the Apple TV
+  and sent again later, even after the app quits.
+- **Remove from Continue Watching** also removes the title's resume points from the website and
+  Trakt, Simkl and MDBList, as on the Android TV; one that can't go now is sent again later.
 - Continue Watching takes Trakt's progress and Next Up when Trakt is the profile's watch
-  progress source (Settings › Tracking on the Android TV app or the website; Trakt is the
+  progress source (Settings › Tracking here, on the Android TV app or the website; Trakt is the
   default). Trakt is read on start, after connecting, and every five minutes after that.
 - Home shows the profile's Trakt watchlist and its lists (up to 20) as rows, before the addons'.
   They're read at most every five minutes (a minute after Trakt couldn't be reached).
@@ -192,9 +285,11 @@ The IPA has Simkl only when it was built with a Simkl client id (`SIMKL_CLIENT_I
 ## MDBList ratings
 
 A title's page shows MDBList's ratings (IMDb, Rotten Tomatoes, Metacritic and the rest) under its
-details when the profile has them on, with nothing to set up on the Apple TV: the MDBList API key
-and the choice of providers and their order come from your Fetch website (typed on the Android TV
-app or the desktop app; the key syncs encrypted). Ratings are read once per title per session; a
+details when the profile has them on. **Settings › MDBList ratings** turns them on, picks the
+providers (hold Select on one to move it up or down; the first three that are on show in Home's
+hero with **Use ratings on hero**) and takes the MDBList API key, as on the Android TV; signed in,
+they're the profile's on your Fetch website (the key syncs encrypted), so a change on the Android
+TV or desktop app shows here too. Ratings are read once per title per session; a
 title without an IMDb id, or MDBList being unreachable, just shows none.
 
 ## MDBList lists
@@ -254,6 +349,16 @@ a film you've completed or started is marked. Planned entries are skipped. Marks
 so running it again is safe. They stay on this Apple TV's profile: the website, Trakt and Simkl
 know titles by IMDb id, so they aren't sent there.
 
+## Import from another source
+
+**Settings › Import from another source** copies a profile's watch history and resume points
+from one place it has into its source of truth, as the Android TV's import does. The source of
+truth is the watch progress source it uses (the Fetch website, Trakt, Simkl or MDBList) while
+that is connected, else this Apple TV; the others are offered as sources. Titles watched there are
+marked watched; a resume point is copied unless the target has a newer one; nothing is removed.
+Opening another profile while it runs stops the rest. Importing from a Stremio account isn't
+offered yet.
+
 ## MyAnimeList
 
 MyAnimeList works as AniList does: finishing an anime episode moves its entry forward, by the
@@ -302,13 +407,22 @@ on the Android TV and desktop apps:
 
 A server's copies of a title then come first in its sources, labelled with the server's name
 ("Jellyfin · Den"), and Home shows what was added lately to each library you picked. Titles only
-on your server open from those rows and play from the server. When you stop, the server hears
-where you got to, and marks it played when you finished. Each profile keeps its own servers; the
+on your server open from those rows and play from the server. The server hears when you start,
+pause and resume, where you are as it plays, and where you got to when you stop, and marks it
+played when you finished. Marking a title watched or unwatched here changes it on the server
+too (a catalog title's copy on your server included), and opening a server title takes the
+server's watched marks. Each profile keeps its own servers; the
 sign-in is kept in the Keychain.
 
 What you were watching on your servers joins Continue Watching as Home opens (a server's resume
 point wins when it is newer than this Apple TV's, as on the desktop), and **View all** under a
 library's row browses the whole library.
+
+While one of the profile's servers is on, a **Servers** tab shows a shelf for each library you
+picked, as the Android TV's Servers page: its newest titles, with **View all** when it holds more.
+A library that couldn't be read says so with **Retry** (the server didn't answer), **Sign in
+again** (it turned the sign-in down) or **Open server settings** (the library is gone or not
+allowed). With no library picked, **Choose libraries** opens the server's settings.
 
 ### Filter rows
 
@@ -375,8 +489,12 @@ In mpv:
   the addon gives the file),
   subtitles (or off), the subtitle style (size, colour, a dark box, position, bold, outline) and
   timing (earlier or later by a quarter second, for this video), the file's chapters when it has
-  them, the playback speed (¼× to 3×, for this video) and the sleep timer. ASS subtitles keep
-  their own styling; only their size follows.
+  them, the aspect ratio (the Android TV's Fit, Crop, Stretch, Slight and Cinema Zoom, Fit Height
+  and Fit Width, for this video), the playback speed (¼× to 3×, for this video), the sleep timer,
+  Night mode and **Stream info** (the video's and the audio's format, bitrate, buffer and decoder).
+  ASS subtitles keep their own styling; only their size follows. The audio and subtitles chosen
+  there are kept for the title on this Apple TV, as the Android TV keeps them, and found again in
+  the next episode or another release (same language, then the name, channels and codec).
 - **The profile's player settings** on the website, as the Android TV's:
   - **Subtitle style:** the style starts from the profile's (size, bold, outline, position, text
     and background colour, "Remove hearing-impaired text", and the HDR style that dims subtitles
@@ -433,13 +551,45 @@ In mpv:
 
 In both players:
 
-- **Settings › Playback** (once signed in to the website) changes the profile's switches for
+- **Settings › Playback** changes the profile's switches for
   what follows, as the Android TV's settings do: Skip intro, what skips automatically, Auto-play
-  next episode and its countdown, Are You Still Watching? and after how many episodes,
-  Post-play recommendations, the Play button's pick and the ready check. They are saved in the
-  profile's settings on the website, so the Android TV and the phone hub see the change. The
-  Up Next threshold, the movie recommendation timing and Anime-Skip are still set on another
-  device.
+  next episode and its countdown, Are You Still Watching? and after how many episodes, the next
+  episode threshold (a percentage or minutes before the end), Post-play recommendations and the
+  movie recommendation timing, the Play button's pick and the ready check, Auto stream
+  selection, the skip steps and control timings, and the preferred and secondary audio
+  language. They are saved in the profile's settings on the website, so the Android TV and the
+  phone hub see the change (without a website, on this Apple TV). Night mode and Number of channels are kept on this Apple TV, as each
+  Android TV keeps its own. Anime-Skip is still set on another device.
+- **Play picks a source itself**, as on the Android TV, unless Auto stream selection is Manual:
+  "Finding stream source" shows while the addons answer, up to the profile's wait (3 s unless
+  changed; Instant or Unlimited too, and only the allowed addons count), then First source,
+  Best match or the first Regex match plays. **Play now** starts the best so far and **Show all
+  sources** shows the list; nothing fitting shows the list too, and after a minute it shows
+  whatever came. A show's remembered release (Reuse binge group) plays at once, and so does the
+  last link with Reuse last link. Leaving a player Play picked goes back to the title's page.
+  While Play would pick a source, **Play manually** (in the Continue Watching card's menu, an
+  episode's menu and the title page's Play, Continue and next-episode buttons) opens the list
+  instead.
+- **Prefer this next time?** A source picked from the list, or from the player's Sources, over
+  Best match's choice is remembered. Four seconds into playback the player offers what set it
+  apart (its release group, audio language, resolution or a smaller file size) for 12 seconds:
+  in mpv press Up to choose, in Apple's player each is a button. The choice is saved in the
+  profile's Stream Selection rules on the website. Only for a profile signed in to the website.
+- **Apple's player** (HLS, MP4 and MOV) has, in its transport bar: **Video quality** for an HLS
+  stream with two or more sizes (Auto, under the profile's resolution cap, or a size, which holds
+  the player under it; on a slow link it can still drop lower), the **Aspect ratio** (Fit, Crop
+  and Stretch always; the zooms and the two fits when its video layer can be scaled), and the
+  sleep timer with its Custom lengths. **Go live** shows over a live stream more than 10 seconds
+  behind its edge. The audio and subtitles you pick in its menus are kept for the title, as in
+  mpv. Night mode is mpv's only: Apple's player has no audio compressor to switch on.
+- **Audio language.** The file's audio track in the profile's Preferred audio language (the
+  Apple TV's languages, the title's original one from TMDB, or a chosen one), else the
+  Secondary one, else the file's default, as on the Android TV: mpv's `alang` and its track
+  list, AVPlayer's media selection. Subtitles are only ever chosen by Fetch, never by mpv first.
+- **Stalls.** The Android TV's watchdogs: a source that mpv gives up on, that stops loading or
+  doesn't start within its limits is left for the next one (with "Try the next stream when one
+  fails"); one that stops mid-way, or ends well short of its length, is reopened where it was
+  once, then left. Apple's player gives up the same way on what it has buffered.
 - **Skip Intro, Recap, Ending and Credits.** The times come from
   [IntroDB](https://introdb.app) for anything with an IMDb id and, for anime, also
   [Anime-Skip](https://anime-skip.com) and [AniSkip](https://aniskip.com), merged as on the
@@ -477,7 +627,8 @@ In both players:
   the website; off there turns it off), the episode plays to its end and then asks: Select plays
   the next one, Menu stops, and the player closes by itself after a minute. A kids profile's cap
   on episodes in a row asks the same way, even with the setting off.
-- **Sleep timer**: 15 to 90 minutes, or the end of what's playing, and it carries on into the
+- **Sleep timer**: 15 to 90 minutes, any length from 5 minutes to four hours (**Custom…**, in
+  mpv's panel), or the end of what's playing, and it carries on into the
   next episode. It closes the player when it runs out. In Apple's player it is in the
   transport bar's menu, beside **Sources** and a show's **Episodes**, and Skip and Up Next are
   buttons over the video.
@@ -485,6 +636,9 @@ In both players:
 If you have [Infuse](https://firecore.com/infuse) or VLC, Fetch can open sources in them too.
 Choose in **Addons › Playback › Play sources in**: Ask each time, Fetch, Infuse or VLC. Fetch
 can't tell how far you got in another player, so those don't update Continue Watching.
+Infuse is also handed the subtitle Fetch would show from your addons (in the profile's
+subtitle language) and where you left off, as its link documents (`sub` and `position`). VLC's
+link documents neither, so VLC starts from the beginning without them.
 
 ## Trailers
 
@@ -507,6 +661,26 @@ on the website or the Android TV) turn it off, change the delay, or play it behi
 instead, where it keeps playing as you move about and pauses while the page is scrolled down
 (unless that's turned off too).
 
+## YouTube
+
+Settings › YouTube signs the profile in to YouTube the way YouTube's own TV app does, as on the
+Android TV: scan the QR code, or open youtube.com/activate, and enter the code shown. The sign-in
+is kept in the Keychain, one per profile, and refreshed by itself. A **YouTube** tab then shows
+**Home**, **Subscriptions**, **History**, **Library** (Watch later, Liked videos and your
+playlists) and **Search**; a channel or playlist opens its own page, and **View all** opens all of
+a row. An account with several channels picks the one Fetch acts as. Not offered to a kids profile
+or one with an age limit; a kids profile whose parent turned YouTube Kids on in its rules gets a
+**YouTube Kids** tab instead (no sign-in, no channels, no history).
+
+A video plays full screen in Apple's player through the same stream finding as trailers: from
+where this profile stopped it (or further, when YouTube's own progress is ahead), skipping the
+parts SponsorBlock users marked (sponsors, self-promotion, reminders to subscribe), and telling
+YouTube how far you got so it shows in your history. Settings › YouTube turns SponsorBlock and
+Watch history off, leaves Shorts, live streams or watched videos out of the feeds, and turns on a
+**YouTube subscriptions** row on Home. Not yet as on the Android TV: captions and a quality
+choice (the stream YouTube gives Apple's player chooses its own quality), Up next and autoplay,
+liking, subscribing, saving to playlists, comments, DeArrow and Return YouTube Dislike.
+
 ## Because you watched
 
 With a TMDB key on the profile (from the website) and TMDB's More like this on in its TMDB
@@ -528,11 +702,12 @@ that type's filters as you left them, kept on this Apple TV for each profile.
 
 ## Stats
 
-Library's **Stats** opens the profile's watch statistics from the Fetch website, as on the Android
-TV and the website's own stats page: movies and episodes watched, the current and longest streak,
-badges earned and the next of each, the last twelve months, top genres, top-rated titles watched,
-and a year in review for this year and the five before it. It needs the Apple TV signed in to the
-website.
+Library's **Stats** opens the profile's watch statistics, as on the Android TV and the website's
+own stats page: movies and episodes watched, the current and longest streak, badges earned and
+the next of each, the last twelve months, top genres, top-rated titles watched, and a year in
+review for this year and the five before it. For a profile the Fetch website has they are the
+website's; for any other (an Apple TV not signed in, say) they are worked out here from its
+watch history (its Trakt, Simkl or MDBList, or what this Apple TV keeps), and the page says so.
 
 ## Configure from phone
 
@@ -541,6 +716,18 @@ the phone opens a page served by this Apple TV, while that screen stays open:
 
 - **Addons:** the open profile's addons, each with Remove, and a box to paste an addon link
   (`https://…/manifest.json` or `stremio://…`). The Apple TV asks before it installs one.
+
+An addon with its own configuration page has **Configure** in Addons, as on the Android TV: one
+QR code opens that page on a phone, the other this page, where the install link the addon gives
+after saving is pasted. Once accepted on the Apple TV it takes the old addon's place. On first run
+without a website, the welcome screen's **Not now** shows the same page's QR code for adding
+sources from a phone, as the Android TV's first-run sources step.
+
+**Settings › Advanced** holds the Android TV's addon timeout (10 to 60 s, 25 s by default) and
+**Don't wait for slow addons** (8 s), which bound how long each addon's sources are waited for,
+and **Clear Continue Watching cache** (its TMDB art and the episode lists Next Up uses, read again;
+progress stays). Kept on this Apple TV. Catalog and detail requests keep the Apple TV's own 15 s
+limit; the Android TV's speed test, performance switches and Experience mode aren't here.
 - **Back up this Apple TV:** saves a file with every profile's watch progress and watched titles,
   and their synced settings when signed in to your website (and, if you tick it, each profile's addons, whose links can hold account keys).
   It's the Android TV app's backup file, so a backup made on either restores on the other.
@@ -580,7 +767,8 @@ It writes `tvos/build/Fetch-<version>-tvos.ipa`, unsigned. Set `TRAKT_CLIENT_ID`
 `TRAKT_CLIENT_SECRET` if your Trakt app has one) first for Trakt in Settings, and
 `SIMKL_CLIENT_ID` for Simkl, `MDBLIST_CLIENT_ID` for the MDBList sign-in and
 `ANILIST_CLIENT_ID` for AniList and `MAL_CLIENT_ID` (with `MAL_REDIRECT_URI` for another
-callback page) for MyAnimeList; CI takes them from the repository secrets. To work on it in Xcode:
+callback page) for MyAnimeList, and `IMDB_TAPFRAME_API_BASE_URL` or `IMDB_RATINGS_API_BASE_URL` for
+a show's episode Ratings section; CI takes them from the repository secrets. To work on it in Xcode:
 
 ```bash
 ./gradlew -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework

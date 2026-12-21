@@ -27,9 +27,18 @@ struct HomeRowsView: View {
                                 }
                             }
                             .disabled(saving != nil)
+                            .contextMenu {
+                                // The addons' catalogs move among themselves, as the Android TV's catalog order.
+                                if row.addonName != nil && !followsAddons {
+                                    Button("Move up") { move(row, by: -1) }
+                                    Button("Move down") { move(row, by: 1) }
+                                }
+                            }
                         }
                     } footer: {
                         Text("Rows turned off stay off Home on every device of this profile, and on the Fetch website.")
+                            + Text(verbatim: " ")
+                            + Text("Hold Select on an addon’s catalog to move it up or down.")
                     }
                 }
             } else if let error {
@@ -60,6 +69,25 @@ struct HomeRowsView: View {
         } catch is CancellationError {
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+
+    private var followsAddons: Bool { store.kit.homeRowsFollowAddons() }
+
+    private func move(_ row: HomeRowChoice, by offset: Int32) {
+        guard saving == nil else { return }
+        saving = row.key
+        Task {
+            do {
+                rows = try await store.kit.bridge { completion in
+                    store.kit.moveHomeRow(key: row.key, by: offset, completion: completion)
+                }
+                store.homeRowsChanged()
+            } catch is CancellationError {
+            } catch {
+                saveError = error.localizedDescription
+            }
+            saving = nil
         }
     }
 

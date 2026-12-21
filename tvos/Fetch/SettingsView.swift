@@ -22,13 +22,8 @@ struct SettingsView: View {
                     ProfileSettingsSection()
                     WebsiteSection()
                     Section {
-                        if store.isPaired {
-                            NavigationLink("Playback") { PlaybackSettingsView() }
-                        } else {
-                            // Playback's other settings are the website's; this Apple TV's IntroDB
-                            // server and key are its own, so they're here without one.
-                            SkipMarkerSettingsLink()
-                        }
+                        // Unpaired, its switches are kept on this Apple TV (with its skip markers, always its own).
+                        NavigationLink("Playback") { PlaybackSettingsView() }
                         NavigationLink("Layout") { SyncedSettingsView(page: "home", title: "Layout") }
                         NavigationLink("Details") { SyncedSettingsView(page: "details", title: "Details") }
                         NavigationLink("TMDB") { SyncedSettingsView(page: "tmdb", title: "TMDB") }
@@ -50,6 +45,7 @@ struct SettingsView: View {
                         NavigationLink("Theme") { ThemeView() }
                         NavigationLink("App icon") { AppIconView() }
                         NavigationLink("Check everything") { CheckEverythingView() }
+                        NavigationLink("Advanced") { AdvancedSettingsView() }
                     } header: {
                         Text("This Apple TV")
                     } footer: {
@@ -99,6 +95,9 @@ struct ProfileSettingsSection: View {
             }
             if store.profiles.count > 1 {
                 Button("Switch profile") { store.runGuarded { store.switchProfile() } }
+            }
+            if store.isPaired {
+                NavigationLink("Manage profiles") { ManageProfilesView() }
             }
         }
     }

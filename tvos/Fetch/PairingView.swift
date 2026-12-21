@@ -8,8 +8,18 @@ import SwiftUI
 struct WelcomeView: View {
     @EnvironmentObject private var store: AddonStore
     @State private var pairing = false
+    /// Carrying on without a website: the Android TV's first-run step for adding sources from a phone.
+    @State private var addingSources = false
 
     var body: some View {
+        if addingSources {
+            FirstRunSourcesView { Task { await store.skipWelcome() } }
+        } else {
+            welcome
+        }
+    }
+
+    private var welcome: some View {
         VStack(spacing: 50) {
             Image("Mark").resizable().scaledToFit().frame(height: 140)
             Text("Welcome to Fetch").font(.largeTitle.bold())
@@ -20,12 +30,94 @@ struct WelcomeView: View {
                 .frame(maxWidth: 1100)
             HStack(spacing: 40) {
                 Button("Sign in") { pairing = true }
-                Button("Not now") { Task { await store.skipWelcome() } }
+                Button("Not now") { addingSources = true }
             }
         }
         .padding(80)
         .fullScreenCover(isPresented: $pairing) {
             PairingView { Task { await store.didPair() } }
+        }
+    }
+}
+
+/// First run without a website, as the Android TV's sources step: a QR code for the phone setup
+/// page, where an addon's link is pasted and then confirmed here. Skipped, it can be done later in
+/// Settings › Configure from phone.
+struct FirstRunSourcesView: View {
+    let onDone: () -> Void
+
+    @EnvironmentObject private var store: AddonStore
+    @State private var server: PhoneSetupServer?
+
+    var body: some View {
+        VStack(spacing: 40) {
+            Text("Choose where Fetch finds things to play").font(.title.bold())
+            if let server {
+                FirstRunSourcesPanel(server: server)
+            } else {
+                ProgressView()
+            }
+            Button("Continue") {
+                server?.stop()
+                onDone()
+            }
+        }
+        .padding(80)
+        .onAppear {
+            guard server == nil else { return }
+            let started = PhoneSetupServer(store: store)
+            started.start()
+            server = started
+        }
+        .onDisappear {
+            server?.stop()
+            server = nil
+        }
+    }
+}
+
+private struct FirstRunSourcesPanel: View {
+    @ObservedObject var server: PhoneSetupServer
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 80) {
+            switch server.state {
+            case .running(let url):
+                if let image = QRCode.image(for: url) {
+                    Image(uiImage: image)
+                        .interpolation(.none)
+                        .resizable()
+                        .frame(width: 360, height: 360)
+                        .padding(16)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .accessibilityLabel(Text("Phone setup code"))
+                }
+            case .starting:
+                ProgressView()
+            case .noNetwork, .failed:
+                Text("Connect this Apple TV to your network first.").foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 20) {
+                Text(verbatim: "1. ") + Text("Scan with your phone camera")
+                Text(verbatim: "2. ") + Text("Open Addons and paste a source’s link")
+                Text(verbatim: "3. ") + Text("Confirm it here on the TV")
+                Text("Your phone must be on the same Wi-Fi as this TV. You can also do this later in Settings.")
+                    .foregroundStyle(.secondary)
+                Text("Ratings, tracking and debrid sign-ins are in Settings whenever you want them.")
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: 900, alignment: .leading)
+        }
+        .alert(
+            "Install this addon from your phone?",
+            isPresented: Binding(get: { server.pendingAddon != nil }, set: { _ in }),
+            presenting: server.pendingAddon
+        ) { _ in
+            Button("Install") { server.answer(install: true) }
+            Button("Cancel", role: .cancel) { server.answer(install: false) }
+        } message: { proposal in
+            Text(verbatim: proposal.url + "\n\n") + Text("Addons are run by whoever made them. Install only ones you trust.")
         }
     }
 }

@@ -41,6 +41,12 @@ Once signed in, as on the Android TV app:
 
 - **Profiles** are your website's, with their PINs. The PIN is checked by the website, then
   trusted on this Apple TV for 11 hours; offline, the last PIN entered here still works.
+  **Settings › Manage profiles** adds, edits and deletes them on the website, as the Android
+  TV's Manage profiles: name, colour, whose addons it reads, kids mode, the age limit and unrated
+  titles, a kids profile's daily screen time, bedtime and what happens at the limit, and its PIN
+  (set from the profile itself; changed, removed or the profile deleted with the current PIN).
+  The website decides who may: a kids profile can't add a profile or loosen a limit, and the
+  last grown-up profile stays one.
 - **Addons** are each profile's list on the website (a profile set to use the main profile's
   addons uses those). Adding, removing, reordering or disabling them here goes back to the
   website; a disabled addon stays in the list under **Disabled**, to enable again. When
@@ -51,7 +57,10 @@ Once signed in, as on the Android TV app:
   **Settings › Home rows** lists Home's rows (the addons' catalogs and the profile's Home
   folders) with a switch for each, as the Android TV's Home rows list: a row turned off is hidden
   on the profile's Home layout on the website, so it stays off Home on the Android TV and the
-  website too, and one hidden there shows as off here.
+  website too, and one hidden there shows as off here. Holding Select on an addon's catalog
+  moves it up or down among the catalogs, on the same layout (unless the profile follows its
+  addons' order); folders and the website's own rows keep their places. Pinning a catalog above
+  the others, which the Android TV keeps on the device, isn't here yet.
   **View all** under an addon's row pages through the whole catalog, and its **Genre** menu
   narrows it to one of the genres the addon declares, as the Android TV's See all. **Year**,
   **Rating**, **Sort** and **Hide watched** narrow and reorder the titles loaded so far.
@@ -211,9 +220,9 @@ Once signed in, as on the Android TV app:
 
 The synced settings pages (**Settings › Layout, Details, TMDB, MDBList ratings, Anime Skip,
 Tracking**, and Playback) change the profile's settings on the website, as the Android TV's do.
-Without a website, Layout, Details, TMDB, MDBList ratings and Anime Skip are kept on this Apple TV
-for the profile (once signed in, the website's are used instead); Playback then has only this Apple
-TV's skip-marker server (**Settings › Skip markers**), and Tracking isn't offered. TMDB, MDBList
+Without a website, Playback, Layout, Details, TMDB, MDBList ratings and Anime Skip are kept on this
+Apple TV for the profile (once signed in, the website's are used instead), and Tracking isn't
+offered. TMDB, MDBList
 ratings and Anime Skip each take an API key (or Client ID) typed here: signed in, it's saved for
 the profile on the website, where its other devices read it; without a website it stays on this
 Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
@@ -539,14 +548,14 @@ In mpv:
 
 In both players:
 
-- **Settings › Playback** (once signed in to the website) changes the profile's switches for
+- **Settings › Playback** changes the profile's switches for
   what follows, as the Android TV's settings do: Skip intro, what skips automatically, Auto-play
   next episode and its countdown, Are You Still Watching? and after how many episodes, the next
   episode threshold (a percentage or minutes before the end), Post-play recommendations and the
   movie recommendation timing, the Play button's pick and the ready check, Auto stream
   selection, the skip steps and control timings, and the preferred and secondary audio
   language. They are saved in the profile's settings on the website, so the Android TV and the
-  phone hub see the change. Night mode and Number of channels are kept on this Apple TV, as each
+  phone hub see the change (without a website, on this Apple TV). Night mode and Number of channels are kept on this Apple TV, as each
   Android TV keeps its own. Anime-Skip is still set on another device.
 - **Play picks a source itself**, as on the Android TV, unless Auto stream selection is Manual:
   "Finding stream source" shows while the addons answer, up to the profile's wait (3 s unless
@@ -673,6 +682,18 @@ the phone opens a page served by this Apple TV, while that screen stays open:
 
 - **Addons:** the open profile's addons, each with Remove, and a box to paste an addon link
   (`https://…/manifest.json` or `stremio://…`). The Apple TV asks before it installs one.
+
+An addon with its own configuration page has **Configure** in Addons, as on the Android TV: one
+QR code opens that page on a phone, the other this page, where the install link the addon gives
+after saving is pasted. Once accepted on the Apple TV it takes the old addon's place. On first run
+without a website, the welcome screen's **Not now** shows the same page's QR code for adding
+sources from a phone, as the Android TV's first-run sources step.
+
+**Settings › Advanced** holds the Android TV's addon timeout (10 to 60 s, 25 s by default) and
+**Don't wait for slow addons** (8 s), which bound how long each addon's sources are waited for,
+and **Clear Continue Watching cache** (its TMDB art and the episode lists Next Up uses, read again;
+progress stays). Kept on this Apple TV. Catalog and detail requests keep the Apple TV's own 15 s
+limit; the Android TV's speed test, performance switches and Experience mode aren't here.
 - **Back up this Apple TV:** saves a file with every profile's watch progress and watched titles,
   and their synced settings when signed in to your website (and, if you tick it, each profile's addons, whose links can hold account keys).
   It's the Android TV app's backup file, so a backup made on either restores on the other.

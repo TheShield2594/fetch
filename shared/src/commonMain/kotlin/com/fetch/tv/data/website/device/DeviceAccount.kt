@@ -912,6 +912,99 @@ class DeviceAccount(
         return false
     }
 
+    // --- Profile editor (the Android TV's Manage profiles) ---
+
+    /** The first slot no profile fills, for a new profile; null when all [DeviceProfile.MAX_PROFILES] are taken. */
+    fun freeProfileSlot(): Int? = (DeviceProfile.PRIMARY_SLOT..DeviceProfile.MAX_PROFILES).firstOrNull { profile(it) == null }
+
+    /**
+     * Creates the profile in [slot] or changes it, on the website, then reads the profiles
+     * again. [actingSlot] is the profile open here: the website asks it (with its token when
+     * it has a PIN) who is adding a profile or loosening a limit, as on its own pages; the
+     * edited profile's own token goes with it when its PIN was entered here.
+     */
+    suspend fun saveProfile(slot: Int, edit: ProfileEdit, actingSlot: Int): ProfileChange {
+        if (!isPaired || edit.name.isBlank()) return ProfileChange.FAILED
+        val target = profile(slot)?.websiteId
+        val acting = profile(actingSlot)?.websiteId
+        return profileChange {
+            val saved = client.putProfile(
+                slot,
+                edit.body(slot == DeviceProfile.PRIMARY_SLOT, target, now()),
+                actingProfileId = acting,
+                actingToken = acting?.let(::profileToken),
+                targetToken = target?.let(::profileToken)
+            )
+            if (saved.applied) ProfileChange.SAVED else ProfileChange.PIN_NEEDED
+        }
+    }
+
+    /**
+     * Deletes [slot]'s profile on the website, with all it holds there, and its files here.
+     * One with a PIN needs it entered here before, or as [currentPin].
+     */
+    suspend fun deleteProfile(slot: Int, currentPin: String? = null): ProfileChange {
+        val id = profile(slot)?.websiteId ?: return ProfileChange.FAILED
+        if (!isPaired) return ProfileChange.FAILED
+        return profileChange {
+            client.deleteProfile(id, profileToken(id), currentPin)
+            ProfileChange.SAVED
+        }
+    }
+
+    /**
+     * Sets [slot]'s PIN to [pin], or with null removes it. Changing or removing one needs
+     * [currentPin]; a first PIN is set only from the profile itself (the website's rule). The
+     * new PIN is checked again at once, so the profile stays open here.
+     */
+    suspend fun setProfilePin(slot: Int, pin: String?, currentPin: String?): ProfileChange {
+        val id = profile(slot)?.websiteId ?: return ProfileChange.FAILED
+        if (!isPaired) return ProfileChange.FAILED
+        val change = profileChange {
+            client.setPin(id, pin, currentPin, profileToken(id))
+            ProfileChange.SAVED
+        }
+        if (change == ProfileChange.SAVED) {
+            if (pin == null) {
+                forgetToken(id)
+            } else if (profile(slot)?.websiteId == id) {
+                // The old token was minted with the old PIN; the website gives a new one.
+                unlock(slot, pin)
+            }
+        }
+        return change
+    }
+
+    private suspend fun profileChange(send: suspend () -> ProfileChange): ProfileChange {
+        val change = try {
+            send()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FetchWebsiteException) {
+            when {
+                e.status == 429 -> ProfileChange.LOCKED_OUT
+                e.code == "slot_changed" -> ProfileChange.SLOT_CHANGED
+                e.code == "parental_authority_required" -> ProfileChange.NEEDS_GROWN_UP
+                e.code == "last_grown_up_profile" -> ProfileChange.LAST_GROWN_UP
+                e.code == "profile_not_active" -> ProfileChange.NOT_THIS_PROFILE
+                e.code == "profile_verification_required" || e.code == "profile_pin_required" -> ProfileChange.PIN_NEEDED
+                e.status == 401 -> ProfileChange.WRONG_PIN
+                e.status == 400 && e.message?.contains("last profile") == true -> ProfileChange.LAST_PROFILE
+                else -> ProfileChange.FAILED
+            }
+        } catch (_: Exception) {
+            ProfileChange.FAILED
+        }
+        try {
+            refreshProfiles()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Read again on the next sync.
+        }
+        return change
+    }
+
     /** [slot]'s API key [name] ([com.fetch.tv.data.website.FetchProviderKeys]) as last read; null while unpaired. */
     fun providerKey(slot: Int, name: String): String? =
         knownProfileId(slot)?.let { providerKeys(it)[name] }

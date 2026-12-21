@@ -39,6 +39,13 @@ enum PhoneSetupPage {
   <h1>Fetch on Apple TV</h1>
   <p class="sub" id="profile"></p>
 
+  <section id="configure" hidden>
+    <h2 id="configureTitle"></h2>
+    <p>Set the addon up on its own page first.</p>
+    <p><a id="configureLink" target="_blank" rel="noopener noreferrer">Open configuration page</a></p>
+    <p class="hint">When it shows an install link (or a manifest.json address), copy it and paste it below. The Apple TV puts it in place of the addon once you confirm there.</p>
+  </section>
+
   <section>
     <h2>Addons</h2>
     <p class="blocked" id="blocked" hidden></p>
@@ -86,6 +93,13 @@ enum PhoneSetupPage {
     try {
       var data = await call("GET", "/api/addons");
       $("profile").textContent = data.profile ? "Profile: " + data.profile : "";
+      var configure = data.configure;
+      var configureUrl = configure && /^https?:\/\//i.test(configure.url) ? configure.url : "";
+      $("configure").hidden = !configureUrl;
+      if (configureUrl) {
+        $("configureTitle").textContent = "Configure " + configure.name;
+        $("configureLink").href = configureUrl;
+      }
       var blocked = $("blocked");
       blocked.hidden = !data.blocked;
       blocked.textContent = data.blocked || "";

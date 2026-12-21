@@ -24,7 +24,7 @@ class ParentGateKitTest {
                 "/devices/me/profiles" -> HttpResponse(
                     200,
                     """{"profiles":[{"slot":1,"id":"p1","name":"Sam","hasPin":$mainHasPin},
-                        {"slot":2,"id":"p2","name":"Kid","isKidsProfile":true},
+                        {"slot":2,"id":"p2","name":"Kid","parental":{"isKidsProfile":true}},
                         {"slot":3,"id":"p3","name":"Alex"}]}"""
                 )
                 "/profiles/p1/verify" ->

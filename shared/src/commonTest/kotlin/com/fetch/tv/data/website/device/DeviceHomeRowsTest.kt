@@ -106,4 +106,31 @@ class DeviceHomeRowsTest {
             DeviceHomeRows.withShown(edited, "collection:x", shown = true, shownHere = emptyList())
         )
     }
+
+    @Test
+    fun aCatalogMovesPastTheWebsitesOwnRowsAndKeepsItsNameAndHiding() {
+        val layout = listOf(
+            WebsiteHomeRow("a", title = "Films"),
+            WebsiteHomeRow("list:1"),
+            WebsiteHomeRow("b", hidden = true),
+            WebsiteHomeRow("c")
+        )
+        val movable = setOf("a", "b", "c", "d")
+        // Down past the website's list, which keeps its place.
+        assertEquals(
+            listOf("b", "list:1", "a", "c"),
+            DeviceHomeRows.withMoved(layout, "a", 1, listOf("a", "b", "c"), movable).map { it.key }
+        )
+        val moved = DeviceHomeRows.withMoved(layout, "b", -1, listOf("a", "b", "c"), movable)
+        assertEquals(listOf("b", "list:1", "a", "c"), moved.map { it.key })
+        assertEquals(true, moved.first().hidden)
+        assertEquals("Films", moved.first { it.key == "a" }.title)
+        // A row the layout doesn't name yet is named where it shows, then moved.
+        assertEquals(
+            listOf("a", "list:1", "b", "d", "c"),
+            DeviceHomeRows.withMoved(layout, "d", -1, listOf("a", "b", "c", "d"), movable).map { it.key }
+        )
+        // Nothing moves past either end.
+        assertEquals(listOf("a", "list:1", "b", "c"), DeviceHomeRows.withMoved(layout, "a", -1, emptyList(), movable).map { it.key })
+    }
 }

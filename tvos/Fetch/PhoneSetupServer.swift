@@ -207,10 +207,20 @@ final class PhoneSetupServer: ObservableObject {
         case failed
     }
 
-    /// An addon link sent from the phone, waiting for OK on the TV.
+    /// An addon link sent from the phone, waiting for OK on the TV. [replacing] is the addon
+    /// being configured, which the link takes the place of.
     struct AddonProposal: Identifiable, Equatable {
         let id: String
         let url: String
+        var replacing: String? = nil
+    }
+
+    /// An addon being configured (the Android TV's Configure): the page links to its own
+    /// configuration page, and the link sent back replaces it.
+    struct ConfigureTarget: Equatable {
+        let addonId: String
+        let name: String
+        let configureUrl: String
     }
 
     private enum ProposalStatus {
@@ -242,8 +252,12 @@ final class PhoneSetupServer: ObservableObject {
     private var installing = false
     private let queue = DispatchQueue(label: "tv.fetch.phone-setup")
 
-    init(store: AddonStore) {
+    /// Set while the server serves an addon's Configure screen rather than Configure from phone.
+    let configuring: ConfigureTarget?
+
+    init(store: AddonStore, configuring: ConfigureTarget? = nil) {
         self.store = store
+        self.configuring = configuring
     }
 
     func start() {
@@ -367,6 +381,9 @@ final class PhoneSetupServer: ObservableObject {
             "installed": store.addons.map { ["id": $0.id, "name": $0.name] },
         ]
         if let blocked = store.kit.phoneChangesBlocked() { body["blocked"] = blocked }
+        if let configuring {
+            body["configure"] = ["name": configuring.name, "url": configuring.configureUrl]
+        }
         return .json(body)
     }
 
@@ -378,7 +395,7 @@ final class PhoneSetupServer: ObservableObject {
         guard let link = Self.addonLink(raw) else {
             return .error("That isn’t an addon link. It starts with https:// and usually ends in manifest.json.")
         }
-        let proposal = AddonProposal(id: UUID().uuidString, url: link)
+        let proposal = AddonProposal(id: UUID().uuidString, url: link, replacing: configuring?.addonId)
         proposals[proposal.id] = .pending
         waiting.append(proposal)
         askNext()
@@ -413,7 +430,13 @@ final class PhoneSetupServer: ObservableObject {
         // One install at a time: the next alert waits for this one's outcome.
         installing = true
         Task {
-            switch await store.install(proposal.url) {
+            let outcome: AddonStore.InstallOutcome
+            if let replacing = proposal.replacing {
+                outcome = await store.replace(replacing, with: proposal.url)
+            } else {
+                outcome = await store.install(proposal.url)
+            }
+            switch outcome {
             case .installed(let addon): proposals[proposal.id] = .installed(name: addon.name)
             case .failed(let message): proposals[proposal.id] = .failed(message)
             case .cancelled: proposals[proposal.id] = .failed("Not installed. Send it again.")

@@ -10,6 +10,8 @@ import com.fetch.tv.data.ratings.EpisodeRatingsClient
 import com.fetch.tv.data.home.HomeChartMemory
 import com.fetch.tv.data.history.NewEpisodes
 import com.fetch.tv.core.addon.AddonUrls
+import com.fetch.tv.core.addon.isConfigurable
+import com.fetch.tv.core.streams.AddonTimeout
 import com.fetch.tv.core.detail.MoreLikeThisChoice
 import com.fetch.tv.core.streams.CompiledStreamBadgeFilter
 import com.fetch.tv.core.streams.PlainSpecWords
@@ -43,6 +45,7 @@ import com.fetch.tv.data.website.api.WebsiteHelpReportRow
 import com.fetch.tv.domain.checks.DeviceChecks
 import com.fetch.tv.domain.checks.SkewUnit
 import com.fetch.tv.domain.model.AppTheme
+import com.fetch.tv.domain.model.PROFILE_AVATAR_COLORS
 import com.fetch.tv.domain.model.CustomThemeColors
 import com.fetch.tv.domain.model.DEFAULT_APP_THEME
 import com.fetch.tv.domain.model.ThemeSelection
@@ -251,6 +254,7 @@ import com.fetch.tv.data.website.device.DeviceProfile
 import com.fetch.tv.data.website.device.DeviceSecrets
 import com.fetch.tv.data.website.device.PairingOutcome
 import com.fetch.tv.data.website.device.PairingStep
+import com.fetch.tv.data.website.device.ProfileEdit
 import com.fetch.tv.data.website.device.UnlockResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -457,6 +461,7 @@ class FetchKit internal constructor(
 
     /** Synced settings and API keys a profile changed on this Apple TV while it isn't signed in to a website. */
     private val deviceSettings = DeviceSettingsStore(files)
+    private val addonTimeouts = AddonTimeoutStore(files)
     private val deviceKeys = DeviceProviderKeys(secrets)
 
     /**
@@ -1137,6 +1142,108 @@ class FetchKit internal constructor(
     /** Goes up each time an unlocked gate locks again: guarded screens on show ask again. */
     val parentGateLocks: Int get() = parentGate.locks
 
+    // --- Settings › Advanced (the Android TV's Advanced page) ---
+
+    /** How long each addon's sources may take, in seconds, as chosen (see [skipSlowAddons]). */
+    val addonTimeoutSeconds: Int get() = AddonTimeout.normalized(addonTimeouts.read().timeoutSeconds)
+
+    /** The timeouts offered, in seconds. */
+    val addonTimeoutOptions: List<Int> get() = AddonTimeout.TIMEOUT_OPTIONS_SECONDS
+
+    val defaultAddonTimeoutSeconds: Int get() = AddonTimeout.DEFAULT_TIMEOUT_SECONDS
+
+    /** The timeout "Don't wait for slow addons" uses, in seconds. */
+    val fastAddonTimeoutSeconds: Int get() = AddonTimeout.FAST_TIMEOUT_SECONDS
+
+    /** "Don't wait for slow addons": give up on an addon after [fastAddonTimeoutSeconds]. */
+    val skipSlowAddons: Boolean get() = addonTimeouts.read().skipSlowAddons
+
+    fun chooseAddonTimeout(seconds: Int) = addonTimeouts.write(addonTimeouts.read().withTimeoutSeconds(seconds))
+
+    fun chooseSkipSlowAddons(skip: Boolean) = addonTimeouts.write(addonTimeouts.read().copy(skipSlowAddons = skip))
+
+    /**
+     * Clear Continue Watching cache: its TMDB art and the episode lists Next Up was worked out
+     * from are looked up again the next time Home loads. Progress and watched titles stay.
+     */
+    fun clearContinueWatchingCache() {
+        continueWatchingArt.clear()
+        airingChecked.clear()
+        showEpisodes.clear()
+    }
+
+    // --- Profile editor (the Android TV's Manage profiles; signed in only) ---
+
+    /** [slot]'s profile for the editor; null when there is none or this Apple TV isn't signed in. */
+    fun profileEditor(slot: Int): ProfileEditorSummary? =
+        account.profile(slot)?.takeIf { account.isPaired }?.let { ProfileEditorSummary.of(it, isOpen = it.slot == currentSlot) }
+
+    /** A new profile in the first free slot, with the first colour no profile has; null when all are taken or unpaired. */
+    fun newProfileEditor(): ProfileEditorSummary? {
+        if (!account.isPaired) return null
+        val slot = account.freeProfileSlot() ?: return null
+        val used = account.profiles.mapNotNull { it.avatarColorHex?.uppercase() }.toSet()
+        val color = PROFILE_AVATAR_COLORS.firstOrNull { it.uppercase() !in used }
+            ?: PROFILE_AVATAR_COLORS[account.profiles.size % PROFILE_AVATAR_COLORS.size]
+        return ProfileEditorSummary(
+            slot = slot, isNew = true, isPrimary = false, isOpen = false, hasPin = false, name = "",
+            avatarColorHex = color, usesPrimaryAddons = false, isKidsProfile = false, maxRating = null,
+            allowUnrated = true, dailyMinutes = 0, bedtimeStartMinute = -1, hardStop = false
+        )
+    }
+
+    /** The colours a profile can pick, as on the Android TV and the website. */
+    val profileAvatarColors: List<String> get() = PROFILE_AVATAR_COLORS
+
+    /** Age limits offered, strictest first (`CertificationLevel` names); "No limit" is null, not listed. */
+    val profileRatingChoices: List<String> get() = ProfileEdit.RATING_CHOICES.filterNotNull()
+
+    /** Daily screen time offered, in minutes; "No limit" (0) isn't listed. */
+    val profileDailyMinuteChoices: List<Int> get() = ProfileEdit.DAILY_MINUTE_CHOICES.filterNotNull()
+
+    /** Bedtime starts offered, in minutes after midnight; none (-1) isn't listed. Bedtime ends at 7:00. */
+    val profileBedtimeChoices: List<Int> get() = ProfileEdit.BEDTIME_START_CHOICES.filterNotNull()
+
+    /** What turning kids mode on sets the age limit to (the kids preset). */
+    val kidsPresetRating: String get() = ProfileEdit.KIDS_MAX_RATING
+
+    /**
+     * Saves the editor's profile to the website, the open profile asking. Answers a
+     * `ProfileChange` name: SAVED, PIN_NEEDED, NEEDS_GROWN_UP, LAST_GROWN_UP, SLOT_CHANGED, FAILED.
+     */
+    fun saveProfile(
+        slot: Int, name: String, avatarColorHex: String?, usesPrimaryAddons: Boolean, isKidsProfile: Boolean,
+        maxRating: String?, allowUnrated: Boolean, dailyMinutes: Int, bedtimeStartMinute: Int, hardStop: Boolean,
+        completion: (String?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val edit = ProfileEdit(
+            name = name,
+            avatarColorHex = avatarColorHex,
+            usesPrimaryAddons = usesPrimaryAddons && slot != DeviceProfile.PRIMARY_SLOT,
+            isKidsProfile = isKidsProfile,
+            maxRating = maxRating?.takeIf { it in ProfileEdit.RATING_CHOICES },
+            allowUnrated = allowUnrated,
+            dailyMinutes = dailyMinutes.takeIf { it > 0 },
+            bedtimeStartMinute = bedtimeStartMinute.takeIf { it >= 0 },
+            hardStop = hardStop
+        )
+        account.saveProfile(slot, edit, currentSlot).name
+    }
+
+    /**
+     * Deletes [slot]'s profile, with [currentPin] when it has a PIN not entered here. Never the
+     * main profile or the open one. Answers a `ProfileChange` name, as [saveProfile].
+     */
+    fun deleteProfile(slot: Int, currentPin: String?, completion: (String?, String?) -> Unit): FetchRequest = run(completion) {
+        require(slot != DeviceProfile.PRIMARY_SLOT && slot != currentSlot) { "This profile can't be deleted here" }
+        account.deleteProfile(slot, currentPin).name
+    }
+
+    /** Sets [slot]'s PIN, or with null removes it; [currentPin] when it has one. Answers a `ProfileChange` name. */
+    fun setProfilePin(slot: Int, pin: String?, currentPin: String?, completion: (String?, String?) -> Unit): FetchRequest = run(completion) {
+        account.setProfilePin(slot, pin, currentPin).name
+    }
+
     /** The main profile, whose PIN the gate asks for. */
     fun parentGateProfile(): ProfileSummary? = account.profile(DeviceProfile.PRIMARY_SLOT)?.toSummary()
 
@@ -1404,6 +1511,43 @@ class FetchKit internal constructor(
             // In the list but switched off (on the website, say): installing it again switches it on.
             else -> list.map { if (DeviceAccount.addonKey(it.manifestUrl) == key) it.copy(enabled = true) else it }
         }
+        setAddons(next)
+        addon.toSummary(manifestUrl = url)
+    }
+
+    /** The page where [addonId] is set up (its `/configure`), when the addon has one; null otherwise. */
+    fun addonConfigureUrl(addonId: String): String? =
+        installed[addonId]?.takeIf { it.isConfigurable }?.let { com.fetch.tv.core.addon.addonConfigureUrl(it.baseUrl) }
+
+    /**
+     * Installs [link] in place of [addonId], as the Android TV's Configure does with the link
+     * a phone sends back: the new addon takes the old one's place in the list (and the
+     * website's), and the old one goes. Fails, changing nothing, when the link doesn't load.
+     */
+    fun replaceAddon(addonId: String, link: String, completion: (AddonSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val generation = profileGeneration
+        val addon = addons.fetchAddon(link)
+        if (generation != profileGeneration) error("Another profile was opened; configure it there again")
+        val url = AddonUrls.manifest(addon.baseUrl)
+        val oldUrl = installedUrls[addonId]
+        val oldKey = oldUrl?.let(DeviceAccount::addonKey)
+        val newKey = DeviceAccount.addonKey(url)
+        val entry = DeviceAddon(url, enabled = true, name = addon.displayName)
+        val list = account.addons(currentSlot)
+        val next = if (oldKey == null || list.none { DeviceAccount.addonKey(it.manifestUrl) == oldKey }) {
+            list.filter { DeviceAccount.addonKey(it.manifestUrl) != newKey } + entry
+        } else {
+            list.filter { DeviceAccount.addonKey(it.manifestUrl) != newKey || newKey == oldKey }
+                .map { if (DeviceAccount.addonKey(it.manifestUrl) == oldKey) entry else it }
+        }
+        // In the old one's place among the loaded addons too, so the order holds until the next load.
+        val ordered = installed.entries.map { (id, loaded) -> if (id == addonId) addon.id to addon else id to loaded }
+            .distinctBy { it.first }
+        installed.clear()
+        ordered.forEach { (id, loaded) -> installed[id] = loaded }
+        installedUrls.remove(addonId)
+        if (addon.id !in installed) installed[addon.id] = addon
+        installedUrls[addon.id] = url
         setAddons(next)
         addon.toSummary(manifestUrl = url)
     }
@@ -3526,7 +3670,7 @@ class FetchKit internal constructor(
                     answer(AddonStreams(servers.label(account), streams.map { it.toSummary(filters) }, error))
                 }
             }
-            addons.streamsAsAnswered(askable, type, videoId).collect { result ->
+            addons.streamsAsAnswered(askable, type, videoId, addonTimeouts.read().effectiveTimeoutMs).collect { result ->
                 answer(AddonStreams(result.addon.displayName, result.streams.map { it.toSummary(filters, result.addon.id) }, result.error))
             }
         }
@@ -3815,7 +3959,7 @@ class FetchKit internal constructor(
     /** The profile's skip and Up Next settings: synced from the website, the Android TV's defaults while unpaired. */
     /** The player settings as the profile keeps them, for Settings › Playback. */
     private fun storedPlayerExtrasSettings(): PlayerExtrasSettings =
-        if (account.isPaired) SyncedPlayerExtras.from(account.settings(currentSlot).settings) else PlayerExtrasSettings()
+        syncedJson()?.let { SyncedPlayerExtras.from(it) } ?: PlayerExtrasSettings()
 
     /** What the player goes by: the profile's settings, with a Simple profile's preset over them. */
     private fun playerExtrasSettings(): PlayerExtrasSettings =
@@ -3825,24 +3969,21 @@ class FetchKit internal constructor(
         PlayerExtrasSummary(autoPlayNextEpisode = it.autoPlayNextEpisode, countdownSeconds = it.countdownSeconds)
     }
 
-    /** Settings › Playback's switches: the profile's on the website, the Android TV's defaults while unpaired. */
-    fun playbackSettings(): PlaybackSettingsSummary = if (account.isPaired) {
-        val settings = account.settings(currentSlot).settings
+    /**
+     * Settings › Playback's switches: the profile's on the website, or while unpaired the ones
+     * changed on this Apple TV (the Android TV's defaults until then).
+     */
+    fun playbackSettings(): PlaybackSettingsSummary = syncedJson()?.let { settings ->
         SyncedPlayerExtras.from(settings).toPlaybackSummary(SyncedPlayerExtras.thresholds(settings))
-    } else {
-        PlayerExtrasSettings().toPlaybackSummary()
-    }
+    } ?: PlayerExtrasSettings().toPlaybackSummary()
 
     /**
      * Saves Settings › Playback's switches in the profile's settings on the website, where the
-     * Android TV and the phone hub edit them too; the rest of its player settings are kept. True
-     * once saved; false while this Apple TV isn't signed in to the website, which keeps them.
+     * Android TV and the phone hub edit them too; the rest of its player settings are kept. While
+     * unpaired they are kept on this Apple TV, as the other synced settings are. True once saved.
      */
     fun savePlaybackSettings(summary: PlaybackSettingsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!account.isPaired) return@run false
-        account.editSettings(currentSlot) { settings ->
-            SyncedPlayerExtras.with(settings, SyncedPlayerExtras.from(settings).with(summary))
-        }
+        editSynced { settings -> SyncedPlayerExtras.with(settings, SyncedPlayerExtras.from(settings).with(summary)) }
     }
 
     // --- What the player shows over the video, and its subtitle style (#1641) ---
@@ -4584,20 +4725,19 @@ class FetchKit internal constructor(
     private val directAutoPlay = DirectAutoPlay(autoPlaySelection)
 
     private fun storedAutoPlaySettings(): StreamAutoPlaySettings =
-        if (account.isPaired) SyncedStreamAutoPlay.from(account.settings(currentSlot).settings) else StreamAutoPlaySettings()
+        syncedJson()?.let { SyncedStreamAutoPlay.from(it) } ?: StreamAutoPlaySettings()
 
-    /** Settings › Playback's "Auto stream selection": the profile's on the website, the Android TV's defaults while unpaired. */
+    /** Settings › Playback's "Auto stream selection": the profile's on the website, or this Apple TV's while unpaired. */
     fun autoPlaySettings(): AutoPlaySettingsSummary = AutoPlaySettingsSummary.of(storedAutoPlaySettings())
 
     /**
      * Saves "Auto stream selection" in the profile's settings on the website, where the Android TV
-     * and the phone hub edit it too. True once saved; false while unpaired. A Regex match pattern
-     * that can't run isn't saved (check it with [isUsableAutoPlayRegex] first).
+     * and the phone hub edit it too; while unpaired, on this Apple TV. True once saved. A Regex
+     * match pattern that can't run isn't saved (check it with [isUsableAutoPlayRegex] first).
      */
     fun saveAutoPlaySettings(summary: AutoPlaySettingsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!account.isPaired) return@run false
         if (summary.regex.isNotBlank() && !summary.regexUsable) return@run false
-        account.editSettings(currentSlot) { settings -> SyncedStreamAutoPlay.with(settings, summary.toSettings()) }
+        editSynced { settings -> SyncedStreamAutoPlay.with(settings, summary.toSettings()) }
     }
 
     /** Whether [pattern] is one Regex match can run (linear-time RE2, as on the other apps). */
@@ -4688,15 +4828,14 @@ class FetchKit internal constructor(
 
     // --- The player's controls and audio language, synced; Night mode, kept on this Apple TV ---
 
-    /** How the player's controls behave and which audio it asks for: the profile's synced settings, the Android TV's defaults while unpaired. */
+    /** How the player's controls behave and which audio it asks for: the profile's synced settings, or this Apple TV's while unpaired. */
     fun playerControls(): PlayerControlsSummary = PlayerControlsSummary.of(
-        if (account.isPaired) SyncedPlayerControls.from(account.settings(currentSlot).settings) else PlayerControlSettings()
+        syncedJson()?.let { SyncedPlayerControls.from(it) } ?: PlayerControlSettings()
     )
 
-    /** Saves [summary] in the profile's settings on the website. True once saved; false while unpaired. */
+    /** Saves [summary] in the profile's settings on the website, or on this Apple TV while unpaired. True once saved. */
     fun savePlayerControls(summary: PlayerControlsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!account.isPaired) return@run false
-        account.editSettings(currentSlot) { settings -> SyncedPlayerControls.with(settings, summary.toSettings()) }
+        editSynced { settings -> SyncedPlayerControls.with(settings, summary.toSettings()) }
     }
 
     // --- The tracks you chose for a title, kept on this Apple TV (the Android TV's track memory) ---
@@ -5771,6 +5910,27 @@ class FetchKit internal constructor(
         homeRowChoices(slot, collections)
     }
 
+    /** Whether Home keeps the addons' own catalog order (`follow_addons_order`): rows can't be moved then. */
+    fun homeRowsFollowAddons(): Boolean = layout().followAddonsOrder
+
+    /**
+     * Moves the addon catalog row [key] one place up ([by] -1) or down (+1) among the addons'
+     * catalogs on the profile's Home layout on the website, as the Android TV's catalog order:
+     * folders and the website's own rows keep their places. Answers the rows as they are now.
+     */
+    fun moveHomeRow(key: String, by: Int, completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        if (account.knownProfileId(slot) == null) error(HOME_ROWS_NOT_PAIRED)
+        val collections = collectionsBySlot[slot].orEmpty()
+        val choices = homeRowChoices(slot, collections)
+        val movable = choices.filter { it.addonName != null }.mapTo(HashSet()) { it.key }
+        if (key in movable && !layout().followAddonsOrder) {
+            val placedHere = choices.map { it.key }
+            if (!account.editHomeLayout(slot) { rows -> DeviceHomeRows.withMoved(rows, key, by, placedHere, movable) }) error(HOME_ROWS_NOT_PAIRED)
+        }
+        homeRowChoices(slot, collections)
+    }
+
     /**
      * A kids profile's approved titles, for their own row on Home (none for any other profile).
      * With "approved titles only", they are all it sees.
@@ -6008,7 +6168,7 @@ class FetchKit internal constructor(
     /** TMDB's movie collections, companies or people ([kind]: "collection", "company", "person") named like [query]. */
     fun searchTmdbSources(kind: String, query: String, completion: (List<TmdbSourceHit>?, String?) -> Unit): FetchRequest = run(completion) {
         val language = tmdbSettings().language
-        if (providerKey(FetchProviderKeys.TMDB).isNullOrBlank()) error("Add a TMDB API key on the Fetch website to use TMDB sources.")
+        if (providerKey(FetchProviderKeys.TMDB).isNullOrBlank()) error("Add a TMDB API key in Settings › TMDB to use TMDB sources.")
         val hits = when (kind) {
             "collection" -> tmdbCollections.searchCollections(query, language)
             "company" -> tmdbCollections.searchCompanies(query)

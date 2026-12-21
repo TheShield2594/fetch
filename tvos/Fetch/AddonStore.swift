@@ -558,6 +558,35 @@ final class AddonStore: ObservableObject {
         }
     }
 
+    /// Puts the addon [link] loads in place of [addonId]: a configured addon's new link, sent
+    /// back from the phone, as the Android TV's Configure does.
+    func replace(_ addonId: String, with link: String) async -> InstallOutcome {
+        installError = nil
+        let trimmed = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .cancelled }
+        do {
+            let addon = try await bridgeReplace(addonId, trimmed)
+            if let index = addons.firstIndex(where: { $0.id == addonId }) {
+                addons[index] = addon
+                addons = addons.enumerated().filter { $0.offset == index || $0.element.id != addon.id }.map(\.element)
+            } else {
+                addons.removeAll { $0.id == addon.id }
+                addons.append(addon)
+            }
+            addonsVersion += 1
+            await syncAccount()
+            return .installed(addon)
+        } catch is CancellationError {
+            return .cancelled
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    private func bridgeReplace(_ addonId: String, _ link: String) async throws -> AddonSummary {
+        try await kit.bridge { completion in self.kit.replaceAddon(addonId: addonId, link: link, completion: completion) }
+    }
+
     func remove(_ addon: AddonSummary) {
         kit.uninstall(addonId: addon.id)
         addons.removeAll { $0.id == addon.id }

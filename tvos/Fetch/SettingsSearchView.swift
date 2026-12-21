@@ -13,7 +13,7 @@ struct SettingsSearchView: View {
     private enum Page: String {
         case ambient, theme, appIcon, check, playback, skipMarkers, layout, details, tmdb, mdbListRatings, animeSkip, tracking
         case homeRows, homeFolders, phone, filterRows, licenses, website, profile, hiddenTitles, mediaServers, liveTv
-        case trakt, simkl, mdbList, aniList, mal
+        case trakt, simkl, mdbList, aniList, mal, advanced
     }
 
     /// Each page with its English title, and the English settings on it.
@@ -35,7 +35,7 @@ struct SettingsSearchView: View {
         (.animeSkip, "Anime Skip", ["Client ID"]),
         (.tracking, "Tracking", []),
         (.website, "Fetch website", ["Sign in to your Fetch website", "Sync now", "Sign out"]),
-        (.profile, "Profile", ["Switch profile"]),
+        (.profile, "Profile", ["Switch profile", "Manage profiles", "Add profile", "Parental limits", "Set PIN"]),
         (.hiddenTitles, "Hidden titles", ["Hide watched titles"]),
         (.mediaServers, "Media servers", ["Add Jellyfin server", "Add Emby server", "Connect Plex"]),
         (.liveTv, "Live TV", []),
@@ -49,10 +49,11 @@ struct SettingsSearchView: View {
         (.phone, "Configure from phone", ["Backup", "Restore", "Addons"]),
         (.filterRows, "Filter rows", []),
         (.licenses, "Open-source licenses", []),
+        (.advanced, "Advanced", ["Addon timeout", "Don’t wait for slow addons", "Clear Continue Watching cache"]),
     ]
 
     /// Pages that follow the Fetch website, hidden while this Apple TV isn't signed in to one.
-    private static let syncedPages: Set<Page> = [.playback, .tracking, .homeRows, .homeFolders]
+    private static let syncedPages: Set<Page> = [.tracking, .homeRows, .homeFolders]
 
     /// Pages with a setting from the kit's synced pages, by the kit's page name.
     private static let kitPages: [Page: String] = [
@@ -64,9 +65,8 @@ struct SettingsSearchView: View {
         switch page {
         case _ where Self.syncedPages.contains(page): return store.isPaired
         // Playback holds the skip markers while paired; unpaired they're on Settings itself.
-        case .skipMarkers: return !store.isPaired
         case .liveTv: return store.kit.liveTvAllowed()
-        case .profile: return store.profiles.count > 1
+        case .profile: return store.profiles.count > 1 || store.isPaired
         default: return true
         }
     }
@@ -132,6 +132,7 @@ struct SettingsSearchView: View {
         case .check: CheckEverythingView()
         case .playback: PlaybackSettingsView()
         case .skipMarkers: SkipMarkerSettingsView()
+        case .advanced: AdvancedSettingsView()
         case .layout: SyncedSettingsView(page: "home", title: "Layout")
         case .details: SyncedSettingsView(page: "details", title: "Details")
         case .tmdb: SyncedSettingsView(page: "tmdb", title: "TMDB")

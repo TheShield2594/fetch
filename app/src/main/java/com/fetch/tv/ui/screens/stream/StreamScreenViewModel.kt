@@ -142,6 +142,8 @@ class StreamScreenViewModel @Inject constructor(
     private val contentLanguage: String? = savedStateHandle.getOptionalString("contentLanguage")
     private val playbackProfileId: Int = savedStateHandle.get<String>("profileId")?.toIntOrNull()
         ?: profileManager.activeProfileId.value
+    /** The player came back from a channel's kept stream that didn't start (#1686). */
+    private val refreshSources: Boolean = savedStateHandle.get<String>("refreshSources")?.toBooleanStrictOrNull() == true
     private val manualSelection: Boolean = savedStateHandle.get<String>("manualSelection")
         ?.toBooleanStrictOrNull()
         ?: false
@@ -259,8 +261,7 @@ class StreamScreenViewModel @Inject constructor(
             }
         }
         loadMissingMetaDetailsIfNeeded()
-        // The player came back from a channel's kept stream that didn't start (#1686).
-        loadStreams(forceRefresh = savedStateHandle.get<String>("refreshSources")?.toBooleanStrictOrNull() == true)
+        loadStreams(forceRefresh = refreshSources)
     }
 
     private fun SavedStateHandle.getOptionalString(key: String): String? {
@@ -298,7 +299,7 @@ class StreamScreenViewModel @Inject constructor(
     fun onScreenTimeGranted() {
         _uiState.update { it.copy(screenTimeBlock = null) }
         autoPlayHandledForSession = false
-        loadStreams()
+        loadStreams(forceRefresh = refreshSources)
     }
 
     fun onEvent(event: StreamScreenEvent) {

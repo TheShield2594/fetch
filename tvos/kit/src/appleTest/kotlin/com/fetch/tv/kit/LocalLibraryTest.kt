@@ -174,6 +174,52 @@ class LocalLibraryTest {
     }
 
     @Test
+    fun `a Stremio resume point the website doesn't take counts as failed - not imported`() {
+        val scope = TestScope()
+        val secrets = MemorySecrets()
+        secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
+        val http = FakeHttp { request ->
+            val url = request.url
+            when {
+                "/api/v2/read" in url -> HttpResponse(200, """{"result":{"authKey":"key"}}""")
+                url.endsWith("/api/datastoreGet") -> HttpResponse(200, """{"result":[
+                    {"_id":"tt1","type":"movie","name":"Taken","state":{"video_id":"tt1","timeOffset":1200000,"duration":3000000,"lastWatched":"2023-11-10T00:00:00.000Z"}},
+                    {"_id":"tt2","type":"movie","name":"Refused","state":{"video_id":"tt2","timeOffset":1200000,"duration":3000000,"lastWatched":"2023-11-10T00:00:00.000Z"}}]}""")
+                url.endsWith("/api/logout") -> HttpResponse(200, """{"result":{"success":true}}""")
+                url.startsWith("https://fetch.example.com/api") -> when (url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
+                    "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"}]}""")
+                    "/playback" -> HttpResponse(200, """{"playback":[]}""")
+                    "/watch/state" -> HttpResponse(200, """{"movies":[],"episodes":[],"dropped":[]}""")
+                    // The website refuses the second film's pause: it is lost, not kept to send again.
+                    "/scrobble/pause" -> if ("tt2" in request.body.orEmpty()) HttpResponse(503, """{"error":"Unavailable"}""") else HttpResponse(200, "{}")
+                    else -> HttpResponse(200, "{}")
+                }
+                else -> HttpResponse(404, "")
+            }
+        }
+        val kit = FetchKit(
+            AddonClient(AddonTransport { url ->
+                if (url.endsWith("manifest.json")) AddonHttpResponse(200, manifest) else AddonHttpResponse(200, """{"metas":[]}""")
+            }),
+            scope, MemoryFiles(), secrets, http, "Apple TV",
+            now = { nowMs },
+            appVersion = "test"
+        )
+        kit.sync("1.0") { _, _ -> }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(ImportPlaces.FETCH, kit.importChoices().target.id)
+
+        val (summary, failure) = answer<ImportSummary>(scope) { kit.importFromStremio("ABCD", it) }
+
+        assertNull(failure)
+        assertEquals(ImportPlaces.FETCH, summary!!.target.id)
+        assertTrue(http.sent.any { it.url.endsWith("/scrobble/pause") && "tt1" in it.body.orEmpty() })
+        assertTrue(http.sent.any { it.url.endsWith("/scrobble/pause") && "tt2" in it.body.orEmpty() })
+        assertEquals(1, summary.progressImported)
+        assertEquals(1, summary.failed)
+    }
+
+    @Test
     fun `a Stremio code that is never approved fails without reading the library`() {
         val scope = TestScope()
         val http = FakeHttp { request ->

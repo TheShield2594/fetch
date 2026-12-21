@@ -427,9 +427,13 @@ class WebsiteWatchTracker(
 
     // --- Watch state ---
 
-    /** Tells the website what is playing; a pause or stop moves its resume point or records the watch. */
-    suspend fun scrobble(target: PlaybackTarget, action: WebsiteScrobbleAction, percent: Float) {
-        val title = WebsiteTitle.of(target) ?: return
+    /**
+     * Tells the website what is playing; a pause or stop moves its resume point or records the watch.
+     * True when the website took it, or when it is a finish kept to send again; false when it was
+     * lost (an import counts a resume point by this). The player's calls don't need the answer.
+     */
+    suspend fun scrobble(target: PlaybackTarget, action: WebsiteScrobbleAction, percent: Float): Boolean {
+        val title = WebsiteTitle.of(target) ?: return false
         // A resume point saved earlier in this playback goes up first (#1547): one landing after
         // the pause or stop would move the resume point back, or bring one back after the watch
         // the stop recorded (the website's own guard only covers points at 80% and past).
@@ -445,13 +449,15 @@ class WebsiteWatchTracker(
                 scrobble(id, token, action.name.lowercase(), FetchWebsiteBodies.scrobble(title, percent))
             }
         }
-        if (sent == null && action == WebsiteScrobbleAction.STOP && percent >= FETCH_WEBSITE_COMPLETION_PERCENT) {
+        val kept = sent == null && action == WebsiteScrobbleAction.STOP && percent >= FETCH_WEBSITE_COMPLETION_PERCENT
+        if (kept) {
             // The play didn't reach the website: kept, and sent again as a watch with its time.
             // `replay`: the stop may have been recorded after all, its answer lost; the website
             // then answers that play instead of counting another.
             keep(UnsentWrite(sentAs ?: playedAs, title, target, now(), replay = true))
         }
         if (action != WebsiteScrobbleAction.START) invalidate()
+        return sent != null || kept
     }
 
     /**

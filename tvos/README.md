@@ -109,6 +109,19 @@ Once signed in, as on the Android TV app:
 - **Studios and networks:** a title's page shows its networks and studios (with TMDB); each opens a
   page of their popular and top rated movies and shows.
 - **Read more** opens a long synopsis in full.
+- **Built-in rows:** Home shows the Android TV's **Watchlist** (your watchlist, newest first:
+  Trakt's, else MDBList's, else the website's; left out while that Trakt or MDBList watchlist has
+  its own row) and **New episodes** (shows you follow with an episode out in the last week that
+  you haven't watched, saying when it aired; Select plays it) ahead of the catalogs. Hold Select on
+  a catalog row's View all and choose **Show as a Top 10 chart** to show its first ten titles with
+  their places; the button under the chart turns it back. Kept per profile on this Apple TV, as the
+  Android TV keeps them (the website's Home layout doesn't carry them); a kids profile has them only
+  with "approved titles only".
+- **Episode menu:** hold Select on an episode for Start from beginning, Mark watched, **Mark as
+  watched on…** (its release date, a day you pick, or an unknown date; also on a movie's Mark
+  watched), Mark watched up to here and **Open episode comments** (Trakt's). A show's page has a
+  **Ratings** section of its episodes' IMDb ratings, a season at a time, when the build has the
+  ratings services (below) and the profile's synced "Episode ratings" shows them.
 
 - **Parental controls:** a profile's age limit hides titles above it everywhere (Home, search,
   catalogs, lists, Continue Watching, and a title's page). A title's rating is its addon's, else
@@ -598,7 +611,8 @@ It writes `tvos/build/Fetch-<version>-tvos.ipa`, unsigned. Set `TRAKT_CLIENT_ID`
 `TRAKT_CLIENT_SECRET` if your Trakt app has one) first for Trakt in Settings, and
 `SIMKL_CLIENT_ID` for Simkl, `MDBLIST_CLIENT_ID` for the MDBList sign-in and
 `ANILIST_CLIENT_ID` for AniList and `MAL_CLIENT_ID` (with `MAL_REDIRECT_URI` for another
-callback page) for MyAnimeList; CI takes them from the repository secrets. To work on it in Xcode:
+callback page) for MyAnimeList, and `IMDB_TAPFRAME_API_BASE_URL` or `IMDB_RATINGS_API_BASE_URL` for
+a show's episode Ratings section; CI takes them from the repository secrets. To work on it in Xcode:
 
 ```bash
 ./gradlew -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework

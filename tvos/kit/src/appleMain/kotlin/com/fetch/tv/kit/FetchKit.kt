@@ -4609,6 +4609,33 @@ class FetchKit internal constructor(
     fun youTubeReport(videoId: String, positionMs: Long, durationMs: Long) = youtube.report(videoId, positionMs, durationMs)
 
     /**
+     * What YouTube's player offers beside [videoId]: its caption tracks (translations into the
+     * profile's subtitle languages, [deviceLanguage] standing in for "device"), the track to show
+     * at once, and the signed-in channel's rating. Call after [youTubePlay].
+     */
+    fun youTubeExtras(videoId: String, kids: Boolean, deviceLanguage: String, completion: (YouTubeExtrasSummary?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val settings = if (account.isPaired) account.settings(currentSlot).settings else JsonObject(emptyMap())
+            youtube.extras(videoId, kids, SubtitlePreferences.from(settings, deviceLanguage).targets)
+        }
+
+    /** The cues of caption track [trackId] of [videoId], remembered for the next video; null turns captions off. */
+    fun youTubeCaptions(videoId: String, trackId: String?, completion: (List<YouTubeCaptionCueSummary>?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.captions(videoId, trackId) }
+
+    /** Likes, dislikes or clears the rating of [videoId] ([status]: one of [YouTubeRatings]). */
+    fun youTubeRate(videoId: String, status: String, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.rate(videoId, status); true }
+
+    /** [videoId]'s description and first comments. */
+    fun youTubeDetails(videoId: String, completion: (YouTubeDetailsSummary?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.details(videoId) }
+
+    /** The comments after [token] (a [YouTubeDetailsSummary]'s or an earlier page's). */
+    fun youTubeComments(token: String, completion: (YouTubeCommentsPageSummary?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.comments(token) }
+
+    /**
      * The YouTube trailers of [contentId] (a title [meta] opened) to try, best first, as the
      * Android TV picks them: TMDB's in the profile's TMDB language unless its synced TMDB settings
      * turn trailers off (and only with the profile's TMDB key from the website), then the addon's.

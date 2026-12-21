@@ -230,8 +230,8 @@ no code; replacing an API is a separate step from the move.
     - `ServerAddress`, `FetchServerAddress`, `PendingWebsiteWatches`
     - `YouTubeDetails`, `YouTubeResponseParser`, `SettingsSearchMatcher`, `EpisodeShuffle`
   - What stays in `jvmMain`, on purpose:
-    - Code that does HTTP, for phase 3 to put on a common client: the YouTube API, captions
-      and community clients, `FetchPairingHub`, and Retrofit's `AddonApi`.
+    - Code that does HTTP, for phase 3 to put on a common client: the YouTube API and
+      community clients (captions are common now), `FetchPairingHub`, and Retrofit's `AddonApi`.
     - The java.time wrappers.
 - [x] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`). 49 of the 80 test files moved.
   `:shared:jvmTest` still runs them on JUnit, so CI runs the same 631 tests as before. Once CI
@@ -1083,8 +1083,23 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   feeds, browse, search suggestions, YouTube Kids (kids rules' `youTubeKids`), SponsorBlock (shared
   `SponsorBlockApi`), watch-history reports, playback through `YouTubeTrailers.resolve`.
   `YouTubeView.swift` (tab, pages, player, Kids, Home's subscriptions row) and
-  `YouTubeSettingsView.swift`. Not yet: captions, quality choice, Up next/autoplay, like,
-  subscribe, save to playlist, comments, DeArrow, Return YouTube Dislike.
+  `YouTubeSettingsView.swift`.
+  Then (done): captions, like/dislike, description and comments.
+  - `YouTubeCaptions.kt` moved from jvmMain to commonMain:
+    - `withFormat` is plain string work instead of OkHttp's URL builder.
+    - The language name comes from `expect youTubeLanguageName` (Java's `Locale` on the JVM,
+      `NSLocale` on Apple).
+    - New suspending `loadCues` for the Apple TV.
+  - The kit asks for the TV player response once per playback (`playerInfo`) and uses it for
+    history and captions.
+  - `FetchKit.youTubeExtras` returns the tracks in menu order, the default track while captions
+    are on, and the rating from `loadWatchNext().actions`.
+  - Also new: `youTubeCaptions` (remembers the pick, or that captions are off, in `youtube.json`),
+    `youTubeRate`, `youTubeDetails` and `youTubeComments`.
+  - Swift: `YouTubePlayerExtras.swift` draws captions in `contentOverlayView` and adds the
+    transport bar menu items and the About this video page.
+  - Not yet: quality choice, Up next/autoplay, subscribe, save to playlist, DeArrow, Return
+    YouTube Dislike.
 - Kept on the device, never synced (#1644), each in Settings › This Apple TV:
   - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
     the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with

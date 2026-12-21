@@ -401,6 +401,30 @@ extension FetchKit {
         }
     }
 
+    /// Captions, the signed-in channel's rating: what the YouTube player offers beside the video.
+    func loadYouTubeExtras(videoId: String, kids: Bool) async throws -> YouTubeExtrasSummary {
+        try await bridge { completion in
+            self.youTubeExtras(videoId: videoId, kids: kids, deviceLanguage: PlayerExtrasModel.deviceLanguage, completion: completion)
+        }
+    }
+
+    /// The cues of a YouTube caption track; nil turns captions off (and is remembered).
+    func loadYouTubeCaptions(videoId: String, trackId: String?) async throws -> [YouTubeCaptionCueSummary] {
+        try await bridge { completion in self.youTubeCaptions(videoId: videoId, trackId: trackId, completion: completion) }
+    }
+
+    func rateYouTube(videoId: String, status: String) async throws {
+        let _: KotlinBoolean = try await bridge { completion in self.youTubeRate(videoId: videoId, status: status, completion: completion) }
+    }
+
+    func loadYouTubeDetails(videoId: String) async throws -> YouTubeDetailsSummary {
+        try await bridge { completion in self.youTubeDetails(videoId: videoId, completion: completion) }
+    }
+
+    func loadYouTubeComments(token: String) async throws -> YouTubeCommentsPageSummary {
+        try await bridge { completion in self.youTubeComments(token: token, completion: completion) }
+    }
+
     /// The Servers page: a shelf for each picked library of the open profile's enabled servers.
     func loadMediaServerShelves() async throws -> [ServerShelfSummary] {
         try await bridge { completion in self.mediaServerShelves(completion: completion) }

@@ -691,9 +691,27 @@ where this profile stopped it (or further, when YouTube's own progress is ahead)
 parts SponsorBlock users marked (sponsors, self-promotion, reminders to subscribe), and telling
 YouTube how far you got so it shows in your history. Settings › YouTube turns SponsorBlock and
 Watch history off, leaves Shorts, live streams or watched videos out of the feeds, and turns on a
-**YouTube subscriptions** row on Home. Not yet as on the Android TV: captions and a quality
-choice (the stream YouTube gives Apple's player chooses its own quality), Up next and autoplay,
-liking, subscribing, saving to playlists, comments, DeArrow and Return YouTube Dislike.
+**YouTube subscriptions** row on Home.
+
+While a video plays, the transport bar (swipe down) has:
+
+- **Captions**: the video's own tracks, YouTube's automatic ones, and translations into your
+  subtitle languages. They are drawn over the picture.
+- **Like** and **Dislike**, while signed in. Choosing the same one again clears it, and a rating
+  YouTube refuses is undone.
+- **About this video**: the description, view count and date, then the comments, with more
+  loaded as you scroll.
+
+YouTube Kids has captions only. Captions start off. Once you pick a track, the next video starts
+with captions on in that language, as on the Android TV.
+
+Not yet as on the Android TV:
+
+- A quality choice. The stream YouTube gives Apple's player picks its own quality.
+- Up next and autoplay.
+- Subscribing and saving to playlists.
+- DeArrow and Return YouTube Dislike.
+- The subtitle style for captions.
 
 ## Because you watched
 

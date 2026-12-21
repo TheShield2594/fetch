@@ -356,6 +356,13 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 actions.append(UIAction(title: tr("Keep Watching")) { _ in extras.dismissRecommendations() })
             } else if let skip = extras.skipButton {
                 actions.append(UIAction(title: tr(skip.label), image: UIImage(systemName: "forward.end.fill")) { _ in extras.skip() })
+            } else if let suggestions = extras.preferSuggestions {
+                // "Prefer this next time?": a button for each, and Not now, as on the Android TV.
+                for (index, suggestion) in suggestions.enumerated() {
+                    let label = PlayerExtrasModel.preferenceLabel(suggestion)
+                    actions.append(UIAction(title: tr("Prefer %@", label), image: UIImage(systemName: "star")) { _ in extras.preferNextTime(index) })
+                }
+                actions.append(UIAction(title: tr("Not now")) { _ in extras.dismissPreferNextTime() })
             }
             if controller.contextualActions.map(\.title) != actions.map(\.title) {
                 controller.contextualActions = actions

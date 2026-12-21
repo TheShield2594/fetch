@@ -299,6 +299,8 @@ import com.fetch.tv.domain.model.TraktSortHow
 import com.fetch.tv.domain.model.skipStep
 import com.fetch.tv.core.streams.ranking.sourceRulesFor
 import com.fetch.tv.core.streams.ranking.SourceRule
+import com.fetch.tv.core.streams.ranking.PreferNextTime
+import com.fetch.tv.core.streams.ranking.PreferenceSuggestion
 
 /** A request in flight; cancel it when its screen goes away. (Not "Cancellable": Combine has one.) */
 class FetchRequest internal constructor(private val job: Job) {
@@ -4426,6 +4428,41 @@ class FetchKit internal constructor(
         account.editSettings(currentSlot) { settings -> SyncedRankingRules.with(settings, parsed.applyTo(SyncedRankingRules.from(settings))) }
     }
 
+    // --- "Prefer this next time" ---
+
+    /** What the player offers to prefer, once taken: [applyPreferenceSuggestion] saves one by its index. */
+    private var offeredPreferences: List<PreferenceSuggestion> = emptyList()
+
+    /**
+     * Remembers [source], picked from the sources list over Best match's choice among [answers],
+     * for the player's "Prefer this next time?", as the Android TV's sources screen does. Nothing
+     * while unpaired: the rules it would change are the website profile's.
+     */
+    fun recordManualPick(source: StreamSummary, answers: List<AddonStreams>) {
+        val picked = source.stream ?: return
+        if (account.knownProfileId(currentSlot) == null) return
+        val streams = answers.flatMap { it.streams }.mapNotNull { it.stream }
+        PreferNextTime.recordManualPick(picked, streams, rankingRules(), AppleTv4K, now())
+    }
+
+    /**
+     * What to offer a few seconds into playback, once: empty when nothing was picked over Best
+     * match, or when it was picked more than three minutes ago (the Android TV's limit).
+     */
+    fun takePreferenceSuggestions(): List<PreferenceSuggestionSummary> {
+        val pending = PreferNextTime.take(PREFER_NEXT_TIME_MAX_AGE_MS, now())
+        offeredPreferences = pending?.suggestions.orEmpty()
+        return offeredPreferences.map(::preferenceSummary)
+    }
+
+    /** Saves the offered suggestion at [index] in the profile's Stream Selection rules on the website. */
+    fun applyPreferenceSuggestion(index: Int, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val suggestion = offeredPreferences.getOrNull(index)
+        suggestion != null && account.editSettings(currentSlot) { settings ->
+            SyncedRankingRules.with(settings, suggestion.applyTo(SyncedRankingRules.from(settings)))
+        }
+    }
+
     // --- Auto-play's source rules: reused links, binge groups, the next source after a failure ---
 
     private val autoPlaySelection = StreamAutoPlaySelection(isPlayable = { it.playableUrl() != null })
@@ -7532,6 +7569,9 @@ class FetchKit internal constructor(
 
     internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
+
+        /** How long after a pick from the list "Prefer this next time?" still makes sense, as on the Android TV. */
+        const val PREFER_NEXT_TIME_MAX_AGE_MS = 3 * 60_000L
 
         /** A Library list titles can't be taken off from here. */
         const val LIBRARY_LIST_FIXED = "This list can't be changed from here"

@@ -172,6 +172,12 @@ final class PlayerExtrasModel: ObservableObject {
     @Published private(set) var markStart: Double?
     /// Set by Apple's player, which draws no notes: say how a marker report or submission went.
     var announce: ((String) -> Void)?
+    /// "Prefer this next time?": what to offer after a source was picked from the list over Best
+    /// match's choice, a few seconds into playback and for 12 seconds, as on the Android TV.
+    @Published private(set) var preferSuggestions: [PreferenceSuggestionSummary]?
+    /// Seconds played before the prompt is asked for; nil once it was.
+    private var preferPlayed: Double? = 0
+    private var preferTask: Task<Void, Never>?
     /// Markers reported from this playback: not offered again.
     private var reportedMarkers: Set<String> = []
     /// Reports sent and not answered yet: not offered again meanwhile, and offered again if they fail.
@@ -473,6 +479,7 @@ final class PlayerExtrasModel: ObservableObject {
         // Forward movement small enough to be playback, not a seek.
         let played = lastPosition.map { position - $0 }.flatMap { $0 > 0 && $0 <= 2 ? $0 : nil } ?? 0
         lastPosition = position
+        updatePreferNextTime(played: played)
         // Playback moving on means the title loaded and any seek to its resume point is done.
         if duration > 0, played > 0 { positioned = true }
         if duration > 0, !chapters.isEmpty, abs(duration - chapterDuration) >= 1 { applyChapters(duration: duration) }
@@ -536,6 +543,9 @@ final class PlayerExtrasModel: ObservableObject {
         askSources()
     }
 
+    /// What the addons answered for the Sources panel, for "Prefer this next time?".
+    private var sourceAnswers: [AddonStreams] = []
+
     /// Refresh in the Sources panel: every addon is asked again (the Android TV's chip row).
     func refreshSources() {
         guard !isLive else { return }
@@ -556,6 +566,7 @@ final class PlayerExtrasModel: ObservableObject {
             for await answer in kit.sources(type: type, videoId: videoId) {
                 guard !Task.isCancelled else { return }
                 answers.append(answer)
+                self?.sourceAnswers = answers
                 // Ranked by the profile's Stream Selection rules, as on the sources page.
                 self?.sources = kit.rankSources(answers: answers).sources.filter { $0.source.url != nil }
                 self?.sourceStatuses = kit.sourceStatuses(type: type, videoId: videoId, answers: answers, finished: false)
@@ -570,6 +581,8 @@ final class PlayerExtrasModel: ObservableObject {
     func chooseSource(_ source: StreamSummary, at position: Double) {
         guard !advancing, source.url != nil else { return }
         advancing = true
+        // Picked over Best match's choice: the next player offers "Prefer this next time?", as on the Android TV.
+        kit.recordManualPick(source: source, answers: sourceAnswers)
         switchSource(source, positioned ? position : nil)
     }
 
@@ -707,6 +720,51 @@ final class PlayerExtrasModel: ObservableObject {
     func dismissSkip() {
         buttonDismissed = true
         skipButton = nil
+    }
+
+    /// Asks the kit, once, for what the source picked from the list has that Best match's didn't.
+    private func updatePreferNextTime(played: Double) {
+        guard let sofar = preferPlayed else { return }
+        preferPlayed = sofar + played
+        guard sofar + played >= 4 else { return }
+        preferPlayed = nil
+        let offered = kit.takePreferenceSuggestions()
+        guard !offered.isEmpty else { return }
+        preferSuggestions = offered
+        preferTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.preferSuggestions = nil
+        }
+    }
+
+    /// How "Prefer this next time?" names [suggestion], as on the Android TV.
+    nonisolated static func preferenceLabel(_ suggestion: PreferenceSuggestionSummary) -> String {
+        switch suggestion.kind {
+        case "group": return tr("Group %@", suggestion.value)
+        case "language": return tr("%@ audio", suggestion.value)
+        case "size": return tr("Files up to %@ GB", suggestion.value)
+        default: return suggestion.value
+        }
+    }
+
+    /// Saves the offered suggestion at [index] in the profile's Stream Selection rules, and says so.
+    func preferNextTime(_ index: Int) {
+        guard let offered = preferSuggestions, offered.indices.contains(index) else { return }
+        let label = Self.preferenceLabel(offered[index])
+        dismissPreferNextTime()
+        Task { [weak self, kit] in
+            let saved = (try? await kit.savePreferenceSuggestion(index)) ?? false
+            guard let self else { return }
+            let text = saved ? tr("Best match will prefer: %@", label) : tr("Couldn’t save. Try again.")
+            if let announce { announce(text) } else { show(note: text) }
+        }
+    }
+
+    /// "Not now", Menu, or 12 seconds passing.
+    func dismissPreferNextTime() {
+        preferTask?.cancel()
+        preferSuggestions = nil
     }
 
     /// Tells AniSkip the marker on screen is wrong, then puts its Skip button away, as the Android TV does.
@@ -856,6 +914,24 @@ struct SkipButtonView: View {
         .overlay(alignment: .bottom) {
             Text("Select to skip").font(.caption2).foregroundStyle(.secondary).offset(y: 34)
         }
+    }
+}
+
+/// "Prefer this next time?", as the mpv player draws it: Up chooses what to prefer, Menu puts it
+/// away, and it goes by itself after 12 seconds (the Android TV's prompt).
+struct PreferNextTimeCard: View {
+    let suggestions: [PreferenceSuggestionSummary]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Prefer this next time?").font(.headline)
+            Text(verbatim: suggestions.map(PlayerExtrasModel.preferenceLabel).joined(separator: " · "))
+                .font(.callout)
+            Text("Press Up to choose").font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 32)
+        .padding(.vertical, 20)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
     }
 }
 

@@ -305,6 +305,13 @@ class SourceRuleSummary(val kind: String, val value: String) {
     }
 }
 
+/**
+ * One thing "Prefer this next time?" offers: [kind] is "group" (a release group), "language"
+ * (an audio language's name), "resolution" (its label, "4K", "1080p") or "size" (whole GB), with
+ * [value] to show.
+ */
+class PreferenceSuggestionSummary(val kind: String, val value: String)
+
 /** One source in [RankedSources.sources]. */
 class RankedSource(
     val source: StreamSummary,

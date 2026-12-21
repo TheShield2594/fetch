@@ -465,6 +465,14 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Saves "Prefer this next time?"'s suggestion at [index] in the profile's Stream Selection rules.
+    func savePreferenceSuggestion(_ index: Int) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in
+            self.applyPreferenceSuggestion(index: Int32(index), completion: completion)
+        }
+        return saved.boolValue
+    }
+
     /// A Simple profile's Watchlist row on Home: movies and shows, newest first.
     func loadSimpleWatchlist() async throws -> [MetaSummary] {
         try await bridge { completion in self.simpleWatchlist(completion: completion) }

@@ -327,6 +327,8 @@ extension SourcesView {
         guard let link = stream.url else { return }
         Task {
             if await player.open(link) {
+                // Another player doesn't ask "Prefer this next time?": the next one here mustn't either.
+                _ = store.kit.takePreferenceSuggestions()
                 if thenLeave { dismiss() }
             } else {
                 openFailed = tr("%@ didn't open this source.", player.name)
@@ -342,6 +344,8 @@ extension SourcesView {
         let onTop = badges?.badgesOnTop ?? false
         let strip = SourceBadges(badges: stream.badges, size: (badges?.showFileSize ?? true) ? stream.sizeBadge : nil)
         return Button {
+            // Picked over Best match's choice: the player offers "Prefer this next time?".
+            store.kit.recordManualPick(source: stream, answers: answers)
             select(stream)
         } label: {
             HStack(alignment: .center, spacing: 24) {

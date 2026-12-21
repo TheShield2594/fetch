@@ -4,6 +4,7 @@ import com.fetch.tv.core.streams.ranking.AudioFormat
 import com.fetch.tv.core.streams.ranking.DeviceDecodeCapabilities
 import com.fetch.tv.core.streams.ranking.ExclusionReason
 import com.fetch.tv.core.streams.ranking.HdrFormat
+import com.fetch.tv.core.streams.ranking.PreferenceSuggestion
 import com.fetch.tv.core.streams.ranking.StreamDescriptor
 import com.fetch.tv.core.streams.ranking.StreamRanker
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
@@ -98,4 +99,12 @@ internal fun exclusionLabel(reason: ExclusionReason?, descriptor: StreamDescript
     ExclusionReason.UNSUPPORTED_RESOLUTION -> "Higher resolution than this Apple TV shows"
     ExclusionReason.UNSUPPORTED_AUDIO -> "This Apple TV can't play ${descriptor.audio.minByOrNull { it.ordinal }?.label.orEmpty()}"
     ExclusionReason.NOT_PLAYABLE -> "Fetch's player can't open it"
+}
+
+/** [suggestion] as "Prefer this next time?" shows it. */
+internal fun preferenceSummary(suggestion: PreferenceSuggestion): PreferenceSuggestionSummary = when (suggestion) {
+    is PreferenceSuggestion.ReleaseGroup -> PreferenceSuggestionSummary("group", suggestion.group)
+    is PreferenceSuggestion.Language -> PreferenceSuggestionSummary("language", suggestion.language.label)
+    is PreferenceSuggestion.Resolution -> PreferenceSuggestionSummary("resolution", suggestion.resolution.label)
+    is PreferenceSuggestion.SizeUpTo -> PreferenceSuggestionSummary("size", suggestion.gb.toInt().toString())
 }

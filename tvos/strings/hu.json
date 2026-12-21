@@ -451,5 +451,7 @@
   "▲ Sources & episodes": "▲ Források és epizódok",
   "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Hang, feliratok és alvásidőzítő",
   "Removed %@": "Eltávolítva: %@",
-  "Removed from Continue Watching": "Eltávolítva a Folytatás listából"
+  "Removed from Continue Watching": "Eltávolítva a Folytatás listából",
+  "Choose libraries": "Könyvtárak kiválasztása",
+  "Open server settings": "Szerverbeállítások megnyitása"
 }

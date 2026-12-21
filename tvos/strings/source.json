@@ -430,5 +430,7 @@
   "▲ Sources & episodes": "Player hint: Up opens the panel of sources and the show's episodes",
   "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "Player hint; keep the arrows, numbers and spacing",
   "Removed %@": "Home, after Remove from Continue Watching, next to Undo; %@ is the title removed",
-  "Removed from Continue Watching": "Home, after Remove from Continue Watching, next to Undo, for a card with no title"
+  "Removed from Continue Watching": "Home, after Remove from Continue Watching, next to Undo, for a card with no title",
+  "Choose libraries": "Servers tab button when no media server library is picked; opens the server's settings to pick its libraries",
+  "Open server settings": "Servers tab button under a media server library that couldn't be read (gone or not allowed); opens that server's settings"
 }

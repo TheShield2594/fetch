@@ -404,8 +404,29 @@ class ScreenTimeBlock(val bedtime: Boolean)
  */
 class CastSummary(val name: String, val character: String?, val photo: String?, val tmdbId: Int, val job: String?)
 
-/** A cast page: the person and their titles, most popular first (`tmdb:` ids). */
-class PersonSummary(val name: String, val photo: String?, val biography: String?, val credits: List<MetaSummary>)
+/**
+ * A cast page: the person and their titles, most popular first (`tmdb:` ids). As the Android
+ * TV's cast page also shows: [birthday] and [deathday] ("yyyy-MM-dd", null when TMDB has none),
+ * their [age] (at death when they have died; -1 when not known), [placeOfBirth], the department
+ * they are [knownForDepartment] ("Acting", "Directing"), the rows [knownFor], [movies] and
+ * [shows] (released newest first, then announced, then undated; [MetaSummary.releaseInfo] is the
+ * year and their role), and [crewFirst] when those rows are their work behind the camera.
+ */
+class PersonSummary(
+    val name: String,
+    val photo: String?,
+    val biography: String?,
+    val credits: List<MetaSummary>,
+    val birthday: String? = null,
+    val deathday: String? = null,
+    val age: Int = -1,
+    val placeOfBirth: String? = null,
+    val knownForDepartment: String? = null,
+    val knownFor: List<MetaSummary> = emptyList(),
+    val movies: List<MetaSummary> = emptyList(),
+    val shows: List<MetaSummary> = emptyList(),
+    val crewFirst: Boolean = false
+)
 
 /** A title on a "Because you watched" row, with why: [reasonKind] one of [SuggestionReasons], naming [reasonName]. */
 class SuggestedTitle(val meta: MetaSummary, val reasonKind: String, val reasonName: String)

@@ -85,4 +85,56 @@ class TmdbPeopleTest {
         assertEquals(TmdbPeople.NO_KEY, assertFailsWith<TmdbException> { tmdb.person(1) }.message)
         assertEquals(emptyList<String>(), asked)
     }
+
+    @Test
+    fun `people search keeps named people with a photo or a known-for title`() = runTest {
+        val tmdb = people(answers = mapOf(
+            "search/person" to """{"results":[
+                {"id":1,"name":" Ann Actor ","profile_path":"/a.jpg","known_for_department":"Acting","known_for":[{"title":"One"},{"name":"Two"},{"title":"One"},{"title":"Three"}]},
+                {"id":2,"name":"Dee Rector","known_for_department":"Directing","known_for":[{"title":"Directed"}]},
+                {"id":3,"name":"Stub"},
+                {"id":4,"name":"Adult","adult":true,"profile_path":"/x.jpg"},
+                {"id":1,"name":"Ann Actor","profile_path":"/a.jpg"}]}"""
+        ))
+        val hits = tmdb.search(" ann ", "de")
+        assertEquals(listOf(1, 2), hits.map { it.id })
+        assertEquals("Ann Actor", hits[0].name)
+        assertEquals(listOf("One", "Two"), hits[0].knownFor)
+        assertEquals("https://image.tmdb.org/t/p/w185/a.jpg", hits[0].photo)
+        assertEquals(listOf(false, true), hits.map { it.preferCrew })
+        assertEquals(true, asked.single().contains("language=de"))
+        assertEquals(emptyList(), tmdb.search("  "))
+    }
+
+    @Test
+    fun `a person's rows order released titles newest first and keep known-for to released ones`() = runTest {
+        val tmdb = people(answers = mapOf(
+            "person/8/combined_credits" to """{"cast":[
+                {"id":1,"media_type":"movie","title":"Old","release_date":"1990-01-01","popularity":5.0,"vote_count":100,"poster_path":"/o.jpg","character":"A"},
+                {"id":2,"media_type":"movie","title":"New","release_date":"2020-06-01","popularity":50.0,"vote_count":1,"poster_path":"/n.jpg","character":"B"},
+                {"id":3,"media_type":"movie","title":"Soon","release_date":"2030-01-01","popularity":99.0,"vote_count":0,"poster_path":"/s.jpg"},
+                {"id":4,"media_type":"movie","title":"Undated","popularity":1.0},
+                {"id":1,"media_type":"movie","title":"Old","release_date":"1990-01-01","character":"A2"},
+                {"id":5,"media_type":"tv","name":"Chat","first_air_date":"2001-01-01","genre_ids":[10767],"character":"Himself"},
+                {"id":6,"media_type":"tv","name":"Drama","first_air_date":"2005-01-01","character":"Self - Host"}],
+                "crew":[{"id":7,"media_type":"movie","title":"Directed","release_date":"2010-01-01","job":"Director"},
+                        {"id":7,"media_type":"movie","title":"Directed","release_date":"2010-01-01","job":"Writer"}]}""",
+            "person/8" to """{"name":"Ann Actor","birthday":"1970-05-02","deathday":"2020-05-01","known_for_department":"Acting"}"""
+        ))
+        val today = kotlinx.datetime.LocalDate(2026, 12, 21)
+        val person = tmdb.person(8, preferCrew = null, today = today)!!
+        assertEquals(listOf("New", "Old", "Soon", "Undated"), person.movies.map { it.title })
+        assertEquals("A, A2", person.movies[1].role)
+        // Appearances as themselves and on talk shows go, as they have roles elsewhere.
+        assertEquals(emptyList(), person.shows.map { it.title })
+        assertEquals(listOf("Old", "New"), person.knownForTitles.map { it.title })
+        assertEquals(false, person.crewFirst)
+
+        val asDirector = tmdb.person(8, preferCrew = true, today = today)!!
+        assertEquals(listOf("Directed"), asDirector.movies.map { it.title })
+        assertEquals("Director, Writer", asDirector.movies.single().role)
+        assertEquals(49, PersonFilmography.age(person.birthday, person.deathday, today))
+        assertEquals(56, PersonFilmography.age("1970-05-02", null, today))
+        assertNull(PersonFilmography.age("1970", null, today))
+    }
 }

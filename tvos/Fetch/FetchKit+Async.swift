@@ -72,6 +72,21 @@ extension FetchKit {
         try await bridge { completion in self.search(query: query, completion: completion) }
     }
 
+    /// Every searchable catalog's answers to [query], for `arrangeSearch` to merge.
+    func loadSearchResults(_ query: String) async throws -> SearchResultsSummary {
+        try await bridge { completion in self.searchResults(query: query, completion: completion) }
+    }
+
+    /// People TMDB finds as [query], for Search's People row (none without TMDB).
+    func loadSearchPeople(_ query: String) async throws -> [PersonHitSummary] {
+        try await bridge { completion in self.searchPeople(query: query, completion: completion) }
+    }
+
+    /// Titles to complete [query] with, best match first.
+    func loadSearchSuggestions(_ query: String) async throws -> [String] {
+        try await bridge { completion in self.searchSuggestions(query: query, completion: completion) }
+    }
+
     func loadMeta(type: String, id: String) async throws -> MetaDetail {
         try await bridge { completion in self.meta(type: type, id: id, completion: completion) }
     }
@@ -309,6 +324,11 @@ extension FetchKit {
         try await bridge { completion in self.mediaServerRows(completion: completion) }
     }
 
+    /// The Servers page: a shelf for each picked library of the open profile's enabled servers.
+    func loadMediaServerShelves() async throws -> [ServerShelfSummary] {
+        try await bridge { completion in self.mediaServerShelves(completion: completion) }
+    }
+
     /// A Live TV source's channels, narrowed to `genre` (nil for all).
     func loadLiveTvChannels(sourceKey: String, genre: String?) async throws -> LiveChannelList {
         try await bridge { completion in self.liveTvChannels(sourceKey: sourceKey, genre: genre, completion: completion) }
@@ -347,9 +367,13 @@ extension FetchKit {
     }
 
     /// A cast page, in this Apple TV's language.
-    func loadPerson(tmdbId: Int, name: String) async throws -> PersonSummary {
+    /// A cast page. [credits]: "crew" to show their work behind the camera first (a title's
+    /// directors and writers), "cast" their acting, "auto" by what they are known for.
+    func loadPerson(tmdbId: Int, name: String, credits: String = "auto") async throws -> PersonSummary {
         let language = Locale.preferredLanguages.first ?? "en"
-        return try await bridge { completion in self.person(tmdbId: Int32(tmdbId), name: name, language: language, completion: completion) }
+        return try await bridge { completion in
+            self.personPage(tmdbId: Int32(tmdbId), name: name, language: language, credits: credits, completion: completion)
+        }
     }
 
     /// The Library's lists: the website's, Trakt's and MDBList's, then the watch history.
@@ -359,6 +383,20 @@ extension FetchKit {
 
     func loadLibraryItems(source: String, listId: String) async throws -> [LibraryItemSummary] {
         try await bridge { completion in self.libraryItems(source: source, listId: listId, completion: completion) }
+    }
+
+    /// Takes a title off a Library list (a title in progress off Continue Watching).
+    func removeFromLibrary(source: String, listId: String, type: String, id: String, name: String) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.removeFromLibraryList(source: source, listId: listId, type: type, id: id, name: name, completion: completion)
+        }
+    }
+
+    /// Marks a Library title watched or unwatched, as its page's "Mark as watched" does.
+    func markLibraryWatched(type: String, id: String, watched: Bool) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.setLibraryWatched(type: type, id: id, watched: watched, completion: completion)
+        }
     }
 
     func loadManagedLists(source: String) async throws -> ListManagement {

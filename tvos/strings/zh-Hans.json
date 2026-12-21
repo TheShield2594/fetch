@@ -444,5 +444,7 @@
   "▲ Sources & episodes": "▲ 片源和剧集",
   "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 秒  ▶︎ 30 秒  ▼ 音频、字幕和睡眠定时器",
   "Removed %@": "已移除 %@",
-  "Removed from Continue Watching": "已从继续观看中移除"
+  "Removed from Continue Watching": "已从继续观看中移除",
+  "Choose libraries": "选择媒体库",
+  "Open server settings": "打开服务器设置"
 }

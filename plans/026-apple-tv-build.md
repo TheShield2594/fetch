@@ -988,7 +988,46 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   genres, runtime and rating), Simkl or MDBList watched list, or with none of them what this
   Apple TV keeps (`LocalWatchHistories.fromProgress`: every video watched to the end, dated where
   `progress.json` still says when; the rest count in the totals only, and the screen says so).
-  Titles without genres are looked up on TMDB when there is a key.
+  Titles without genres are looked up on TMDB when there is a key. Library's Stats link shows
+  whether paired or not (it was hidden while unpaired, so local stats couldn't be reached).
+- Search (done, parity track E): the Android TV's `SearchResultMerger` as shared
+  `domain/search/SearchResultMerger` (top result, a row per type, the type filters and "In my
+  library" through `libraryIdSet`), its recent-search and suggestion rules as shared
+  `SearchHistory`/`SearchSuggestions`, its `TmdbPeopleSearch` as shared `TmdbPeople.search`.
+  `FetchKit.searchResults`/`arrangeSearch`/`searchPeople`/`searchSuggestions` and
+  `recentSearches`/`rememberSearch`/`forgetSearch`/`clearRecentSearches` (kept per profile in
+  `search_history.json`); `SearchView.swift` keeps tvOS's `.searchable` field (dictation) and puts
+  the suggestions in `.searchSuggestions`. The Android TV's own copy of the merger is unchanged
+  (no Android SDK in the container this was written in); it can switch to the shared one. Media
+  server search results aren't merged in yet (the Apple TV's servers have no search call).
+- Library tabs (done, parity track E): Watchlist / In progress / History / Lists as the Android
+  TV's `LibraryTab` (`LibraryListSummary.watchlist`, `LibrarySources.IN_PROGRESS` from
+  `inProgressItems`), per-title menu (details, mark watched or unwatched through
+  `FetchKit.setLibraryWatched` → `setWatched`, remove through `FetchKit.removeFromLibraryList`)
+  and Select for several. The lists are read again on appear and whenever pairing, the profile or
+  a tracker connection changes. Not yet: the Android TV's Move to list / Add to list bulk
+  actions, its History grouped by month, and its Upcoming tab (the Calendar tab has it).
+- Cast pages (done, parity track E): the Android TV's `PersonFilmography` as shared
+  `data/tmdb/PersonFilmography` (Known for, rows ordered released → announced → undated, roles
+  merged, appearances left out, age), crew-first by department or `FetchKit.personPage(credits:
+  "crew")` (`PersonView(credits:)`; the title page's crew row can pass it).
+- Servers (done, parity track E): the Android TV's Servers page as a **Servers** tab
+  (`ServersView.swift`), shown while one of the profile's media servers is enabled (Home takes its
+  place when the last one is turned off). `FetchKit.mediaServerShelves` gives a shelf per picked
+  library (its first page through `DeviceMediaServers.browse`, View all as Home's row opens it) or
+  what failed, sorted into the Android TV's actions by `ServerShelves.kt` (`serverShelfFailure`
+  reads the device clients' HTTP status as `ServerFailure`; Retry, Sign in again or Open server
+  settings). No library picked: "No libraries selected" with Choose libraries.
+- YouTube (not done, parity track E, checked December 2026): the Android TV's YouTube and YouTube
+  Kids tabs run on `YouTubeApiClient`, which is jvmMain (OkHttp, `java.util`), with the TV
+  client's OAuth device-code sign-in. Signed out, YouTube's TV home (`browse` "default") answers
+  only a "Make YouTube your own" sign-in nudge with no videos; only search answers signed out. A
+  tab worth having needs that client ported to commonMain over `HttpTransport` (InnerTube
+  requests, the device-code sign-in and token refresh, the youtube.com/tv client config), the
+  sign-in kept in the Keychain, and a player for any video (the trailer path,
+  `YouTubeTrailers.resolve`, plays one stream with no resume, chapters, captions, quality or
+  watch-time reports). The shared parser (`YouTubeResponseParser`), models and InnerTube
+  constants are already commonMain. Until then the Apple TV has no YouTube tab.
 - Kept on the device, never synced (#1644), each in Settings › This Apple TV:
   - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
     the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with

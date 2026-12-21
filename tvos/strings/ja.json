@@ -444,5 +444,7 @@
   "▲ Sources & episodes": "▲ ソースとエピソード",
   "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10秒  ▶︎ 30秒  ▼ 音声、字幕、スリープタイマー",
   "Removed %@": "%@を削除しました",
-  "Removed from Continue Watching": "視聴を続けるから削除しました"
+  "Removed from Continue Watching": "視聴を続けるから削除しました",
+  "Choose libraries": "ライブラリを選択",
+  "Open server settings": "サーバーの設定を開く"
 }

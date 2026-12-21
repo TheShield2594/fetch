@@ -465,5 +465,7 @@
   "▲ Sources & episodes": "▲ Джерела й серії",
   "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 с  ▶︎ 30 с  ▼ Аудіо, субтитри й таймер сну",
   "Removed %@": "Вилучено: %@",
-  "Removed from Continue Watching": "Вилучено з «Продовжити перегляд»"
+  "Removed from Continue Watching": "Вилучено з «Продовжити перегляд»",
+  "Choose libraries": "Вибрати медіатеки",
+  "Open server settings": "Відкрити налаштування сервера"
 }

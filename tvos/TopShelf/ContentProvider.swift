@@ -20,7 +20,11 @@ final class ContentProvider: TVTopShelfContentProvider {
         var play: String
     }
 
-    override func loadTopShelfContent() async -> TVTopShelfContent? {
+    override func loadTopShelfContent(completionHandler: @escaping (TVTopShelfContent?) -> Void) {
+        completionHandler(content())
+    }
+
+    private func content() -> TVTopShelfContent? {
         let group = (Bundle.main.object(forInfoDictionaryKey: "FetchAppGroup") as? String) ?? ""
         guard !group.isEmpty, let defaults = UserDefaults(suiteName: group),
               let data = defaults.data(forKey: "topShelf.continueWatching"),

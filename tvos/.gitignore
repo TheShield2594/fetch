@@ -2,7 +2,7 @@
 Fetch.xcodeproj/
 Fetch/Info.plist
 TopShelf/Info.plist
-Entitlements/
+TopShelf/*.entitlements
 # Written by scripts/make_strings.py from the Android TV app's translations.
 Fetch/Localization/
 # Xcode's per-user state.

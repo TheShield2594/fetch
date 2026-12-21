@@ -5713,8 +5713,8 @@ class FetchKit internal constructor(
         setWatched(meta.id, videoIds, watched) != null
     }
 
-    /** The profile's TMDB key from the website, else this build's ([buildTmdbKey]). */
-    private fun calendarTmdbKey(): String? = account.providerKey(currentSlot, FetchProviderKeys.TMDB)?.takeIf { it.isNotBlank() }
+    /** The profile's TMDB key (the website's, or the one typed here while unpaired), else this build's ([buildTmdbKey]). */
+    private fun calendarTmdbKey(): String? = providerKey(FetchProviderKeys.TMDB)?.takeIf { it.isNotBlank() }
         ?: buildTmdbKey.trim().takeIf { it.isNotEmpty() }
 
     /**

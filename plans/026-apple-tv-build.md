@@ -1101,8 +1101,10 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
     - The language name comes from `expect youTubeLanguageName` (Java's `Locale` on the JVM,
       `NSLocale` on Apple).
     - New suspending `loadCues` for the Apple TV.
-  - The kit asks for the TV player response once per playback (`playerInfo`) and uses it for
-    history and captions.
+  - The kit asks for the signed-in TV player response once per playback (`playerInfo`) and
+    uses it for history and captions. When the profile is signed out (YouTube Kids always is),
+    or that answer has no captions, the new shared `YouTubeApiClient.loadSignedOutCaptions`
+    asks signed out.
   - `FetchKit.youTubeExtras` returns the tracks in menu order, the default track while captions
     are on, and the rating from `loadWatchNext().actions`.
   - Also new: `youTubeCaptions` (remembers the pick, or that captions are off, in `youtube.json`),

@@ -571,10 +571,12 @@ internal class YouTubeKit(
         scope.launch { client.reportWatchTime(session, positionMs / 1000f, durationMs / 1000f) }
     }
 
-    /** The TV player's answer for [videoId], asked once per playback ([fresh] asks again). */
+    /** The signed-in TV player's answer for [videoId], asked once per playback ([fresh] asks again). */
     private fun playerInfo(videoId: String, fresh: Boolean = false): Deferred<YouTubePlayerInfo?> {
         if (!fresh) playerInfos[videoId]?.let { return it }
-        val info = scope.async { runCatching { client.loadPlayerInfo(videoId) }.getOrNull() }
+        // Only a signed-in profile can ask; signed out, captions are asked for on their own.
+        val signedIn = auth.load(slot()).signedIn
+        val info = scope.async { if (signedIn) runCatching { client.loadPlayerInfo(videoId) }.getOrNull() else null }
         playerInfos[videoId] = info
         // Only the latest few: a long session watches many videos.
         if (playerInfos.size > PLAYER_INFO_KEPT) playerInfos.remove(playerInfos.keys.first { it != videoId })
@@ -594,7 +596,9 @@ internal class YouTubeKit(
         // Not part of YouTube Kids, and only a signed-in channel can rate.
         val rating = if (!kids && signedIn) async { runCatching { client.loadWatchNext(videoId).actions?.likeStatus }.getOrNull() } else null
         val languages = listOfNotNull(settings.captionLanguage) + subtitleLanguages
-        val tracks = YouTubeCaptions.tracks(listOf(playerInfo(videoId).await()?.captions), translateInto = languages.distinct())
+        // The signed-in answer's, else asked signed out (signed out, YouTube Kids, or it failed).
+        val captions = playerInfo(videoId).await()?.captions ?: client.loadSignedOutCaptions(videoId)
+        val tracks = YouTubeCaptions.tracks(listOf(captions), translateInto = languages.distinct())
         captionTracks[videoId] = tracks
         if (captionTracks.size > PLAYER_INFO_KEPT) captionTracks.remove(captionTracks.keys.first { it != videoId })
         val default = if (settings.captionsOn) YouTubeCaptions.pickDefault(tracks, languages) else null

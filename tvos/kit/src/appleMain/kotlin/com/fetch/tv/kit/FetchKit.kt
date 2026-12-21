@@ -6671,9 +6671,10 @@ class FetchKit internal constructor(
                     if (!still()) break
                     val target = importTarget(point.contentId, point.contentType, point.name, point.poster, point.season, point.episode)
                     // A pause leaves a resume point at this percentage, as it does from the player.
+                    // Counted only when the website took it: a pause that fails isn't kept to send
+                    // again, so it is lost, and the summary says it failed.
                     val sent = target != null && quietlyTrue {
                         active.scrobble(target, WebsiteScrobbleAction.PAUSE, point.progressPercentage * 100f)
-                        true
                     }
                     if (sent) progressDone++ else failed++
                 }

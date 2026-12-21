@@ -476,5 +476,6 @@
   "Stremio sign-in QR code": "Stremio サインイン用 QR コード",
   "Waiting for you to approve on your phone…": "スマートフォンでの承認を待っています…",
   "%@ Mbps": "%@ Mbps",
-  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "どちらのプレーヤーでも使えます。オンにすると HLS ストリームは mpv で再生されます（Apple のプレーヤーではその音声を圧縮できないため）。"
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "どちらのプレーヤーでも使えます。オンにすると HLS ストリームは mpv で再生されます（Apple のプレーヤーではその音声を圧縮できないため）。",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio からサインアウトの確認がありませんでした。インポートは完了しています。"
 }

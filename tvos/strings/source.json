@@ -462,5 +462,6 @@
   "Stremio sign-in QR code": "Accessibility label of the QR code",
   "Waiting for you to approve on your phone…": "Import from a Stremio account: while waiting for approval",
   "%@ Mbps": "Stream speed test result; %@ is a number like '42.5'",
-  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Settings › Playback: footer under Night mode. HLS and mpv are names; keep them"
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Settings › Playback: footer under Night mode. HLS and mpv are names; keep them",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Import from a Stremio account: summary line when Stremio didn't confirm that Fetch signed out after the import. Stremio is a name; keep it"
 }

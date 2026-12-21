@@ -161,6 +161,9 @@ struct ImportView: View {
         if summary.unreadable > 0 {
             lines.append(tr("Episode history for %1$@ shows couldn’t be read: none of your sources had their episode list. Their last watched episode was still imported where Fetch could tell which it was.", String(summary.unreadable)))
         }
+        if summary.signOutUnconfirmed {
+            lines.append(tr("Stremio didn’t confirm the sign-out. The import still finished."))
+        }
         return lines.joined(separator: "\n")
     }
 }

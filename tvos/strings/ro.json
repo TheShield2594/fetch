@@ -490,5 +490,6 @@
   "Stremio sign-in QR code": "Cod QR pentru conectarea la Stremio",
   "Waiting for you to approve on your phone…": "Se așteaptă aprobarea ta pe telefon…",
   "%@ Mbps": "%@ Mbps",
-  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funcționează în ambele playere. Când e activat, un stream HLS rulează în mpv: playerul Apple nu îi poate comprima sunetul."
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funcționează în ambele playere. Când e activat, un stream HLS rulează în mpv: playerul Apple nu îi poate comprima sunetul.",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nu a confirmat deconectarea. Importul s-a încheiat totuși."
 }

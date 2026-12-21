@@ -476,5 +476,6 @@
   "Stremio sign-in QR code": "Stremio 登入 QR 碼",
   "Waiting for you to approve on your phone…": "正在等待你在手機上核准…",
   "%@ Mbps": "%@ Mbps",
-  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "在兩個播放器中都可使用。開啟時，HLS 串流會在 mpv 中播放：Apple 的播放器無法壓縮其聲音。"
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "在兩個播放器中都可使用。開啟時，HLS 串流會在 mpv 中播放：Apple 的播放器無法壓縮其聲音。",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio 未確認登出。匯入仍已完成。"
 }

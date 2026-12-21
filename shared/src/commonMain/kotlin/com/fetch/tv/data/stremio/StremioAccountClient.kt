@@ -10,6 +10,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
@@ -61,11 +62,22 @@ class StremioAccountClient(
         )
     )
 
+    /**
+     * Signs the session out. Stremio answers a refusal as a 200 with an `error` object, as its
+     * other calls; that, or a result saying `success: false`, throws, so the caller can tell the
+     * sign-out wasn't confirmed.
+     */
     suspend fun logout(authKey: String) {
-        post("logout", buildJsonObject {
+        val body = post("logout", buildJsonObject {
             put("type", "Logout")
             put("authKey", authKey)
         })
+        val json = Json.parseToJsonElement(body) as? JsonObject ?: throw StremioHttpException("Stremio returned no object")
+        (json["error"] as? JsonObject)?.let { error ->
+            throw StremioApiException((error["code"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0, error.text("message"))
+        }
+        val success = ((json["result"] as? JsonObject)?.get("success") as? JsonPrimitive)?.booleanOrNull
+        if (success == false) throw StremioHttpException("Stremio didn't sign the session out")
     }
 
     private fun resultOf(body: String): JsonObject {

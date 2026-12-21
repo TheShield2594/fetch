@@ -61,4 +61,15 @@ class StremioAccountClientTest {
         assertFailsWith<StremioHttpException> { client(200 to """{"result":{}}""").createLinkCode() }
         assertFailsWith<StremioApiException> { client(200 to """{"error":{"code":1,"message":"Session does not exist"}}""").library("key") }
     }
+
+    @Test
+    fun aSignOutStremioRefusesThrows() = runTest {
+        // Stremio answers a refusal as a 200 with an error object.
+        assertFailsWith<StremioApiException> { client(200 to """{"error":{"code":1,"message":"Session does not exist"}}""").logout("key") }
+        assertFailsWith<StremioHttpException> { client(200 to """{"result":{"success":false}}""").logout("key") }
+        assertFailsWith<StremioHttpException> { client(500 to "").logout("key") }
+        // A plain success, or one without the flag, is a sign-out.
+        client(200 to """{"result":{"success":true}}""").logout("key")
+        client(200 to """{"result":null}""").logout("key")
+    }
 }

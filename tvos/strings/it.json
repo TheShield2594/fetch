@@ -483,5 +483,6 @@
   "Stremio sign-in QR code": "Codice QR per l’accesso a Stremio",
   "Waiting for you to approve on your phone…": "In attesa della tua approvazione sul telefono…",
   "%@ Mbps": "%@ Mbps",
-  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funziona in entrambi i player. Se attiva, uno stream HLS viene riprodotto in mpv: il player di Apple non può comprimerne l’audio."
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funziona in entrambi i player. Se attiva, uno stream HLS viene riprodotto in mpv: il player di Apple non può comprimerne l’audio.",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio non ha confermato la disconnessione. L’importazione è comunque terminata."
 }

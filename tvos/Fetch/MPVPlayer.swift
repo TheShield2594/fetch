@@ -1079,7 +1079,7 @@ struct MPVPlayer: View {
     struct LineSync {
         /// The addon subtitle file being synced; nil when the track showing isn't one.
         let url: String?
-        var lines: [SubtitleSyncCue] = []
+        var lines: [SubtitleLineSummary] = []
         var loading = true
         var failure: String?
         /// The video's time when Sync was pressed, in milliseconds.
@@ -1140,7 +1140,7 @@ struct MPVPlayer: View {
     }
 
     /// The lines listed: those around the moment captured (or now), as the Android TV lists them.
-    private var visibleLines: [SubtitleSyncCue] {
+    private var visibleLines: [SubtitleLineSummary] {
         guard let lineSync, !lineSync.lines.isEmpty else { return [] }
         let anchor = LineSyncs.shared.anchorMs(
             captureMs: lineSync.capturedMs ?? Int64(state.position * 1000),
@@ -1160,7 +1160,7 @@ struct MPVPlayer: View {
     }
 
     /// The line heard picked: the delay that shows it at the moment captured.
-    private func pickLine(_ line: SubtitleSyncCue) {
+    private func pickLine(_ line: SubtitleLineSummary) {
         guard let captured = lineSync?.capturedMs else { return }
         let delayMs = LineSyncs.shared.delayForLine(captureMs: captured, cueStartTimeMs: line.startTimeMs)
         subtitleDelay = Double(delayMs) / 1000

@@ -234,7 +234,7 @@ final class PlayerExtrasModel: ObservableObject {
     private let kit: FetchKit
 
     /// The lines of an addon subtitle file, for the player's Sync Line.
-    func subtitleLines(url: String) async throws -> [SubtitleSyncCue] {
+    func subtitleLines(url: String) async throws -> [SubtitleLineSummary] {
         try await kit.subtitleLines(url: url)
     }
 

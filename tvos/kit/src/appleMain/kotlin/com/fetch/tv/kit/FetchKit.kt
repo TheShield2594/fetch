@@ -147,9 +147,7 @@ import com.fetch.tv.data.website.FETCH_WEBSITE_PROVIDER_STORAGE_ID
 import com.fetch.tv.core.tracking.TrackingExternalIds
 import com.fetch.tv.core.tracking.buildStremioSnapshot
 import com.fetch.tv.ui.screens.player.PlayerSubtitleCueParser
-import com.fetch.tv.ui.screens.player.SubtitleSyncCue
 import com.fetch.tv.data.stremio.StremioAccountClient
-import com.fetch.tv.data.stremio.StremioLinkCode
 import com.fetch.tv.core.tracking.TrackingImportSnapshot
 import com.fetch.tv.core.tracking.TrackingImportSnapshots
 import com.fetch.tv.core.tracking.parseTrackingExternalIds
@@ -6725,8 +6723,8 @@ class FetchKit internal constructor(
      * A Stremio link code for [importFromStremio], and the page on stremio.com where a phone
      * approves it, as the Android TV's Stremio import begins.
      */
-    fun stremioLinkCode(completion: (StremioLinkCode?, String?) -> Unit): FetchRequest = run(completion) {
-        stremio.createLinkCode()
+    fun stremioLinkCode(completion: (StremioCodeSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        stremio.createLinkCode().let { StremioCodeSummary(it.code, it.link) }
     }
 
     /**
@@ -8319,11 +8317,11 @@ class FetchKit internal constructor(
      * read by the Android TV's parser (shared [PlayerSubtitleCueParser]). Fails when the file
      * can't be fetched or has no lines.
      */
-    fun subtitleLines(url: String, completion: (List<SubtitleSyncCue>?, String?) -> Unit): FetchRequest = run(completion) {
+    fun subtitleLines(url: String, completion: (List<SubtitleLineSummary>?, String?) -> Unit): FetchRequest = run(completion) {
         val response = withTimeoutOrNull(SUBTITLE_LINES_TIMEOUT_MS) { subtitleHttp.execute(HttpRequest.get(url)) }
             ?: error(SUBTITLE_LINES_FAILED)
         if (!response.isSuccessful) error(SUBTITLE_LINES_FAILED)
-        PlayerSubtitleCueParser.parseFromText(response.body, url).ifEmpty { error(SUBTITLE_LINES_NONE) }
+        PlayerSubtitleCueParser.parseFromText(response.body, url).ifEmpty { error(SUBTITLE_LINES_NONE) }.map { it.toSummary() }
     }
 
     private fun <T : Any> run(completion: (T?, String?) -> Unit, block: suspend () -> T): FetchRequest =

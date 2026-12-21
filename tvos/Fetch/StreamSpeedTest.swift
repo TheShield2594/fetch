@@ -20,7 +20,7 @@ final class StreamSpeedMeasurement: NSObject, URLSessionDataDelegate {
         return queue
     }()
     private var session: URLSession?
-    private var meter: StreamThroughputMeter?
+    private var meter: SpeedMeter?
     private var continuation: CheckedContinuation<Double, Never>?
     private var cancelled = false
     private let started = Date()

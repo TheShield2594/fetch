@@ -159,7 +159,7 @@ class LocalLibraryTest {
         kit.install("https://addon.example/manifest.json") { _, error -> assertNull(error) }
         scope.testScheduler.advanceUntilIdle()
 
-        val (code, codeFailure) = answer<com.fetch.tv.data.stremio.StremioLinkCode>(scope) { kit.stremioLinkCode(it) }
+        val (code, codeFailure) = answer<StremioCodeSummary>(scope) { kit.stremioLinkCode(it) }
         assertNull(codeFailure)
         assertEquals("ABCD", code!!.code)
         val (summary, failure) = answer<ImportSummary>(scope) { kit.importFromStremio(code.code, it) }

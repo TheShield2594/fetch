@@ -19,6 +19,9 @@ class ImportChoices(val target: ImportPlace, val sources: List<ImportPlace>)
  * skipped (already there, or older than what the target has), and not accepted by the target.
  * [profileChanged]: another profile opened partway, so the rest wasn't written.
  */
+/** A Stremio link code: approve [code] at [link] (the QR opens it) for [FetchKit.importFromStremio]. */
+class StremioCodeSummary(val code: String, val link: String)
+
 class ImportSummary(
     val source: ImportPlace,
     val target: ImportPlace,

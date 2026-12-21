@@ -13,7 +13,7 @@ struct ImportView: View {
     @State private var result: ImportSummary?
     @State private var failure: (source: String, target: String)?
     /// The Stremio sign-in under way: the code shown while it waits for a phone to approve it.
-    @State private var stremioCode: StremioLinkCode?
+    @State private var stremioCode: StremioCodeSummary?
     @State private var stremioWaiting = false
     @State private var stremioTask: Task<Void, Never>?
     @State private var stremioError: String?
@@ -168,7 +168,7 @@ struct ImportView: View {
 /// The Stremio sign-in, as the Android TV's StremioLinkDialog: a QR code of the approval page,
 /// the code itself, and how long it waits. Menu or Cancel stops waiting.
 private struct StremioLinkView: View {
-    let code: StremioLinkCode?
+    let code: StremioCodeSummary?
     let onCancel: () -> Void
 
     var body: some View {

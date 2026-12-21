@@ -7,8 +7,18 @@ import com.fetch.tv.ui.screens.player.AudioDynamics
  * whose numbers the app's audio tap reads here. The tap runs the curve in Swift on the audio
  * thread, where Kotlin can't be called.
  */
+class NightModeCoefficients(
+    val rms: Float,
+    val attack: Float,
+    val release: Float,
+    val limiterRelease: Float,
+    val limiterHoldFrames: Int
+)
+
 object NightModeDynamics {
-    fun coefficients(sampleRate: Int): AudioDynamics.Coefficients = AudioDynamics.coefficients(sampleRate)
+    fun coefficients(sampleRate: Int): NightModeCoefficients = AudioDynamics.coefficients(sampleRate).let {
+        NightModeCoefficients(it.rms, it.attack, it.release, it.limiterRelease, it.limiterHoldFrames)
+    }
 
     val thresholdDb: Float get() = AudioDynamics.COMPRESSOR_THRESHOLD_DB
     val ratio: Float get() = AudioDynamics.COMPRESSOR_RATIO

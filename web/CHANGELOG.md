@@ -12,6 +12,8 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+## [2.0.0-beta.5] - 2026-12-21
+
 ### Added
 
 - **Arrange Home by describing it.** With an AI provider saved, the Home rows page takes a request in plain words ("Continue Watching first, hide the kids' catalogs") or "Improve it for me", and shows the result as an unsaved edit to save or undo. The AI can only reorder, hide, show and rename rows the profile already has (`POST /profiles/:id/home-layout/assistant`).

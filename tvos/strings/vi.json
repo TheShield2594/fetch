@@ -476,5 +476,6 @@
   "Stremio sign-in QR code": "Mã QR đăng nhập Stremio",
   "Waiting for you to approve on your phone…": "Đang chờ bạn chấp thuận trên điện thoại…",
   "%@ Mbps": "%@ Mbps",
-  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Hoạt động trên cả hai trình phát. Khi bật, luồng HLS sẽ phát trong mpv: trình phát của Apple không thể nén âm thanh của nó."
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Hoạt động trên cả hai trình phát. Khi bật, luồng HLS sẽ phát trong mpv: trình phát của Apple không thể nén âm thanh của nó.",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio không xác nhận việc đăng xuất. Quá trình nhập vẫn đã hoàn tất."
 }

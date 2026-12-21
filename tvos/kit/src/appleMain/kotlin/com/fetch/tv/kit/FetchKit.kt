@@ -6741,7 +6741,8 @@ class FetchKit internal constructor(
         val slot = currentSlot
         val generation = profileGeneration
         val authKey = awaitStremioApproval(code)
-        try {
+        var signedOut = false
+        val summary = try {
             // The import lands in the profile that asked for it, not whichever is open at approval.
             if (generation != profileGeneration) error(STREMIO_PROFILE_CHANGED)
             val items = stremio.library(authKey)
@@ -6756,13 +6757,17 @@ class FetchKit internal constructor(
             writeImport(slot, generation, ImportPlace(ImportPlaces.STREMIO, ImportPlaces.STREMIO_NAME), importChoices().target, snapshot)
         } finally {
             withContext(NonCancellable) {
-                try {
+                signedOut = try {
                     stremio.logout(authKey)
+                    true
                 } catch (_: Exception) {
-                    // Signed out by Stremio itself in time; nothing else to do.
+                    // Refused or not reached: the import stands, and its summary says so. Not
+                    // retried: the key isn't kept, and Stremio ends the session in time itself.
+                    false
                 }
             }
         }
+        if (signedOut) summary else summary.withSignOutUnconfirmed()
     }
 
     /** The auth key once [code] is approved; fails when it expires or Stremio can't be reached. */

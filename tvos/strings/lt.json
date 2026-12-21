@@ -497,5 +497,6 @@
   "Stremio sign-in QR code": "„Stremio“ prisijungimo QR kodas",
   "Waiting for you to approve on your phone…": "Laukiama jūsų patvirtinimo telefone…",
   "%@ Mbps": "%@ Mbps",
-  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Veikia abiejuose grotuvuose. Įjungus HLS srautas leidžiamas per mpv: „Apple“ grotuvas negali suspausti jo garso."
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Veikia abiejuose grotuvuose. Įjungus HLS srautas leidžiamas per mpv: „Apple“ grotuvas negali suspausti jo garso.",
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nepatvirtino atsijungimo. Importavimas vis tiek baigtas."
 }

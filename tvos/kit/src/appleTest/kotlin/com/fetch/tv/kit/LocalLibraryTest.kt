@@ -171,6 +171,30 @@ class LocalLibraryTest {
         assertEquals(3, summary.watchedImported)
         assertEquals(0, summary.unreadable)
         assertTrue(http.sent.any { it.url.endsWith("/api/logout") && "\"authKey\":\"key\"" in it.body.orEmpty() })
+        assertFalse(summary.signOutUnconfirmed)
+    }
+
+    @Test
+    fun `a Stremio sign-out Stremio refuses keeps the import - and says so`() {
+        val scope = TestScope()
+        val http = FakeHttp { request ->
+            val url = request.url
+            when {
+                "/api/v2/read" in url -> HttpResponse(200, """{"result":{"authKey":"key"}}""")
+                url.endsWith("/api/datastoreGet") -> HttpResponse(200, """{"result":[
+                    {"_id":"tt1","type":"movie","name":"A Film","state":{"timesWatched":1,"lastWatched":"2023-11-01T00:00:00.000Z"}}]}""")
+                // Stremio's refusal comes as a 200 with an error object.
+                url.endsWith("/api/logout") -> HttpResponse(200, """{"error":{"code":1,"message":"Session does not exist"}}""")
+                else -> HttpResponse(404, "")
+            }
+        }
+        val kit = kit(scope, http)
+
+        val (summary, failure) = answer<ImportSummary>(scope) { kit.importFromStremio("ABCD", it) }
+
+        assertNull(failure)
+        assertEquals(1, summary!!.watchedImported)
+        assertTrue(summary.signOutUnconfirmed)
     }
 
     @Test

@@ -32,8 +32,18 @@ class ImportSummary(
     val failed: Int,
     val profileChanged: Boolean,
     /** Series whose watched episodes the source has but couldn't be placed (Stremio's, without an episode list). */
-    val unreadable: Int = 0
-)
+    val unreadable: Int = 0,
+    /**
+     * A Stremio import whose sign-out Stremio didn't confirm afterwards (refused, or not reached):
+     * the import itself finished; its session may still be open on Stremio's side.
+     */
+    val signOutUnconfirmed: Boolean = false
+) {
+    internal fun withSignOutUnconfirmed() = ImportSummary(
+        source, target, watchedImported, watchedSkipped, progressImported, progressSkipped, failed, profileChanged, unreadable,
+        signOutUnconfirmed = true
+    )
+}
 
 object ImportPlaces {
     const val FETCH = LibrarySources.FETCH

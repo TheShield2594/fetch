@@ -961,6 +961,31 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   Apple TV keeps (`LocalWatchHistories.fromProgress`: every video watched to the end, dated where
   `progress.json` still says when; the rest count in the totals only, and the screen says so).
   Titles without genres are looked up on TMDB when there is a key.
+- Kept on the device, never synced (#1644), each in Settings › This Apple TV:
+  - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
+    the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with
+    the next title to resume. Settings and slide picking are the shared `AmbientModeCodec` and
+    `AmbientSlides`; `FetchKit.ambientSettings`/`ambientSlides`. Idle is read from a gesture
+    recognizer on the window; the player and trailers hold it off. Off for a Simple profile.
+  - Theme (`Appearance.swift`): the built-in themes and Custom (one colour or a gradient of
+    three, from the Android TV's swatches, with its contrast rules in the shared
+    `CustomThemeLook`), kept per profile in `theme.json`. On tvOS it sets the tint and the page
+    ground; text size, bold text, contrast and motion follow tvOS's own Accessibility settings,
+    so the Android TV's AMOLED, high-contrast, reduce-motion and font choices aren't repeated.
+  - App icon (`AppIconView`): tvOS alternate icons, one per Android launcher style but the
+    retired Rose gold, drawn from the primary icon by `tvos/scripts/make_app_icons.py`
+    (`ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` in project.yml).
+  - Check everything (`CheckEverythingView.swift`): sources (each manifest asked again), website
+    sync, media servers, trackers (each sign-in asked of its service), storage and the clock
+    (a server's Date header; the shared `DeviceChecks` rules), with Copy diagnostics to your phone
+    as a QR code of plain text. Get help (`HelpSession.swift`) is the website's
+    `/devices/me/help` session, in the shared `FetchWebsiteClient`, with the banner while a
+    helper is connected and a sync whenever they change something.
+  - Settings search (`SettingsSearchView.swift`): the app's own pages and settings, the synced
+    ones as the website has them, ranked by the shared `SettingsSearchMatcher` through
+    `FetchKit.searchSettings`.
+  - Not repeated, as tvOS has its own: the update channel (a sideloaded app updates by
+    reinstalling).
 - Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global
   search).
 

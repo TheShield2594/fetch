@@ -206,6 +206,43 @@ extension FetchKit {
         try await bridge { completion in self.heroTrailerIds(type: type, id: id, completion: completion) }
     }
 
+    /// Ambient Mode's slideshow titles, from the profile's chosen catalogs (else Home's first).
+    func loadAmbientSlides() async throws -> [MetaSummary] {
+        try await bridge { completion in self.ambientSlides(completion: completion) }
+    }
+
+    // Check everything (CheckEverythingView.swift).
+
+    func checkSourcesNow() async throws -> SourcesCheckSummary {
+        try await bridge { completion in self.checkSources(completion: completion) }
+    }
+
+    func checkMediaServersNow() async throws -> [ServerCheckSummary] {
+        try await bridge { completion in self.checkMediaServers(completion: completion) }
+    }
+
+    func checkTrackersNow() async throws -> [TrackerCheckSummary] {
+        try await bridge { completion in self.checkTrackers(completion: completion) }
+    }
+
+    // Ask a helper (HelpSession.swift).
+
+    func startHelpSession(rows: [HelpReportRowSummary], appVersion: String) async throws -> HelpSessionSummary {
+        try await bridge { completion in self.startHelp(rows: rows, appVersion: appVersion, completion: completion) }
+    }
+
+    func loadHelpSession() async throws -> HelpSessionSummary {
+        try await bridge { completion in self.helpSession(completion: completion) }
+    }
+
+    func sendHelpReportNow(rows: [HelpReportRowSummary], appVersion: String) async throws {
+        let _: KotlinBoolean = try await bridge { completion in self.sendHelpReport(rows: rows, appVersion: appVersion, completion: completion) }
+    }
+
+    func stopHelpSession() async throws {
+        let _: KotlinBoolean = try await bridge { completion in self.stopHelp(completion: completion) }
+    }
+
     func loadPostPlayTrailerIds(type: String, id: String) async throws -> [String] {
         try await bridge { completion in self.postPlayTrailerIds(type: type, id: id, completion: completion) }
     }

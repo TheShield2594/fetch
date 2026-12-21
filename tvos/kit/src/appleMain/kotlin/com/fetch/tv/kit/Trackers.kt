@@ -20,6 +20,9 @@ import kotlinx.serialization.json.Json
 /** The code to enter at [verificationUrl] (trakt.tv/activate, simkl.com/pin) to connect a tracker. */
 class TrackerCode(val userCode: String, val verificationUrl: String, val expiresInSeconds: Int)
 
+/** How a tracker's sign-in answered Check everything. */
+enum class TrackerCheck { OK, SIGNED_OUT, UNREACHABLE }
+
 /** The tracker account a profile is connected to; [userName] when the service said it. */
 class TrackerAccountSummary(val userName: String?)
 
@@ -195,6 +198,22 @@ internal abstract class AccountLink<C>(
         setAccount(slot, null)
         bump(slot)
         return tokens
+    }
+
+    /**
+     * Check everything's tracker row: whether [slot]'s sign-in still works, asked of the service
+     * itself. Null when the profile isn't connected; [TrackerCheck.SIGNED_OUT] when the service has
+     * signed it out; [TrackerCheck.UNREACHABLE] when it didn't answer.
+     */
+    suspend fun check(slot: Int): TrackerCheck? {
+        if (account(slot) == null) return null
+        return try {
+            withTokens(slot) { userName(it) }?.let { TrackerCheck.OK } ?: TrackerCheck.SIGNED_OUT
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            TrackerCheck.UNREACHABLE
+        }
     }
 
     /**

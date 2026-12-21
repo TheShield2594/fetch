@@ -11,6 +11,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    NavigationLink {
+                        SettingsSearchView()
+                    } label: {
+                        Label("Search", systemImage: "magnifyingglass")
+                    }
+                } footer: {
+                    Text("Find a setting by name, then open the page that has it.")
+                }
                 Section("Profile") {
                     if let profile = store.currentProfile {
                         HStack(spacing: 30) {
@@ -59,6 +68,19 @@ struct SettingsView: View {
                         NavigationLink("TMDB") { SyncedSettingsView(page: "tmdb", title: "TMDB") }
                         NavigationLink("Home rows") { HomeRowsView() }
                         NavigationLink("Home folders") { CollectionsEditorView(store: store) }
+                    }
+                }
+                // Kept on this Apple TV, as on the Android TV; never synced.
+                Section {
+                    NavigationLink("Ambient Mode") { AmbientSettingsView() }
+                    NavigationLink("Theme") { ThemeView() }
+                    NavigationLink("App icon") { AppIconView() }
+                    NavigationLink("Check everything") { CheckEverythingView() }
+                } header: {
+                    Text("This Apple TV")
+                } footer: {
+                    if store.isPaired {
+                        Text("Check everything also has Get help, for someone you trust to fix things from the Fetch website.")
                     }
                 }
                 Section {

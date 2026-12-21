@@ -38,6 +38,8 @@ struct PlayerView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
+                // Nothing idles over a video: Ambient Mode waits until the player closes.
+                .ambientSuspended()
             if let failure = failure ?? (URL(string: link) == nil ? "The link isn't a valid address." : nil) {
                 VStack(spacing: 24) {
                     Text("This source can't be played").font(.title2.bold())

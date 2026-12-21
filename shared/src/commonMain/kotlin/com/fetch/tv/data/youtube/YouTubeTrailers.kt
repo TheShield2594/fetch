@@ -328,12 +328,12 @@ object SyncedTrailerButton {
 }
 
 /**
- * Home's hero trailer: the focused card's trailer playing behind the hero, as the profile's
- * synced layout settings have it and the Android TV's `LayoutPreferenceDataStore` reads them:
- * off unless turned on, muted unless turned up, and only when it plays in the hero
- * (`HERO_MEDIA`) rather than in an expanded card, which the Apple TV doesn't have.
+ * Home's focused-card trailer, as the profile's synced layout settings have it and the Android
+ * TV's `LayoutPreferenceDataStore` reads them: off unless turned on, muted unless turned up, and
+ * playing either behind the hero (`HERO_MEDIA`, [enabled]) or in the focused card, grown to show
+ * it (`EXPANDED_CARD`, [inCard]). Never both.
  */
-data class HeroTrailer(val enabled: Boolean = false, val muted: Boolean = true)
+data class HeroTrailer(val enabled: Boolean = false, val muted: Boolean = true, val inCard: Boolean = false)
 
 object SyncedHeroTrailer {
     const val FEATURE = "layout_settings"
@@ -348,9 +348,11 @@ object SyncedHeroTrailer {
         fun value(key: String) = (layout?.get(key) as? JsonObject)?.get("value") as? JsonPrimitive
         // An unknown target reads as the hero, as the Android TV reads it.
         val target = value(TARGET_KEY)?.contentOrNull?.takeIf { it == CARD_TARGET } ?: HERO_TARGET
+        val on = value(ENABLED_KEY)?.booleanOrNull ?: false
         return HeroTrailer(
-            enabled = (value(ENABLED_KEY)?.booleanOrNull ?: false) && target == HERO_TARGET,
+            enabled = on && target == HERO_TARGET,
             muted = value(MUTED_KEY)?.booleanOrNull ?: true,
+            inCard = on && target == CARD_TARGET,
         )
     }
 }

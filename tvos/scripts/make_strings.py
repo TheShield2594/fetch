@@ -18,6 +18,13 @@ language's machine translation. It fills what the TV's translations leave; the T
 built from parts is written as a key with %@ placeholders ("Remove %@?"), which the app fills with
 tr(_:_:); a translation can number them (%1$@) to reorder them. Text in neither stays English.
 
+Counts take the language's plural forms: the app says them with trCount("%ld sources", n), keyed
+by the English plural ("other") with %ld for the count, and each language's
+Localizable.stringsdict gives the TV's translation of the <plurals> resource with that English
+(English's too, so "1 source" reads right). Only plurals whose one argument is the count are taken.
+Where the TV hasn't translated it, tvos/strings gives the forms: an entry whose value is an object
+of the language's plural categories ({"one": "%ld Ordner", "other": "%ld Ordner"}).
+
 Literals with an interpolation ("Play \\(name)") are left out: their arguments can't be matched
 up from here. A literal with %@ placeholders ("Prefer %@") takes the TV's translation of the same
 English said with string or number arguments ("Prefer %1$s", "%d"), read as %@; Android text with
@@ -30,6 +37,7 @@ import argparse
 import glob
 import json
 import os
+import plistlib
 import re
 import shutil
 import sys
@@ -117,6 +125,28 @@ def android_folder_strings(folder):
     return strings
 
 
+def android_plurals(path):
+    """A strings.xml's <plurals> resources, name to {quantity: text}. Missing file: none."""
+    if not os.path.exists(path):
+        return {}
+    plurals = {}
+    for element in ET.parse(path).getroot():
+        name = element.get("name")
+        if element.tag == "plurals" and name:
+            plurals[name] = {item.get("quantity"): unescape_android("".join(item.itertext()))
+                             for item in element if item.tag == "item" and item.get("quantity")}
+    return plurals
+
+
+def android_folder_plurals(folder):
+    """Every <plurals> resource in a values folder's strings XML files, as [android_folder_strings]."""
+    plurals = {}
+    for path in sorted(glob.glob(os.path.join(folder, "*.xml"))):
+        if os.path.basename(path).startswith("strings"):
+            plurals.update(android_plurals(path))
+    return plurals
+
+
 SWIFT_LITERAL = re.compile(r'(?<!")"((?:[^"\\\n]|\\.)*)"(?!")')
 
 
@@ -174,6 +204,94 @@ def app_literals():
     for directory in KOTLIN:
         found |= literals_in(directory, "kt", unescape_kotlin)
     return found
+
+
+COUNT_CALL = re.compile(r'\btrCount\(\s*"((?:[^"\\\n]|\\.)*)"')
+
+
+def count_keys(directory=SWIFT):
+    """The English plurals the app counts with: the first argument of each trCount("…", n)."""
+    found = set()
+    for path in sorted(glob.glob(os.path.join(directory, "**", "*.swift"), recursive=True)):
+        with open(path, encoding="utf-8") as f:
+            source = re.sub(r"(?m)//.*$", "", f.read())
+        for match in COUNT_CALL.finditer(source):
+            text = unescape_swift(match.group(1))
+            if text:
+                found.add(text)
+    return found
+
+
+ANDROID_COUNT = re.compile(r"%(?:1\$)?d")
+
+
+def plural_form(text):
+    """An Android plural item in Apple's form: its count (%d, %1$d) as %ld; None when it has any
+    other % in it (a second argument can't be filled by trCount)."""
+    converted = ANDROID_COUNT.sub("%ld", text)
+    return None if re.search(r"%(?!ld)", converted) else converted
+
+
+def plural_items(items):
+    """[items] in Apple's form, or None when one can't be, or there's no "other"."""
+    converted = {quantity: plural_form(text) for quantity, text in items.items()}
+    if "other" not in converted or any(text is None or not text.strip() for text in converted.values()):
+        return None
+    return converted
+
+
+def plural_tables(keys, english, languages, own=None):
+    """For each language, English among them, the plural forms of each of [keys] the TV has:
+    {language: {key: {quantity: text}}}. Where several <plurals> have that English, the forms
+    most of them use win, the first one on a tie. [own] (tvos/strings' plurals, {language: {key:
+    forms}}) fills the keys the TV's translation leaves out of a language."""
+    own = own or {}
+    names_by_key = {}
+    for name, items in english.items():
+        converted = plural_items(items)
+        if converted and converted["other"] in keys:
+            names_by_key.setdefault(converted["other"], []).append(name)
+    result = {}
+    for language, plurals in [("en", english)] + sorted(languages.items()):
+        table = {}
+        for key, names in sorted(names_by_key.items()):
+            forms = [f for f in (plural_items(plurals[n]) for n in names if n in plurals) if f]
+            if forms:
+                table[key] = max(forms, key=lambda f: (forms.count(f), -forms.index(f)))
+            elif key in own.get(language, {}):
+                table[key] = own[language][key]
+        result[language] = table
+    return result
+
+
+PLURAL_CATEGORIES = {"zero", "one", "two", "few", "many", "other"}
+
+
+def check_plural(key, forms):
+    """Why [forms] can't stand for count [key], or None: CLDR's categories, an "other", and no %
+    but the count's %ld."""
+    if len(re.findall(r"%", key)) != 1 or "%ld" not in key:
+        return "isn't a count: its English needs one %ld and no other %"
+    if not isinstance(forms, dict) or "other" not in forms:
+        return "has no \"other\" form"
+    if set(forms) - PLURAL_CATEGORIES:
+        return f"has forms that aren't plural categories: {sorted(set(forms) - PLURAL_CATEGORIES)}"
+    for quantity, text in forms.items():
+        if not isinstance(text, str) or not text.strip():
+            return f"has an empty {quantity!r} form"
+        if re.search(r"%(?!ld)", text):
+            return f"has a % that isn't the count's %ld in its {quantity!r} form"
+    return None
+
+
+def stringsdict_file(table):
+    """A Localizable.stringsdict for [table] ({key: {quantity: text}}), the count read as a long."""
+    entries = {}
+    for key, forms in table.items():
+        rule = {"NSStringFormatSpecTypeKey": "NSStringPluralRuleType", "NSStringFormatValueTypeKey": "ld"}
+        rule.update(forms)
+        entries[key] = {"NSStringLocalizedFormatKey": "%#@count@", "count": rule}
+    return plistlib.dumps(entries, sort_keys=True)
 
 
 def loose(text):
@@ -301,11 +419,20 @@ def own_translations(directory=OWN):
             table = json.load(f)
         problems = [f"{key!r} isn't in source.json" for key in table if key not in source]
         problems += [f"{key!r} {why}" for key, text in table.items()
-                     if key in source and (why := check_translation(key, text))]
+                     if key in source and (why := check_plural(key, text) if isinstance(text, dict) else check_translation(key, text))]
         if problems:
             raise ValueError(f"{os.path.basename(path)}: " + "; ".join(problems))
         result[language] = {key: text for key, text in table.items() if text != key}
     return result
+
+
+def own_tables(directory=OWN):
+    """tvos/strings split into its text and its counts: ({language: {English: text}},
+    {language: {English: {quantity: text}}})."""
+    own = own_translations(directory)
+    texts = {language: {k: v for k, v in table.items() if isinstance(v, str)} for language, table in own.items()}
+    plurals = {language: {k: v for k, v in table.items() if isinstance(v, dict)} for language, table in own.items()}
+    return texts, plurals
 
 
 def merge(tables, own):
@@ -339,7 +466,20 @@ def main(argv=None):
         lproj: android_folder_strings(os.path.join(RES, folder)) for folder, lproj in LPROJ.items()
     }
     literals = app_literals()
-    tables = merge(translations(literals, english, languages), own_translations())
+    own_texts, own_plurals = own_tables()
+    tables = merge(translations(literals, english, languages), own_texts)
+
+    counts = count_keys()
+    plurals = plural_tables(
+        counts,
+        android_folder_plurals(os.path.join(RES, "values")),
+        {lproj: android_folder_plurals(os.path.join(RES, folder)) for folder, lproj in LPROJ.items()},
+        own_plurals,
+    )
+    # A count the TV has no plural for would read "1 sources": stop the build rather than ship it.
+    missing = sorted(counts - set(plurals["en"]))
+    if missing:
+        raise ValueError("trCount English the TV has no <plurals> for: " + ", ".join(map(repr, missing)))
 
     shutil.rmtree(OUT, ignore_errors=True)
     # English too, so a TV set to English first and another language second stays in English.
@@ -348,14 +488,21 @@ def main(argv=None):
         os.makedirs(folder)
         with open(os.path.join(folder, "Localizable.strings"), "w", encoding="utf-8") as f:
             f.write(strings_file(table))
+        if plurals.get(lproj):
+            with open(os.path.join(folder, "Localizable.stringsdict"), "wb") as f:
+                f.write(stringsdict_file(plurals[lproj]))
 
     translated = set().union(*(t.keys() for t in tables.values())) if tables else set()
     german = len(tables.get("de", {}))
     print(f"make_strings: {len(tables)} languages; {len(translated)} of the app's text strings translated "
-          f"(German: {german}). Written to {os.path.relpath(OUT, ROOT)}.")
+          f"(German: {german}); {len(counts)} counts in each language's plural forms. Written to {os.path.relpath(OUT, ROOT)}.")
     if args.report:
-        for text in sorted(swift_literals(SWIFT) - translated):
+        for text in sorted(swift_literals(SWIFT) - translated - counts):
             print(f"  untranslated: {text!r}")
+        for text in sorted(counts):
+            missing = sorted(language for language in tables if text not in plurals.get(language, {}))
+            if missing:
+                print(f"  count with no plural forms in {', '.join(missing)}: {text!r}")
     return 0
 
 

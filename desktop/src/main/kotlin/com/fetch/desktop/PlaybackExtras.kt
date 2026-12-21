@@ -4,14 +4,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fetch.desktop.data.DesktopSettings
+import com.fetch.tv.core.player.EpisodeQueue
+import com.fetch.tv.core.player.EpisodeQueueItem
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.episodeTag
 import com.fetch.desktop.playback.ParentalGuideClient
 import com.fetch.desktop.playback.ParentalWarning
-import com.fetch.desktop.playback.PlaybackQueue
 import com.fetch.desktop.playback.PostPlayRecommendation
 import com.fetch.desktop.playback.PostPlayTiming
-import com.fetch.desktop.playback.QueueItem
 import com.fetch.desktop.tmdb.TmdbClient
 import com.fetch.tv.core.streams.ranking.PreferNextTime
 import com.fetch.tv.core.streams.ranking.PreferenceSuggestion
@@ -46,25 +46,25 @@ class PlaybackExtras(private val scope: CoroutineScope, private val host: Host) 
 
     // --- Playback queue (the TV's EpisodeQueueStore) ---
 
-    val queue: List<QueueItem> get() = host.settings.episodeQueue
+    val queue: List<EpisodeQueueItem> get() = host.settings.episodeQueue
 
     /** The player's Queue panel. */
     var queuePanelOpen by mutableStateOf(false)
 
     /** The last item removed from the panel, and where it was, for Undo. */
-    var lastRemoved: Pair<QueueItem, Int>? by mutableStateOf(null)
+    var lastRemoved: Pair<EpisodeQueueItem, Int>? by mutableStateOf(null)
         private set
 
     fun isQueued(videoId: String): Boolean = queue.any { it.videoId == videoId }
 
-    fun upcoming(currentVideoId: String?): List<QueueItem> = PlaybackQueue.upcoming(queue, currentVideoId)
+    fun upcoming(currentVideoId: String?): List<EpisodeQueueItem> = EpisodeQueue.upcoming(queue, currentVideoId)
 
-    private fun updateQueue(change: (List<QueueItem>) -> List<QueueItem>) =
+    private fun updateQueue(change: (List<EpisodeQueueItem>) -> List<EpisodeQueueItem>) =
         host.updateSettings { s -> change(s.episodeQueue).let { if (it == s.episodeQueue) s else s.copy(episodeQueue = it) } }
 
-    fun add(item: QueueItem) {
+    fun add(item: EpisodeQueueItem) {
         val already = isQueued(item.videoId)
-        updateQueue { PlaybackQueue.added(it, item.stamped()) }
+        updateQueue { EpisodeQueue.added(it, item.stamped()) }
         host.message(if (already) "${item.label} is already in your queue" else "Added ${item.label} to your queue")
     }
 
@@ -72,29 +72,29 @@ class PlaybackExtras(private val scope: CoroutineScope, private val host: Host) 
         val index = queue.indexOfFirst { it.videoId == videoId }
         if (index < 0) return
         if (undoable) lastRemoved = queue[index] to index
-        updateQueue { PlaybackQueue.removed(it, videoId) }
+        updateQueue { EpisodeQueue.removed(it, videoId) }
     }
 
     fun undoRemove() {
         val (item, index) = lastRemoved ?: return
         lastRemoved = null
-        updateQueue { PlaybackQueue.restored(it, item, index) }
+        updateQueue { EpisodeQueue.restored(it, item, index) }
     }
 
-    fun move(videoId: String, up: Boolean) = updateQueue { PlaybackQueue.moved(it, videoId, up) }
+    fun move(videoId: String, up: Boolean) = updateQueue { EpisodeQueue.moved(it, videoId, up) }
 
     /** Next-episode autoplay puts the episode it would play at the front, as on TV. */
     fun seedNextEpisode(target: PlaybackTarget, next: Video) {
         if (target.contentType.equals("cloud", ignoreCase = true)) return
-        updateQueue { PlaybackQueue.seeded(it, target.queueItem(next).stamped()) }
+        updateQueue { EpisodeQueue.seeded(it, target.queueItem(next).stamped()) }
     }
 
     /** A queued video started, so it's no longer waiting. */
     fun markStarted(videoId: String) {
-        if (isQueued(videoId)) updateQueue { PlaybackQueue.removed(it, videoId) }
+        if (isQueued(videoId)) updateQueue { EpisodeQueue.removed(it, videoId) }
     }
 
-    private fun QueueItem.stamped() = if (addedAtMs > 0) this else copy(addedAtMs = System.currentTimeMillis())
+    private fun EpisodeQueueItem.stamped() = if (addedAtMs > 0) this else copy(addedAtMs = System.currentTimeMillis())
 
     // --- Fetching panel: auto-play waiting for the addons ---
 
@@ -334,10 +334,10 @@ val PreferenceSuggestion.label: String
     }
 
 /** "Breaking Bad S2 E5" or the movie's name. */
-val QueueItem.label: String get() = listOfNotNull(name, episodeTag(season, episode)).joinToString(" ")
+val EpisodeQueueItem.label: String get() = listOfNotNull(name, episodeTag(season, episode)).joinToString(" ")
 
 /** [next] of this show as a queue item. */
-fun PlaybackTarget.queueItem(next: Video? = video): QueueItem = QueueItem(
+fun PlaybackTarget.queueItem(next: Video? = video): EpisodeQueueItem = EpisodeQueueItem(
     contentId = contentId,
     contentType = contentType,
     videoId = next?.id ?: contentId,

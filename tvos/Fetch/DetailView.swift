@@ -86,7 +86,7 @@ struct DetailView: View {
         // Asks again whenever the video Play starts changes (Continue Watching or shuffle moved on).
         .onChange(of: meta.flatMap { playVideoId($0) }) { _, videoId in
             if let meta, let videoId {
-                bestMatch.show(kit: store.kit, type: meta.type, videoId: videoId)
+                bestMatch.show(kit: store.kit, type: meta.type, contentId: meta.id, videoId: videoId)
                 bestMatch.playFocusChanged(firstButtonFocused)
             }
         }
@@ -115,7 +115,7 @@ struct DetailView: View {
         .onAppear {
             // Back from the sources or a title further on: wait again for this page's video.
             if let meta, let videoId = playVideoId(meta) {
-                bestMatch.show(kit: store.kit, type: meta.type, videoId: videoId)
+                bestMatch.show(kit: store.kit, type: meta.type, contentId: meta.id, videoId: videoId)
             }
         }
         .sheet(item: $choosingLists) { service in
@@ -357,6 +357,8 @@ struct DetailView: View {
     /// "No sources found" once the addons have answered with nothing to play.
     private func bestMatchLine(_ meta: MetaDetail) -> String? {
         guard let preview = bestMatch.preview, preview.videoId == playVideoId(meta) else { return nil }
+        // "Reuse last link" or the show's release group picks the file, not the ranking: say which.
+        if let decidedBy = preview.decidedBy { return tr(decidedBy) }
         if !preview.hasPick { return preview.isFinal ? tr("No sources found") : nil }
         // A Simple profile reads it in plain words, as on the Android TV: "Best picture · Cinema sound · Starts now".
         if store.isSimple {
@@ -372,14 +374,15 @@ struct DetailView: View {
 
     /// What the Sources button says, as the Android TV's `sourcesLabel`: how many sources there are
     /// once the Best match search for the movie has finished, so the list is a known size before
-    /// it opens ("Sources (12)"), or that every one was ruled out or none came back.
+    /// it opens ("12 sources", in the language's plural form), or that every one was ruled out or
+    /// none came back.
     private func sourcesLabel(_ meta: MetaDetail) -> String {
         guard let preview = bestMatch.preview, preview.videoId == meta.id, preview.isFinal else { return tr("Sources") }
         let count = Int(preview.sourceCount)
         if !preview.hasPick {
-            return count == 0 ? tr("No sources found") : tr("Sources ruled out: %@", "\(count)")
+            return count == 0 ? tr("No sources found") : trCount("All %ld sources ruled out", count)
         }
-        return count > 0 ? tr("Sources (%@)", "\(count)") : tr("Sources")
+        return count > 0 ? trCount("%ld sources", count) : tr("Sources")
     }
 
     /// Play, or Continue where Continue Watching says, as on the TV.
@@ -1004,6 +1007,7 @@ final class BestMatchPreviewLookup: ObservableObject {
 
     private var kit: FetchKit?
     private var type: String?
+    private var contentId: String?
     private var videoId: String?
     private var hasSaved = false
     private var dwell: Task<Void, Never>?
@@ -1012,15 +1016,16 @@ final class BestMatchPreviewLookup: ObservableObject {
     private var playFocused = false
 
     /// The video Play starts changed, or the page opened: start over for it.
-    func show(kit: FetchKit, type: String, videoId: String) {
+    func show(kit: FetchKit, type: String, contentId: String, videoId: String) {
         guard videoId != self.videoId || type != self.type else { return }
         cancelAll()
         self.kit = kit
         self.type = type
+        self.contentId = contentId
         self.videoId = videoId
         if preview?.videoId != videoId { preview = nil }
         guard kit.bestMatchPreviewEnabled else { return }
-        if let saved = kit.cachedBestMatchPreview(type: type, videoId: videoId) {
+        if let saved = kit.cachedBestMatchPreview(type: type, contentId: contentId, videoId: videoId) {
             preview = saved
             hasSaved = true
             return
@@ -1062,13 +1067,14 @@ final class BestMatchPreviewLookup: ObservableObject {
 
     /// Whichever of the stay and the hold ends first asks; the other finds it started.
     private func startSearch(for videoId: String) {
-        guard let kit, let type, videoId == self.videoId, !hasSaved, search == nil else { return }
+        guard let kit, let type, let contentId, videoId == self.videoId, !hasSaved, search == nil else { return }
         dwell?.cancel()
         dwell = nil
         hold?.cancel()
         hold = nil
         search = kit.previewBestMatch(
             type: type,
+            contentId: contentId,
             videoId: videoId,
             onUpdate: { [weak self] update in
                 guard let self, update.videoId == self.videoId else { return }

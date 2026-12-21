@@ -170,7 +170,7 @@ struct CollectionsEditorView: View {
     }
 
     private func summary(_ collection: EditableCollection) -> String {
-        var parts = [tr("%@ folders", String(collection.folders.count))]
+        var parts = [trCount("%ld folders", collection.folders.count)]
         if collection.pinned { parts.insert(tr("Pinned"), at: 0) }
         return parts.joined(separator: " · ")
     }

@@ -3616,7 +3616,7 @@ class AppState(
     /** Adds [preview] (a movie, or a show's next episode to watch) to the queue. */
     fun addToQueue(preview: MetaPreview) {
         if (preview.type != ContentType.SERIES) {
-            extras.add(com.fetch.desktop.playback.QueueItem(
+            extras.add(com.fetch.tv.core.player.EpisodeQueueItem(
                 contentId = preview.id, contentType = preview.apiType, videoId = preview.id, name = preview.name,
                 poster = preview.poster, backdrop = preview.background, logo = preview.logo
             ))
@@ -3640,7 +3640,7 @@ class AppState(
     /** Continue Watching's "Add to queue" / "Remove from queue". */
     fun toggleQueued(entry: ProgressEntry) {
         if (extras.isQueued(entry.videoId)) return extras.remove(entry.videoId)
-        extras.add(com.fetch.desktop.playback.QueueItem(
+        extras.add(com.fetch.tv.core.player.EpisodeQueueItem(
             contentId = entry.contentId, contentType = entry.contentType, videoId = entry.videoId, name = entry.name,
             season = entry.season, episode = entry.episode, episodeTitle = entry.episodeTitle,
             poster = entry.poster, backdrop = entry.backdrop, logo = entry.logo
@@ -3649,7 +3649,7 @@ class AppState(
 
     /** Adds one episode of [preview] to the queue. */
     fun addEpisodeToQueue(preview: MetaPreview, video: Video, meta: Meta? = detailMeta?.takeIf { it.id == preview.id }) {
-        extras.add(com.fetch.desktop.playback.QueueItem(
+        extras.add(com.fetch.tv.core.player.EpisodeQueueItem(
             contentId = preview.id, contentType = preview.apiType, videoId = video.id, name = meta?.name ?: preview.name,
             season = video.season, episode = video.episode, episodeTitle = video.title.takeIf { it.isNotBlank() },
             poster = video.thumbnail ?: meta?.poster ?: preview.poster, backdrop = meta?.background ?: preview.background, logo = meta?.logo ?: preview.logo
@@ -3657,7 +3657,7 @@ class AppState(
     }
 
     /** Plays [item]: in place when it's the next episode of what's on, otherwise its best match. */
-    fun playQueueItem(item: com.fetch.desktop.playback.QueueItem) {
+    fun playQueueItem(item: com.fetch.tv.core.player.EpisodeQueueItem) {
         extras.queuePanelOpen = false
         val session = playerSession
         val target = session?.target
@@ -3671,7 +3671,7 @@ class AppState(
         scope.launch { playQueued(item) }
     }
 
-    private suspend fun playQueued(item: com.fetch.desktop.playback.QueueItem) {
+    private suspend fun playQueued(item: com.fetch.tv.core.player.EpisodeQueueItem) {
         message = "Loading ${item.label}…"
         val meta = runCatching { withContext(Dispatchers.IO) { client.meta(activeAddons, item.contentType, item.contentId) } }.getOrNull()
         val videos = meta?.videos.orEmpty()

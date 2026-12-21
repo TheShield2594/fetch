@@ -2832,8 +2832,9 @@ class FetchKit internal constructor(
      * [videoId]'s Best match saved in the last day, shown at once without asking any addon; null
      * when there's none or the preview is off.
      */
-    fun cachedBestMatchPreview(type: String, videoId: String): BestMatchPreviewSummary? {
+    fun cachedBestMatchPreview(type: String, contentId: String, videoId: String): BestMatchPreviewSummary? {
         if (!bestMatchPreviewEnabled || ServerItemRef.isServerId(videoId)) return null
+        decidedPreview(contentId, videoId)?.let { return it }
         val pick = bestMatchPicks(currentSlot)[ReadyRules.key(type, videoId)]?.takeIf { ReadyRules.isFresh(it, now()) } ?: return null
         return BestMatchPreviewSummary(videoId, pick.labels, pick.isCached, hasPick = true, isFinal = true)
     }
@@ -2846,11 +2847,18 @@ class FetchKit internal constructor(
      */
     fun previewBestMatch(
         type: String,
+        contentId: String,
         videoId: String,
         onUpdate: (BestMatchPreviewSummary) -> Unit,
         onDone: () -> Unit
     ): FetchRequest = FetchRequest(scope.launch {
         if (!bestMatchPreviewEnabled) {
+            onDone()
+            return@launch
+        }
+        // Something other than the ranking picks the file: the note says what, and no addon is asked.
+        decidedPreview(contentId, videoId)?.let {
+            onUpdate(it)
             onDone()
             return@launch
         }
@@ -2875,6 +2883,23 @@ class FetchKit internal constructor(
         if (slot == currentSlot) onUpdate(summary(best, isFinal = true, answers))
         onDone()
     })
+
+    /**
+     * What Play on [videoId] (of [contentId]) starts when Best match's ranking doesn't choose it,
+     * as the Android TV's `BestMatchPreviewer.decider` decides: the link saved for the video with
+     * "Reuse last link", else the release group remembered for the show with "Reuse binge group"
+     * and "Prefer the same group". A final preview with no labels and the note to show in their
+     * place; null when the ranking chooses.
+     */
+    private fun decidedPreview(contentId: String, videoId: String): BestMatchPreviewSummary? {
+        val settings = playerExtrasSettings()
+        val note = when {
+            reusableLink(videoId) != null -> BEST_MATCH_REUSED_LINK
+            settings.preferBingeGroup && settings.reuseBingeGroup && linkMemory().bingeGroups[contentId] != null -> BEST_MATCH_BINGE_GROUP
+            else -> return null
+        }
+        return BestMatchPreviewSummary(videoId, emptyList(), isCached = false, hasPick = true, isFinal = true, decidedBy = note)
+    }
 
     /** When each "slot|profile|key" was last asked about in the background, found or not; kept while the app runs. */
     private val readyAttempts = HashMap<String, Long>()
@@ -3436,18 +3461,24 @@ class FetchKit internal constructor(
     val heroTrailer: HeroTrailerSummary
         get() {
             val synced = if (!account.isPaired) HeroTrailer() else SyncedHeroTrailer.of(account.settings(currentSlot).settings)
-            return HeroTrailerSummary(enabled = synced.enabled && showsHomeHero, muted = synced.muted)
+            // In the card only on landscape cards: the Apple TV's posters don't grow into a backdrop.
+            return HeroTrailerSummary(
+                enabled = synced.enabled && showsHomeHero,
+                muted = synced.muted,
+                inCard = synced.inCard && !isSimpleProfile && layout().landscapePosters,
+            )
         }
 
     /** How long focus rests on a card before the hero's trailer starts. */
     val heroTrailerSettleMs: Long get() = HERO_TRAILER_SETTLE_MS
 
     /**
-     * The trailers to try behind Home's hero for title [id], best first; none while the hero
-     * trailer is off. Opens the title (as its page would) when it isn't open yet.
+     * The trailers to try behind Home's hero, or in its focused card, for title [id], best
+     * first; none while Home's trailer is off. Opens the title (as its page would) when it isn't
+     * open yet.
      */
     fun heroTrailerIds(type: String, id: String, completion: (List<String>?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!heroTrailer.enabled) return@run emptyList()
+        if (!heroTrailer.let { it.enabled || it.inCard }) return@run emptyList()
         val key = if (metas[id] != null) id else loadMeta(type, id).id
         trailerIdsOf(key)
     }
@@ -5827,6 +5858,9 @@ class FetchKit internal constructor(
         const val POST_PLAY_TRAILER_DELAY_MS = 5_000L
         const val DISCOVER_FILE = "discover.json"
         private const val CACHED_CHIP = "Cached"
+        /** The Best match preview's notes when the ranking doesn't pick the file (the Android TV's strings). */
+        private const val BEST_MATCH_REUSED_LINK = "Plays your last link"
+        private const val BEST_MATCH_BINGE_GROUP = "Same release as last episode"
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L

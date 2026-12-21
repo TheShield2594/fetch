@@ -212,6 +212,8 @@ class YouTubeTrailersTest {
         assertEquals(HeroTrailer(enabled = true, muted = false), of(on))
         val inCard = """{"features":{"layout_settings":{"focused_poster_backdrop_trailer_enabled":{"value":true},
             "focused_poster_backdrop_trailer_playback_target":{"value":"EXPANDED_CARD"}}}}"""
-        assertFalse(of(inCard).enabled)
+        assertEquals(HeroTrailer(enabled = false, muted = true, inCard = true), of(inCard))
+        val cardOff = inCard.replace("\"value\":true", "\"value\":false")
+        assertEquals(HeroTrailer(enabled = false, muted = true, inCard = false), of(cardOff))
     }
 }

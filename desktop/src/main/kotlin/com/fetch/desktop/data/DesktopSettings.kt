@@ -77,7 +77,7 @@ data class DesktopSettings(
     /** Up Next threshold, Reuse Last Link, binge groups, post-play and the rest of the TV's auto-play settings. */
     val autoPlay: AutoPlaySettings = AutoPlaySettings(),
     /** The playback queue (the TV's `episode_queue`), synced with it. */
-    val episodeQueue: List<com.fetch.desktop.playback.QueueItem> = emptyList(),
+    val episodeQueue: List<com.fetch.tv.core.player.EpisodeQueueItem> = emptyList(),
     /** Layout's Continue Watching, Home, card, title page and custom poster options, as on TV (synced with it). */
     val layout: LayoutPrefs = LayoutPrefs(),
     /** Bumped when a saved default has to change; see [migrated]. */

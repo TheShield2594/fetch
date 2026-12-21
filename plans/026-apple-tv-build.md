@@ -841,10 +841,16 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   checked in, so the catalog's editing features buy nothing. The Apple-TV-only wording is
   machine translated in `tvos/strings` (`source.json` plus one file per language, merged after
   the Android matches); text with names or numbers in it is a `%@` key filled by
-  `tr(_:_:)`, numbered (`%1$@`) where a language reorders it. Not yet: a human check of those
-  machine translations, plural forms (counts read "%@ minutes" in every language), messages
-  from the kit's Kotlin other than the trailer and skip ones, and an in-app language choice (the
-  Apple TV sets one language for every app).
+  `tr(_:_:)`, numbered (`%1$@`) where a language reorders it. Counts take each language's
+  plural forms (#1638): `trCount("%ld sources", n)` reads `Localizable.stringsdict`, which
+  make_strings.py writes from the Android TV's `<plurals>` (its translations where it has them,
+  `tvos/strings`' forms elsewhere) and stops the build on a count the TV has no plural for: the
+  Sources button ("12 sources", "All 12 sources ruled out", the Android TV's), the sleep timer's
+  minutes, a folder row's folders and the wait after too many wrong PINs (in words, as the
+  Android TV's `pinWaitInWords`). The kit's own messages that reach the screen (its errors,
+  through `FetchError`, the sources list's reasons and notes) are translated in `tvos/strings`
+  too (#1638). Not yet: a human check of the machine translations, and an in-app language
+  choice (the Apple TV sets one language for every app).
 - "Because you watched" Home rows (done: shared `TmdbBecauseYouWatched`, ported from the
   Android TV's `BecauseYouWatchedRepository`: the last two titles finished, TMDB's
   recommendations each with a reason (same collection, director or creator, writer, or lead
@@ -859,8 +865,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   holding Select on a poster offers Not interested (`visibleSuggestions`, as the Android TV's
   `filterSuggestions`). The type last browsed and each type's filters are kept per profile on the
   device (shared `DiscoverMemory`, the Android TV's `DiscoverSelectionDataStore`; `discover.json`
-  in the profile's folder). Not yet: the anime and channel types' TMDB browsing (addons only, as
-  on Android).
+  in the profile's folder). The anime and channel types browse their addon catalogs only, as on
+  the Android TV, whose Discover has no TMDB browsing for them either (#1638 leaves it so).
 - Recommendations after a movie (done: shared `PostPlayRules`, from the Android TV's
   `PostPlayRecommendationState`, `PostPlayRecommendationTiming` and
   `PostPlayRecommendationController`, timed in `PlaybackExtras` with the synced
@@ -892,8 +898,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   The "Up next in queue" card (the Android TV's `UpNextQueueCard`) shows the queue's next entry
   over mpv's scrubber while the controls show and no other card is up; Up opens the queue on it.
   Apple's player keeps its Queue menu: it has no controls-shown moment to hang a card on (its
-  contextual actions stay on screen the whole time). Not yet: the desktop moving its own
-  `PlaybackQueue` onto the shared copy.
+  contextual actions stay on screen the whole time). The desktop uses the shared copy too
+  (its own `PlaybackQueue` is gone, #1638).
 - Home hero and Spotlight (done: the Android TV's `HomeSpotlight.kt` as shared `SpotlightRules`,
   and its hero over `hero_section_enabled`; `FetchKit.spotlight` and `showsHomeHero`;
   `HomeHero.swift`). `MetaSummary` now carries a catalog's backdrop, logo, plot, genres, runtime
@@ -905,7 +911,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `mdblist_show_on_hero`, `FetchKit.mdbListRatingsOnHero`) come from the title's page once focus
   rests. The synced `modern_hero_full_screen_backdrop` (`SpotlightRules.fullScreenBackdrop`,
   `FetchKit.heroFullScreenBackdrop`) keeps the backdrop to the hero's band, top right, when off.
-  Not yet: the trailer in an expanded card (`EXPANDED_CARD`; the Apple TV has none).
+  The trailer in the card (#1638, the Android TV's `EXPANDED_CARD`, shared
+  `HeroTrailer.inCard`, `HeroTrailerSummary.inCard`): with Landscape posters, the focused catalog
+  card plays it over its picture at the same size, as the Android TV's landscape card does, and
+  the hero keeps its backdrop. With posters it plays nowhere: the Apple TV's posters don't grow
+  into a backdrop (the Android TV's `focused_poster_backdrop_expand_enabled`).
 - Simple profiles (done, #1632: the Android TV's `UserProfile.isSimple`). Kept on this Apple TV
   (`DeviceProfile.isSimple`, through website syncs until the slot's website profile changes),
   turned on or off by holding Select on a profile in the picker (its PIN first), never for a
@@ -932,8 +942,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `ready_check_enabled` are read from the synced `player_settings` (no Apple TV switch for them
   yet; the website's). The Sources button names how many sources the finished search found
   (`BestMatchPreviewSummary.sourceCount`, the Android TV's `sourcesLabel`), without plurals:
-  "Sources (12)", "Sources ruled out: 12". Not yet: the preview's "decided by" note (#1638);
-  the sources list already says when Best match took the show's binge group. The row has the Android TV's explainer under its
+  "Sources (12)", "Sources ruled out: 12". The preview's "decided by" note (#1638, the Android
+  TV's `BestMatchPreviewer.decider`): with "Reuse last link" and a link saved for the video, or
+  with "Reuse binge group" and "Prefer the same group" and a release group remembered for the
+  show, no addon is asked and the line says "Plays your last link" or "Same release as last
+  episode" in place of the specs (`BestMatchPreviewSummary.decidedBy`). The row has the Android TV's explainer under its
   title (`PosterRow.subtitle`).
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from

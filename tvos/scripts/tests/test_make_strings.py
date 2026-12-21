@@ -145,6 +145,79 @@ class OwnTranslationsTest(unittest.TestCase):
         self.assertEqual({"de": {"Play": "Abspielen", "Sleep timer": "Sleep-Timer"}, "fr": {"Play": "Lire"}}, merged)
 
 
+class PluralsTest(unittest.TestCase):
+    english = {
+        "sleep_minutes": {"one": "%d minute", "other": "%d minutes"},
+        "wait_minutes": {"one": "a minute", "other": "%1$d minutes"},
+        "sources": {"one": "%1$d source", "other": "%1$d sources"},
+        "named": {"one": "%1$s and %2$d other", "other": "%1$s and %2$d others"},
+    }
+
+    def test_reads_plurals_with_their_quantities(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False) as f:
+            f.write('<resources><string name="play">Play</string><plurals name="n">'
+                    '<item quantity="one">%d title</item><item quantity="other">%d titles</item></plurals></resources>')
+        try:
+            self.assertEqual({"n": {"one": "%d title", "other": "%d titles"}}, m.android_plurals(f.name))
+        finally:
+            os.unlink(f.name)
+
+    def test_the_count_becomes_a_long_and_other_arguments_are_left_out(self):
+        self.assertEqual("%ld minutes", m.plural_form("%1$d minutes"))
+        self.assertEqual("a minute", m.plural_form("a minute"))
+        self.assertIsNone(m.plural_form("%1$s and %2$d others"))
+        self.assertIsNone(m.plural_items({"one": "%d minute"}))
+
+    def test_counts_are_found_in_swift(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "A.swift"), "w", encoding="utf-8") as f:
+                f.write('let a = trCount("%ld sources", n)\n// trCount("%ld gone", n)\nlet b = tr("Play")\n')
+            self.assertEqual({"%ld sources"}, m.count_keys(d))
+
+    def test_the_tv_wins_and_tvos_strings_fills_the_rest(self):
+        russian = {"sources": {"one": "%1$d источник", "few": "%1$d источника", "many": "%1$d источников", "other": "%1$d источника"}}
+        own = {"ru": {"%ld minutes": {"one": "%ld минута", "other": "%ld минуты"},
+                      "%ld sources": {"other": "unused"}}}
+        tables = m.plural_tables({"%ld sources", "%ld minutes"}, self.english, {"ru": russian}, own)
+        self.assertEqual({"one": "%ld source", "other": "%ld sources"}, tables["en"]["%ld sources"])
+        self.assertEqual("%ld источников", tables["ru"]["%ld sources"]["many"])
+        self.assertEqual({"one": "%ld минута", "other": "%ld минуты"}, tables["ru"]["%ld minutes"])
+
+    def test_where_several_plurals_share_the_english_the_most_used_forms_win(self):
+        german = {"sleep_minutes": {"one": "%d Minute", "other": "%d Minuten"},
+                  "wait_minutes": {"one": "einer Minute", "other": "%1$d Minuten"}}
+        english = dict(self.english, third={"one": "%d minute", "other": "%d minutes"})
+        german["third"] = {"one": "%d Minute", "other": "%d Minuten"}
+        tables = m.plural_tables({"%ld minutes"}, english, {"de": german})
+        self.assertEqual({"one": "%ld Minute", "other": "%ld Minuten"}, tables["de"]["%ld minutes"])
+
+    def test_turns_down_bad_forms(self):
+        self.assertIsNone(m.check_plural("%ld sources", {"one": "%ld Quelle", "other": "%ld Quellen"}))
+        for key, forms in [("%ld sources", {"one": "%ld Quelle"}), ("%ld sources", {"single": "x", "other": "%ld Quellen"}),
+                           ("%ld sources", {"other": "%@ Quellen"}), ("%ld sources", {"other": " "}),
+                           ("%@ sources", {"other": "%ld Quellen"})]:
+            self.assertIsNotNone(m.check_plural(key, forms), (key, forms))
+
+    def test_tvos_strings_keeps_counts_apart_from_text(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, table in [("source", {"%ld sources": "", "Play": ""}),
+                                ("de", {"%ld sources": {"one": "%ld Quelle", "other": "%ld Quellen"}, "Play": "Abspielen"})]:
+                with open(os.path.join(d, f"{name}.json"), "w", encoding="utf-8") as f:
+                    json.dump(table, f, ensure_ascii=False)
+            texts, plurals = m.own_tables(d)
+        self.assertEqual({"de": {"Play": "Abspielen"}}, texts)
+        self.assertEqual({"de": {"%ld sources": {"one": "%ld Quelle", "other": "%ld Quellen"}}}, plurals)
+
+    def test_the_stringsdict_names_the_count_as_a_long(self):
+        import plistlib
+        written = plistlib.loads(m.stringsdict_file({"%ld sources": {"one": "%ld Quelle", "other": "%ld Quellen"}}))
+        entry = written["%ld sources"]
+        self.assertEqual("%#@count@", entry["NSStringLocalizedFormatKey"])
+        self.assertEqual("NSStringPluralRuleType", entry["count"]["NSStringFormatSpecTypeKey"])
+        self.assertEqual("ld", entry["count"]["NSStringFormatValueTypeKey"])
+        self.assertEqual("%ld Quellen", entry["count"]["other"])
+
+
 class CheckedInStringsTest(unittest.TestCase):
     """tvos/strings itself: every language complete, every translation usable, no text the app lost."""
 
@@ -155,6 +228,15 @@ class CheckedInStringsTest(unittest.TestCase):
             with open(os.path.join(m.OWN, f"{lproj}.json"), encoding="utf-8") as f:
                 self.assertEqual(source, set(json.load(f)), lproj)
         self.assertEqual(set(m.LPROJ.values()), set(m.own_translations()))
+
+    def test_every_count_the_app_has_reads_in_every_language(self):
+        english = m.android_folder_plurals(os.path.join(m.RES, "values"))
+        languages = {lproj: m.android_folder_plurals(os.path.join(m.RES, folder)) for folder, lproj in m.LPROJ.items()}
+        counts = m.count_keys()
+        self.assertTrue(counts)
+        tables = m.plural_tables(counts, english, languages, m.own_tables()[1])
+        for language in ["en"] + list(m.LPROJ.values()):
+            self.assertEqual(counts, set(tables[language]), language)
 
     def test_source_lists_only_text_the_app_still_has(self):
         with open(os.path.join(m.OWN, "source.json"), encoding="utf-8") as f:

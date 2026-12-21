@@ -148,11 +148,13 @@ describe("encryptStoredSecrets", () => {
     await run();
 
     const { where } = first(prismaMock.kV.findMany.mock.calls, "prismaMock.kV.findMany call")[0];
-    const [fixed, perAccount] = where.OR;
+    const [fixed, perAccount, perAccountImages] = where.OR;
     expect(fixed.key.in).toEqual(["tmdb:apiKey", "omdb:apiKey", "rpdb:apiKey", "ai:config", "push:vapidKeys"]);
     expect(fixed.key.in).not.toContain("settings:language");
     // Each account's own AI provider config.
     expect(perAccount).toEqual({ key: { startsWith: "ai:config:" } });
+    // And its image-generation provider (#1647).
+    expect(perAccountImages).toEqual({ key: { startsWith: "ai:imageConfig:" } });
   });
 
   it("writes ciphertext that later reads can actually open", async () => {

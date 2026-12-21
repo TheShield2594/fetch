@@ -16,6 +16,7 @@ import { TMDB_API_KEY_KV } from "./tmdb-client.js";
 import { OMDB_API_KEY_KV } from "./omdb.js";
 import { RPDB_API_KEY_KV } from "./rpdb.js";
 import { AI_CONFIG_KEY } from "./ai.js";
+import { AI_IMAGE_CONFIG_KEY } from "./owner-keys.js";
 import { VAPID_KEYS_KV } from "./push.js";
 
 // `decryptSecret` reads a plaintext row back unchanged, so the app is correct
@@ -71,9 +72,15 @@ export const encryptStoredSecrets = async (logger: FastifyBaseLogger): Promise<S
     sweep.encrypted += 1;
   };
 
-  // Each account's AI provider config is a credential too, under its own key.
+  // Each account's AI and image-generation provider configs are credentials too, under their own keys.
   const kvRows = await prisma.kV.findMany({
-    where: { OR: [{ key: { in: [...SECRET_KV_KEYS] } }, { key: { startsWith: `${AI_CONFIG_KEY}:` } }] },
+    where: {
+      OR: [
+        { key: { in: [...SECRET_KV_KEYS] } },
+        { key: { startsWith: `${AI_CONFIG_KEY}:` } },
+        { key: { startsWith: `${AI_IMAGE_CONFIG_KEY}:` } },
+      ],
+    },
   });
   for (const row of kvRows) {
     await visit(kvSecretContext(row.key), row.key, row.value, async (value) => {

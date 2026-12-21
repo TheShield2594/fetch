@@ -3,6 +3,7 @@ import { verifyToken } from "./auth.js";
 import { isStremioSecretPath } from "./stremio-secret.js";
 import { isShareLinkPath } from "./share-keys.js";
 import { rememberVerifiedCredential } from "./rate-limit-key.js";
+import { isCoverImagePath } from "./cover-image-path.js";
 
 /** The sign-in routes, which are how a browser gets a bearer token at all. */
 const SIGN_IN_PATHS = new Set([
@@ -29,7 +30,9 @@ const SIGN_IN_PATHS = new Set([
  * secret), and the two halves of device pairing a TV calls before it has any
  * credential (starting a pairing, and polling it with the secret that start
  * returned), and the pairing hub's routes, which exist only on an install that
- * serves the hub (`FETCH_PAIRING_HUB_SERVE`). Everything else needs
+ * serves the hub (`FETCH_PAIRING_HUB_SERVE`), and a Home folder cover kept here
+ * (#1647), which the TV loads as it loads TMDB artwork, by a random id in its
+ * address. Everything else needs
  * `API_TOKEN`, a signed-in session or a paired device's token.
  */
 const PUBLIC_PAIRING_PATHS = new Set([
@@ -48,6 +51,7 @@ export const isPublicPath = (url: string): boolean =>
   isStremioSecretPath(url) ||
   isShareLinkPath(url) ||
   url === "/addon" ||
+  isCoverImagePath(url) ||
   url.startsWith("/trakt/oauth/callback") ||
   url.split("?", 1)[0] === "/auth/oidc/callback" ||
   url.startsWith("/webhooks/") ||

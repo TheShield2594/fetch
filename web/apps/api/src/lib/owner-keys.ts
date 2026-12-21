@@ -33,4 +33,6 @@ export const PLEX_PIN_KEY = "plex:pin";
 
 // Per-account settings (above).
 export const AI_CONFIG_KEY = "ai:config";
+/** The account's image-generation provider (#1647), a credential like the AI provider's. */
+export const AI_IMAGE_CONFIG_KEY = "ai:imageConfig";
 export const AI_LAST_RECS_GENERATED_AT_KEY = "ai:lastRecsGeneratedAt";

@@ -38,6 +38,7 @@ import { sweepStaleAttempts } from "./lib/attempt-lockout.js";
 import { sweepExpiredSessions } from "./lib/sessions.js";
 import { sweepExpiredAccessTokens } from "./lib/access-tokens.js";
 import { sweepOldAccountEvents } from "./lib/account-events.js";
+import { sweepCoverImages } from "./lib/cover-images.js";
 import { everyInterval, parseIntervalSec } from "./lib/scheduler.js";
 import { trackerJobNames, trackerTick, type TrackerSchedule } from "./lib/tracker-schedule.js";
 import { registerSchedule } from "./lib/job-registry.js";
@@ -55,6 +56,7 @@ import {
 
 // Route modules
 import healthRoutes from "./routes/health.js";
+import coverImageRoutes from "./routes/cover-images.js";
 import authRoutes from "./routes/auth.js";
 import webhookKeyRoutes from "./routes/webhook-key.js";
 import accessTokenRoutes from "./routes/access-tokens.js";
@@ -355,6 +357,7 @@ app.register(setupShareRoutes);
 if (servesPairingHub()) app.register(pairingHubRoutes);
 app.register(collectionsRoutes);
 app.register(profileCollectionsRoutes);
+app.register(coverImageRoutes);
 app.register(searchRoutes);
 app.register(metadataRoutes);
 app.register(watchRoutes);
@@ -565,6 +568,9 @@ const start = async () => {
           (await sweepExpiredSessions()) + (await sweepExpiredAccessTokens()),
           await sweepOldAccountEvents(),
         ];
+        // Folder covers nobody picked, or no folder has used for a week (#1647).
+        const covers = await sweepCoverImages();
+        if (covers > 0) app.log.info(`Removed ${covers} unused Home folder covers`);
         if (attempts + sessions + events > 0) {
           app.log.info(
             `Removed ${attempts} stale sign-in attempt records, ${sessions} expired sessions and ${events} old account events`

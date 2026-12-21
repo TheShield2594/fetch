@@ -1,0 +1,143 @@
+import sharp from "sharp";
+import { prisma } from "./prisma.js";
+import { coverImageIdIn, coverImagePath } from "./cover-image-path.js";
+
+/**
+ * Home folder covers kept by the website (#1647): uploaded, or made by the
+ * account's image-generation provider. Each is resized to its tile and
+ * re-encoded as a JPEG before it is stored, so what is served is always a small
+ * plain image whatever came in (no metadata, no animation, no other format),
+ * and the TV loads it from `/images/covers/<id>.jpg` like any artwork.
+ *
+ * Nothing is kept for long without a folder using it: a new image is a choice
+ * (`pendingUntil`) until a save of the profile's folders uses it, and one no
+ * folder uses any more goes a week later (`unusedSince`). See CoverImage in
+ * schema.prisma.
+ */
+
+export type TileShape = "POSTER" | "LANDSCAPE" | "SQUARE";
+
+export const TILE_SHAPES: readonly TileShape[] = ["POSTER", "LANDSCAPE", "SQUARE"];
+
+/** Each tile's stored size: larger than the TV draws it, small enough to load at once. */
+export const COVER_SIZES: Record<TileShape, { width: number; height: number }> = {
+  POSTER: { width: 400, height: 600 },
+  LANDSCAPE: { width: 800, height: 450 },
+  SQUARE: { width: 512, height: 512 },
+};
+
+/** The largest image taken in, before it is shrunk. */
+export const MAX_COVER_INPUT_BYTES = 10 * 1024 * 1024;
+/** A picture bigger than this many pixels is refused rather than decoded (a "decompression bomb"). */
+const MAX_INPUT_PIXELS = 40_000_000;
+
+/** How long an image stays a choice without a save using it. */
+export const PENDING_COVER_MS = 24 * 60 * 60 * 1000;
+/** How long a kept image no folder uses stays, in case a newer copy of the folders still does. */
+export const UNUSED_COVER_MS = 7 * 24 * 60 * 60 * 1000;
+
+export class CoverImageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CoverImageError";
+  }
+}
+
+export type EncodedCover = { data: Buffer; width: number; height: number; contentType: "image/jpeg" };
+
+/**
+ * `input` (any image sharp reads: JPEG, PNG, WebP, AVIF, GIF's first frame)
+ * cropped to fill `shape`'s tile around its centre, as a JPEG. Throws a
+ * `CoverImageError` for anything that isn't an image it can read.
+ */
+export const encodeCover = async (input: Buffer, shape: TileShape): Promise<EncodedCover> => {
+  if (input.length === 0) throw new CoverImageError("The image is empty.");
+  if (input.length > MAX_COVER_INPUT_BYTES) throw new CoverImageError("The image is larger than 10 MB.");
+  const { width, height } = COVER_SIZES[shape];
+  try {
+    const data = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
+      .rotate()
+      .resize(width, height, { fit: "cover", position: "attention" })
+      // Transparent parts on the TV's dark background, not black-on-unknown.
+      .flatten({ background: "#111111" })
+      .jpeg({ quality: 82, mozjpeg: true })
+      .toBuffer();
+    return { data, width, height, contentType: "image/jpeg" };
+  } catch {
+    throw new CoverImageError("That file isn't an image the website can use. Try a JPEG, PNG or WebP.");
+  }
+};
+
+/**
+ * Keeps `cover` for `profileId` as a choice (until a save of its folders uses
+ * it) and returns its id and the path it is served at. Clears out expired
+ * images first, so a profile that never saves can't pile them up.
+ */
+export const storeCover = async (
+  profileId: string,
+  cover: EncodedCover,
+  source: "upload" | "generated",
+  now: Date = new Date()
+): Promise<{ id: string; path: string }> => {
+  await sweepCoverImages(now);
+  const row = await prisma.coverImage.create({
+    data: {
+      profileId,
+      contentType: cover.contentType,
+      data: new Uint8Array(cover.data),
+      width: cover.width,
+      height: cover.height,
+      source,
+      pendingUntil: new Date(now.getTime() + PENDING_COVER_MS),
+    },
+    select: { id: true },
+  });
+  return { id: row.id, path: coverImagePath(row.id) };
+};
+
+export const readCover = (id: string) =>
+  prisma.coverImage.findUnique({ where: { id }, select: { data: true, contentType: true } });
+
+/** Every cover kept here that a profile's folders (`collections`, as saved) point at. */
+export const coverIdsIn = (collections: unknown): Set<string> => {
+  const ids = new Set<string>();
+  if (!Array.isArray(collections)) return ids;
+  for (const collection of collections as unknown[]) {
+    const folders = (collection as { folders?: unknown } | null)?.folders;
+    if (!Array.isArray(folders)) continue;
+    for (const folder of folders as unknown[]) {
+      const id = coverImageIdIn((folder as { coverImageUrl?: unknown } | null)?.coverImageUrl);
+      if (id) ids.add(id);
+    }
+  }
+  return ids;
+};
+
+/**
+ * After a save of `profileId`'s folders: the covers they use are kept (no
+ * longer choices, no longer unused), and the profile's kept covers they don't
+ * use are marked unused, to go a week later unless a save uses them again.
+ */
+export const noteCoverReferences = async (profileId: string, collections: unknown, now: Date = new Date()): Promise<void> => {
+  const used = [...coverIdsIn(collections)];
+  await prisma.$transaction([
+    prisma.coverImage.updateMany({
+      where: { profileId, id: { in: used }, OR: [{ pendingUntil: { not: null } }, { unusedSince: { not: null } }] },
+      data: { pendingUntil: null, unusedSince: null },
+    }),
+    prisma.coverImage.updateMany({
+      where: { profileId, id: { notIn: used }, pendingUntil: null, unusedSince: null },
+      data: { unusedSince: now },
+    }),
+  ]);
+};
+
+/** Deletes choices nobody picked and kept covers unused for a week. */
+export const sweepCoverImages = async (now: Date = new Date()): Promise<number> => {
+  const result = await prisma.coverImage.deleteMany({
+    where: {
+      OR: [{ pendingUntil: { lt: now } }, { unusedSince: { lt: new Date(now.getTime() - UNUSED_COVER_MS) } }],
+    },
+  });
+  return result.count;
+};

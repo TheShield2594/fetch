@@ -23,6 +23,13 @@ import {
 } from "../lib/ai-assistant.js";
 import { applyAssistantChanges, assistantField, checkAssistantValue } from "@fetch/shared/tv-settings-assistant";
 import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
+import {
+  ImageGenerationNotConfiguredError,
+  ImageProviderError,
+  ImageQuotaError,
+  generateFolderCovers,
+} from "../lib/image-generation.js";
+import { TILE_SHAPES, type TileShape } from "../lib/cover-images.js";
 
 /**
  * The website's AI helpers (lib/ai-assistant.ts): a Home layout and TV display
@@ -91,6 +98,16 @@ const tvSettingsBodySchema = {
       maxProperties: 100,
       additionalProperties: { type: ["string", "number", "boolean"] },
     },
+  },
+} as const;
+
+const generateBodySchema = {
+  type: "object",
+  required: ["title", "shape"],
+  properties: {
+    title: { type: "string", minLength: 1, maxLength: 300 },
+    shape: { type: "string", enum: TILE_SHAPES },
+    rowTitle: { type: "string", maxLength: 300 },
   },
 } as const;
 
@@ -216,6 +233,34 @@ const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
         return await suggestTvSettings(profileId, applyAssistantChanges(saved, draft), instruction);
       } catch (error) {
         return sendAiFailure(reply, error, (e) => request.log.warn(e, "AI TV settings suggestion failed"));
+      }
+    }
+  );
+
+  // Original covers for a folder from the account's image-generation provider
+  // (#1647): a few choices, each kept only if a save of the folders uses it.
+  app.post<{ Params: { id: string }; Body: { title: string; shape: TileShape; rowTitle?: string } }>(
+    "/profiles/:id/collections/cover-images/generate",
+    { schema: { body: generateBodySchema }, config: AI_RATE_LIMIT },
+    async (request, reply) => {
+      const profileId = requireProfileId(request);
+      const title = request.body.title.trim();
+      if (!title) return reply.code(400).send({ error: "The folder needs a name first.", code: "no_title" });
+      try {
+        return await generateFolderCovers(profileId, title, request.body.shape, request.body.rowTitle?.trim() || null);
+      } catch (error) {
+        if (error instanceof ImageGenerationNotConfiguredError) {
+          return reply.code(409).send({
+            error: "Set up an image-generation provider in Settings › AI recommendations first.",
+            code: "image_generation_not_configured",
+          });
+        }
+        if (error instanceof ImageQuotaError) return reply.code(429).send({ error: error.message, code: "image_quota" });
+        if (error instanceof ImageProviderError) {
+          request.log.warn({ err: error }, "Generating a folder cover failed");
+          return reply.code(502).send({ error: error.message, code: "image_generation_failed" });
+        }
+        throw error;
       }
     }
   );

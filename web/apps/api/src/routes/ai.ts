@@ -11,6 +11,7 @@ import {
   AI_CONFIG_KEY,
   AI_LAST_RECS_GENERATED_AT_KEY,
   MIN_AI_CONFIG_MAX_TOKENS,
+  MASKED_AI_AUTHORIZATION,
   getAiConfig,
   isAiConfiguredForProfile,
   redactAiConfig,
@@ -27,6 +28,8 @@ import { outboundFailure } from "../lib/outbound-test.js";
 import { getMetadataType } from "../lib/types.js";
 import type { StremioMetaPreview, StremioMetaType } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { DAILY_IMAGE_LIMIT, IMAGES_PER_REQUEST, getImageConfig, type ImageProviderConfig } from "../lib/image-generation.js";
+import { AI_IMAGE_CONFIG_KEY } from "../lib/owner-keys.js";
 import { optionalBody, stringQuery } from "../lib/request-schema.js";
 
 // `type` defaults to movie; a wrong one is refused with the sentence the
@@ -466,6 +469,71 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     // The config is read through the KV cache; the watermark beside it is not.
     invalidateKv(configKey);
     await invalidateAiRecsForOwner(owner);
+    return { configured: false };
+  });
+
+  // ─── Image-generation provider (#1647) ───
+  //
+  // A second provider, for original Home folder covers: the AI provider above
+  // speaks chat completions and returns text only. Saved, checked and kept
+  // secret as that one is; never tested from here, since every image is billed.
+
+  const redactImageConfig = (config: ImageProviderConfig): ImageProviderConfig => ({
+    ...config,
+    headers: Object.fromEntries(
+      Object.entries(config.headers).map(([name, value]) => [
+        name,
+        name.toLowerCase() === "authorization" ? MASKED_AI_AUTHORIZATION : /^(x-)?api-key$/i.test(name) ? "****" : value,
+      ])
+    ),
+  });
+
+  app.get("/ai/image-config", async (request) => {
+    const config = await getImageConfig(await ownerForRequest(request));
+    return {
+      configured: config !== null,
+      config: config ? redactImageConfig(config) : null,
+      imagesPerRequest: IMAGES_PER_REQUEST,
+      dailyLimit: DAILY_IMAGE_LIMIT,
+    };
+  });
+
+  app.post<{ Body: { config?: Record<string, unknown> } }>("/ai/image-config", configOptions, async (request, reply) => {
+    const cfg = request.body.config;
+    const owner = await ownerForRequest(request);
+    const scope = await outboundScopeForOwner(owner);
+    if (!cfg || typeof cfg.url !== "string" || !validateAiProviderUrl(cfg.url)) {
+      return reply.code(400).send({
+        error: "config.url must be an http(s) URL and must not target the cloud-metadata/link-local range",
+      });
+    }
+    if (!validateAiProviderUrl(cfg.url, scope)) {
+      return reply.code(400).send({ error: PUBLIC_URL_ERROR.replace("an AI server", "an image server") });
+    }
+    if (!cfg.headers || typeof cfg.headers !== "object" || Array.isArray(cfg.headers)) {
+      return reply.code(400).send({ error: "config.headers must be an object" });
+    }
+    if (!cfg.payload || typeof cfg.payload !== "object" || Array.isArray(cfg.payload)) {
+      return reply.code(400).send({ error: "config.payload must be an object" });
+    }
+    const payload = cfg.payload as Record<string, unknown>;
+    if (typeof payload.model !== "string" || !payload.model.trim()) {
+      return reply.code(400).send({ error: "config.payload.model must be a non-empty string" });
+    }
+    // What each request sets itself, so a saved value couldn't change it.
+    for (const reserved of ["prompt", "n"]) delete payload[reserved];
+    const stored = await getImageConfig(owner);
+    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, stored, cfg.url);
+    if (!headers) return reply.code(400).send({ error: MISSING_KEY_ERROR });
+    const key = ownerKvKey(AI_IMAGE_CONFIG_KEY, owner);
+    await writeSecretKv(key, JSON.stringify({ url: cfg.url, headers, payload: { ...payload, model: payload.model.trim() } }));
+    return { configured: true };
+  });
+
+  app.delete("/ai/image-config", async (request) => {
+    const key = ownerKvKey(AI_IMAGE_CONFIG_KEY, await ownerForRequest(request));
+    await prisma.kV.deleteMany({ where: { key } });
+    invalidateKv(key);
     return { configured: false };
   });
 

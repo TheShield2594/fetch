@@ -10,6 +10,7 @@ const suggestHomeLayout = vi.fn();
 const suggestFolderCovers = vi.fn();
 const createProposedRows = vi.fn();
 const suggestTvSettings = vi.fn();
+const generateFolderCovers = vi.fn();
 let helping = false;
 
 vi.mock("../lib/profile.js", () => ({
@@ -30,6 +31,11 @@ vi.mock("../lib/ai-assistant.js", async (importOriginal) => ({
   suggestFolderCovers: (...a: unknown[]) => suggestFolderCovers(...a),
   createProposedRows: (...a: unknown[]) => createProposedRows(...a),
   suggestTvSettings: (...a: unknown[]) => suggestTvSettings(...a),
+}));
+
+vi.mock("../lib/image-generation.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/image-generation.js")>()),
+  generateFolderCovers: (...a: unknown[]) => generateFolderCovers(...a),
 }));
 
 const buildApp = () => buildRouteApp(() => import("./ai-assistant.js"), {}, { kind: "session" } as never);
@@ -256,5 +262,50 @@ describe("POST /profiles/:id/tv-settings/assistant (#1648)", () => {
     const res = await app.inject({ method: "POST", url: settingsUrl, payload: { instruction: "x" } });
     expect(res.statusCode).toBe(409);
     expect(res.json().code).toBe("ai_not_configured");
+  });
+});
+
+describe("POST /profiles/:id/collections/cover-images/generate (#1647)", () => {
+  const generateUrl = `/profiles/${PROFILE_ID}/collections/cover-images/generate`;
+  const covers = { covers: [{ id: "a", path: "/images/covers/a.jpg" }], remainingToday: 18 };
+
+  it("makes covers for the folder's name and tile", async () => {
+    generateFolderCovers.mockResolvedValue(covers);
+    const app = await buildApp();
+    const res = await app.inject({ method: "POST", url: generateUrl, payload: { title: " Cosy ", shape: "POSTER", rowTitle: " " } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(covers);
+    expect(generateFolderCovers).toHaveBeenCalledWith(PROFILE_ID, "Cosy", "POSTER", null);
+  });
+
+  it("needs a name and a tile's shape", async () => {
+    const app = await buildApp();
+    expect((await app.inject({ method: "POST", url: generateUrl, payload: { title: "  ", shape: "POSTER" } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: generateUrl, payload: { title: "x", shape: "ROUND" } })).statusCode).toBe(400);
+    expect(generateFolderCovers).not.toHaveBeenCalled();
+  });
+
+  it("refuses someone helping from another account: the images are billed to this one", async () => {
+    helping = true;
+    const app = await buildApp();
+    const res = await app.inject({ method: "POST", url: generateUrl, payload: { title: "x", shape: "POSTER" } });
+    expect(res.statusCode).toBe(403);
+    expect(generateFolderCovers).not.toHaveBeenCalled();
+  });
+
+  it("says why no covers were made", async () => {
+    const { ImageGenerationNotConfiguredError, ImageQuotaError, ImageProviderError } = await import("../lib/image-generation.js");
+    const cases = [
+      [new ImageGenerationNotConfiguredError(), 409, "image_generation_not_configured"],
+      [new ImageQuotaError(), 429, "image_quota"],
+      [new ImageProviderError("The image-generation provider answered with an error (401)."), 502, "image_generation_failed"],
+    ] as const;
+    for (const [error, status, code] of cases) {
+      generateFolderCovers.mockRejectedValueOnce(error);
+      const app = await buildApp();
+      const res = await app.inject({ method: "POST", url: generateUrl, payload: { title: "x", shape: "SQUARE" } });
+      expect(res.statusCode).toBe(status);
+      expect(res.json().code).toBe(code);
+    }
   });
 });

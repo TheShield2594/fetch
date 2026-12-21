@@ -44,4 +44,9 @@
     <string name="live_tv_banner_next">Danach: %1$s</string>
     <string name="live_tv_banner_entry">Sender %1$s</string>
     <string name="live_tv_banner_no_channel">Kein Sender %1$s</string>
+    <string name="live_tv_channels">Sender</string>
+    <string name="live_tv_offer_title">Live-TV einschalten?</string>
+    <string name="live_tv_offer_body">%1$s hat Live-Kanäle. Live-TV fügt sie der Seitenleiste mit einem Programmführer hinzu und zeigt Live-Sport auf der Startseite, wenn der Programmführer welchen enthält.</string>
+    <string name="live_tv_offer_later">Nicht jetzt</string>
+    <string name="live_tv_offer_turn_on">Live-TV einschalten</string>
 </resources>

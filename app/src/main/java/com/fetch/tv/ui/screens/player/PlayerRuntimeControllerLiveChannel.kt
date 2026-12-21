@@ -1,0 +1,79 @@
+package com.fetch.tv.ui.screens.player
+
+import android.util.Log
+import com.fetch.tv.core.livetv.LiveChannelStreams
+import com.fetch.tv.core.util.runSuspendCatching
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Whether a live channel is playing, as the stream screen decides it: both use one saved stream. */
+internal fun PlayerRuntimeController.isLiveChannel(): Boolean =
+    LiveChannelStreams.isChannel(contentType, currentVideoId, currentSeason, currentEpisode)
+
+private fun PlayerRuntimeController.liveStreamCacheKey(): String? {
+    val type = contentType?.takeIf { it.isNotBlank() } ?: return null
+    val videoId = currentVideoId?.takeIf { it.isNotBlank() } ?: return null
+    return LiveChannelStreams.cacheKey(type, videoId)
+}
+
+/**
+ * A live channel shows a picture: its stream is the one to try first next time (#1686). Only a
+ * stream that played is kept. A media server's isn't, as each viewing opens a stream of its own.
+ */
+internal fun PlayerRuntimeController.rememberLiveStreamThatPlayed() {
+    val url = currentStreamUrl
+    if (url.isBlank()) return
+    if (rememberedLiveUrl != null) {
+        rememberedLiveUrl = null
+        LiveChannelStreams.onRememberedPlayed(url)
+    }
+    if (!isLiveChannel() || _uiState.value.isServerStream || !LiveChannelStreams.canRemember(url)) return
+    val key = liveStreamCacheKey() ?: return
+    val name = _uiState.value.currentStreamName?.takeIf { it.isNotBlank() } ?: title
+    val headers = currentHeaders
+    scope.launch {
+        runSuspendCatching { streamLinkCacheDataStore.save(contentKey = key, url = url, streamName = name, headers = headers) }
+            .onFailure { Log.w(PlayerRuntimeController.TAG, "Couldn't keep the channel's stream: ${it.message}") }
+    }
+}
+
+/** What played on the channel was a placeholder clip, so it isn't tried first next time. */
+internal fun PlayerRuntimeController.forgetLiveStream() {
+    if (!isLiveChannel()) return
+    val key = liveStreamCacheKey() ?: return
+    scope.launch { runSuspendCatching { streamLinkCacheDataStore.remove(key) } }
+}
+
+/** Gives the remembered stream [LiveChannelStreams.START_TIMEOUT_MS] to show a picture. */
+internal fun PlayerRuntimeController.watchRememberedLiveStream() {
+    if (rememberedLiveUrl == null) return
+    scope.launch {
+        delay(LiveChannelStreams.START_TIMEOUT_MS)
+        giveUpRememberedLiveStream()
+    }
+}
+
+/**
+ * The stream that last played on this channel doesn't start: it is forgotten, and the screen looks
+ * for one again. False when what is on screen isn't such a stream, or has played.
+ */
+internal fun PlayerRuntimeController.giveUpRememberedLiveStream(): Boolean {
+    val url = rememberedLiveUrl ?: return false
+    rememberedLiveUrl = null
+    // It played, or another stream was picked by hand meanwhile.
+    if (hasRenderedFirstFrame || firstFramePlayedUrl == currentStreamUrl || currentStreamPickedByUser) return false
+    Log.i(PlayerRuntimeController.TAG, "The channel's last stream didn't start; looking for one again")
+    LiveChannelStreams.onRememberedFailed(url)
+    val key = liveStreamCacheKey()
+    scope.launch {
+        // Forgotten first, or the stream screen would hand the same one straight back.
+        withContext(NonCancellable) {
+            if (key != null) runSuspendCatching { streamLinkCacheDataStore.remove(key) }
+        }
+        _uiState.update { it.copy(findLiveStreamAgain = true) }
+    }
+    return true
+}

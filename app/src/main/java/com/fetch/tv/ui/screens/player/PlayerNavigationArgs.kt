@@ -42,7 +42,9 @@ internal data class PlayerNavigationArgs(
     /** The stream was picked automatically (Best match, a reused link), not by hand. */
     val autoPlayNav: Boolean = false,
     /** The same, for an auto-play that opened the player through the manual route. */
-    val autoSelected: Boolean = false
+    val autoSelected: Boolean = false,
+    /** The stream that last played on this live channel, tried first (#1686). */
+    val rememberedLive: Boolean = false
 ) {
     companion object {
         fun from(savedStateHandle: SavedStateHandle): PlayerNavigationArgs {
@@ -90,7 +92,8 @@ internal data class PlayerNavigationArgs(
                 profileId = savedStateHandle.get<String>("profileId")?.toIntOrNull(),
                 audioDelayMs = savedStateHandle.get<String>("audioDelayMs")?.toIntOrNull(),
                 autoPlayNav = savedStateHandle.get<String>("autoPlayNav")?.toBooleanStrictOrNull() == true,
-                autoSelected = request?.autoSelected == true
+                autoSelected = request?.autoSelected == true,
+                rememberedLive = request?.rememberedLive == true
             )
         }
     }

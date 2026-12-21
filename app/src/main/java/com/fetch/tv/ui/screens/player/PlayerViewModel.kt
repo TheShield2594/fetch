@@ -91,7 +91,7 @@ class PlayerViewModel @Inject constructor(
     screenTime: com.fetch.tv.core.parental.ScreenTimeManager,
     sleepTimer: com.fetch.tv.core.player.SleepTimer,
     profileManager: com.fetch.tv.core.profile.ProfileManager,
-    savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     init {
@@ -289,6 +289,9 @@ class PlayerViewModel @Inject constructor(
     /** The Stream screen route for the episode the player was last on; see [playerRestoreStreamRoute]. */
     val restoreStreamRoute: String? =
         if (isStreamMissing) playerRestoreStreamRoute(savedStateHandle) else null
+
+    /** The Stream screen route that looks for this live channel's stream again (#1686). */
+    fun findLiveStreamAgainRoute(): String? = playerRestoreStreamRoute(savedStateHandle)
 
     fun startForLifecycle() {
         if (isStreamMissing) return

@@ -255,6 +255,13 @@ private fun PlaybackNavHost(
                 },
                 onNavigateToAddons = { navController.navigate(Screen.AddonManager.route) },
                 onCustomiseHome = { rowKey -> navController.navigate(Screen.CatalogOrder.createRoute(rowKey)) },
+                onOpenLiveTvSettings = {
+                    navController.navigate(Screen.Settings.route) { launchSingleTop = true }
+                    runCatching {
+                        navController.getBackStackEntry(Screen.Settings.route)
+                            .savedStateHandle[SETTINGS_OPEN_PAGE_KEY] = com.fetch.tv.ui.screens.settings.SettingsCategory.LAYOUT.name
+                    }
+                },
                 onOpenYouTube = { navController.navigate(Screen.YouTube.route) { launchSingleTop = true } },
                 onPlayLiveChannel = { channel ->
                     navController.navigate(Screen.Stream.liveChannelRoute(channel))
@@ -644,7 +651,13 @@ private fun PlaybackNavHost(
                         navController.navigate(
                             Screen.Player.createRoute(
                                 requestId = PlaybackRequests.put(
-                                    PlaybackRequest(url, playbackInfo.headers.orEmpty(), playbackInfo.sources, autoSelected = true)
+                                    PlaybackRequest(
+                                        url,
+                                        playbackInfo.headers.orEmpty(),
+                                        playbackInfo.sources,
+                                        autoSelected = true,
+                                        rememberedLive = playbackInfo.rememberedLive
+                                    )
                                 ),
                                 title = playbackInfo.title,
                                 streamName = playbackInfo.streamName,

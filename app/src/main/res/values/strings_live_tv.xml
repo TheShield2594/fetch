@@ -37,4 +37,11 @@
     <string name="live_tv_banner_next">Next: %1$s</string>
     <string name="live_tv_banner_entry">Channel %1$s</string>
     <string name="live_tv_banner_no_channel">No channel %1$s</string>
+    <!-- The player's Channels button and panel (#1684). -->
+    <string name="live_tv_channels">Channels</string>
+    <!-- Offered once on Home when a live-TV addon is installed and Live TV is off (#1681). -->
+    <string name="live_tv_offer_title">Turn on Live TV?</string>
+    <string name="live_tv_offer_body">%1$s has live channels. Live TV adds them to the sidebar with a guide, and shows live sports on Home when the guide lists any.</string>
+    <string name="live_tv_offer_later">Not now</string>
+    <string name="live_tv_offer_turn_on">Turn on Live TV</string>
 </resources>

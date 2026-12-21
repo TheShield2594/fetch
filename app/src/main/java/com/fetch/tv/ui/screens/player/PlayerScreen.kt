@@ -54,6 +54,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.automirrored.filled.List
@@ -241,6 +242,10 @@ fun PlayerScreen(
         return
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // A live channel's stream from last time didn't start: its addons are asked again (#1686).
+    LaunchedEffect(uiState.findLiveStreamAgain) {
+        if (uiState.findLiveStreamAgain) onStreamUnavailable(viewModel.findLiveStreamAgainRoute())
+    }
     uiState.screenTimeBlock?.let { status ->
         com.fetch.tv.ui.screens.profile.ScreenTimeLimitDialog(
             status = status,
@@ -473,6 +478,8 @@ fun PlayerScreen(
             viewModel.onEvent(PlayerEvent.OnDismissSubtitleTimingDialog)
         } else if (uiState.showSubtitleDelayOverlay) {
             viewModel.onEvent(PlayerEvent.OnHideSubtitleDelayOverlay)
+        } else if (uiState.showChannelsPanel) {
+            viewModel.onEvent(PlayerEvent.OnDismissChannelsPanel)
         } else if (uiState.showQueuePanel) {
             viewModel.onEvent(PlayerEvent.OnDismissQueuePanel)
         } else if (uiState.showSourcesPanel) {
@@ -793,6 +800,10 @@ fun PlayerScreen(
     val zapTo: (com.fetch.tv.core.livetv.LiveTvChannel) -> Unit = { channel -> tuneFromPlayer(channel, onZapChannel) }
     // A channel just tuned shows its banner, so a zap lands with the channel's name and what's on.
     LaunchedEffect(zapLineup?.currentKey) { zapLineup?.current?.let(zapState::show) }
+    // The channel list goes with its lineup: an open panel nobody sees would keep every key.
+    LaunchedEffect(zapLineup == null, uiState.showChannelsPanel) {
+        if (zapLineup == null && uiState.showChannelsPanel) viewModel.onEvent(PlayerEvent.OnDismissChannelsPanel)
+    }
     DisposableEffect(transparentLetterbox) {
         if (!transparentLetterbox) {
             return@DisposableEffect onDispose {}
@@ -833,7 +844,10 @@ fun PlayerScreen(
                     isConfirmKey(keyEvent.nativeKeyEvent.keyCode)
                 ) {
                     confirmTapPending = false
-                    viewModel.onEvent(PlayerEvent.OnPlayPause)
+                    // Up and Down change the channel here, so OK is what brings up the controls
+                    // (with Play/Pause focused) while a channel plays (#1684).
+                    val showsControls = zapLineup != null && (uiState.isPlaying || uiState.isBuffering)
+                    viewModel.onEvent(if (showsControls) PlayerEvent.OnToggleControls else PlayerEvent.OnPlayPause)
                     return@onPreviewKeyEvent true
                 }
 
@@ -1053,7 +1067,15 @@ fun PlayerScreen(
                     // Volume and mute belong to the system, even over the pause overlay (#713).
                     if (isSystemVolumeKey(keyCode)) return@onKeyEvent false
                     if (zapLineup != null &&
-                        handleLiveZapKey(keyCode, keyEvent.nativeKeyEvent.repeatCount, zapLineup, zapState, zapTo)
+                        handleLiveZapKey(
+                            keyCode = keyCode,
+                            repeatCount = keyEvent.nativeKeyEvent.repeatCount,
+                            lineup = zapLineup,
+                            state = zapState,
+                            // Over the pause overlay any key only dismisses it.
+                            dpadSteps = !uiState.showControls && !uiState.showPauseOverlay,
+                            onZap = zapTo
+                        )
                     ) {
                         return@onKeyEvent true
                     }
@@ -1792,6 +1814,14 @@ fun PlayerScreen(
                     panelReturnFocus = panelButtonFocus.sources
                     viewModel.onEvent(PlayerEvent.OnShowSourcesPanel)
                 },
+                onShowChannelsPanel = if (zapLineup != null) {
+                    {
+                        panelReturnFocus = panelButtonFocus.channels
+                        viewModel.onEvent(PlayerEvent.OnShowChannelsPanel)
+                    }
+                } else {
+                    null
+                },
                 onShowQueuePanel = {
                     panelReturnFocus = panelButtonFocus.queue
                     viewModel.onEvent(PlayerEvent.OnShowQueuePanel)
@@ -1972,6 +2002,23 @@ fun PlayerScreen(
                     onStreamSelected = { viewModel.onEvent(PlayerEvent.OnSourceStreamSelected(it)) },
                     onExpandStreams = { viewModel.controller.expandSourceFilteredStreamsIfNeeded() }
                 )
+        }
+
+        // Channels panel (#1684)
+        PlayerSidePanel(
+            visible = zapLineup != null && uiState.showChannelsPanel && uiState.error == null,
+            width = PlayerPanelWidth.List
+        ) {
+            zapLineup?.let { lineup ->
+                LiveChannelsSidePanel(
+                    lineup = lineup,
+                    onTune = { channel ->
+                        viewModel.onEvent(PlayerEvent.OnDismissChannelsPanel)
+                        if (channel.key != lineup.currentKey) zapTo(channel)
+                    },
+                    onClose = { viewModel.onEvent(PlayerEvent.OnDismissChannelsPanel) }
+                )
+            }
         }
 
         // Queue panel
@@ -2610,6 +2657,8 @@ internal fun PlayerControlsOverlay(
     onGoLive: () -> Unit = {},
     onShowEpisodesPanel: () -> Unit,
     onShowSourcesPanel: () -> Unit,
+    /** Opens the guide's channels while one of them plays (#1684); null otherwise. */
+    onShowChannelsPanel: (() -> Unit)? = null,
     onShowQueuePanel: () -> Unit,
     onPlayQueueItem: (com.fetch.tv.data.local.QueueItem) -> Unit,
     onShowAudioDialog: () -> Unit,
@@ -3146,6 +3195,17 @@ internal fun PlayerControlsOverlay(
                     horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (onShowChannelsPanel != null) {
+                        ControlButton(
+                            icon = Icons.AutoMirrored.Filled.FormatListBulleted,
+                            contentDescription = stringResource(R.string.live_tv_channels),
+                            onClick = onShowChannelsPanel,
+                            focusRequester = panelButtonFocus.channels,
+                            upFocusRequester = progressUpTarget,
+                            onDownKey = onHideControls,
+                            onFocused = onResetHideTimer
+                        )
+                    }
                     if (hasSubtitleControl) {
                         ControlButton(
                             icon = Icons.Default.Info,
@@ -3239,6 +3299,7 @@ internal class PlayerPanelButtonFocus {
     val subtitles = FocusRequester()
     val sources = FocusRequester()
     val queue = FocusRequester()
+    val channels = FocusRequester()
     val episodes = FocusRequester()
 }
 

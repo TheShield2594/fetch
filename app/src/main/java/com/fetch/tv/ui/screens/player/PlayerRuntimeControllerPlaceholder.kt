@@ -38,6 +38,7 @@ internal fun PlayerRuntimeController.checkForPlaceholderClip(durationMs: Long) {
         PlaceholderClipPolicy.Verdict.PLACEHOLDER -> {
             placeholderCheckedUrl = url
             placeholderStreamUrl = url
+            forgetLiveStream()
             Log.i(PlayerRuntimeController.TAG, "Stream is a placeholder clip (duration=${durationMs}ms runtime=${runtimeMs}ms)")
             onPlaceholderClip()
         }

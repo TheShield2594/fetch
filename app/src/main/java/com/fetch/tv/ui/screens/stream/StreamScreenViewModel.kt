@@ -1,6 +1,7 @@
 package com.fetch.tv.ui.screens.stream
 
 import kotlinx.coroutines.withTimeoutOrNull
+import com.fetch.tv.core.livetv.LiveChannelStreams
 import com.fetch.tv.core.streams.ranking.DeviceDecodeCapabilities
 import com.fetch.tv.core.streams.ranking.StreamRanker
 import com.fetch.tv.core.streams.ranking.PreferNextTime
@@ -145,6 +146,8 @@ class StreamScreenViewModel @Inject constructor(
         ?.toBooleanStrictOrNull()
         ?: false
     private val streamCacheKey: String = "${contentType.lowercase()}|$videoId"
+    /** A live channel picks its stream by its own rules (#1686); see [LiveChannelStreams]. */
+    private val isLiveChannel: Boolean = LiveChannelStreams.isChannel(contentType, videoId, season, episode)
     private val _uiState = MutableStateFlow(
         StreamScreenUiState(
             videoId = videoId,
@@ -367,6 +370,62 @@ class StreamScreenViewModel @Inject constructor(
         return streamAutoPlayMode != StreamAutoPlayMode.MANUAL
     }
 
+    /**
+     * Hands the player the stream that last played on this channel, without asking any addon
+     * (#1686). The player gives it a few seconds and comes back here if it doesn't start. False
+     * when there is none, or when another app plays the stream and couldn't come back.
+     */
+    private suspend fun playRememberedLiveStream(settings: PlayerSettings): Boolean {
+        if (manualSelection || settings.playerPreference != PlayerPreference.INTERNAL) return false
+        val remembered = streamLinkCacheDataStore.getValid(
+            contentKey = LiveChannelStreams.cacheKey(contentType, videoId),
+            maxAgeMs = LiveChannelStreams.MAX_AGE_MS
+        )?.takeIf { LiveChannelStreams.worthTrying(it.url) } ?: return false
+        autoPlayHandledForSession = true
+        updateUiStateIfChanged {
+            it.copy(
+                autoPlayPlaybackInfo = cachedPlaybackInfo(remembered).copy(rememberedLive = true),
+                autoPlayDecided = true,
+                showDirectAutoPlayOverlay = true,
+                isDirectAutoPlayFlow = true,
+                error = null,
+                searchProblem = null
+            )
+        }
+        return true
+    }
+
+    /** What the player needs to open [cached], a stream saved for this title. */
+    private fun cachedPlaybackInfo(cached: com.fetch.tv.data.local.CachedStreamLink) = StreamPlaybackInfo(
+        url = cached.url.takeIf { u -> u.isNotBlank() },
+        title = title,
+        streamName = cached.streamName,
+        year = cached.year ?: year,
+        isExternal = false,
+        infoHash = cached.infoHash,
+        ytId = null,
+        headers = cached.headers,
+        contentId = contentId ?: videoId.substringBefore(":"),
+        contentType = contentType,
+        contentName = contentName ?: title,
+        poster = poster,
+        backdrop = backdrop,
+        logo = logo,
+        videoId = videoId,
+        season = season,
+        episode = episode,
+        episodeTitle = episodeName,
+        bingeGroup = cached.bingeGroup,
+        profileId = playbackProfileId,
+        filename = cached.filename,
+        videoHash = cached.videoHash,
+        videoSize = cached.videoSize,
+        fileIdx = cached.fileIdx,
+        sources = cached.sources,
+        contentLanguage = cached.contentLanguage ?: contentLanguage,
+        audioDelayMs = cached.audioDelayMs
+    )
+
     private suspend fun isAllowedForProfile(): Boolean {
         if (!parentalControls.filtersContent()) return true
         val baseId = (contentId ?: videoId.substringBefore(":")).takeIf { it.isNotBlank() } ?: return false
@@ -425,7 +484,16 @@ class StreamScreenViewModel @Inject constructor(
                 streamLoadCompleted = true
                 return@launch
             }
-            val playerSettings = playerSettingsDataStore.playerSettings.first()
+            val savedSettings = playerSettingsDataStore.playerSettings.first()
+            val playerSettings = if (isLiveChannel && !manualSelection) {
+                LiveChannelStreams.settingsFor(savedSettings)
+            } else {
+                savedSettings
+            }
+            if (isLiveChannel && !autoPlayHandledForSession && !forceRefresh && playRememberedLiveStream(savedSettings)) {
+                streamLoadCompleted = true
+                return@launch
+            }
             if (manualSelection) {
                 directAutoPlayModeInitializedForSession = true
                 directAutoPlayFlowEnabledForSession = false
@@ -489,35 +557,7 @@ class StreamScreenViewModel @Inject constructor(
                     val showOverlay = playerSettings.playerPreference == PlayerPreference.EXTERNAL
                     updateUiStateIfChanged {
                         it.copy(
-                            autoPlayPlaybackInfo = StreamPlaybackInfo(
-                                url = cached.url.takeIf { u -> u.isNotBlank() },
-                                title = title,
-                                streamName = cached.streamName,
-                                year = cached.year ?: year,
-                                isExternal = false,
-                                infoHash = cached.infoHash,
-                                ytId = null,
-                                headers = cached.headers,
-                                contentId = contentId ?: videoId.substringBefore(":"),
-                                contentType = contentType,
-                                contentName = contentName ?: title,
-                                poster = poster,
-                                backdrop = backdrop,
-                                logo = logo,
-                                videoId = videoId,
-                                season = season,
-                                episode = episode,
-                                episodeTitle = episodeName,
-                                bingeGroup = cached.bingeGroup,
-                                profileId = playbackProfileId,
-                                filename = cached.filename,
-                                videoHash = cached.videoHash,
-                                videoSize = cached.videoSize,
-                                fileIdx = cached.fileIdx,
-                                sources = cached.sources,
-                                contentLanguage = cached.contentLanguage ?: contentLanguage,
-                                audioDelayMs = cached.audioDelayMs
-                            ),
+                            autoPlayPlaybackInfo = cachedPlaybackInfo(cached),
                             showDirectAutoPlayOverlay = showOverlay || it.showDirectAutoPlayOverlay,
                             isDirectAutoPlayFlow = showOverlay || it.isDirectAutoPlayFlow
                         )
@@ -1825,7 +1865,9 @@ data class StreamPlaybackInfo(
     val audioDelayMs: Int? = null,
     val isServerStream: Boolean = false,
     /** Picked by auto-play (Best match, a reused link), not by hand: a placeholder clip fails over (#969). */
-    val autoSelected: Boolean = false
+    val autoSelected: Boolean = false,
+    /** The stream that last played on this live channel: the player asks for another if it doesn't start (#1686). */
+    val rememberedLive: Boolean = false
 )
 
 private fun playbackUrlFor(playbackInfo: StreamPlaybackInfo): String? =

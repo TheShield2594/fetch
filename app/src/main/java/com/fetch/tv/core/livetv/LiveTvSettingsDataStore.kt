@@ -44,6 +44,19 @@ class LiveTvSettingsDataStore @Inject constructor(
 
     val enabled: Flow<Boolean> = preferences.map { it[enabledKey] ?: DEFAULT_ENABLED }
 
+    private val offeredKey = booleanPreferencesKey("live_tv_offered")
+
+    /**
+     * Whether this profile may still be offered Live TV (#1681): it never turned it on or off
+     * itself, and hasn't answered the offer.
+     */
+    val offerPending: Flow<Boolean> = preferences.map { it[enabledKey] == null && it[offeredKey] != true }
+
+    /** The offer was answered, whatever the answer: it isn't made to this profile again. */
+    suspend fun setOffered() {
+        factory.get(profileManager.activeProfileId.value, FEATURE).edit { it[offeredKey] = true }
+    }
+
     /** XMLTV guide addresses by addon base URL; empty when none is set. */
     val xmltvUrls: Flow<Map<String, String>> = preferences.map { decodeUrls(it[xmltvKey]) }
 

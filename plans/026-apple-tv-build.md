@@ -808,7 +808,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   pairing rules; the open profile's addons, each confirmed on the Apple TV, and the Android
   TV's `fetch-backup` file, written and read by the shared `TvBackupFormat` and the kit's
   `exportBackup`/`restoreBackup`. Not the Android TV's remote, keyboard, accounts or ranking pages).
-- Fetch Sync with the self-hosted website, Trakt, Simkl, MDBList, AniList, MyAnimeList.
+- Fetch Sync with the self-hosted website, Trakt, Simkl, MDBList, AniList, MyAnimeList. Parity
+  round (December 2026, watch-sync.md): Remove from Continue Watching removes the resume points on
+  the website, Trakt, Simkl and MDBList as the Android TV's `removeProgress` does; finishes those
+  trackers and AniList/MyAnimeList didn't take, and removals, wait in a per-profile outbox on disk
+  (kit `Outbox.kt` over shared `TrackingOutbox`, the Android TV's `ScrobbleOutbox` limits); Trakt
+  episode mapping moved to `:shared` (`TraktEpisodeMapping.kt`) for scrobbles, marks and reads;
+  Jellyfin, Emby and Plex hear start, pause, resume and progress, take manual marks both ways
+  (`DeviceMediaServers.setPlayed`, `playedStates`). Not yet: mirroring a catalog title's mark to a
+  server title by IMDb id (the Android TV's `ServerWatched.mirror`).
 - Jellyfin, Emby and Plex libraries (done: "Media servers" above).
 - Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:
   "Player extras" above).

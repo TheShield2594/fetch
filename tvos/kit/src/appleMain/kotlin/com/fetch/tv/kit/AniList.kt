@@ -55,19 +55,21 @@ internal class AniListLink(
      * A finished [media] (80% or more) on [slot]'s profile: its AniList entry's progress moves to
      * the episode, when AniList is connected and the entry can be found. Nothing is guessed, and
      * nothing is written once the sign-in it was heard under ([connection]) has changed.
+     * True when it was heard (written, or nothing to write); false when the profile isn't
+     * connected now, or the service signed it out. Throws when the service couldn't be reached.
      */
-    suspend fun finished(slot: Int, media: TrackingMediaReference, connection: Int = revision(slot)) {
+    suspend fun finished(slot: Int, media: TrackingMediaReference, connection: Int = revision(slot)): Boolean =
         withTokens(slot) { tokens ->
-            val target = lookup.forAniList(media, tokens.accessToken) ?: return@withTokens
-            val mediaId = target.aniListId ?: return@withTokens
+            val target = lookup.forAniList(media, tokens.accessToken) ?: return@withTokens true
+            val mediaId = target.aniListId ?: return@withTokens true
             updateLock.withLock {
                 val update = nextAnimeProgress(client.entry(tokens.accessToken, mediaId), target.episode) ?: return@withLock
                 // Disconnected, or connected to another account, while the entry was read: not theirs to change.
                 if (revision(slot) != connection) return@withLock
                 client.saveProgress(tokens.accessToken, mediaId, update.progress, update.status)
             }
-        }
-    }
+            true
+        } != null
 
     /**
      * The watched marks [slot]'s AniList lists stand for ([animeListWatchedIds]), for an import;

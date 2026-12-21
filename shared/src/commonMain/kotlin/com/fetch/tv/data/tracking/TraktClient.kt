@@ -15,6 +15,8 @@ import com.fetch.tv.data.remote.dto.trakt.TraktListSummaryDto
 import com.fetch.tv.data.remote.dto.trakt.TraktMovieDto
 import com.fetch.tv.data.remote.dto.trakt.TraktPlaybackItemDto
 import com.fetch.tv.data.remote.dto.trakt.TraktRatedItemDto
+import com.fetch.tv.data.remote.dto.trakt.TraktSeasonDto
+import com.fetch.tv.data.repository.EpisodeMappingEntry
 import com.fetch.tv.data.remote.dto.trakt.TraktSearchResultDto
 import com.fetch.tv.data.remote.dto.trakt.TraktShowDto
 import com.fetch.tv.data.remote.dto.trakt.TraktTokenResponseDto
@@ -164,6 +166,31 @@ class TraktClient(
         get("sync/playback", tokens).requireOk(SERVICE, "playback").decodeTraktSnapshot<TraktPlaybackItemDto>()
             .mapNotNull { it.toRemote() }
             .sortedByDescending { it.pausedAtEpochMs }
+
+    /**
+     * Removes one resume point (DELETE sync/playback/{id}), as the Android TV's "Remove from
+     * Continue Watching" does. One already gone (404) is what was asked for.
+     */
+    suspend fun deletePlayback(tokens: TrackingTokens, playbackId: Long) {
+        val result = send("DELETE", base + "sync/playback/$playbackId", tokens)
+        if (result.code != 404) result.requireOk(SERVICE, "playback removal")
+    }
+
+    /**
+     * A show's episodes as Trakt numbers them (GET shows/{id}/seasons?extended=episodes),
+     * numbered seasons only, in order: what the episode mapping compares an addon's list with.
+     */
+    suspend fun showEpisodes(tokens: TrackingTokens, showId: String): List<EpisodeMappingEntry> =
+        get("shows/${formUrlEncode(showId)}/seasons?extended=episodes", tokens).requireOk(SERVICE, "seasons")
+            .decodeTraktList<TraktSeasonDto>()
+            .filter { (it.number ?: 0) > 0 }
+            .sortedBy { it.number }
+            .flatMap { season ->
+                season.episodes.orEmpty().mapNotNull { episode ->
+                    val number = episode.number ?: return@mapNotNull null
+                    EpisodeMappingEntry(episode.season ?: season.number ?: return@mapNotNull null, number, episode.title)
+                }
+            }
 
     /**
      * Every watched movie and episode (GET sync/watched/movies and sync/watched/shows), with
@@ -515,7 +542,7 @@ private fun TraktPlaybackItemDto.toRemote(): RemotePlayback? {
         val imdb = movie.ids?.imdb.imdbOrNull() ?: return null
         RemotePlayback(
             TrackedItem(imdb, TrackedItem.TYPE_MOVIE, title = movie.title, year = movie.year),
-            progress, pausedAt, showTitle = null, episodeTitle = null,
+            progress, pausedAt, showTitle = null, episodeTitle = null, playbackId = id,
         )
     } else {
         val show = show ?: return null
@@ -525,7 +552,7 @@ private fun TraktPlaybackItemDto.toRemote(): RemotePlayback? {
         val number = episode.number ?: return null
         RemotePlayback(
             TrackedItem(imdb, TrackedItem.TYPE_SERIES, season, number, show.title, show.year),
-            progress, pausedAt, showTitle = show.title, episodeTitle = episode.title,
+            progress, pausedAt, showTitle = show.title, episodeTitle = episode.title, playbackId = id,
         )
     }
 }

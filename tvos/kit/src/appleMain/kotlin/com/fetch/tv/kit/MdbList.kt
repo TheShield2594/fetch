@@ -123,6 +123,18 @@ internal class MdbListLink(
         call(tokens) { auth -> sync.setWatched(auth, listOf(target), watched, clock()) }
     }
 
+    override suspend fun recordPlay(tokens: TrackingTokens, item: TrackedItem, watchedAtMs: Long) {
+        val target = item.toTarget() ?: return
+        call(tokens) { auth -> sync.setWatched(auth, listOf(target), true, watchedAtMs) }
+    }
+
+    /** MDBList's resume points have no id: each is cleared by its title (POST /scrobble/clear), as on the Android TV. */
+    override suspend fun forgetPlayback(tokens: TrackingTokens, imdb: String, beforeMs: Long?) = call(tokens) { auth ->
+        sync.playback(auth)
+            .filter { it.ids.imdb == imdb && (beforeMs == null || it.updatedAtMs <= beforeMs + TrackerLink.FORGET_CLOCK_SKEW_MS) }
+            .forEach { point -> sync.clearPlayback(auth, MdbListTarget(point.ids, point.isMovie, point.season.takeIf { !point.isMovie }, point.episode.takeIf { !point.isMovie }, point.title)) }
+    }
+
     /** [block] with [tokens] as MDBList takes them. */
     suspend fun <T> call(tokens: TrackingTokens, block: suspend (MdbListAuth) -> T): T = mdb { block(MdbListAuth.Bearer(tokens.accessToken)) }
 

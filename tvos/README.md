@@ -184,7 +184,12 @@ Android TV's settings with no Apple TV page (stream ranking and badges, card siz
 [trakt.tv/activate](https://trakt.tv/activate), or scan the QR code. Each profile connects its
 own Trakt account. While connected:
 
-- What you play scrobbles to Trakt as it plays; finishing it records the watch there.
+- What you play scrobbles to Trakt as it plays; finishing it records the watch there. An anime
+  episode an addon numbers its own way goes to Trakt by Trakt's numbering, as on the Android TV.
+  A finish Trakt (or Simkl, MDBList, AniList or MyAnimeList) couldn't take is kept on the Apple TV
+  and sent again later, even after the app quits.
+- **Remove from Continue Watching** also removes the title's resume points from the website and
+  Trakt, Simkl and MDBList, as on the Android TV; one that can't go now is sent again later.
 - Continue Watching takes Trakt's progress and Next Up when Trakt is the profile's watch
   progress source (Settings › Tracking here, on the Android TV app or the website; Trakt is the
   default). Trakt is read on start, after connecting, and every five minutes after that.
@@ -337,8 +342,10 @@ on the Android TV and desktop apps:
 
 A server's copies of a title then come first in its sources, labelled with the server's name
 ("Jellyfin · Den"), and Home shows what was added lately to each library you picked. Titles only
-on your server open from those rows and play from the server. When you stop, the server hears
-where you got to, and marks it played when you finished. Each profile keeps its own servers; the
+on your server open from those rows and play from the server. The server hears when you start,
+pause and resume, where you are as it plays, and where you got to when you stop, and marks it
+played when you finished. Marking a server title watched or unwatched here changes it on the
+server too, and opening one takes the server's watched marks. Each profile keeps its own servers; the
 sign-in is kept in the Keychain.
 
 What you were watching on your servers joins Continue Watching as Home opens (a server's resume

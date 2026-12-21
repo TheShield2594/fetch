@@ -301,7 +301,62 @@ class DeviceMediaServers(
         return unplayed.size
     }
 
+    /**
+     * Marks the server movie or episode [id] (a [ServerItemRef]) played or unplayed on its
+     * server, for a mark made by hand here; false when its server is gone or didn't take it.
+     */
+    suspend fun setPlayed(slot: Int, id: String, played: Boolean): Boolean {
+        val ref = ServerItemRef.parse(id) ?: return false
+        val account = accountFor(slot, ref) ?: return false
+        return client(account.kind).setPlayed(account, ref.itemId, played)
+    }
+
+    /**
+     * The server title [id]'s played state, by movie or episode id; null when its server is gone
+     * or can't be read now.
+     */
+    suspend fun playedStates(slot: Int, id: String): Map<String, Boolean>? {
+        val ref = ServerItemRef.parse(id) ?: return null
+        val account = accountFor(slot, ref) ?: return null
+        return try {
+            client(account.kind).playedStates(account, ref.itemId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** When each playing stream was last reported, by URL: its start has been sent once it is here. */
+    private val reportedAt = HashMap<String, Long>()
+
+    /**
+     * Tells [url]'s server (a stream handed out by [streams]) that it is playing at
+     * [positionMs], as the Android TV's `ServerPlayback` does, so the server shows this device
+     * as playing it: the first report starts its playback session, a pause or a resume is sent
+     * at once, and progress at most every [PROGRESS_INTERVAL_MS]. A live channel's stream isn't
+     * reported (only its stop is, which closes it). Best effort; false when nothing was sent.
+     */
+    suspend fun reportPlaying(slot: Int, url: String, positionMs: Long, paused: Boolean? = null): Boolean {
+        val stream = issued[url] ?: return false
+        if (stream.liveStreamId != null) return false
+        val account = accounts(slot).firstOrNull { it.id == stream.accountId } ?: return false
+        val at = now()
+        val last = reportedAt[url]
+        val event = when {
+            last == null -> ServerPlayEvent.START
+            paused == true -> ServerPlayEvent.PAUSE
+            paused == false -> ServerPlayEvent.RESUME
+            at - last in 0 until PROGRESS_INTERVAL_MS -> return false
+            else -> ServerPlayEvent.PROGRESS
+        }
+        reportedAt[url] = at
+        return client(account.kind).reportPlaying(account, stream, positionMs, event)
+    }
+
     suspend fun reportStopped(slot: Int, url: String, positionMs: Long, durationMs: Long): Boolean {
+        // The next play of this stream starts a new session.
+        reportedAt.remove(url)
         val stream = issued[url] ?: return false
         // A live stream is closed once; it isn't released again as unplayed.
         if (stream.liveStreamId != null) issued.remove(url)
@@ -318,6 +373,8 @@ class DeviceMediaServers(
 
     companion object {
         const val STREAM_TIMEOUT_MS = 12_000L
+        /** Progress goes to the server at most this often while playing, as the Android TV's `ServerPlayback`. */
+        const val PROGRESS_INTERVAL_MS = 10_000L
         const val ROW_SIZE = 30
         const val PLEX_POLL_MS = 2_000L
         const val SIGN_IN_AGAIN = "Sign in again in Settings › Media servers"

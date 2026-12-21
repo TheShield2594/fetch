@@ -104,4 +104,17 @@ class SimklClientCommonTest {
         assertTrue(write.sent.last().url.startsWith("https://api.simkl.com/sync/ratings/remove?"))
         assertEquals(Json.parseToJsonElement("""{"shows":[{"ids":{"imdb":"tt2"}}]}"""), Json.parseToJsonElement(write.sent.last().body!!))
     }
+
+    @Test
+    fun `a resume point keeps its id and is removed by it`() = runTest {
+        val read = client(Fake {
+            HttpResponse(200, """[{"id":7,"progress":40,"paused_at":"2026-11-01T20:00:00Z","movie":{"title":"One","ids":{"imdb":"tt1"}}}]""")
+        }).playback(tokens)
+        assertEquals(7L, read.single().playbackId)
+        val fake = Fake { HttpResponse(204, "") }
+        client(fake).deletePlayback(tokens, 7L)
+        assertEquals("DELETE", fake.sent.single().method)
+        assertTrue(fake.sent.single().url.startsWith("https://api.simkl.com/sync/playback/7?"))
+        client(Fake { HttpResponse(404, "") }).deletePlayback(tokens, 7L)
+    }
 }

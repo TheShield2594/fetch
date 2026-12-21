@@ -233,6 +233,15 @@ describe("pins and hero rows", () => {
   });
 });
 
+describe("the TV's own rows in the layout prompt", () => {
+  it("says what they hold and lets an answer move and hide them", () => {
+    const live = row("builtin:live_now", { title: "Live now", defaultTitle: "Live now", source: "builtin", addonName: null, type: null });
+    expect(buildLayoutPrompt([...ROWS, live], "live sports first")).toContain("sports being played now");
+    const { rows } = applyLayoutAnswer([...ROWS, live], { rows: [{ key: "builtin:live_now", hidden: true }] });
+    expect(rows[0]).toMatchObject({ key: "builtin:live_now", hidden: true });
+  });
+});
+
 describe("suggestHomeLayout", () => {
   it("asks the profile's own account's provider", async () => {
     callAiProvider.mockResolvedValue('{"summary":"ok","rows":[{"key":"list:l1"}]}');

@@ -808,11 +808,26 @@ class FetchWebsiteSyncService @Inject constructor(
             throw error
         }
         if (layout.version == 0) {
-            if (local.items.isNotEmpty()) pushHomeLayout(slot, local)
+            if (local.hasOwnRows) pushHomeLayout(slot, local)
             return null
         }
         saveHomeBase(remote.id, layout.version, layout.rows)
+        placeBuiltInRows(remote.id, layout, local)
         return FetchWebsiteTvMappings.fromWebsiteRows(layout.rows, local)
+    }
+
+    /**
+     * Tells the website where this TV has the built-in rows nobody has arranged there yet (#1683).
+     * Best effort: until it works they stay where this TV has them, and the next pull tries again.
+     */
+    private suspend fun placeBuiltInRows(websiteProfileId: String, layout: WebsiteHomeLayout, local: SyncHomeCatalogPayload) {
+        val rows = FetchWebsiteTvMappings.withUnplacedBuiltIns(layout.rows, local, installedAddonIds()) ?: return
+        try {
+            val saved = client.putHomeLayout(websiteProfileId, profileToken(websiteProfileId), rows, layout.version)
+            saveHomeBase(websiteProfileId, saved.version, rows)
+        } catch (error: FetchWebsiteException) {
+            Log.w(TAG, "Couldn't place the built-in Home rows on the website: ${error.message}")
+        }
     }
 
     /**

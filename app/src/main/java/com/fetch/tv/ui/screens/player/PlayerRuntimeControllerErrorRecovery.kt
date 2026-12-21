@@ -8,6 +8,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
 import com.fetch.tv.R
 import com.fetch.tv.core.util.findCause
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -285,7 +286,7 @@ internal fun PlayerRuntimeController.scheduleStableProgressReset() {
         val player = _exoPlayer ?: return@launch
         if (player.playbackState == Player.STATE_READY && player.isPlaying) {
             playbackItem.attemptFor(currentStreamUrl).behindLiveWindowRecoveries = 0
-            playbackItem.attemptFor(currentStreamUrl).liveEndReconnects = 0
+            playbackItem.attemptFor(currentStreamUrl).liveReconnects = 0
             resetErrorRetryState()
             clearMidPlaybackRecovery()
             showPendingRecoveryNote()
@@ -553,6 +554,49 @@ internal fun PlayerRuntimeController.tryRecoverBehindLiveWindow(error: PlaybackE
 }
 
 /**
+ * A live channel that was playing lost its connection, or its server answered 5xx (#1687): open
+ * the same URL again at the live edge, with the waits [reconnectEndedLiveStream] uses and on the
+ * same count, before the failover chain leaves a channel a brief hiccup interrupted. A channel
+ * that never played isn't held up here: its next source is tried at once, as before.
+ *
+ * Once the reconnects are used up, the chain's own retries of this URL are spent too, so it moves
+ * on to another source instead of waiting for a dead one all over again.
+ */
+internal fun PlayerRuntimeController.tryReconnectLiveAfterNetworkError(error: PlaybackException): Boolean {
+    if (!hasRenderedFirstFrame || !isLiveForWatchProgress()) return false
+    val httpStatus = error.findInvalidResponseCodeException()?.responseCode
+    if (!LiveStreamTuning.isTransientLiveError(error.errorCode, httpStatus)) return false
+    val player = _exoPlayer ?: return false
+    val attempt = playbackItem.attemptFor(currentStreamUrl)
+    if (!LiveStreamTuning.reconnectsLiveStream(attempt.liveReconnects)) {
+        Log.i(PlayerRuntimeController.TAG, "LIVE_NETWORK_ERROR: reconnects used up, failing over")
+        attempt.timeoutRecoveryAttempts = PlayerRuntimeController.MAX_TIMEOUT_RECOVERY_ATTEMPTS
+        errorRetryCount = MAX_AUTO_RETRIES
+        parsingErrorProbeAttempted = true
+        return false
+    }
+    val waitMs = LiveStreamTuning.liveReconnectDelayMs(attempt.liveReconnects)
+    attempt.liveReconnects += 1
+    Log.i(
+        PlayerRuntimeController.TAG,
+        "LIVE_NETWORK_ERROR: ${error.errorCodeName}; reopening at the live edge in ${waitMs}ms " +
+            "(${attempt.liveReconnects}/${LiveStreamTuning.MAX_LIVE_RECONNECTS})"
+    )
+    errorRetryJob?.cancel()
+    // Posted, not run at once: the player reports going idle right after the error, which would
+    // take the buffering state down again.
+    errorRetryJob = itemScope.launch(Dispatchers.Main) {
+        _uiState.update { it.copy(error = null, isBuffering = true, showPauseOverlay = false) }
+        delay(waitMs)
+        if (_exoPlayer !== player || player.playerError == null) return@launch
+        player.seekToDefaultPosition()
+        player.prepare()
+        player.playWhenReady = !userPausedManually
+    }
+    return true
+}
+
+/**
  * ExoPlayer reached the end of a live channel. That isn't a finished title (no watched mark, no
  * next episode, no leaving the player): the channel is opened again at its live edge, keeping the
  * player and its surface, a few times with a growing wait, and then fails over to another source
@@ -561,7 +605,7 @@ internal fun PlayerRuntimeController.tryRecoverBehindLiveWindow(error: PlaybackE
 internal fun PlayerRuntimeController.reconnectEndedLiveStream() {
     val player = _exoPlayer ?: return
     val attempt = playbackItem.attemptFor(currentStreamUrl)
-    if (!LiveStreamTuning.reconnectsEndedLiveStream(attempt.liveEndReconnects)) {
+    if (!LiveStreamTuning.reconnectsLiveStream(attempt.liveReconnects)) {
         Log.i(PlayerRuntimeController.TAG, "LIVE_ENDED: reconnects used up, failing over")
         val message = context.getString(R.string.player_live_stream_stopped)
         val showError = {
@@ -578,12 +622,12 @@ internal fun PlayerRuntimeController.reconnectEndedLiveStream() {
         if (!tryNextSourceAfterFailure(showError)) showError()
         return
     }
-    val waitMs = LiveStreamTuning.liveEndReconnectDelayMs(attempt.liveEndReconnects)
-    attempt.liveEndReconnects += 1
+    val waitMs = LiveStreamTuning.liveReconnectDelayMs(attempt.liveReconnects)
+    attempt.liveReconnects += 1
     Log.i(
         PlayerRuntimeController.TAG,
         "LIVE_ENDED: reopening at the live edge in ${waitMs}ms " +
-            "(${attempt.liveEndReconnects}/${LiveStreamTuning.MAX_LIVE_END_RECONNECTS})"
+            "(${attempt.liveReconnects}/${LiveStreamTuning.MAX_LIVE_RECONNECTS})"
     )
     _uiState.update { it.copy(isBuffering = true, playbackEnded = false) }
     itemScope.launch {

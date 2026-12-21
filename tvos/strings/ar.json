@@ -512,5 +512,12 @@
   "Waiting for you to approve on your phone…": "في انتظار موافقتك على هاتفك…",
   "%@ Mbps": "%@ ميغابت/ث",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "يعمل في كلا المشغّلين. عند تشغيله، يُشغَّل بث HLS في mpv: لا يستطيع مشغّل Apple ضغط صوته.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "لم يؤكد Stremio تسجيل الخروج. اكتمل الاستيراد رغم ذلك."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "لم يؤكد Stremio تسجيل الخروج. اكتمل الاستيراد رغم ذلك.",
+  "Add to favourites": "إضافة إلى المفضلة",
+  "Remove from favourites": "إزالة من المفضلة",
+  "Last channel": "القناة الأخيرة",
+  "Channel number": "رقم القناة",
+  "Next channel": "القناة التالية",
+  "Previous channel": "القناة السابقة",
+  "No guide": "لا يوجد دليل"
 }

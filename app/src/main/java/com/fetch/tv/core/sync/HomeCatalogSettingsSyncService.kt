@@ -36,13 +36,26 @@ data class SyncCatalogItem(
     @SerialName("custom_title") val customTitle: String = "",
     @SerialName("is_collection") val isCollection: Boolean = false,
     @SerialName("collection_id") val collectionId: String = "",
-)
+    /** The [com.fetch.tv.domain.model.HomeBuiltInRow] key of a row Home builds itself (#1683), else "". */
+    @SerialName("built_in") val builtIn: String = "",
+) {
+    /** The key this row has in the TV's own Home order. */
+    internal val homeKey: String
+        get() = when {
+            builtIn.isNotEmpty() -> builtIn
+            isCollection -> homeCollectionKey(collectionId)
+            else -> homeCatalogKey(addonId, type, catalogId)
+        }
+}
 
 @Serializable
 data class SyncHomeCatalogPayload(
     @SerialName("hide_unreleased_content") val hideUnreleasedContent: Boolean = false,
     val items: List<SyncCatalogItem> = emptyList(),
-)
+) {
+    /** Whether it says anything beyond the built-in rows, which every profile has. */
+    internal val hasOwnRows: Boolean get() = items.any { it.builtIn.isEmpty() }
+}
 
 /** The account and profile a sync started for; a result for another one is dropped. */
 private data class HomeCatalogSyncScope(
@@ -113,7 +126,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
 
             if (localState.disabledKeys.any(::hasLegacyHomeCatalogDisabledKeyFormat)) {
                 val localPayload = loadLocalPayload()
-                if (localPayload.items.isNotEmpty()) {
+                if (localPayload.hasOwnRows) {
                     isSyncingFromRemote = true
                     try {
                         layoutPreferenceDataStore.applyCatalogSettingsFromRemote(localPayload)
@@ -136,7 +149,8 @@ class HomeCatalogSettingsSyncService @Inject constructor(
             }
             Log.d(TAG, "Pull remote payload profile=$profileId ${remotePayload.summary()}")
 
-            if (remotePayload.items.isEmpty()) {
+            // Built-in rows alone are applied only over a Home that has nothing else to lose.
+            if (remotePayload.items.isEmpty() || (!remotePayload.hasOwnRows && localPayload.hasOwnRows)) {
                 Log.d(TAG, "Remote payload empty profile=$profileId; preserving local (startup is pull-only)")
                 return@withContext Result.success(false)
             }
@@ -198,7 +212,9 @@ private fun SyncHomeCatalogPayload.summary(): String {
     val disabledCount = items.count { !it.enabled }
     val collectionCount = items.count { it.isCollection }
     val sample = items.take(PAYLOAD_SAMPLE_LIMIT).joinToString(separator = " | ") { item ->
-        if (item.isCollection) {
+        if (item.builtIn.isNotEmpty()) {
+            "${item.builtIn},enabled=${item.enabled},order=${item.order}"
+        } else if (item.isCollection) {
             "collection:${item.collectionId},enabled=${item.enabled},order=${item.order}"
         } else {
             "catalog:${item.addonId}/${item.type}/${item.catalogId},enabled=${item.enabled},order=${item.order}"

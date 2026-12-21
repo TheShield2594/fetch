@@ -498,5 +498,12 @@
   "Waiting for you to approve on your phone…": "ממתין לאישור שלכם בטלפון…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "פועל בשני הנגנים. כשהוא מופעל, זרם HLS מתנגן ב-mpv: הנגן של Apple לא יכול לדחוס את הצליל שלו.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio לא אישר את ההתנתקות. הייבוא הושלם בכל זאת."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio לא אישר את ההתנתקות. הייבוא הושלם בכל זאת.",
+  "Add to favourites": "הוספה למועדפים",
+  "Remove from favourites": "הסרה מהמועדפים",
+  "Last channel": "הערוץ האחרון",
+  "Channel number": "מספר ערוץ",
+  "Next channel": "הערוץ הבא",
+  "Previous channel": "הערוץ הקודם",
+  "No guide": "אין לוח שידורים"
 }

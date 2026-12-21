@@ -484,5 +484,12 @@
   "Waiting for you to approve on your phone…": "Αναμονή για την έγκρισή σας στο τηλέφωνο…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Λειτουργεί και στις δύο συσκευές αναπαραγωγής. Όταν είναι ενεργή, μια ροή HLS παίζει στο mpv: η συσκευή αναπαραγωγής της Apple δεν μπορεί να συμπιέσει τον ήχο της.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Το Stremio δεν επιβεβαίωσε την αποσύνδεση. Η εισαγωγή ολοκληρώθηκε κανονικά."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Το Stremio δεν επιβεβαίωσε την αποσύνδεση. Η εισαγωγή ολοκληρώθηκε κανονικά.",
+  "Add to favourites": "Προσθήκη στα αγαπημένα",
+  "Remove from favourites": "Αφαίρεση από τα αγαπημένα",
+  "Last channel": "Τελευταίο κανάλι",
+  "Channel number": "Αριθμός καναλιού",
+  "Next channel": "Επόμενο κανάλι",
+  "Previous channel": "Προηγούμενο κανάλι",
+  "No guide": "Χωρίς οδηγό"
 }

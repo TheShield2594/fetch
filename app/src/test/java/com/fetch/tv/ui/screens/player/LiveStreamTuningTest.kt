@@ -33,9 +33,25 @@ class LiveStreamTuningTest {
 
     @Test
     fun `a live stream that ends is reopened a few times with a growing wait`() {
-        assertEquals(true, LiveStreamTuning.reconnectsEndedLiveStream(0))
-        assertEquals(true, LiveStreamTuning.reconnectsEndedLiveStream(LiveStreamTuning.MAX_LIVE_END_RECONNECTS - 1))
-        assertEquals(false, LiveStreamTuning.reconnectsEndedLiveStream(LiveStreamTuning.MAX_LIVE_END_RECONNECTS))
-        assertEquals(listOf(1_000L, 2_000L, 4_000L), (0..2).map(LiveStreamTuning::liveEndReconnectDelayMs))
+        assertEquals(true, LiveStreamTuning.reconnectsLiveStream(0))
+        assertEquals(true, LiveStreamTuning.reconnectsLiveStream(LiveStreamTuning.MAX_LIVE_RECONNECTS - 1))
+        assertEquals(false, LiveStreamTuning.reconnectsLiveStream(LiveStreamTuning.MAX_LIVE_RECONNECTS))
+        assertEquals(listOf(1_000L, 2_000L, 4_000L), (0..2).map(LiveStreamTuning::liveReconnectDelayMs))
+    }
+
+    @Test
+    fun `a network or server hiccup reconnects a live channel, a dead link does not`() {
+        fun transient(code: Int, status: Int? = null) = LiveStreamTuning.isTransientLiveError(code, status)
+        assertTrue(transient(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
+        assertTrue(transient(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT))
+        assertTrue(transient(PlaybackException.ERROR_CODE_IO_UNSPECIFIED))
+        assertTrue(transient(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, 500))
+        assertTrue(transient(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, 503))
+        assertFalse(transient(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, 403))
+        assertFalse(transient(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, 404))
+        assertFalse(transient(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
+        assertFalse(transient(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND))
+        assertFalse(transient(PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED))
+        assertFalse(transient(PlaybackException.ERROR_CODE_DECODING_FAILED))
     }
 }

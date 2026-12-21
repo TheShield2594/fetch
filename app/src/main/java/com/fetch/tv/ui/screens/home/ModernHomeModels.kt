@@ -720,7 +720,8 @@ internal fun buildYouTubeVideoItem(video: com.fetch.tv.data.youtube.YouTubeVideo
 
 /**
  * A Live Now card (Live TV sports on now). The hero names the game, the channel and when it
- * ends; the channel's logo is the card's own art, as a guide has no pictures of the game.
+ * ends. The programme's picture, when the guide has one, is the card's art and the hero backdrop;
+ * otherwise the channel's logo stands in for both, never cropped (see [channelLogoBackdrops]).
  */
 internal fun buildLiveNowItem(
     item: com.fetch.tv.core.livetv.LiveSportsProgram,
@@ -729,11 +730,12 @@ internal fun buildLiveNowItem(
 ): ModernCarouselItem {
     val key = "live_${item.key}"
     val channelName = item.channel.name
+    val picture = firstNonBlank(item.program.image, item.channel.logo)
     return ModernCarouselItem(
         key = key,
         title = item.program.title,
         subtitle = channelName,
-        imageUrl = item.channel.logo,
+        imageUrl = picture,
         heroPreview = HeroPreview(
             title = item.program.title,
             logo = null,
@@ -744,12 +746,26 @@ internal fun buildLiveNowItem(
             imdbText = null,
             genres = listOfNotNull(item.league?.shortName).asStable(),
             poster = null,
-            backdrop = null,
-            imageUrl = null,
+            backdrop = picture,
+            imageUrl = picture,
+            frozenBackdropUrl = picture,
             eyebrowText = listOfNotNull(liveTag, item.league?.shortName).joinToString(" · ")
         ),
         payload = ModernPayload.LiveProgram(focusKey = key, item = item, channelName = channelName, endsText = endsText)
     )
+}
+
+/**
+ * The hero backdrops in [rows] that are really a channel's logo: small art with its own margins,
+ * so the hero shows it whole instead of filling the screen with a blown-up piece of it.
+ */
+internal fun channelLogoBackdrops(rows: List<HomeRowModel>): Set<String> = buildSet {
+    rows.forEach { row ->
+        row.items.list.forEach { item ->
+            val live = (item.payload as? ModernPayload.LiveProgram)?.item ?: return@forEach
+            if (live.program.image.isNullOrBlank()) live.channel.logo?.takeIf { it.isNotBlank() }?.let(::add)
+        }
+    }
 }
 
 internal fun continueWatchingItemKey(item: ContinueWatchingItem): String {

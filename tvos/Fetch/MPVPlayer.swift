@@ -334,7 +334,10 @@ struct MPVPlayer: View {
         .onChange(of: state.lastSubtitleLoad) { _, load in
             if let load { subtitleLoaded(load) }
         }
-        .onChange(of: state.started) { _, _ in showParentalGuide() }
+        .onChange(of: state.started) { _, started in
+            showParentalGuide()
+            if started { extras.liveStarted?() }
+        }
         .onChange(of: extras.parentalLines.count) { _, _ in showParentalGuide() }
         .onChange(of: state.paused) { _, paused in
             if paused { schedulePauseOverlay() } else { hidePauseOverlay() }
@@ -432,7 +435,7 @@ struct MPVPlayer: View {
         extras.loadQueue()
         withAnimation { switching = true }
         let first = queued.map { Self.queueKey($0.videoId) }
-            ?? (extras.seasons.isEmpty ? Self.sourceKey(0) : "episode:\(extras.videoId)")
+            ?? (extras.tuneTo != nil ? Self.channelKey(0) : extras.seasons.isEmpty ? Self.sourceKey(0) : "episode:\(extras.videoId)")
         DispatchQueue.main.async { focus = .track(first) }
     }
 
@@ -447,6 +450,9 @@ struct MPVPlayer: View {
     /// A source row's focus key.
     private static func sourceKey(_ index: Int) -> String { "source:\(index)" }
 
+    /// A channel row's focus key: Last channel first, then the channels.
+    private static func channelKey(_ index: Int) -> String { "channel:\(index)" }
+
     private func closeSwitcher() {
         withAnimation { switching = false }
         DispatchQueue.main.async { focus = .player }
@@ -460,7 +466,12 @@ struct MPVPlayer: View {
             if !extras.seasons.isEmpty {
                 episodeColumn
             }
-            sourceColumn
+            // A live channel's own sources aren't asked for again: its panel changes channel instead.
+            if let tuneTo = extras.tuneTo {
+                channelColumn(tuneTo)
+            } else {
+                sourceColumn
+            }
             if !extras.queue.isEmpty || !extras.removedFromQueue.isEmpty {
                 queueColumn
             }
@@ -475,6 +486,40 @@ struct MPVPlayer: View {
                 focus = .track(Self.sourceKey(0))
             }
         }
+    }
+
+    /// Live TV: Last channel, then the channels from the one playing on.
+    private func channelColumn(_ tuneTo: @escaping (LiveChannelSummary) -> Void) -> some View {
+        let first = extras.lastChannel == nil ? 0 : 1
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Channels").font(.headline).foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    if let last = extras.lastChannel {
+                        Button { tuneTo(last) } label: {
+                            Label(tr("Last channel") + " · " + last.name, systemImage: "arrow.uturn.backward")
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .focused($focus, equals: .track(Self.channelKey(0)))
+                    }
+                    ForEach(Array(extras.channels.enumerated()), id: \.element.key) { index, channel in
+                        Button {
+                            if index == 0 { closeSwitcher() } else { tuneTo(channel) }
+                        } label: {
+                            HStack(spacing: 16) {
+                                Image(systemName: "checkmark").opacity(index == 0 ? 1 : 0)
+                                Text(verbatim: extras.channelLabel(channel)).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .focused($focus, equals: .track(Self.channelKey(index + first)))
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var episodeColumn: some View {

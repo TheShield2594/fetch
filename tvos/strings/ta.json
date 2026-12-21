@@ -484,5 +484,12 @@
   "Waiting for you to approve on your phone…": "உங்கள் ஃபோனில் ஒப்புதலுக்காகக் காத்திருக்கிறது…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "இரண்டு பிளேயர்களிலும் வேலை செய்யும். இது இயக்கத்தில் இருக்கும்போது HLS ஸ்ட்ரீம் mpv-இல் இயங்கும்: Apple-இன் பிளேயரால் அதன் ஒலியைச் சுருக்க முடியாது.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio வெளியேறியதை உறுதிப்படுத்தவில்லை. இருந்தாலும் இறக்குமதி முடிந்தது."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio வெளியேறியதை உறுதிப்படுத்தவில்லை. இருந்தாலும் இறக்குமதி முடிந்தது.",
+  "Add to favourites": "பிடித்தவையில் சேர்",
+  "Remove from favourites": "பிடித்தவையிலிருந்து அகற்று",
+  "Last channel": "கடைசி சேனல்",
+  "Channel number": "சேனல் எண்",
+  "Next channel": "அடுத்த சேனல்",
+  "Previous channel": "முந்தைய சேனல்",
+  "No guide": "வழிகாட்டி இல்லை"
 }

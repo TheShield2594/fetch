@@ -11,6 +11,11 @@ object DeviceHomeRows {
     private const val ADDON_PREFIX = "addon:"
     private const val COLLECTION_PREFIX = "collection:"
 
+    /** The apps' own rows, as the website's layout names them (#1683). */
+    const val LIVE_NOW = "builtin:live_now"
+    const val WATCHLIST = "builtin:watchlist"
+    const val NEW_EPISODES = "builtin:new_episodes"
+
     fun addonRowKey(addonId: String, type: String, catalogId: String): String =
         ADDON_PREFIX + listOf(addonId, type, catalogId).joinToString(":") { encodeUriComponent(it) }
 

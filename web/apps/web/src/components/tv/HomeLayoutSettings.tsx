@@ -23,6 +23,13 @@ import { pinsAsRowKeys, withAssistantPins } from "./homePins";
 
 const TYPE_LABELS: Record<string, string> = { movie: "Films", series: "Shows", anime: "Anime", tv: "TV", channel: "Channels" };
 
+/** What the TV's own rows hold, by row key. */
+const BUILTIN_ABOUT: Record<string, string> = {
+  "builtin:live_now": "Sports on now on your Live TV channels, shown only while a game is on",
+  "builtin:watchlist": "Your watchlist, most recently added first",
+  "builtin:new_episodes": "New episodes of shows you follow",
+};
+
 /** The line under a row's title: where it comes from. */
 function describeRow(row: HomeRow): string {
   switch (row.source) {
@@ -33,7 +40,7 @@ function describeRow(row: HomeRow): string {
     case "collection":
       return "Home folders";
     case "builtin":
-      return "Built into the TV";
+      return ["Built into the TV", BUILTIN_ABOUT[row.key]].filter(Boolean).join(" · ");
     default:
       return "Made on the TV";
   }

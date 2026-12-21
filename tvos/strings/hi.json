@@ -484,5 +484,12 @@
   "Waiting for you to approve on your phone…": "आपके फ़ोन पर मंज़ूरी का इंतज़ार है…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "दोनों प्लेयर में काम करता है। चालू होने पर HLS स्ट्रीम mpv में चलती है: Apple का प्लेयर उसकी आवाज़ को कंप्रेस नहीं कर सकता।",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio ने साइन-आउट की पुष्टि नहीं की। फिर भी इंपोर्ट पूरा हो गया।"
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio ने साइन-आउट की पुष्टि नहीं की। फिर भी इंपोर्ट पूरा हो गया।",
+  "Add to favourites": "पसंदीदा में जोड़ें",
+  "Remove from favourites": "पसंदीदा से हटाएं",
+  "Last channel": "पिछली बार देखा चैनल",
+  "Channel number": "चैनल नंबर",
+  "Next channel": "अगला चैनल",
+  "Previous channel": "पिछला चैनल",
+  "No guide": "कोई गाइड नहीं"
 }

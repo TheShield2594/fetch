@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,6 +110,8 @@ internal fun ModernHeroMediaLayer(
     requestWidthPx: Int,
     requestHeightPx: Int,
     onBackdropDisplayed: (String) -> Unit = {},
+    /** Backdrops shown whole, to the side, rather than cropped to fill: logos, not pictures. */
+    showBackdropWhole: (String) -> Boolean = { false },
     /** What shows before the first backdrop loads: Home passes the last one shown anywhere. */
     initialBackdrop: String? = null,
     /** How far the trailer is zoomed to hide letterboxing; Home's own value. */
@@ -178,19 +181,27 @@ internal fun ModernHeroMediaLayer(
             animationSpec = backdropCrossfadeSpec,
             label = "heroBackdropCrossfade"
         ) { model ->
+            val whole = (model?.data as? String)?.let(showBackdropWhole) == true
             AsyncImage(
                 model = model,
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (whole) {
+                            Modifier.wrapContentSize(HERO_WHOLE_BACKDROP_ALIGNMENT).fillMaxSize(HERO_WHOLE_BACKDROP_FRACTION)
+                        } else {
+                            Modifier
+                        }
+                    )
                     // A single image draw, so modulating alpha looks the same as an offscreen
                     // layer without allocating a full-screen buffer for each crossfading backdrop.
                     .graphicsLayer {
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                         alpha = 1f - transitionProgressState.value
                     },
-                contentScale = ContentScale.Crop,
-                alignment = HERO_BACKDROP_CROP_ALIGNMENT
+                contentScale = if (whole) ContentScale.Fit else ContentScale.Crop,
+                alignment = if (whole) Alignment.Center else HERO_BACKDROP_CROP_ALIGNMENT
             )
         }
         if (shouldPlay) {
@@ -1026,6 +1037,10 @@ private fun HeroMetaDivider(
             .background(FetchTheme.colors.TextTertiary.copy(alpha = 0.78f))
     )
 }
+
+/** Where a backdrop shown whole sits: the open side of the hero, clear of its text and the rows. */
+private val HERO_WHOLE_BACKDROP_ALIGNMENT = BiasAlignment(horizontalBias = 0.7f, verticalBias = -0.5f)
+private const val HERO_WHOLE_BACKDROP_FRACTION = 0.3f
 
 /** The hero backdrop request: one builder for the preload and the AsyncImage, so their cache keys match. */
 private fun heroBackdropRequest(

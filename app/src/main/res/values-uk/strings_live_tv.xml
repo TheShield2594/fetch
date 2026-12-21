@@ -5,4 +5,10 @@
     <string name="live_tv_xmltv_not_set">Не задано</string>
     <string name="live_tv_xmltv_dialog_subtitle">Для %1$s. Вставте адресу XMLTV від вашого IPTV-провайдера (часто закінчується на .xml або .xml.gz). Залиште порожнім, щоб використовувати лише дані адона.</string>
     <string name="live_tv_xmltv_invalid">Введіть адресу http:// або https://.</string>
+    <string name="live_tv_remind_me">Нагадати, коли почнеться</string>
+    <string name="live_tv_reminder_remove">Скасувати нагадування</string>
+    <string name="live_tv_reminder_set">Нагадування встановлено</string>
+    <string name="live_tv_reminder_started">%1$s: уже почалося</string>
+    <string name="live_tv_reminder_watch">Дивитися зараз</string>
+    <string name="live_tv_reminder_dismiss">Закрити</string>
 </resources>

@@ -498,5 +498,12 @@
   "Waiting for you to approve on your phone…": "Laukiama jūsų patvirtinimo telefone…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Veikia abiejuose grotuvuose. Įjungus HLS srautas leidžiamas per mpv: „Apple“ grotuvas negali suspausti jo garso.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nepatvirtino atsijungimo. Importavimas vis tiek baigtas."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nepatvirtino atsijungimo. Importavimas vis tiek baigtas.",
+  "Add to favourites": "Pridėti prie mėgstamų",
+  "Remove from favourites": "Pašalinti iš mėgstamų",
+  "Last channel": "Paskutinis kanalas",
+  "Channel number": "Kanalo numeris",
+  "Next channel": "Kitas kanalas",
+  "Previous channel": "Ankstesnis kanalas",
+  "No guide": "Programos nėra"
 }

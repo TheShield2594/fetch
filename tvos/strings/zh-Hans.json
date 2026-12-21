@@ -477,5 +477,12 @@
   "Waiting for you to approve on your phone…": "正在等待你在手机上批准…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "在两个播放器中都可用。开启后，HLS 流会在 mpv 中播放：Apple 的播放器无法压缩其声音。",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio 未确认退出登录。导入仍已完成。"
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio 未确认退出登录。导入仍已完成。",
+  "Add to favourites": "添加到收藏",
+  "Remove from favourites": "从收藏中移除",
+  "Last channel": "上次观看的频道",
+  "Channel number": "频道号",
+  "Next channel": "下一个频道",
+  "Previous channel": "上一个频道",
+  "No guide": "无节目单"
 }

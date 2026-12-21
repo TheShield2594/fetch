@@ -31,6 +31,8 @@ struct EpisodePlayback: View {
     @State private var finding: EpisodeSummary?
     /// The Live TV channel whose source is being found, after a channel change in the player.
     @State private var tuning: LiveChannelSummary?
+    /// Why the channel asked for couldn't play, said once the one before is back.
+    @State private var couldNotTune: String?
     /// What the failure is about, when not the next episode: the channel that couldn't be tuned.
     @State private var failureTitle: String?
     @State private var failure: String?
@@ -214,7 +216,10 @@ struct EpisodePlayback: View {
         )
     }
 
-    private func open(videoId: String, title: String, stream: StreamSummary, resumeAt: ResumePoint? = nil, reusedSavedAtMs: Int64 = 0) {
+    private func open(
+        videoId: String, title: String, stream: StreamSummary, resumeAt: ResumePoint? = nil, reusedSavedAtMs: Int64 = 0,
+        tuned: Tuned? = nil
+    ) {
         // The point this player opens at, read once: progress saved while it loads (a zero
         // before the seek to it lands) can't move it, here or for a source switch.
         let live = isLive
@@ -233,7 +238,33 @@ struct EpisodePlayback: View {
         if live, lineup.count > 1, let index = lineup.firstIndex(where: { $0.videoId == videoId }) {
             extras.zap = { step in
                 let target = lineup[((index + step) % lineup.count + lineup.count) % lineup.count]
-                Task { await tune(target, after: stream) }
+                change(to: target, from: videoId, after: stream)
+            }
+            extras.channels = Array(lineup[index...] + lineup[..<index])
+            extras.channelNumbers = store.kit.liveChannelNumbers(channels: lineup)
+        }
+        if live {
+            // It played: Last channel goes back to it from the next one.
+            extras.liveStarted = { store.liveStarted(videoId: videoId) }
+            let last = store.lastLiveChannel(besides: videoId)
+            extras.lastChannel = last?.channel
+            if last != nil || !extras.channels.isEmpty {
+                extras.tuneTo = { target in
+                    // Last channel can be from another source: its own channels are stepped through then.
+                    if !store.liveLineup.contains(where: { $0.key == target.key }), let last, last.channel.key == target.key {
+                        store.liveLineup = last.lineup
+                    }
+                    change(to: target, from: videoId, after: stream)
+                }
+            }
+        }
+        if let tuned {
+            extras.recoverFromFailure = { started, manual in
+                // Stopped after playing: the error says so, with the next source on its button.
+                guard !started || manual else { return false }
+                playing = nil
+                Task { await tune(tuned.failing(stream.url)) }
+                return true
             }
         }
         extras.close = { dismiss() }
@@ -408,34 +439,98 @@ struct EpisodePlayback: View {
         if let note = chosen.note { playing?.extras.show(note: tr(note)) }
     }
 
-    /// Closes the channel's player (its stream is let go), then finds [channel]'s sources and
-    /// plays the one Play best match would, as the Android TV's Channel Up and Down tune.
-    private func tune(_ channel: LiveChannelSummary, after previous: StreamSummary) async {
+    /// A channel change from the player: what it is after, and what went wrong so far.
+    private struct Tuned {
+        let channel: LiveChannelSummary
+        /// The source the channel before played from: the same release is taken first.
+        let previous: StreamSummary
+        /// The channel to go back to when this one can't play; nil when it is that channel.
+        let back: LiveChannelSummary?
+        /// Its sources that failed.
+        var failedUrls: [String] = []
+
+        func failing(_ url: String?) -> Tuned {
+            var next = self
+            if let url { next.failedUrls.append(url) }
+            return next
+        }
+    }
+
+    /// Most sources of a channel tried before going back to the one before.
+    private static let channelTries = 3
+
+    /// Changes from the channel [videoId], playing from [stream], to [channel].
+    private func change(to channel: LiveChannelSummary, from videoId: String, after stream: StreamSummary) {
+        couldNotTune = nil
+        Task { await tune(Tuned(channel: channel, previous: stream, back: store.liveChannel(videoId: videoId))) }
+    }
+
+    /// Closes the channel's player (its stream is let go), then plays the channel asked for from
+    /// the first source that comes in, as the Android TV's Channel Up and Down tune, without
+    /// waiting on slower addons. After a source failed, from the next one Best match would take.
+    /// A channel nothing plays goes back to the one before, saying so.
+    private func tune(_ asked: Tuned) async {
+        let channel = asked.channel
         tuning = channel
         playing = nil
         var answers: [AddonStreams] = []
-        for await answer in store.kit.sources(type: channel.type, videoId: channel.videoId) {
-            answers.append(answer)
+        var found: StreamSummary?
+        if asked.failedUrls.count < Self.channelTries {
+            for await answer in store.kit.sources(type: channel.type, videoId: channel.videoId) {
+                guard tuning?.key == channel.key else { return }
+                answers.append(answer)
+                guard asked.failedUrls.isEmpty else { continue }
+                if let first = store.kit.nextEpisodeSource(answers: answers, previous: asked.previous), first.url != nil {
+                    found = first
+                    break
+                }
+            }
+            if !asked.failedUrls.isEmpty {
+                found = store.kit.sourceAfterFailure(answers: answers, failedUrls: asked.failedUrls)
+            }
         }
         guard tuning?.key == channel.key else { return }
         tuning = nil
+        // A media server opened a stream for each source it listed: only the one that plays stays.
+        store.kit.releaseLiveSources(playingUrl: found?.url)
         if SleepTimer.shared.hasExpired {
             SleepTimer.shared.set(nil)
             dismiss()
             return
         }
         if let block = store.kit.screenTimeBlock() {
-            afterGrant = { Task { await tune(channel, after: previous) } }
+            store.kit.releaseLiveSources(playingUrl: nil)
+            afterGrant = { Task { await tune(asked) } }
             blocked = block
             return
         }
-        guard let source = store.kit.nextEpisodeSource(answers: answers, previous: previous), source.url != nil else {
+        guard let source = found, source.url != nil else {
+            let reason = asked.failedUrls.isEmpty
+                ? tr("None of your addons had a source Fetch can play for %@.", channel.name)
+                : tr("No other source could be played.")
+            if let back = asked.back, back.key != channel.key {
+                couldNotTune = "\(channel.name): \(reason)"
+                // Last channel may have changed to another source's channels: back to its own.
+                if !store.liveLineup.contains(where: { $0.key == back.key }),
+                   let left = store.lastLiveChannel(besides: channel.videoId), left.channel.key == back.key {
+                    store.liveLineup = left.lineup
+                }
+                await tune(Tuned(channel: back, previous: asked.previous, back: nil))
+                return
+            }
+            couldNotTune = nil
             failureTitle = channel.name
-            failure = tr("None of your addons had a source Fetch can play for %@.", channel.name)
+            failure = reason
             return
         }
-        open(videoId: channel.videoId, title: channel.name, stream: source)
-        playing?.extras.show(note: channel.name)
+        open(videoId: channel.videoId, title: channel.name, stream: source, tuned: asked)
+        if let couldNotTune {
+            playing?.extras.show(note: couldNotTune)
+            playing?.extras.openingAlert = couldNotTune
+            self.couldNotTune = nil
+        } else {
+            playing?.extras.show(note: channel.name)
+        }
     }
 
     static func message(for block: ScreenTimeBlock) -> String {

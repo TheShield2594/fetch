@@ -12,6 +12,7 @@ import com.fetch.tv.domain.model.CatalogExtra
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.HomeBuiltInRow
 import com.fetch.tv.domain.model.withBuiltInHomeRows
+import com.fetch.tv.ui.util.asStable
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -186,5 +187,19 @@ class HomeLiveNowRowTest {
             setOf(HomeBuiltInRow.LIVE_NOW),
             builtInRowsWithContent(emptyList(), emptyList(), listOf(game))
         )
+    }
+
+    @Test
+    fun `a game's card and hero show its picture, or the channel's logo whole`() {
+        val espn = channel(LiveTvSource.MediaServer("jf", "Jellyfin"), "ESPN").copy(logo = "https://img/espn.png")
+        val plain = LiveSportsProgram(espn, onNow(espn, "NFL: Bears at Packers"), SportsLeague.NFL)
+        val pictured = LiveSportsProgram(espn, onNow(espn, "NFL: Jets at Bills").copy(image = "https://img/jets.jpg"), SportsLeague.NFL)
+        val items = listOf(plain, pictured).map { buildLiveNowItem(it, endsText = "Ends 9", liveTag = "Live") }
+        assertEquals(listOf("https://img/espn.png", "https://img/jets.jpg"), items.map { it.imageUrl })
+        assertEquals(listOf("https://img/espn.png", "https://img/jets.jpg"), items.map { it.heroPreview.backdrop })
+        // Only the logo is drawn whole behind the hero; a picture fills it.
+        val row = HomeRowModel(key = "live", title = "Live now", globalRowIndex = 0, items = items.asStable())
+        assertEquals(setOf("https://img/espn.png"), channelLogoBackdrops(listOf(row)))
+        assertEquals(emptySet<String>(), channelLogoBackdrops(listOf(row.copy(items = listOf(items[1]).asStable()))))
     }
 }

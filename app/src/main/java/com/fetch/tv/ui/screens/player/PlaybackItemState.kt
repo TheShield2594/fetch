@@ -69,8 +69,11 @@ internal class PlaybackAttemptState(val streamUrl: String?) {
     var hasRetriedAfterMediaPeriodHolderCrash: Boolean = false
     /** Jumps back to the live edge in a row; cleared once playback has been steady (#752). */
     var behindLiveWindowRecoveries: Int = 0
-    /** Reopenings of a live stream that ended, in a row; cleared once playback has been steady. */
-    var liveEndReconnects: Int = 0
+    /**
+     * Reopenings of a live stream that ended or lost its connection, in a row; cleared once
+     * playback has been steady.
+     */
+    var liveReconnects: Int = 0
 }
 
 /** A scope for work that belongs to [item] alone; it ends when the item is replaced. */

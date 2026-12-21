@@ -63,38 +63,6 @@ sealed interface LiveTvSource {
     }
 }
 
-/** A channel in the guide. [videoId] and [type] are what the stream screen is opened with. */
-data class LiveTvChannel(
-    val sourceKey: String,
-    val videoId: String,
-    val type: String,
-    val name: String,
-    val number: String? = null,
-    val logo: String? = null,
-    val description: String? = null,
-    /**
-     * The channel's id in an XMLTV guide (a playlist's `tvg-id`). Addons usually build channel
-     * ids from it, so it is the part after the addon's prefix; the guide also tries the name (#684).
-     */
-    val tvgId: String? = null
-) {
-    val key: String get() = "$sourceKey|$videoId"
-}
-
-/** A programme in the guide, in epoch milliseconds. */
-data class LiveTvProgram(
-    val channelKey: String,
-    val title: String,
-    val startMs: Long,
-    val endMs: Long,
-    /** What it's about, when the source says (#751). */
-    val description: String? = null,
-    /** The guide's categories or genres ("Sports", "Football"), when it gives any (Live Now). */
-    val categories: List<String> = emptyList(),
-    /** The guide marks it as a repeat (XMLTV `<previously-shown>`). */
-    val previouslyShown: Boolean = false
-)
-
 /** A recording on a media server, played like a film. */
 data class LiveTvRecording(
     val videoId: String,
@@ -224,7 +192,8 @@ class LiveTvRepository @Inject constructor(
                 endMs = program.endMs,
                 description = program.overview,
                 categories = program.genres,
-                previouslyShown = program.isRepeat
+                previouslyShown = program.isRepeat,
+                image = program.image
             )
         }
     }

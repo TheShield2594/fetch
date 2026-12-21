@@ -3,6 +3,7 @@ package com.fetch.tv.core.livetv
 import android.util.Log
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.core.util.runSuspendCatching
+import com.fetch.tv.domain.livetv.guideImageUrl
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.Video
 import com.fetch.tv.domain.repository.MetaRepository
@@ -170,7 +171,9 @@ class AddonGuideSource internal constructor(
                     ?: next
                     ?: (start + LAST_PROGRAMME_FALLBACK_MS)
                 val title = video.title.trim().ifEmpty { return@mapIndexedNotNull null }
-                if (end <= start) null else LiveTvProgram(channelKey, title, start, end)
+                if (end <= start) null else {
+                    LiveTvProgram(channelKey, title, start, end, image = guideImageUrl(video.thumbnail))
+                }
             }
         }
 
@@ -195,5 +198,6 @@ private fun XmltvProgramme.toProgram(channelKey: String) = LiveTvProgram(
     startMs = startMs,
     endMs = endMs,
     categories = categories,
-    previouslyShown = previouslyShown
+    previouslyShown = previouslyShown,
+    image = icon
 )

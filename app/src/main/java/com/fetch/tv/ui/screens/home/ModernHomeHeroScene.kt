@@ -17,7 +17,9 @@ internal fun ModernHeroScene(
     requestHeightPx: Int,
     onTrailerEnded: () -> Unit,
     onFirstFrameRendered: () -> Unit,
-    onBackdropDisplayed: (String) -> Unit = {}
+    onBackdropDisplayed: (String) -> Unit = {},
+    /** Backdrops shown whole rather than cropped to fill (a channel's logo). */
+    showBackdropWhole: (String) -> Boolean = { false }
 ) {
     ModernHeroMediaLayer(
         heroBackdrop = { state().heroBackdrop },
@@ -31,9 +33,10 @@ internal fun ModernHeroScene(
         onFirstFrameRendered = onFirstFrameRendered,
         onBackdropDisplayed = {
             // Kept in sync for navigation transitions into Detail.
-            HeroBackdropState.showOnHome(it)
+            if (!showBackdropWhole(it)) HeroBackdropState.showOnHome(it)
             onBackdropDisplayed(it)
         },
+        showBackdropWhole = showBackdropWhole,
         modifier = modifier,
         requestWidthPx = requestWidthPx,
         requestHeightPx = requestHeightPx,

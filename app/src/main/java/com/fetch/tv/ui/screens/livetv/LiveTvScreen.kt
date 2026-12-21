@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Star
 import androidx.tv.material3.Icon
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -63,6 +65,7 @@ import com.fetch.tv.R
 import com.fetch.tv.core.livetv.LiveTvChannel
 import com.fetch.tv.core.livetv.LiveTvProgram
 import com.fetch.tv.core.livetv.LiveTvRecording
+import com.fetch.tv.core.livetv.LiveTvReminder
 import com.fetch.tv.ui.screens.detail.DetailButton
 import com.fetch.tv.ui.components.EmptyScreenState
 import com.fetch.tv.ui.components.FetchDialog
@@ -168,6 +171,7 @@ fun LiveTvScreen(
                     onPlayRecording = onPlayRecording,
                     onGuideEdge = { left, first, last -> viewModel.onGuideEdge(left, first, last) },
                     onToggleFavourite = viewModel::toggleFavourite,
+                    onToggleReminder = viewModel::toggleReminder,
                     onVisibleChannels = viewModel::onVisibleChannels,
                     modifier = Modifier.weight(1f)
                 )
@@ -237,6 +241,7 @@ private fun LiveTvGuide(
     onPlayRecording: (LiveTvRecording) -> Unit,
     onGuideEdge: (left: Boolean, firstBlock: Boolean, lastBlock: Boolean) -> Boolean,
     onToggleFavourite: (LiveTvChannel) -> Unit,
+    onToggleReminder: (LiveTvChannel, LiveTvProgram) -> Unit,
     onVisibleChannels: (Set<String>) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -246,6 +251,10 @@ private fun LiveTvGuide(
         ProgramDetailDialog(
             channel = channel,
             program = program,
+            // One left open until it starts has nothing to remind of any more.
+            canRemind = program.startMs > nowMs,
+            reminderSet = LiveTvReminder.keyOf(channel.key, program.startMs) in state.reminders,
+            onToggleReminder = { onToggleReminder(channel, program) },
             onWatch = {
                 detail = null
                 onPlayChannel(channel)
@@ -324,6 +333,7 @@ private fun LiveTvGuide(
                         gridWidth = gridWidth,
                         dpPerMs = dpPerMs,
                         favourite = channel.key in state.favourites,
+                        reminders = state.reminders,
                         onPlay = { onPlayChannel(channel) },
                         onOpenProgram = { program ->
                             if (program.startMs > nowMs) detail = channel to program else onPlayChannel(channel)
@@ -382,6 +392,7 @@ private fun ChannelRow(
     gridWidth: Dp,
     dpPerMs: Float,
     favourite: Boolean,
+    reminders: Set<String>,
     onPlay: () -> Unit,
     onOpenProgram: (LiveTvProgram) -> Unit,
     onToggleFavourite: () -> Unit,
@@ -458,6 +469,8 @@ private fun ChannelRow(
                     val end = program.endMs.coerceAtMost(windowEnd)
                     val width = ((end - start) * dpPerMs).dp - LiveTvGuideTokens.programGap
                     val live = nowMs in program.startMs until program.endMs
+                    val reminderSet = LiveTvReminder.keyOf(channel.key, program.startMs) in reminders
+                    val reminderText = stringResource(R.string.live_tv_reminder_set)
                     // Keyed by programme, so the focused block keeps focus while the window moves under it.
                     key(program.startMs) {
                         GuideCell(
@@ -469,13 +482,15 @@ private fun ChannelRow(
                                 .fillMaxHeight()
                                 .semantics {
                                     contentDescription = "${channel.name}, ${program.title}, " +
-                                        "${format.format(Date(program.startMs))}–${format.format(Date(program.endMs))}"
+                                        "${format.format(Date(program.startMs))}–${format.format(Date(program.endMs))}" +
+                                        if (reminderSet) ", $reminderText" else ""
                                 }
                         ) {
                             ProgramText(
                                 title = program.title,
                                 subtitle = "${format.format(Date(program.startMs))}–${format.format(Date(program.endMs))}",
-                                live = live
+                                live = live,
+                                reminderSet = reminderSet
                             )
                         }
                     }
@@ -510,7 +525,26 @@ private fun rememberGuideTimeFormat(): DateFormat {
 }
 
 @Composable
-private fun ProgramText(title: String, subtitle: String?, live: Boolean) {
+private fun ProgramText(title: String, subtitle: String?, live: Boolean, reminderSet: Boolean = false) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
+    ) {
+        if (reminderSet) {
+            // Named by the cell's own description.
+            Icon(
+                imageVector = Icons.Default.Notifications,
+                contentDescription = null,
+                tint = FetchTheme.colors.Secondary,
+                modifier = Modifier.size(LiveTvGuideTokens.favouriteIconSize)
+            )
+        }
+        ProgramLines(title, subtitle, live)
+    }
+}
+
+@Composable
+private fun ProgramLines(title: String, subtitle: String?, live: Boolean) {
     Column {
         Text(
             text = title,
@@ -531,11 +565,17 @@ private fun ProgramText(title: String, subtitle: String?, live: Boolean) {
     }
 }
 
-/** A programme's details (#751): its time and description, and the channel to watch now. */
+/**
+ * A programme's details (#751): its picture, time and description, a reminder for when it starts
+ * (#1680), and the channel to watch now.
+ */
 @Composable
 private fun ProgramDetailDialog(
     channel: LiveTvChannel,
     program: LiveTvProgram,
+    canRemind: Boolean,
+    reminderSet: Boolean,
+    onToggleReminder: () -> Unit,
     onWatch: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -549,6 +589,22 @@ private fun ProgramDetailDialog(
             format.format(Date(program.endMs))
         )
     ) {
+        program.image?.let { image ->
+            // Decoration: the title says what it is, and one that doesn't load takes no space.
+            var failed by remember(image) { mutableStateOf(false) }
+            if (!failed) {
+                AsyncImage(
+                    model = image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onError = { failed = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(LiveTvGuideTokens.programDetailImageHeight)
+                        .clip(RoundedCornerShape(FetchTheme.radii.md))
+                )
+            }
+        }
         program.description?.let {
             Text(text = it, style = MaterialTheme.typography.bodyMedium, color = FetchTheme.colors.TextSecondary)
         }
@@ -557,6 +613,11 @@ private fun ProgramDetailDialog(
             style = MaterialTheme.typography.bodySmall,
             color = FetchTheme.colors.TextTertiary
         )
+        if (canRemind) {
+            DetailButton(onClick = onToggleReminder, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (reminderSet) R.string.live_tv_reminder_remove else R.string.live_tv_remind_me))
+            }
+        }
         DetailButton(onClick = onWatch, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.live_tv_watch_channel, channel.name))
         }

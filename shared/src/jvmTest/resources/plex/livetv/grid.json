@@ -9,6 +9,8 @@
         "title": "The Long Night",
         "grandparentTitle": "Evening News",
         "summary": "Headlines from around the bay.",
+        "thumb": "/library/metadata/6155a1/evening-news-thumb",
+        "art": "/library/metadata/6155a1/evening-news-art",
         "Media": [
           { "beginsAt": 1764720000, "endsAt": 1764721800, "channelIdentifier": "002", "channelCallSign": "KCBS", "channelTitle": "KCBS CBS 2", "channelVcn": "2.1" },
           { "beginsAt": 1764738000, "endsAt": 1764739800, "channelIdentifier": "002", "channelCallSign": "KCBS" }

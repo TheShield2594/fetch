@@ -1853,6 +1853,10 @@ private fun PlayerRuntimeController.exoPlayerListener(
                     return
                 }
 
+                if (tryReconnectLiveAfterNetworkError(error)) {
+                    return
+                }
+
                 // Error handlers: DV codec failures, audio decoder issues, codec state errors.
                 if (error.isDolbyVisionDecoderFailure() && !isMapDv7ToHevcActiveForCurrentPlayback) {
                     // Manual Convert-to-DV8.1 mode 2 failed to decode: try

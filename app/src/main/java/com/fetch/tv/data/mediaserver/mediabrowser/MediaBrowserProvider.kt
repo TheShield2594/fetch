@@ -766,7 +766,8 @@ internal abstract class MediaBrowserProvider(
                     "minEndDate" to java.time.Instant.ofEpochMilli(fromMs).toString(),
                     "maxStartDate" to java.time.Instant.ofEpochMilli(toMs).toString(),
                     "sortBy" to "StartDate",
-                    "enableImages" to "false",
+                    "enableImageTypes" to "Primary,Thumb,Backdrop",
+                    "imageTypeLimit" to "1",
                     "enableTotalRecordCount" to "false",
                     "fields" to "Overview,Genres"
                 )

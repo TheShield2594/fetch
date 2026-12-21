@@ -484,5 +484,12 @@
   "Waiting for you to approve on your phone…": "আপনার ফোনে অনুমোদনের অপেক্ষায়…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "দুটি প্লেয়ারেই কাজ করে। এটি চালু থাকলে HLS স্ট্রিম mpv-তে চলে: Apple-এর প্লেয়ার এর শব্দ কমপ্রেস করতে পারে না।",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio সাইন-আউট নিশ্চিত করেনি। তবুও ইমপোর্ট সম্পন্ন হয়েছে।"
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio সাইন-আউট নিশ্চিত করেনি। তবুও ইমপোর্ট সম্পন্ন হয়েছে।",
+  "Add to favourites": "প্রিয়তে যোগ করুন",
+  "Remove from favourites": "প্রিয় থেকে সরান",
+  "Last channel": "শেষ চ্যানেল",
+  "Channel number": "চ্যানেল নম্বর",
+  "Next channel": "পরবর্তী চ্যানেল",
+  "Previous channel": "আগের চ্যানেল",
+  "No guide": "কোনো গাইড নেই"
 }

@@ -6,6 +6,7 @@ import com.fetch.tv.data.remote.addon.AddonTransport
 import com.fetch.tv.data.remote.http.HttpRequest
 import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.remote.http.HttpTransport
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,7 +17,12 @@ import kotlin.test.assertTrue
 class LiveTvServersTest {
 
     /** A Jellyfin server at http://den:8096 with Live TV, or without when [channels] is empty. */
-    private class Jellyfin(private val channels: String) : HttpTransport {
+    private class Jellyfin(
+        private val channels: String,
+        private val programmes: String =
+            // On now for a day, so it is current whatever the test clock says.
+            """{"Id":"p1","Name":"News","ChannelId":"c1","StartDate":"2000-01-01T00:00:00Z","EndDate":"2100-01-01T00:00:00Z"}"""
+    ) : HttpTransport {
         val sent = mutableListOf<HttpRequest>()
 
         override suspend fun execute(request: HttpRequest): HttpResponse {
@@ -27,11 +33,7 @@ class LiveTvServersTest {
                 "/Users/AuthenticateByName" -> HttpResponse(200, """{"User":{"Id":"u1","Name":"bob"},"AccessToken":"tok-1","ServerId":"srv-1"}""")
                 "/UserViews" -> HttpResponse(200, """{"Items":[]}""")
                 "/LiveTv/Channels" -> HttpResponse(200, """{"Items":[$channels]}""")
-                // On now for a day, so it is current whatever the test clock says.
-                "/LiveTv/Programs" -> HttpResponse(
-                    200,
-                    """{"Items":[{"Id":"p1","Name":"News","ChannelId":"c1","StartDate":"2000-01-01T00:00:00Z","EndDate":"2100-01-01T00:00:00Z"}]}"""
-                )
+                "/LiveTv/Programs" -> HttpResponse(200, """{"Items":[$programmes]}""")
                 "/LiveTv/Recordings" -> HttpResponse(200, """{"Items":[{"Id":"r1","Name":"Evening News","Overview":"Headlines"}]}""")
                 "/Items/c1" -> HttpResponse(200, """{"Id":"c1","Name":"BBC One","Type":"TvChannel"}""")
                 "/Items/c1/PlaybackInfo" -> HttpResponse(200, """{"PlaySessionId":"ps-1","MediaSources":[{"Id":"live","LiveStreamId":"ls-9","SupportsDirectStream":true}]}""")
@@ -80,7 +82,8 @@ class LiveTvServersTest {
         kit.liveTvChannels(source.key, null) { result, error -> assertNull(error); list = result }
         scope.testScheduler.advanceUntilIdle()
         val channel = list!!.channels.single()
-        assertEquals("101 · BBC One", channel.name)
+        assertEquals("BBC One", channel.name)
+        assertEquals("101", channel.number)
         assertEquals("tv", channel.type)
         assertTrue(channel.videoId.startsWith("srv1:"))
         assertTrue(kit.isLiveChannel("tv", channel.videoId))
@@ -192,5 +195,72 @@ class LiveTvServersTest {
         assertNull(kit.liveRecordingPage(recording.id))
         assertNull(kit.setMediaServerEnabled(account.id, true))
         assertNotNull(kit.liveRecordingPage(recording.id))
+    }
+
+    private fun programme(channel: String, name: String, extra: String = "") =
+        """{"Id":"p-$channel","Name":"$name","ChannelId":"$channel","StartDate":"2000-01-01T00:00:00Z","EndDate":"2100-01-01T00:00:00Z"$extra}"""
+
+    private fun liveNow(scope: TestScope, kit: FetchKit): List<LiveSportsSummary> {
+        var found: List<LiveSportsSummary>? = null
+        kit.liveNow { result, error -> assertNull(error); found = result }
+        scope.testScheduler.advanceUntilIdle()
+        return found!!
+    }
+
+    @Test
+    fun `a programme's episode is part of its title`() {
+        val scope = TestScope()
+        val kit = kit(scope, Jellyfin("""{"Id":"c1","Name":"BBC One","Type":"TvChannel"}""", programme("c1", "Doctor Who", ""","EpisodeTitle":"Blink"""")))
+        val account = signIn(scope, kit)
+        probe(scope, kit)
+        var list: LiveChannelList? = null
+        kit.liveTvChannels("server:${account.id}", null) { result, error -> assertNull(error); list = result }
+        scope.testScheduler.advanceUntilIdle()
+        var programmes: List<LiveProgrammeSummary>? = null
+        kit.liveTvProgrammes(list!!.channels.single().key) { result, error -> assertNull(error); programmes = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("Doctor Who: Blink"), programmes!!.map { it.title })
+    }
+
+    @Test
+    fun `live now has the games on a server's channels while Live TV is on`() {
+        val scope = TestScope()
+        val server = Jellyfin(
+            """{"Id":"c1","Name":"BBC One","Type":"TvChannel"},{"Id":"c2","Name":"ESPN","Type":"TvChannel"}""",
+            programme("c1", "News") + "," + programme("c2", "NFL Football", ""","IsSports":true,"EpisodeTitle":"Bears at Packers"""")
+        )
+        val kit = kit(scope, server)
+        kit.guideDispatcher = StandardTestDispatcher(scope.testScheduler)
+        signIn(scope, kit)
+        probe(scope, kit)
+        // Off until the profile turns Live TV on, and nothing is asked.
+        assertTrue(liveNow(scope, kit).isEmpty())
+        assertTrue(server.sentTo("/LiveTv/Programs").isEmpty())
+
+        assertTrue(kit.setLiveTvEnabled(true))
+        val game = liveNow(scope, kit).single()
+        assertEquals("NFL Football: Bears at Packers", game.title)
+        assertEquals("NFL", game.league)
+        assertEquals("ESPN", game.channel.name)
+        assertEquals("ESPN", kit.liveChannelPage(game.channel.key)?.name)
+        // The player steps through the server's channels, not only the row's.
+        assertEquals(listOf("BBC One", "ESPN"), kit.liveNowLineup(game.channel.key).map { it.name })
+        // Kept for a few minutes.
+        liveNow(scope, kit)
+        assertEquals(1, server.sentTo("/LiveTv/Programs").size)
+    }
+
+    @Test
+    fun `channels go by their numbers or by place when none has one`() {
+        val kit = kit(TestScope(), Jellyfin(""))
+        fun channel(id: String, number: String?) = LiveChannelSummary("s|$id", id, "tv", id, number, null, null)
+        val numbered = listOf(channel("a", "101"), channel("b", null), channel("c", "7"))
+        assertEquals(mapOf("s|a" to "101", "s|c" to "7"), kit.liveChannelNumbers(numbered))
+        assertEquals("c", kit.liveChannelByNumber(numbered, "007")?.videoId)
+        assertNull(kit.liveChannelByNumber(numbered, "2"))
+        val plain = listOf(channel("a", null), channel("b", null))
+        assertEquals(mapOf("s|a" to "1", "s|b" to "2"), kit.liveChannelNumbers(plain))
+        assertEquals("b", kit.liveChannelByNumber(plain, "2")?.videoId)
+        assertNull(kit.liveChannelByNumber(plain, "3"))
     }
 }

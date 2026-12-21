@@ -53,7 +53,9 @@ data class ServerLiveProgram(
     /** The guide's genres, with "Sports" added when the server flags it as sports (Live Now). */
     val genres: List<String> = emptyList(),
     /** The server says it's a repeat. */
-    val isRepeat: Boolean = false
+    val isRepeat: Boolean = false,
+    /** A picture of the programme, wide when the server has one (#1676). */
+    val image: String? = null
 )
 
 interface ServerProvider {

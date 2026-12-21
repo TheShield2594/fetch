@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FetchWebsiteTvMappingsTest {
@@ -153,6 +154,80 @@ class FetchWebsiteTvMappingsTest {
         val remote = listOf(WebsiteHomeRow(key = "list:l1", title = "Watchlist", source = "list", defaultTitle = "Watchlist"))
         val rows = FetchWebsiteTvMappings.toWebsiteRows(SyncHomeCatalogPayload(), remote, installedAddonIds = emptySet())
         assertEquals(listOf(WebsiteHomeRow(key = "list:l1", title = "Watchlist")), rows)
+    }
+
+    // ─── The TV's own rows (#1683) ───
+
+    private val builtIns = listOf("builtin_live_now", "builtin_watchlist", "builtin_new_episodes")
+
+    private fun builtIn(key: String, order: Int, enabled: Boolean = true) =
+        SyncCatalogItem(addonId = "", type = "", catalogId = "", enabled = enabled, order = order, builtIn = key)
+
+    /** The website's layout before anybody arranged the TV's rows. */
+    private fun undecided(vararg others: String) =
+        listOf(WebsiteHomeRow("builtin:continue_watching")) +
+            builtIns.map { WebsiteHomeRow(it.replaceFirst('_', ':'), placed = false) } +
+            others.map { WebsiteHomeRow(it) }
+
+    private val top = "addon:com.cinemeta:movie:top"
+
+    @Test
+    fun `built-in rows go only to a website that lists them`() {
+        val payload = SyncHomeCatalogPayload(items = listOf(catalog("com.cinemeta", "movie", "top"), builtIn(builtIns[0], 1)))
+        val older = listOf(WebsiteHomeRow("builtin:continue_watching"), WebsiteHomeRow(top))
+        val ids = setOf("com.cinemeta")
+        assertEquals(older, FetchWebsiteTvMappings.toWebsiteRows(payload, older, ids))
+        assertEquals(older, FetchWebsiteTvMappings.mergeWebsiteRows(older, payload, older, ids))
+        assertEquals(null, FetchWebsiteTvMappings.withUnplacedBuiltIns(older, payload, ids))
+        assertTrue(FetchWebsiteTvMappings.toWebsiteRows(payload, undecided(top), ids).any { it.key == "builtin:live_now" })
+    }
+
+    @Test
+    fun `a pull takes the built-in rows somebody arranged and leaves the rest to this TV`() {
+        val rows = listOf(
+            WebsiteHomeRow("builtin:continue_watching"),
+            WebsiteHomeRow("builtin:watchlist", placed = false),
+            WebsiteHomeRow(top),
+            WebsiteHomeRow("builtin:live_now", hidden = true),
+            WebsiteHomeRow("builtin:from_a_newer_tv")
+        )
+        val items = FetchWebsiteTvMappings.fromWebsiteRows(rows, SyncHomeCatalogPayload()).items
+        assertEquals(listOf("com.cinemeta_movie_top" to true, "builtin_live_now" to false), items.map { it.homeKey to it.enabled })
+    }
+
+    @Test
+    fun `this TV's own place for a row nobody arranged goes up, and nothing else of the layout changes`() {
+        val remote = undecided("addon:com.cinemeta:series:top", top)
+        // This TV still has the catalogs the other way round, and Live now off and last.
+        val local = SyncHomeCatalogPayload(
+            items = listOf(
+                builtIn(builtIns[1], 0),
+                builtIn(builtIns[2], 1),
+                catalog("com.cinemeta", "movie", "top", order = 2),
+                catalog("com.cinemeta", "series", "top", order = 3),
+                builtIn(builtIns[0], 4, enabled = false)
+            )
+        )
+        val rows = FetchWebsiteTvMappings.withUnplacedBuiltIns(remote, local, setOf("com.cinemeta"))!!
+        assertEquals(
+            listOf(
+                "builtin:continue_watching" to false,
+                "builtin:watchlist" to false,
+                "builtin:new_episodes" to false,
+                "addon:com.cinemeta:series:top" to false,
+                top to false,
+                "builtin:live_now" to true
+            ),
+            rows.map { it.key to it.hidden }
+        )
+    }
+
+    @Test
+    fun `a TV that has the built-in rows where they start has nothing to send`() {
+        val local = SyncHomeCatalogPayload(
+            items = builtIns.mapIndexed { index, key -> builtIn(key, index) } + catalog("com.cinemeta", "movie", "top", order = 3)
+        )
+        assertEquals(null, FetchWebsiteTvMappings.withUnplacedBuiltIns(undecided(top), local, setOf("com.cinemeta")))
     }
 
     // ─── Settings ───

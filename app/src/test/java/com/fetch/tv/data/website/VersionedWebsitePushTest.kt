@@ -166,6 +166,24 @@ class VersionedWebsitePushTest {
         coVerify { client.putHomeLayout("adult", any(), listOf(row("top", hidden = true)), 7) }
     }
 
+    @Test
+    fun `a pull tells the website where this TV has the built-in rows nobody arranged, once`() = runBlocking {
+        val live = SyncCatalogItem(addonId = "", type = "", catalogId = "", order = 1, builtIn = "builtin_live_now")
+        val local = SyncHomeCatalogPayload(items = listOf(catalog("top"), live))
+        coEvery { client.homeLayout("adult", any()) } returns
+            WebsiteHomeLayout(listOf(WebsiteHomeRow("builtin:live_now", placed = false), row("top")), version = 7)
+        coEvery { client.putHomeLayout("adult", any(), any(), 7) } returns WebsiteHomeLayout(version = 8)
+        val service = service()
+
+        service.pullHomeLayout(1, local)
+
+        val placed = listOf(row("top"), WebsiteHomeRow("builtin:live_now"))
+        coVerify(exactly = 1) { client.putHomeLayout("adult", any(), placed, 7) }
+        coEvery { client.homeLayout("adult", any()) } returns WebsiteHomeLayout(placed, version = 8)
+        service.pullHomeLayout(1, local)
+        coVerify(exactly = 1) { client.putHomeLayout("adult", any(), any(), any()) }
+    }
+
     // ─── Profiles ───
 
     private val sentBodies = mutableMapOf<Int, JsonObject>()

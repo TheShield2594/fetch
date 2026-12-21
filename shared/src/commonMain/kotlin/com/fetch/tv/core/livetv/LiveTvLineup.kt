@@ -1,9 +1,5 @@
 package com.fetch.tv.core.livetv
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-
 /**
  * The guide's channels in order, as the player sees them (#751): what Channel Up and Down step
  * through, what a typed number tunes, and the last channel. The guide hands it over when it tunes
@@ -23,7 +19,7 @@ data class LiveTvLineup(
     fun step(delta: Int): LiveTvChannel? {
         if (channels.isEmpty()) return null
         val index = channels.indexOfFirst { it.key == currentKey }.takeIf { it >= 0 } ?: return channels.first()
-        return channels[Math.floorMod(index + delta, channels.size)]
+        return channels[(index + delta).mod(channels.size)]
     }
 
     /**
@@ -71,30 +67,4 @@ data class LiveTvLineup(
 
     fun tunedTo(channel: LiveTvChannel): LiveTvLineup =
         if (channel.key == currentKey) this else copy(currentKey = channel.key, previousKey = currentKey)
-}
-
-/** The lineup the player zaps through (#751), set by the guide. */
-object LiveTvZapSession {
-    private val _lineup = MutableStateFlow<LiveTvLineup?>(null)
-    val lineup: StateFlow<LiveTvLineup?> = _lineup.asStateFlow()
-
-    /** The guide tuned [channel] from [channels]: the player can now step through them. */
-    fun start(channels: List<LiveTvChannel>, channel: LiveTvChannel, programs: Map<String, List<LiveTvProgram>>) {
-        val previous = _lineup.value?.takeIf { lineup -> lineup.channels.any { it.key == lineup.currentKey } }
-            ?.currentKey?.takeIf { key -> key != channel.key && channels.any { it.key == key } }
-        _lineup.value = LiveTvLineup(channels, channel.key, previous, programs)
-    }
-
-    /** The player moved to [channel] of the lineup. */
-    fun tuned(channel: LiveTvChannel) {
-        _lineup.value = _lineup.value?.tunedTo(channel)
-    }
-
-    /** The lineup, if what's playing ([videoId]) is its current channel; otherwise there's nothing to zap. */
-    fun lineupFor(videoId: String?): LiveTvLineup? =
-        _lineup.value?.takeIf { lineup -> videoId != null && lineup.current?.videoId == videoId }
-
-    internal fun clearForTest() {
-        _lineup.value = null
-    }
 }

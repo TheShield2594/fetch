@@ -93,6 +93,9 @@ class PlexLiveTvClientTest {
         assertEquals("livetv:12:002", news.channelItemId)
         assertEquals("Evening News", news.title)
         assertEquals("The Long Night", news.episodeTitle)
+        // The show's wide art, through the server's transcoder (#1676).
+        assertTrue("evening-news-art" in news.image.orEmpty())
+        assertNull(programs[1].image)
         assertEquals(1_764_720_000_000L, news.startMs)
         assertEquals(1_764_721_800_000L, news.endMs)
         assertEquals("livetv:12:004", programs[1].channelItemId)

@@ -55,6 +55,18 @@ class LiveTvTest {
     }
 
     @Test
+    fun `a programme's thumbnail is its picture when it is an address`() {
+        val pictures = LiveTvAddons.programmesFromVideos(
+            "k",
+            listOf(
+                video("News", "2026-12-18T20:00:00Z").copy(thumbnail = " https://img/news.jpg "),
+                video("Film", "2026-12-18T20:30:00Z").copy(thumbnail = "film.jpg")
+            )
+        ).map { it.image }
+        assertEquals(listOf<String?>("https://img/news.jpg", null), pictures)
+    }
+
+    @Test
     fun `programmes run for their runtime or until the next one starts`() {
         val programmes = LiveTvAddons.programmesFromVideos(
             "k",

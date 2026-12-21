@@ -491,5 +491,12 @@
   "Waiting for you to approve on your phone…": "Se așteaptă aprobarea ta pe telefon…",
   "%@ Mbps": "%@ Mbps",
   "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funcționează în ambele playere. Când e activat, un stream HLS rulează în mpv: playerul Apple nu îi poate comprima sunetul.",
-  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nu a confirmat deconectarea. Importul s-a încheiat totuși."
+  "Stremio didn’t confirm the sign-out. The import still finished.": "Stremio nu a confirmat deconectarea. Importul s-a încheiat totuși.",
+  "Add to favourites": "Adaugă la favorite",
+  "Remove from favourites": "Elimină din favorite",
+  "Last channel": "Ultimul canal",
+  "Channel number": "Numărul canalului",
+  "Next channel": "Canalul următor",
+  "Previous channel": "Canalul anterior",
+  "No guide": "Fără ghid"
 }

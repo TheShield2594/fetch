@@ -10,11 +10,25 @@ data class XmltvProgramme(
     val subTitle: String?,
     val startMs: Long,
     val endMs: Long,
-    val description: String? = null
+    val description: String? = null,
+    /** Its `<category>` values ("Sports", "Football"), for Live Now. */
+    val categories: List<String> = emptyList(),
+    /** It has `<previously-shown>`: a repeat. */
+    val previouslyShown: Boolean = false,
+    /** Its first usable `<icon src>` (#1676). */
+    val icon: String? = null
 ) {
     /** As the guide shows it, for [channelKey]: the title, then the episode's own title. */
-    fun toProgramme(channelKey: String): LiveProgramme =
-        LiveProgramme(channelKey, subTitle?.let { "$title: $it" } ?: title, startMs, endMs, description)
+    fun toProgramme(channelKey: String): LiveProgramme = LiveProgramme(
+        channelKey = channelKey,
+        title = subTitle?.let { "$title: $it" } ?: title,
+        startMs = startMs,
+        endMs = endMs,
+        description = description,
+        categories = categories,
+        previouslyShown = previouslyShown,
+        image = icon
+    )
 }
 
 /**
@@ -122,8 +136,28 @@ object XmltvParser {
             subTitle = children(body, "sub-title").firstOrNull(),
             startMs = start,
             endMs = stop,
-            description = children(body, "desc").firstOrNull()
+            description = children(body, "desc").firstOrNull(),
+            categories = children(body, "category").distinct(),
+            previouslyShown = childTags(body, "previously-shown").isNotEmpty(),
+            icon = childTags(body, "icon").firstNotNullOfOrNull { guideImageUrl(it["src"]) }
         )
+    }
+
+    /** The attributes of each `<tag>` in [body], for the elements that say it there rather than in text. */
+    private fun childTags(body: String, tag: String): List<Map<String, String>> {
+        val found = mutableListOf<Map<String, String>>()
+        var i = 0
+        while (true) {
+            val open = body.indexOf('<', i)
+            if (open < 0) break
+            if (body.startsWith("<!--", open)) { i = after(body, "-->", open + 4); continue }
+            if (body.startsWith("<![CDATA[", open)) { i = after(body, "]]>", open + 9); continue }
+            val end = tagEnd(body, open + 1)
+            if (end < 0) break
+            if (tagName(body, open + 1) == tag) found += attributes(body, open + 1 + tag.length, end)
+            i = end + 1
+        }
+        return found
     }
 
     /** The non-blank texts of [body]'s direct `<tag>` children, in order. */

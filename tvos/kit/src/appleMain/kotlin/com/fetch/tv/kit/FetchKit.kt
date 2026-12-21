@@ -70,6 +70,8 @@ import com.fetch.tv.domain.filterrows.FilterRows
 import com.fetch.tv.domain.livetv.LiveChannel
 import com.fetch.tv.domain.livetv.LiveProgramme
 import com.fetch.tv.domain.livetv.LiveTvAddons
+import com.fetch.tv.core.livetv.LiveSports
+import com.fetch.tv.core.livetv.LiveTvLineup
 import com.fetch.tv.domain.livetv.XmltvGuide
 import com.fetch.tv.domain.livetv.XmltvParser
 import com.fetch.tv.domain.model.CatalogDescriptor
@@ -1333,6 +1335,7 @@ class FetchKit internal constructor(
         sourceApplied = false
         tracker = trackerFor(slot)
         liveServers = null
+        liveNowLook = null
         traktNumberings.clear()
         // Its writes still waiting go at the next refresh.
         outbox.dueNow(slot)
@@ -2121,7 +2124,8 @@ class FetchKit internal constructor(
                 sourceKey = sourceKey,
                 videoId = ServerItemRef(account.id, channel.itemId).encode(),
                 type = LIVE_TYPE,
-                name = channel.number?.let { number -> if (channel.name == number) number else "$number · ${channel.name}" } ?: channel.name,
+                name = channel.name,
+                number = channel.number,
                 logo = channel.logo
             )
         }
@@ -2294,29 +2298,32 @@ class FetchKit internal constructor(
     fun liveTvProgrammes(channelKey: String, completion: (List<LiveProgrammeSummary>?, String?) -> Unit): FetchRequest = run(completion) {
         val channel = liveChannels[channelKey] ?: return@run emptyList()
         val at = now()
-        val programmes = liveProgrammes[channelKey]?.takeIf { at - it.second < LIVE_META_TTL_MS }?.first
-            ?: serverProgrammes(channel, at)
-            ?: run {
-                val owner = liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == channel.sourceKey }?.first
-                    ?: return@run emptyList()
-                // The addon's XMLTV guide first, as on the Android TV; a channel it doesn't name falls back to the meta.
-                liveTvPrefs().xmltvUrls[owner.baseUrl]?.let { url -> xmltvGuide(url, at) }?.let { guide ->
-                    guide.match(channel.tvgId, channel.videoId, channel.name)?.let { id ->
-                        return@run guide.programmesFor(id).map { it.toProgramme(channelKey) }.also { liveProgrammes[channelKey] = it to at }
-                    }
-                }
-                if (!LiveTvAddons.servesMeta(owner, channel.type)) return@run emptyList()
-                val meta = try {
-                    withTimeoutOrNull(LIVE_META_TIMEOUT_MS) { addons.meta(listOf(owner), channel.type, channel.videoId) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    null
-                    // A read that fails or is slow keeps the guide read last time, so now and next stay.
-                } ?: return@run liveProgrammes[channelKey]?.first.orEmpty()
-                LiveTvAddons.programmesFromVideos(channelKey, meta.videos).also { liveProgrammes[channelKey] = it to at }
+        programmesOf(channel, at).filter { it.endMs > at }.map { it.toSummary() }
+    }
+
+    /** [channel]'s guide, from what was read in the last half hour or its source: a server, an XMLTV file, or its meta. */
+    private suspend fun programmesOf(channel: LiveChannel, at: Long): List<LiveProgramme> {
+        val channelKey = channel.key
+        fresh(channelKey, at)?.let { return it }
+        serverProgrammes(channel, at)?.let { return it }
+        val owner = liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == channel.sourceKey }?.first
+            ?: return emptyList()
+        // The addon's XMLTV guide first, as on the Android TV; a channel it doesn't name falls back to the meta.
+        liveTvPrefs().xmltvUrls[owner.baseUrl]?.let { url -> xmltvGuide(url, at) }?.let { guide ->
+            guide.match(channel.tvgId, channel.videoId, channel.name)?.let { id ->
+                return guide.programmesFor(id).map { it.toProgramme(channelKey) }.also { liveProgrammes[channelKey] = it to at }
             }
-        programmes.filter { it.endMs > at }.map { it.toSummary() }
+        }
+        if (!LiveTvAddons.servesMeta(owner, channel.type)) return emptyList()
+        val meta = try {
+            withTimeoutOrNull(LIVE_META_TIMEOUT_MS) { addons.meta(listOf(owner), channel.type, channel.videoId) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+            // A read that fails or is slow keeps the guide read last time, so now and next stay.
+        } ?: return liveProgrammes[channelKey]?.first.orEmpty()
+        return LiveTvAddons.programmesFromVideos(channelKey, meta.videos).also { liveProgrammes[channelKey] = it to at }
     }
 
     /**
@@ -2380,11 +2387,179 @@ class FetchKit internal constructor(
         wanted.forEach { (c, itemId) ->
             val before = liveProgrammes[c.key]?.first.orEmpty()
             val programmes = byChannel[itemId].orEmpty()
-                .map { LiveProgramme(c.key, it.title, it.startMs, it.endMs, it.overview) }
+                .map { program ->
+                    LiveProgramme(
+                        channelKey = c.key,
+                        // The programme, then its episode, as the Android TV's guide has them.
+                        title = program.episodeTitle?.takeIf { it.isNotBlank() }?.let { "${program.title}: $it" } ?: program.title,
+                        startMs = program.startMs,
+                        endMs = program.endMs,
+                        description = program.overview,
+                        categories = program.genres,
+                        previouslyShown = program.isRepeat,
+                        image = program.image
+                    )
+                }
                 // An empty answer is kept for the half hour too, so a channel without a guide isn't asked each minute.
                 .ifEmpty { before }
             liveProgrammes[c.key] = programmes to at
         }
+    }
+
+    // --- Channel numbers and Home's Live now row ---
+
+    /**
+     * The number shown for each of [channels], by key: its own, or its place in the list when none
+     * of them has one ([LiveTvLineup.numberOf]). A channel without one can't be typed.
+     */
+    fun liveChannelNumbers(channels: List<LiveChannelSummary>): Map<String, String> {
+        val byPlace = channels.none { !it.number.isNullOrBlank() }
+        return channels.withIndex().mapNotNull { (index, channel) ->
+            val number = if (byPlace) (index + 1).toString() else channel.number?.takeIf { it.isNotBlank() }
+            number?.let { channel.key to it }
+        }.toMap()
+    }
+
+    /** The channel of [channels] a typed [entry] means, as on the Android TV; null when there is none. */
+    fun liveChannelByNumber(channels: List<LiveChannelSummary>, entry: String): LiveChannelSummary? {
+        val found = LiveTvLineup(channels.map { it.toChannel() }, currentKey = "").byNumber(entry) ?: return null
+        return channels.firstOrNull { it.key == found.key }
+    }
+
+    /** What one look at the guides found for Live now; [owner] is what it was looked up with. */
+    private class LiveNowLook(val owner: String, val at: Long, val candidates: List<LiveSports.Candidate>, val lineups: Map<String, List<LiveChannel>>)
+
+    private var liveNowLook: LiveNowLook? = null
+    private val liveNowLock = Mutex()
+
+    /** Whether Home shows Live now: Live TV is on and allowed, on a Home that isn't Simple, and the layout doesn't hide the row. */
+    private fun showsLiveNow(): Boolean = liveTvEnabled() && liveTvAllowed() && !isSimpleProfile && !homeRowHidden(DeviceHomeRows.LIVE_NOW)
+
+    private fun homeRowHidden(key: String): Boolean = DeviceHomeRows.isHidden(account.homeLayout(currentSlot), key)
+
+    /** What the look is read with: another profile, source or guide file looks again. */
+    private fun liveNowOwner(): String =
+        (listOf(profileGeneration.toString()) + liveTvSources().map { it.key } + liveTvPrefs().xmltvUrls.map { "${it.key}=${it.value}" }).joinToString("\n")
+
+    /**
+     * Home's Live now row (the Android TV's `builtin_live_now`): the games being played now on
+     * the profile's channels, found from their guides ([LiveSports]), favourite channels first.
+     * The guides are looked at again after [LIVE_NOW_TTL_MS]; between looks a game that ended
+     * leaves. Quiet: a source that fails or is slow is left out.
+     */
+    fun liveNow(completion: (List<LiveSportsSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!showsLiveNow()) return@run emptyList()
+        val generation = profileGeneration
+        val at = now()
+        val candidates = liveNowLock.withLock {
+            val owner = liveNowOwner()
+            val kept = liveNowLook?.takeIf { it.owner == owner && at - it.at in 0 until LIVE_NOW_TTL_MS }
+            (kept ?: lookForLiveNow(owner, at).also { if (generation == profileGeneration) liveNowLook = it }).candidates
+        }
+        if (generation != profileGeneration || !showsLiveNow()) return@run emptyList()
+        val favourites = liveTvPrefs().favourites.toSet()
+        withContext(guideDispatcher) { LiveSports.onNow(candidates, at, favourites) }.map { it.toSummary() }
+    }
+
+    /**
+     * The channels the player steps through for channel [channelKey] opened from Live now: its
+     * source's, as the look at its guide listed them.
+     */
+    fun liveNowLineup(channelKey: String): List<LiveChannelSummary> {
+        if (!liveTvAllowed()) return emptyList()
+        val channel = liveChannels[channelKey] ?: return emptyList()
+        val lineup = liveNowLook?.lineups?.get(channel.sourceKey).orEmpty()
+        return (if (lineup.any { it.key == channelKey }) lineup else listOf(channel)).map { it.toSummary() }
+    }
+
+    private suspend fun lookForLiveNow(owner: String, at: Long): LiveNowLook = coroutineScope {
+        val generation = profileGeneration
+        val servers = liveServerAccounts().map { account -> serverSourceKey(account.id) to suspend { serverLiveNow(account, generation, at) } }
+        val addons = liveCatalogs().map { (addon, catalog) ->
+            LiveTvAddons.sourceKey(addon, catalog) to suspend { addonLiveNow(addon, catalog, generation, at) }
+        }
+        val looks = (addons + servers).map { (key, look) ->
+            async {
+                try {
+                    withTimeoutOrNull(LIVE_NOW_SOURCE_TIMEOUT_MS) { look() }?.let { key to it }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        }.awaitAll().filterNotNull()
+        LiveNowLook(owner, at, looks.flatMap { it.second.second }, looks.associate { (key, look) -> key to look.first })
+    }
+
+    /** A server's channels, and what its guide has for them: a server's guide is read for many channels at once. */
+    private suspend fun serverLiveNow(account: ServerAccount, generation: Int, at: Long): Pair<List<LiveChannel>, List<LiveSports.Candidate>> {
+        val channels = listed(generation, serverChannels(account))
+        // Each read brings up to [LIVE_SERVER_GUIDE_BATCH] of the channels still missing a guide.
+        for (read in 0 until LIVE_NOW_SERVER_READS) {
+            val missing = channels.firstOrNull { fresh(it.key, at) == null } ?: break
+            serverProgrammes(missing, at)
+            if (fresh(missing.key, at) == null) break
+        }
+        return channels to channels.flatMap { channel ->
+            liveProgrammes[channel.key]?.first.orEmpty().map { LiveSports.Candidate(channel, it) }
+        }
+    }
+
+    /**
+     * An addon catalog's channels and guide: every channel with an XMLTV file; without one, where
+     * each channel's guide is a request of its own, only those of its sports genres and those
+     * named like sports channels, up to [LIVE_NOW_MAX_LOOKUPS]. Null when nothing says what's on.
+     */
+    private suspend fun addonLiveNow(
+        addon: Addon,
+        catalog: CatalogDescriptor,
+        generation: Int,
+        at: Long
+    ): Pair<List<LiveChannel>, List<LiveSports.Candidate>>? {
+        val sourceKey = LiveTvAddons.sourceKey(addon, catalog)
+        val url = liveTvPrefs().xmltvUrls[addon.baseUrl]
+        if (url == null && !LiveTvAddons.servesMeta(addon, catalog.apiType)) return null
+        val sports = LinkedHashMap<String, LiveChannel>()
+        for (genre in LiveTvAddons.genres(catalog).filter(LiveSports::isSportsGenre).take(LIVE_NOW_MAX_SPORTS_GENRES)) {
+            val found = try {
+                pagedChannels(addon, catalog, sourceKey, genre)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                continue
+            }
+            found.forEach { channel ->
+                if (channel.key !in sports) sports[channel.key] = channel
+                if (channel.key !in liveChannelGenres && generation == profileGeneration) liveChannelGenres[channel.key] = genre
+            }
+        }
+        // A catalog that can't be listed without a genre has no "every channel".
+        val every = if (LiveTvAddons.genreRequired(catalog)) emptyList() else pagedChannels(addon, catalog, sourceKey, null)
+        if (url != null) {
+            val channels = listed(generation, (sports.values + every).distinctBy { it.key })
+            // Read apart from this look: a big file that outlasts it is still there for the next one.
+            val guide = scope.async { xmltvGuide(url, at) }.await() ?: return null
+            val until = at + LIVE_NOW_TTL_MS
+            val candidates = withContext(guideDispatcher) {
+                channels.flatMap { channel ->
+                    val id = guide.match(channel.tvgId, channel.videoId, channel.name) ?: return@flatMap emptyList()
+                    guide.programmesFor(id).filter { it.endMs > at && it.startMs <= until }
+                        .map { LiveSports.Candidate(channel, it.toProgramme(channel.key), inSportsGenre = channel.key in sports) }
+                }
+            }
+            return every.ifEmpty { channels } to candidates
+        }
+        val channels = listed(
+            generation,
+            (sports.values + every.filter { LiveSports.isSportsChannelName(it.name) }).distinctBy { it.key }.take(LIVE_NOW_MAX_LOOKUPS)
+        )
+        val candidates = coroutineScope {
+            channels.map { channel ->
+                async { programmesOf(channel, at).map { LiveSports.Candidate(channel, it, inSportsGenre = channel.key in sports) } }
+            }.awaitAll().flatten()
+        }
+        return channels to candidates
     }
 
     /** The open profile's favourite channels, by key. */
@@ -8210,10 +8385,11 @@ class FetchKit internal constructor(
      * Home's built-in Watchlist row (the Android TV's `builtin_watchlist`, #815): the profile's
      * watchlist, movies and shows, most recently added first, at most 40: Trakt's while connected,
      * else MDBList's, else the website's. None on a Simple profile (its Home has its own) or a
-     * kids Home outside "approved titles only". Fails quietly: none.
+     * kids Home outside "approved titles only", or when the profile's Home layout hides the row
+     * (#1683). Fails quietly: none.
      */
     fun homeWatchlist(completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        if (isSimpleProfile || !personalRowsAllowed()) return@run emptyList()
+        if (isSimpleProfile || !personalRowsAllowed() || homeRowHidden(DeviceHomeRows.WATCHLIST)) return@run emptyList()
         personalRowItems(watchlistTitles(moviesOnly = false, max = HOME_WATCHLIST_MAX, quiet = true)) { listOf(it.id) }
     }
 
@@ -8223,7 +8399,7 @@ class FetchKit internal constructor(
      * first. Read from Continue Watching, so it asks nothing. None where [homeWatchlist] has none.
      */
     fun recentlyAiredEpisodes(): List<ProgressSummary> {
-        if (isSimpleProfile || !personalRowsAllowed()) return emptyList()
+        if (isSimpleProfile || !personalRowsAllowed() || homeRowHidden(DeviceHomeRows.NEW_EPISODES)) return emptyList()
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         val cards = continueWatching().map { NewEpisodes.Candidate(it, it.contentId, it.airDate, it.upNext, it.shuffle, it.upcoming) }
         return personalRowItems(NewEpisodes.pick(cards, today)) { listOf(it.contentId) }
@@ -8490,6 +8666,12 @@ class FetchKit internal constructor(
 
         /** The most server channels one guide read asks for at once. */
         const val LIVE_SERVER_GUIDE_BATCH = 100
+        /** Live now, as the Android TV's: how long a look is kept, the longest a source may take, and what it may ask. */
+        const val LIVE_NOW_TTL_MS = 3 * 60 * 1000L
+        const val LIVE_NOW_SOURCE_TIMEOUT_MS = 20_000L
+        const val LIVE_NOW_MAX_LOOKUPS = 40
+        const val LIVE_NOW_MAX_SPORTS_GENRES = 4
+        const val LIVE_NOW_SERVER_READS = 10
 
         /** The [CatalogSummary.addonId] of a filter row's row: its id is the row's. */
         const val FILTER_CATALOG = "filterrow"

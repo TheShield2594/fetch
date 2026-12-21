@@ -276,6 +276,9 @@ open class MainActivity : ComponentActivity() {
     lateinit var liveTvRepository: dagger.Lazy<com.fetch.tv.core.livetv.LiveTvRepository>
 
     @Inject
+    lateinit var liveTvReminders: dagger.Lazy<com.fetch.tv.core.livetv.LiveTvReminders>
+
+    @Inject
     lateinit var serverRepository: dagger.Lazy<com.fetch.tv.data.mediaserver.ServerRepository>
 
     @Inject
@@ -1287,6 +1290,11 @@ open class MainActivity : ComponentActivity() {
                                     !isYouTubeShowing,
                                 onShown = { trailerPlayerPool.stop() }
                             )
+                            // A programme with a reminder has started (#1680): ask over whatever is on
+                            // screen, once the startup splash has finished.
+                            if (!startupSplashEnabled || startupLoadingState.complete) {
+                                com.fetch.tv.ui.screens.livetv.LiveTvReminderPrompt(liveTvReminders.get(), navController)
+                            }
                         }
                         }
                     }

@@ -257,17 +257,7 @@ private fun PlaybackNavHost(
                 onCustomiseHome = { rowKey -> navController.navigate(Screen.CatalogOrder.createRoute(rowKey)) },
                 onOpenYouTube = { navController.navigate(Screen.YouTube.route) { launchSingleTop = true } },
                 onPlayLiveChannel = { channel ->
-                    navController.navigate(
-                        Screen.Stream.createRoute(
-                            videoId = channel.videoId,
-                            contentType = channel.type,
-                            title = channel.name,
-                            poster = channel.logo,
-                            logo = channel.logo,
-                            contentId = channel.videoId,
-                            contentName = channel.name
-                        )
-                    )
+                    navController.navigate(Screen.Stream.liveChannelRoute(channel))
                 }
             )
         }
@@ -1426,17 +1416,7 @@ private fun PlaybackNavHost(
             ParentalGuardedRoute(onCancel = { navController.popBackStack() }) {
                 com.fetch.tv.ui.screens.livetv.LiveTvScreen(
                     onPlayChannel = { channel ->
-                        navController.navigate(
-                            Screen.Stream.createRoute(
-                                videoId = channel.videoId,
-                                contentType = channel.type,
-                                title = channel.name,
-                                poster = channel.logo,
-                                logo = channel.logo,
-                                contentId = channel.videoId,
-                                contentName = channel.name
-                            )
-                        )
+                        navController.navigate(Screen.Stream.liveChannelRoute(channel))
                     },
                     onPlayRecording = { recording ->
                         navController.navigate(

@@ -15,8 +15,6 @@ import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.core.sync.LocalHomeCatalogSettingsState
 import com.fetch.tv.core.sync.SyncHomeCatalogPayload
 import com.fetch.tv.core.sync.buildHomeCatalogSyncPayload
-import com.fetch.tv.core.sync.homeCatalogKey
-import com.fetch.tv.core.sync.homeCollectionKey
 import com.fetch.tv.core.sync.isLocalOnlyHomeKey
 import com.fetch.tv.core.sync.withLocalOnlyKeys
 import com.fetch.tv.data.mediaserver.ServerCatalog
@@ -917,24 +915,15 @@ class LayoutPreferenceDataStore @Inject constructor(
 
     suspend fun applyCatalogSettingsFromRemote(payload: SyncHomeCatalogPayload) {
         val sortedItems = payload.items.sortedBy { it.order }
-        val remoteOrderKeys = sortedItems.map { item ->
-            if (item.isCollection) homeCollectionKey(item.collectionId)
-            else homeCatalogKey(item.addonId, item.type, item.catalogId)
-        }
-        val remoteDisabledKeys = sortedItems.filter { !it.enabled }.map { item ->
-            if (item.isCollection) homeCollectionKey(item.collectionId)
-            else homeCatalogKey(item.addonId, item.type, item.catalogId)
-        }
-        val remoteTitles = sortedItems.associate { item ->
-            val key = if (item.isCollection) homeCollectionKey(item.collectionId)
-            else homeCatalogKey(item.addonId, item.type, item.catalogId)
-            key to item.customTitle
-        }.filterValues { it.isNotBlank() }
+        val remoteOrderKeys = sortedItems.map { it.homeKey }
+        val remoteKeys = remoteOrderKeys.toSet()
+        val remoteDisabledKeys = sortedItems.filter { !it.enabled }.map { it.homeKey }
+        val remoteTitles = sortedItems.associate { it.homeKey to it.customTitle }.filterValues { it.isNotBlank() }
 
         store(profileManager.currentProfileId()).edit { prefs ->
             val local = readHomeCatalogSettingsState(prefs)
             val orderKeys = remoteOrderKeys.withLocalOnlyKeys(local.orderKeys)
-            val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(::isLocalOnlyHomeKey)
+            val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter { isLocalOnlyHomeKey(it, remoteKeys) }
             val titles = remoteTitles + local.customTitles.filterKeys(ServerCatalog::isServerKey)
             prefs[hideUnreleasedContentKey] = payload.hideUnreleasedContent
             if (orderKeys.isNotEmpty()) {

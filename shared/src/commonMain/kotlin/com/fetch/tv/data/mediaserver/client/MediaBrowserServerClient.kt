@@ -623,6 +623,7 @@ class MediaBrowserServerClient(
         toMs: Long
     ): List<ServerLiveProgram> {
         if (channelItemIds.isEmpty() || toMs <= fromMs) return emptyList()
+        val root = account.address + apiPath
         // A long channel list goes in batches, so the query string stays a sensible length.
         return channelItemIds.distinct().chunked(PROGRAM_CHANNEL_BATCH).flatMap { batch ->
             get(
@@ -634,12 +635,13 @@ class MediaBrowserServerClient(
                     "minEndDate" to epochMillisToIsoInstant(fromMs),
                     "maxStartDate" to epochMillisToIsoInstant(toMs),
                     "sortBy" to "StartDate",
-                    "enableImages" to "false",
+                    "enableImageTypes" to "Primary,Thumb,Backdrop",
+                    "imageTypeLimit" to "1",
                     "enableTotalRecordCount" to "false",
-                    "fields" to "Overview"
+                    "fields" to "Overview,Genres"
                 ),
                 MbItems.serializer()
-            ).items.mapNotNull { it.liveProgram() }
+            ).items.mapNotNull { item -> item.liveProgram()?.copy(image = programImage(root, item)) }
         }.sortedBy { it.startMs }
     }
 
@@ -814,6 +816,15 @@ class MediaBrowserServerClient(
         imageTags["Logo"]?.let { image(root, id, "Logo", it, maxWidth = 800) }
             ?: parentLogoItemId?.let { parent -> parentLogoImageTag?.let { image(root, parent, "Logo", it, maxWidth = 800) } }
 
+    /** A programme's picture for a wide card: its thumb or backdrop, else its poster. */
+    private fun programImage(root: String, item: MbItem): String? =
+        item.imageTags["Thumb"]?.let { image(root, item.id, "Thumb", it, maxWidth = 1280) }
+            ?: item.backdropImageTags.firstOrNull()?.let { image(root, item.id, "Backdrop/0", it, maxWidth = 1280) }
+            ?: item.parentBackdropItemId?.let { parent ->
+                item.parentBackdropImageTags.firstOrNull()?.let { image(root, parent, "Backdrop/0", it, maxWidth = 1280) }
+            }
+            ?: item.imageTags["Primary"]?.let { image(root, item.id, "Primary", it, maxHeight = 600) }
+
     private fun image(root: String, itemId: String, type: String, tag: String, maxWidth: Int? = null, maxHeight: Int? = null): String =
         buildUrl(
             root,
@@ -929,7 +940,9 @@ internal data class MbItem(
     @SerialName("ChannelNumber") val channelNumber: String? = null,
     @SerialName("ChannelId") val channelId: String? = null,
     @SerialName("StartDate") val startDate: String? = null,
-    @SerialName("EpisodeTitle") val episodeTitle: String? = null
+    @SerialName("EpisodeTitle") val episodeTitle: String? = null,
+    @SerialName("IsSports") val isSports: Boolean? = null,
+    @SerialName("IsRepeat") val isRepeat: Boolean? = null
 ) {
     val isMissing: Boolean get() = locationType.equals("Virtual", ignoreCase = true)
     val isLiveChannel: Boolean get() = type.equals("TvChannel", ignoreCase = true)
@@ -941,7 +954,16 @@ internal data class MbItem(
         val start = parseInstantMs(startDate) ?: return null
         val end = parseInstantMs(endDate) ?: return null
         if (end <= start) return null
-        return ServerLiveProgram(channel, title, start, end, overview?.takeIf { it.isNotBlank() }, episodeTitle?.takeIf { it.isNotBlank() })
+        return ServerLiveProgram(
+            channelItemId = channel,
+            title = title,
+            startMs = start,
+            endMs = end,
+            overview = overview?.takeIf { it.isNotBlank() },
+            episodeTitle = episodeTitle?.takeIf { it.isNotBlank() },
+            genres = if (isSports == true && genres.none { it.equals("Sports", ignoreCase = true) }) genres + "Sports" else genres,
+            isRepeat = isRepeat == true
+        )
     }
     val isEpisode: Boolean get() = type.equals("Episode", ignoreCase = true)
 

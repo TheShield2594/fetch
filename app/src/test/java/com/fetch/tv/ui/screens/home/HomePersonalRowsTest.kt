@@ -334,6 +334,16 @@ class HomePersonalRowsTest {
     }
 
     @Test
+    fun `a pulled order moves the built-in rows it places and only those`() {
+        val local = listOf(HomeBuiltInRow.LIVE_NOW.key, HomeBuiltInRow.WATCHLIST.key, "a", "b")
+        val remote = listOf("a", HomeBuiltInRow.LIVE_NOW.key, "b")
+        assertEquals(
+            listOf("a", HomeBuiltInRow.WATCHLIST.key, HomeBuiltInRow.LIVE_NOW.key, "b"),
+            remote.withLocalOnlyKeys(local)
+        )
+    }
+
+    @Test
     fun `no addons shows the empty state only when no built-in row has titles`() {
         assertTrue(showHomeNoAddonsState(HomeErrorKind.NO_ADDONS, hasCatalogRows = false, hasBuiltInRows = false))
         // The last addon removed while the Watchlist still has titles: Home keeps the row.

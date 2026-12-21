@@ -35,6 +35,7 @@ class XmltvGuideTest {
             <title lang="en">The News</title>
             <title lang="cy">Y Newyddion</title>
             <desc>Headlines.</desc>
+            <icon src="https://img/news.jpg"/>
             <category>News</category>
           </programme>
           <programme start="20261202190000 +0000" stop="20261202200000 +0000" channel="bbc1.uk">
@@ -82,8 +83,9 @@ class XmltvGuideTest {
     }
 
     @Test
-    fun `categories and repeats are read for Live Now`() {
+    fun `categories, repeats and pictures are read for Live Now`() {
         val bbc = parse(xml.toByteArray()).programmesFor("bbc1.uk")
+        assertEquals(listOf("https://img/news.jpg", null), bbc.map { it.icon })
         assertEquals(listOf("News"), bbc[0].categories)
         assertEquals(false, bbc[0].previouslyShown)
         // Each category once, whatever languages repeat it.

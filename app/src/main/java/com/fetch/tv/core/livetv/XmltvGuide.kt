@@ -1,5 +1,6 @@
 package com.fetch.tv.core.livetv
 
+import com.fetch.tv.domain.livetv.guideImageUrl
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.BufferedInputStream
@@ -22,7 +23,9 @@ data class XmltvProgramme(
     /** Its `<category>` values ("Sports", "Football"), for Live Now. */
     val categories: List<String> = emptyList(),
     /** It has `<previously-shown>`: a repeat. */
-    val previouslyShown: Boolean = false
+    val previouslyShown: Boolean = false,
+    /** Its first usable `<icon src>` (#1676). */
+    val icon: String? = null
 )
 
 /**
@@ -142,6 +145,7 @@ object XmltvParser {
         var subTitle: String? = null
         val categories = mutableListOf<String>()
         var previouslyShown = false
+        var icon: String? = null
         readChildren(parser, "programme") { tag ->
             when (tag) {
                 // The first title is the main one; others are translations.
@@ -152,11 +156,15 @@ object XmltvParser {
                     previouslyShown = true
                     skip(parser)
                 }
+                "icon" -> {
+                    if (icon == null) icon = guideImageUrl(parser.getAttributeValue(null, "src"))
+                    skip(parser)
+                }
                 else -> skip(parser)
             }
         }
         if (channel.isNullOrEmpty() || title == null || start == null || stop == null || stop <= start) return null
-        return XmltvProgramme(channel, title!!, subTitle, start, stop, categories, previouslyShown)
+        return XmltvProgramme(channel, title!!, subTitle, start, stop, categories, previouslyShown, icon)
     }
 
     /** Calls [onChild] at each child element's start tag until [tag] ends; [onChild] consumes the element. */

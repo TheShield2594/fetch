@@ -17,6 +17,7 @@ import {
   MAX_HOME_ROWS,
   MAX_ROW_KEY_LENGTH,
   isValidRowKey,
+  dropUndecidedRows,
   loadHomeRowContext,
   keepRenamedTitles,
   mergeHomeLayout,
@@ -182,8 +183,8 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
 
   /**
    * The whole order, as it should appear. Rows left out aren't hidden — they go
-   * back to being "not placed yet" and reappear at the end — so send every row
-   * with `hidden` set to hide one.
+   * back to being "not placed yet" and reappear at the end (the TV's own rows,
+   * at the top) — so send every row with `hidden` set to hide one.
    */
   app.put<{ Params: { id: string }; Body: { rows: StoredRow[] } }>(
     "/profiles/:id/home-layout",
@@ -198,8 +199,9 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const profileId = requireProfileId(request);
-      const context = await loadHomeRowContext(profileId);
-      const rows = keepRenamedTitles(pruneRows(readStoredRows({ rows: request.body.rows }), context), context);
+      const [stored, context] = await Promise.all([getProfileDocument(profileId, "home-layout"), loadHomeRowContext(profileId)]);
+      const sent = keepRenamedTitles(pruneRows(readStoredRows({ rows: request.body.rows }), context), context);
+      const rows = dropUndecidedRows(sent, readStoredRows(stored?.document), context);
 
       const result = await writeProfileDocument(
         profileId,

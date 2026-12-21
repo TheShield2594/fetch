@@ -50,6 +50,8 @@ struct HomeView: View {
     @State private var pendingRemoval: ProgressSummary?
     /// Home's built-in Watchlist row (the Android TV's `builtin_watchlist`), on a Home that isn't Simple.
     @State private var builtInWatchlist: [MetaSummary] = []
+    /// Home's built-in Live now row (the Android TV's `builtin_live_now`): games on now on Live TV's channels.
+    @State private var liveNow: [LiveSportsSummary] = []
     /// Bumped when a row is turned into a Top 10 chart or back, so Home draws it again.
     @State private var chartsVersion = 0
     @State private var removalTimer: Task<Void, Never>?
@@ -305,6 +307,10 @@ struct HomeView: View {
                 upcomingRow(shown: shown)
                 readyTonightRow(shown: shown)
                 approvedRows(approved, shown: shown)
+                // Channels aren't movies or shows, so the row is under All only, as on the Android TV.
+                if shown == HomeFilter.shared.ALL, !liveNow.isEmpty {
+                    LiveNowRow(games: liveNow, open: openLive)
+                }
                 // The Android TV's built-in rows (#815), ahead of the catalogs as a new profile has them.
                 builtInWatchlistRow(shown: shown)
                 newEpisodesRow(shown: shown)
@@ -330,6 +336,25 @@ struct HomeView: View {
             }
             .padding(.horizontal, 60)
         }
+        .task(id: "\(onScreen)-\(store.currentSlot)-\(store.liveTvEnabled)-\(store.addonsVersion)-\(store.liveTvServersVersion)-\(store.layoutVersion)") {
+            await loadLiveNow()
+        }
+    }
+
+    /// Live now, looked at each minute while Home is on screen: a game that ended leaves, and the
+    /// kit reads the guides again every few minutes. Quiet: what was found last stays.
+    private func loadLiveNow() async {
+        while onScreen, !Task.isCancelled {
+            if let loaded = try? await store.kit.loadLiveNow() { liveNow = loaded }
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+        }
+    }
+
+    /// A game opens its channel as Live TV does, with its source's channels to step through.
+    private func openLive(_ game: LiveSportsSummary) {
+        guard let meta = store.kit.liveChannelPage(channelKey: game.channel.key) else { return }
+        store.liveLineup = store.kit.liveNowLineup(channelKey: game.channel.key)
+        path.append(Route.sources(meta, videoId: game.channel.videoId, title: game.channel.name))
     }
 
     /// A Simple profile's Home: Continue Watching and the Watchlist, whatever the profile's row

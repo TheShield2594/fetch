@@ -651,3 +651,24 @@ extension FetchKit {
         return done.boolValue
     }
 }
+
+// MARK: - Home's built-in rows and the episode menu
+
+extension FetchKit {
+    /// Home's built-in Watchlist row: the profile's watchlist, newest first (none on a kids Home).
+    func loadHomeWatchlist() async throws -> [MetaSummary] {
+        try await bridge { completion in self.homeWatchlist(completion: completion) }
+    }
+
+    /// The show's episodes' IMDb ratings, for its page's Ratings section.
+    func loadEpisodeRatings(_ meta: MetaDetail) async throws -> [EpisodeRatingSummary] {
+        try await bridge { completion in self.episodeRatings(contentId: meta.id, completion: completion) }
+    }
+
+    /// Trakt's most liked comments on one of the show's episodes.
+    func loadEpisodeComments(_ meta: MetaDetail, season: Int, episode: Int) async throws -> [TraktCommentSummary] {
+        try await bridge { completion in
+            self.traktEpisodeComments(id: meta.id, season: Int32(season), episode: Int32(episode), completion: completion)
+        }
+    }
+}

@@ -97,4 +97,31 @@ class TitleActionsTest {
         scope.testScheduler.advanceUntilIdle()
         assertEquals(RatingMessages.NOT_CONNECTED, message)
     }
+
+    @Test
+    fun `a catalog row turns into a Top 10 chart and back`() {
+        val kit = kit(TestScope())
+        val catalog = CatalogSummary("org.example", "movie", "top", "Top")
+        assertTrue(kit.canChartRows)
+        assertFalse(kit.isChartRow(catalog))
+        kit.setChartRow(catalog, chart = true)
+        assertTrue(kit.isChartRow(catalog))
+        kit.setChartRow(catalog, chart = false)
+        assertFalse(kit.isChartRow(catalog))
+    }
+
+    @Test
+    fun `an episode marked watched on a day counts as watched - without a ratings service there are no ratings`() {
+        val scope = TestScope()
+        val kit = kit(scope)
+        assertTrue(kit.setWatchedOn("tt9", listOf("tt9:1:1"), WatchedOnChoice.DAY, "2026-01-02") != null)
+        assertEquals("tt9:1:2", kit.nextToWatch("tt9")!!.videoId)
+        assertNull(kit.setWatchedOn("tt9", listOf("tt9:1:2"), WatchedOnChoice.DAY, "not a day"))
+        assertFalse(kit.hasReleaseDate("tt9", "tt9:1:2"))
+        assertFalse(kit.episodeRatingsAvailable)
+        var ratings: List<EpisodeRatingSummary>? = null
+        kit.episodeRatings("tt9") { value, error -> assertNull(error); ratings = value }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(emptyList(), ratings)
+    }
 }

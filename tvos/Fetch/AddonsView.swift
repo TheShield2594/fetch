@@ -12,6 +12,11 @@ struct AddonsView: View {
     @AppStorage(MPVHDROutput.key) private var mpvHDROutput = false
 
     var body: some View {
+        // A kids profile, or one with an age limit, manages addons with the parent PIN, as on the Android TV.
+        ParentGated(tab: .addons) { addonsList }
+    }
+
+    private var addonsList: some View {
         NavigationStack(path: $path) {
             List {
                 Section {
@@ -40,6 +45,21 @@ struct AddonsView: View {
                     }
                 case .welcome, .choosingProfile:
                     EmptyView()
+                }
+                if store.phase == .ready && !store.disabledAddons.isEmpty {
+                    Section("Disabled") {
+                        ForEach(store.disabledAddons, id: \.manifestUrl) { (addon: DisabledAddonSummary) in
+                            Button {
+                                Task { await store.enable(addon) }
+                            } label: {
+                                LabeledContent {
+                                    Text("Enable")
+                                } label: {
+                                    Text(verbatim: addon.name)
+                                }
+                            }
+                        }
+                    }
                 }
                 Section {
                     Picker("Play sources in", selection: $sourcePlayer) {
@@ -96,6 +116,7 @@ struct AddonsView: View {
                     .disabled(index == 0)
                 Button("Move down") { store.move(addon, by: 1) }
                     .disabled(index == store.addons.count - 1)
+                Button("Disable") { store.disable(addon) }
                 Button("Remove", role: .destructive) { store.remove(addon) }
             }
         }

@@ -1,5 +1,6 @@
 package com.fetch.tv.core.sync
 
+import com.fetch.tv.domain.model.MDBListSettings
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -28,7 +29,11 @@ sealed class SyncedSettingRow(val feature: String, val key: String, val title: S
         val options: List<Option>,
         val default: String,
         val numeric: Boolean = false,
-        needs: String? = null
+        needs: String? = null,
+        /** A key in the same feature cleared with each choice (the Android TV's remembered tracking source). */
+        val clears: String? = null,
+        /** Stored values read as another option's (an older build's value the TV reads as a current one). */
+        val aliases: Map<String, String> = emptyMap()
     ) : SyncedSettingRow(feature, key, title, subtitle, needs)
 
     class Option(val value: String, val label: String)
@@ -46,6 +51,8 @@ object SyncedSettingRows {
     private const val LAYOUT = "layout_settings"
     private const val TRAILER = "trailer_settings"
     private const val TRAKT = "trakt_settings"
+    private const val MDBLIST = "mdblist_settings"
+    private const val ANIME_SKIP = "animeskip_settings"
     private const val TMDB = SyncedTmdbSettings.FEATURE
     private val L = TvSyncDefaults.LayoutSettings
     private val T = TvSyncDefaults.TmdbSettings
@@ -53,6 +60,18 @@ object SyncedSettingRows {
     const val HOME = "home"
     const val DETAILS = "details"
     const val TMDB_PAGE = "tmdb"
+    const val MDBLIST_PAGE = "mdblist"
+    const val TRACKING_PAGE = "tracking"
+    const val ANIME_SKIP_PAGE = "animeskip"
+
+    /** MDBList's rating providers, the `mdblist_show_<provider>` switches, as the Android TV names them. */
+    val MDBLIST_PROVIDERS = listOf(
+        "imdb" to "IMDb", "trakt" to "Trakt", "tmdb" to "TMDB", "tomatoes" to "Rotten Tomatoes", "audience" to "Audience score",
+        "letterboxd" to "Letterboxd", "metacritic" to "Metacritic", "mal" to "MyAnimeList",
+    )
+
+    /** Where MDBList's rating order is kept: the providers, comma-separated, first shown first. */
+    const val MDBLIST_RATING_ORDER_KEY = "mdblist_rating_order"
 
     /** TMDB's languages the Android TV offers first, by their own names. */
     private val LANGUAGES = listOf(
@@ -67,6 +86,9 @@ object SyncedSettingRows {
         HOME -> home
         DETAILS -> details
         TMDB_PAGE -> tmdb
+        MDBLIST_PAGE -> mdbList
+        TRACKING_PAGE -> tracking
+        ANIME_SKIP_PAGE -> animeSkip
         else -> emptyList()
     }
 
@@ -86,10 +108,17 @@ object SyncedSettingRows {
                 "Use episode thumbnails as default image. When disabled, uses backdrop.", L.USE_EPISODE_THUMBNAILS_IN_CW),
             SyncedSettingRow.Toggle(LAYOUT, "blur_continue_watching_next_up", "Blur unwatched in Continue Watching",
                 "Blur unwatched episode thumbnails in Continue Watching to avoid spoilers.", L.BLUR_CONTINUE_WATCHING_NEXT_UP),
+            SyncedSettingRow.Toggle(LAYOUT, "next_up_from_furthest_episode", "Up Next from furthest episode",
+                "Show next episode based on the furthest watched episode. Disable for rewatches to use the most recently watched episode instead.",
+                L.NEXT_UP_FROM_FURTHEST_EPISODE),
             SyncedSettingRow.Toggle(LAYOUT, "show_unaired_next_up", "Show unaired Next Up episodes",
                 "Include upcoming episodes in Continue Watching before they air.", L.SHOW_UNAIRED_NEXT_UP),
         )),
         SyncedSettingSection("Home", listOf(
+            SyncedSettingRow.Toggle(LAYOUT, "hero_section_enabled", "Show hero",
+                "Show the large featured title at the top of Home.", L.HERO_SECTION_ENABLED),
+            SyncedSettingRow.Toggle(LAYOUT, "modern_hero_full_screen_backdrop", "Fullscreen hero backdrop",
+                "Expand the hero backdrop to fill the entire screen.", L.MODERN_HERO_FULL_SCREEN_BACKDROP, needs = "hero_section_enabled"),
             SyncedSettingRow.Toggle(LAYOUT, "modern_landscape_posters_enabled", "Landscape poster mode",
                 "Use landscape cards everywhere.", L.MODERN_LANDSCAPE_POSTERS_ENABLED),
             SyncedSettingRow.Toggle(LAYOUT, "always_show_landscape_clearlogo", "Always Backdrop with Logo for Landscape Posters",
@@ -115,13 +144,24 @@ object SyncedSettingRows {
             SyncedSettingRow.Choice(LAYOUT, "focused_poster_backdrop_trailer_playback_target", "Where the preview plays", null, listOf(
                 SyncedSettingRow.Option("HERO_MEDIA", "In the hero"), SyncedSettingRow.Option("EXPANDED_CARD", "In the expanded card")
             ), L.FOCUSED_POSTER_BACKDROP_TRAILER_PLAYBACK_TARGET, needs = "focused_poster_backdrop_trailer_enabled"),
+            SyncedSettingRow.Toggle(LAYOUT, "trailer_crop_to_fill", "Crop trailers to fill",
+                "Zoom background trailers on Home and details pages so they fill the frame. Turn off to see the whole picture with black bars.",
+                L.TRAILER_CROP_TO_FILL),
         )),
     )
 
     private val details = listOf(
         SyncedSettingSection("Episodes", listOf(
+            SyncedSettingRow.Toggle(LAYOUT, "random_episode_enabled", "Shuffle",
+                "Shuffle episodes from any series. Turning this off pauses shuffle.", L.RANDOM_EPISODE_ENABLED),
             SyncedSettingRow.Toggle(LAYOUT, "blur_unwatched_episodes", "Blur unwatched episodes",
                 "Blur thumbnails and hide titles and overviews of episodes until watched, to avoid spoilers.", L.BLUR_UNWATCHED_EPISODES),
+            // HIDE_ALL, which older builds stored, reads as HIDE_EPISODES ("Hide"), as on the Android TV.
+            SyncedSettingRow.Choice(LAYOUT, "detail_imdb_ratings_visibility", "Episode ratings", "Choose which episode ratings are visible.", listOf(
+                SyncedSettingRow.Option("SHOW_ALL", "Show"),
+                SyncedSettingRow.Option("HIDE_EPISODES", "Hide"),
+                SyncedSettingRow.Option("HIDE_UNWATCHED_EPISODES", "Hide unwatched"),
+            ), L.DETAIL_IMDB_RATINGS_VISIBILITY, aliases = mapOf("HIDE_ALL" to "HIDE_EPISODES")),
         )),
         SyncedSettingSection("Trailers", listOf(
             SyncedSettingRow.Toggle(TRAILER, "trailer_enabled", "Auto-play trailers",
@@ -135,6 +175,8 @@ object SyncedSettingRows {
             SyncedSettingRow.Toggle(TRAILER, "trailer_pause_on_scroll", "Pause when scrolling",
                 "Pause the trailer when you scroll down and resume it when you return to the top.", TvSyncDefaults.TrailerSettings.TRAILER_PAUSE_ON_SCROLL,
                 needs = "trailer_enabled"),
+            SyncedSettingRow.Toggle(LAYOUT, "detail_page_trailer_button_enabled", "Show trailer button",
+                "Show trailer button on detail page (only when trailer is available).", L.DETAIL_PAGE_TRAILER_BUTTON_ENABLED),
         )),
         SyncedSettingSection("Metadata", listOf(
             SyncedSettingRow.Toggle(LAYOUT, "prefer_external_meta_addon_detail", "Prefer meta from external addon",
@@ -171,6 +213,80 @@ object SyncedSettingRows {
         )),
     )
 
+    private val M = TvSyncDefaults.MdblistSettings
+
+    private val mdbList = listOf(
+        SyncedSettingSection("MDBList ratings", listOf(
+            SyncedSettingRow.Toggle(MDBLIST, "mdblist_enabled", "Enable MDBList ratings",
+                "Fetch ratings from external providers in metadata detail screen", M.MDBLIST_ENABLED),
+            SyncedSettingRow.Toggle(MDBLIST, "mdblist_show_on_hero", "Use ratings on hero",
+                "Show MDBList ratings in the Home hero", M.MDBLIST_SHOW_ON_HERO, needs = "mdblist_enabled"),
+        )),
+        // In the default order; the kit lists them in the profile's (mdblist_rating_order).
+        SyncedSettingSection("Ratings",
+            MDBLIST_PROVIDERS.map { (provider, name) ->
+                SyncedSettingRow.Toggle(MDBLIST, "mdblist_show_$provider", name, null, mdbListDefault(provider), needs = "mdblist_enabled")
+            }),
+    )
+
+    private fun mdbListDefault(provider: String): Boolean = when (provider) {
+        "trakt" -> M.MDBLIST_SHOW_TRAKT
+        "imdb" -> M.MDBLIST_SHOW_IMDB
+        "tmdb" -> M.MDBLIST_SHOW_TMDB
+        "letterboxd" -> M.MDBLIST_SHOW_LETTERBOXD
+        "tomatoes" -> M.MDBLIST_SHOW_TOMATOES
+        "audience" -> M.MDBLIST_SHOW_AUDIENCE
+        "metacritic" -> M.MDBLIST_SHOW_METACRITIC
+        else -> M.MDBLIST_SHOW_MAL
+    }
+
+    /**
+     * Settings › Tracking's choices, as the Android TV stores them in `trakt_settings`. Choosing a
+     * watch progress or library source clears the source the Android TV remembered for a
+     * disconnected service (its `TrackingSourceController.select…`), so it isn't put back later.
+     */
+    private val tracking = listOf(
+        SyncedSettingSection("Sources", listOf(
+            SyncedSettingRow.Choice(TRAKT, "watch_progress_source", "Watch progress",
+                "Choose which progress source powers resume and continue watching", listOf(
+                    SyncedSettingRow.Option("TRAKT", "Trakt"), SyncedSettingRow.Option("SIMKL", "Simkl"),
+                    SyncedSettingRow.Option("MDBLIST", "MDBList"), SyncedSettingRow.Option("FETCH_WEBSITE", "Fetch website"),
+                ), "TRAKT", clears = "remembered_watch_progress_source"),
+            SyncedSettingRow.Choice(TRAKT, "library_source_mode", "Library source",
+                "Choose which source Fetch reads for your Library", listOf(
+                    SyncedSettingRow.Option("LOCAL", "Fetch Library"), SyncedSettingRow.Option("TRAKT", "Trakt"),
+                    SyncedSettingRow.Option("SIMKL", "Simkl"), SyncedSettingRow.Option("MDBLIST", "MDBList"),
+                    SyncedSettingRow.Option("FETCH_WEBSITE", "Fetch website"),
+                ), "TRAKT", clears = "remembered_library_source_mode"),
+            SyncedSettingRow.Choice(TRAKT, "more_like_this_source", "More Like This source",
+                "Choose where recommendations come from on detail and post-play screens", listOf(
+                    SyncedSettingRow.Option("TRAKT", "Trakt"), SyncedSettingRow.Option("TMDB", "TMDB"), SyncedSettingRow.Option("SIMKL", "Simkl"),
+                ), "TRAKT"),
+        )),
+        SyncedSettingSection("Trakt features", listOf(
+            SyncedSettingRow.Choice(TRAKT, "continue_watching_days_cap", "Continue Watching window",
+                "How far back Trakt progress reaches in Continue Watching and the TV launcher row",
+                listOf(14, 30, 60, 90, 180, 365).map { SyncedSettingRow.Option(it.toString(), "$it days") } +
+                    SyncedSettingRow.Option("0", "All history"),
+                TvSyncDefaults.TraktSettings.CONTINUE_WATCHING_DAYS_CAP.toString(), numeric = true),
+        )),
+        SyncedSettingSection("Simkl features", listOf(
+            SyncedSettingRow.Choice(TRAKT, "simkl_anime_id_preference", "Anime ID preference",
+                "Controls how anime series are identified. Choosing MAL or Kitsu gives each season its own entry instead of grouping under one IMDB ID.",
+                listOf(
+                    SyncedSettingRow.Option("IMDB", "Prefer IMDB"), SyncedSettingRow.Option("MAL", "Prefer MyAnimeList"),
+                    SyncedSettingRow.Option("KITSU", "Prefer Kitsu"), SyncedSettingRow.Option("TVDB", "Prefer TVDB"),
+                ), "IMDB"),
+        )),
+    )
+
+    private val animeSkip = listOf(
+        SyncedSettingSection("Anime Skip", listOf(
+            SyncedSettingRow.Toggle(ANIME_SKIP, "animeskip_enabled", "Enable Anime Skip",
+                "Fetch skip timestamps from anime-skip.com", TvSyncDefaults.AnimeskipSettings.ANIMESKIP_ENABLED),
+        )),
+    )
+
     private fun tmdbPart(key: String, title: String, subtitle: String, default: Boolean) =
         SyncedSettingRow.Toggle(TMDB, key, title, subtitle, default, needs = "tmdb_enabled")
 
@@ -188,7 +304,8 @@ object SyncedSettingRows {
      */
     fun choice(settings: JsonObject, row: SyncedSettingRow.Choice): String {
         val stored = raw(settings, row.feature, row.key)?.let { if (row.numeric) it.intOrNull?.toString() else it.takeIf { p -> p.isString }?.contentOrNull }
-        return stored?.trim()?.takeIf { it.isNotEmpty() } ?: row.default
+        val value = stored?.trim()?.takeIf { it.isNotEmpty() } ?: row.default
+        return row.aliases[value] ?: value
     }
 
     /** [row]'s options, with the stored choice added (by its own value) when it isn't one of them. */
@@ -211,7 +328,34 @@ object SyncedSettingRows {
         if (value.isBlank() || (row.numeric && value.toIntOrNull() == null)) return settings
         val entry = if (row.numeric) buildJsonObject { put("type", "int"); put("value", value.toInt()) }
         else buildJsonObject { put("type", "string"); put("value", value) }
-        return with(settings, row.feature, row.key, entry)
+        val chosen = with(settings, row.feature, row.key, entry)
+        return row.clears?.let { without(chosen, row.feature, it) } ?: chosen
+    }
+
+    /** [settings] with one key of one feature removed. */
+    private fun without(settings: JsonObject, feature: String, key: String): JsonObject {
+        val features = settings["features"] as? JsonObject ?: return settings
+        val current = features[feature] as? JsonObject ?: return settings
+        if (key !in current) return settings
+        return JsonObject(settings + ("features" to JsonObject(features + (feature to JsonObject(current - key)))))
+    }
+
+    /** The order MDBList's ratings show in: the stored one, then any provider it leaves out, as the Android TV reads it. */
+    fun mdbListRatingOrder(settings: JsonObject): List<String> {
+        val known = MDBListSettings.DEFAULT_RATING_ORDER
+        val listed = raw(settings, MDBLIST, MDBLIST_RATING_ORDER_KEY)?.takeIf { it.isString }?.contentOrNull
+            ?.split(",")?.map { it.trim() }?.filter { it in known }.orEmpty().distinct()
+        return listed + known.filterNot { it in listed }
+    }
+
+    /** [settings] with [provider] moved [by] places (-1 up, +1 down) in MDBList's rating order; unchanged at either end. */
+    fun withMdbListRatingMoved(settings: JsonObject, provider: String, by: Int): JsonObject {
+        val order = mdbListRatingOrder(settings).toMutableList()
+        val from = order.indexOf(provider)
+        val to = from + by
+        if (from < 0 || to !in order.indices) return settings
+        order.add(to, order.removeAt(from))
+        return with(settings, MDBLIST, MDBLIST_RATING_ORDER_KEY, buildJsonObject { put("type", "string"); put("value", order.joinToString(",")) })
     }
 
     /** [settings] with one key of one feature replaced; everything else stays as it was. */
@@ -223,5 +367,5 @@ object SyncedSettingRows {
 
     /** Finds a row by where it's stored, on any page. */
     fun find(feature: String, key: String): SyncedSettingRow? =
-        (home + details + tmdb).flatMap { it.rows }.firstOrNull { it.feature == feature && it.key == key }
+        (home + details + tmdb + mdbList + tracking + animeSkip).flatMap { it.rows }.firstOrNull { it.feature == feature && it.key == key }
 }

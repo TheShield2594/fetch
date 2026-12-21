@@ -684,8 +684,9 @@ exists there.
     can't put it back (`websiteListRevision`). When the website takes a list change but the read
     after it fails, Manage lists shows its last read with the change edited in, so the change
     isn't made twice.
-  - Not yet: editing collections and editing other synced settings. (Website lists are created,
-    renamed and deleted in Library › Manage lists.)
+  - Collections are edited in Settings › Home folders, website lists in Library › Manage lists,
+    and the synced settings in Settings › Layout, Details, TMDB, MDBList ratings, Anime Skip,
+    Tracking and Playback (below).
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
   slot and website profile, and refreshed before they expire.
@@ -909,6 +910,18 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   sources ("Torrentio · timed out"), in mpv's panel and in Apple's Sources menu. The chips filter
   the list to one addon (`PlayerExtrasModel.sourceFilter`), and Refresh asks every addon again
   (`refreshSources`); in Apple's player, a filter menu and Refresh head the Sources menu.
+- Title page and Home actions (done, #1544): a show's Play with nothing to continue starts the
+  Android TV's `nextToWatch` pick (shared `NextToWatch`, `FetchKit.nextToWatch`; "Play S1 E1",
+  no unaired episode); Start from beginning on Play, episode rows and Continue Watching
+  (`Route.playFromStart`, a 0 resume point for that playback); Continue Watching cards play
+  directly (`Route.playVideo`), with Go to details and a six-second Undo after Remove; the poster
+  menu (`posterActions` in `tvos/Fetch/PosterActions.swift`: Details, Manage lists, Mark watched,
+  Rate, Not interested) on Home, View all, Discover and More like this; rating on Trakt and Simkl
+  (shared `TraktClient.rating`/`setRating`, `SimklClient.rating`/`setRating`; `FetchKit.titleRating`,
+  `rateTitle`); studio and network pages (`FetchKit.titleCompanies`, `companyPage`,
+  `CompanyView.swift`); Read more; part-watched bars on episode rows; Play/Pause on a Home poster.
+  Not yet: Home's built-in Watchlist, New episodes and Top 10 rows; an episode's Mark watched on a
+  date, Play manually, episode ratings and comments.
 - Play queue (done: the Android TV's `EpisodeQueueStore` rules as shared `EpisodeQueue`, synced
   as `episode_queue.items`; `FetchKit.queue` and its edits; the Queue column in mpv's Up panel
   and a Queue menu in Apple's player; Add to queue on Continue Watching; `Route.playVideo`).
@@ -997,7 +1010,33 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
     helper is connected and a sync whenever they change something.
   - Settings search (`SettingsSearchView.swift`): the app's own pages and settings, the synced
     ones as the website has them, ranked by the shared `SettingsSearchMatcher` through
-    `FetchKit.searchSettings`.
+    `FetchKit.searchSettings`. It also opens Settings' sections on a page of their own (the
+    website sign-in, Switch profile, hidden titles, media servers, Live TV, and each tracker).
+- Parent-PIN gate (the Android TV's `ParentalGate` and `ParentalControls.guardPinProfileId`):
+  shared `ParentPinGate` holds the rules (a kids profile or one with an age limit, when the main
+  profile has a PIN; an unlock lasts 5 minutes for the profile it was entered on, and while a
+  guarded screen is open; leaving the last one, opening another profile or leaving the app locks
+  it). The kit's `parentGateNeeded`/`unlockParentGate` check the main profile's PIN with the
+  website, as `checkParentPin` does. `ParentalGate.swift`'s `ParentGated` covers the Settings and
+  Addons tabs, which hold the gate open while on screen (`AddonStore.tabChanged`), and
+  `runGuarded` covers one-off actions (Switch profile, Sign out, a tracker's Connect and
+  Disconnect).
+- Synced settings editable on the Apple TV (shared `SyncedSettingRows`, `SyncedSettingsView`):
+  Layout's hero, full-screen backdrop, Up Next from furthest episode and trailer crop; Details'
+  Shuffle, episode ratings and trailer button; MDBList ratings (on, hero, providers and their
+  order, `withMdbListRatingMoved`); Anime Skip; and Tracking's watch progress source, library
+  source (each clearing the Android TV's remembered source, as `TrackingSourceController` does),
+  More like this source, Continue Watching window and Simkl's anime id. API keys (TMDB, MDBList,
+  Anime Skip) are typed in `ProviderKeyRow`: paired, `DeviceAccount.setProviderKey` saves them
+  on the website (read again after a 412, never over keys it can't read); unpaired, the kit's
+  `DeviceProviderKeys` keeps them in the Keychain. Unpaired, the settings themselves go to the
+  kit's `DeviceSettingsStore` (`device-settings.json` per profile), read through
+  `FetchKit.syncedJson` by layout, TMDB, MDBList, trailers, hero, More like this and Anime Skip;
+  Tracking isn't offered unpaired, so the watch-sync rules for an unpaired Apple TV are unchanged.
+  Not yet: restoring shows hidden from Up Next, and MDBList's library lists.
+- Addons can be disabled and enabled again (the Android TV's addon switch): the kit's
+  `disableAddon`/`enableAddon` flip `DeviceAddon.enabled` in the profile's list, which syncs with
+  the website as the order does; `disabledAddons` lists them under Addons › Disabled.
   - Not repeated, as tvOS has its own: the update channel (a sideloaded app updates by
     reinstalling).
 - Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global

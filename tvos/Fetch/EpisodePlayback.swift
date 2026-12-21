@@ -19,6 +19,8 @@ struct EpisodePlayback: View {
     var reusedSavedAtMs: Int64 = 0
     /// Said over the player as it opens: why this source ("Same release as last episode").
     var note: String?
+    /// Where [videoId] starts, when not its saved resume point: the beginning, for "Start from beginning".
+    var resumeAt: ResumePoint? = nil
 
     @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
@@ -120,7 +122,7 @@ struct EpisodePlayback: View {
         .onAppear {
             if playing == nil && finding == nil && tuning == nil && retrying == nil && failure == nil && blocked == nil {
                 let start = {
-                    open(videoId: videoId, title: title, stream: stream, reusedSavedAtMs: reusedSavedAtMs)
+                    open(videoId: videoId, title: title, stream: stream, resumeAt: resumeAt, reusedSavedAtMs: reusedSavedAtMs)
                     if let note { playing?.extras.show(note: tr(note)) }
                 }
                 if let block = store.kit.screenTimeBlock() {

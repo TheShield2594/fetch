@@ -230,6 +230,17 @@ episodes are known (from its open page or the Next Up episode lookup). Both are 
 saves: the caught-up seed, the Next Up entry and every watched mark stay exactly as above, and the
 pick is never scrobbled or marked until it is played. A picked card is not upcoming (the pick has
 aired), and the ready check still skips a shuffling show's card.
+On the Apple TV a show's title page with nothing to resume or continue still has a Play button
+(#1544): the shared `NextToWatch` (`FetchKit.nextToWatch`) picks what it starts from the progress
+and the page's episodes, as the TV's `nextToWatch`: a part-watched episode (resume), the Next Up
+entry, the episode after the furthest watched (the profile's "next up from furthest" setting), else
+the first episode ("Play S1 E1"); never one that hasn't aired, never a special unless the show has
+only specials. It only reads the progress: nothing is marked, scrobbled or seeded until the episode
+plays, so the rules above are unchanged. A Continue Watching card's Select plays its episode at its
+resume point, as the TV's card does; **Start from beginning** (on the card, an episode row and the
+title page) starts that one playback at 0 and changes nothing else (the next report sends the new
+position as any playback does). **Remove** on a card waits six seconds for Undo before it calls the
+same `hideFromContinueWatching`; leaving Home in that time removes it at once.
 A Continue Watching entry also keeps its episode's still (`episodeThumbnail`, from the episode
 list it was recorded with) for the card; a merge that replaces the entry may drop it, and the
 card then uses the open title's episode list or the show's art.
@@ -368,6 +379,8 @@ watched marks, so it would bring an unmark back); it is read again on the next r
   read on the Apple TV with `shared/.../core/sync/SyncedLayoutSettings.kt`, and its shuffle cards,
   `shared/src/commonMain/kotlin/com/fetch/tv/data/history/ShuffleContinueWatching.kt` (with the
   Apple TV's `tvos/kit/.../Shuffle.kt`)
+- The Apple TV title page's Play pick: `shared/src/commonMain/kotlin/com/fetch/tv/data/history/NextToWatch.kt`
+  (`FetchKit.nextToWatch`, read by `tvos/Fetch/DetailView.swift`)
 - Desktop and Apple TV: `shared/src/commonMain/kotlin/com/fetch/tv/data/website/api/WebsiteWatchTracker.kt`
   (the tracker, its bodies and the progress merge), the desktop's wrapper
   `desktop/src/main/kotlin/com/fetch/desktop/website/FetchWebsiteTracking.kt`, and the Apple TV's
@@ -392,7 +405,7 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 ```
 
 ```bash
-./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*' --tests '*WatchHistory*' --tests '*ShuffleContinueWatching*' --tests '*TrackingOutbox*' --tests '*TraktEpisodeMapping*' --tests '*TraktReadRemap*'
+./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*' --tests '*WatchHistory*' --tests '*ShuffleContinueWatching*' --tests '*NextToWatch*' --tests '*TrackingOutbox*' --tests '*TraktEpisodeMapping*' --tests '*TraktReadRemap*'
 ```
 
 ```bash

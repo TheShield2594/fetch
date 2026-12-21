@@ -21,6 +21,7 @@ import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
 import com.fetch.tv.data.history.WatchHistory
+import com.fetch.tv.data.history.NextToWatch
 import com.fetch.tv.data.history.ShuffleContinueWatching
 import com.fetch.tv.data.history.episodeTag
 import com.fetch.tv.data.history.remainingLabel
@@ -98,6 +99,7 @@ import com.fetch.tv.core.sync.SyncedSettingRows
 import com.fetch.tv.domain.model.TmdbSettings
 import com.fetch.tv.data.tmdb.SyncedTmdbTrailers
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
+import com.fetch.tv.core.parental.ParentPinGate
 import com.fetch.tv.data.youtube.HeroTrailer
 import com.fetch.tv.data.youtube.SyncedHeroTrailer
 import com.fetch.tv.data.youtube.SyncedTrailerAutoplay
@@ -254,6 +256,7 @@ import kotlin.time.Instant
 import com.fetch.tv.data.collections.CollectionSources
 import com.fetch.tv.data.collections.CollectionEdits
 import com.fetch.tv.domain.model.TmdbCollectionSort
+import com.fetch.tv.domain.model.TmdbCollectionFilters
 import com.fetch.tv.domain.model.TmdbCollectionSourceType
 import kotlinx.serialization.json.JsonArray
 import kotlin.random.Random
@@ -417,11 +420,27 @@ class FetchKit internal constructor(
 
     /** Hides what the open profile may not see, with TMDB's ratings (the profile's TMDB key). */
     private val parental = ParentalGate(
-        scope, files, TmdbCertifications(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) }), now
+        scope, files, TmdbCertifications(http, { providerKey(FetchProviderKeys.TMDB) }), now
     )
 
     /** A kids profile's daily allowance and bedtime on this Apple TV. */
     private val screenTime = ScreenTimeKeeper(files, now)
+
+    /** Synced settings and API keys a profile changed on this Apple TV while it isn't signed in to a website. */
+    private val deviceSettings = DeviceSettingsStore(files)
+    private val deviceKeys = DeviceProviderKeys(secrets)
+
+    /**
+     * The open profile's synced settings: the website's while paired, else those changed on this
+     * Apple TV (Settings › Layout, Details, TMDB, MDBList, Anime Skip), as the Android TV keeps
+     * its own until it pairs. Null while unpaired with none changed here: the defaults then.
+     */
+    private fun syncedJson(): JsonObject? =
+        if (account.isPaired) account.settings(currentSlot).settings else deviceSettings.read(currentSlot)
+
+    /** The open profile's API key [name]: the website's while paired, else the one typed on this Apple TV. */
+    private fun providerKey(name: String): String? =
+        if (account.isPaired) account.providerKey(currentSlot, name) else deviceKeys.read(currentSlot)[name]
 
     /** The open profile's age limit and kids rules, from the website; none while unpaired. */
     private fun limits(): ProfileLimits = if (account.isPaired) ProfileLimits.of(account.profile(currentSlot)) else ProfileLimits.None
@@ -577,8 +596,7 @@ class FetchKit internal constructor(
 
     /** The open profile's MDBList settings (synced from the website) with its synced API key; off while unpaired. */
     private fun mdbListSettings(): MDBListSettings =
-        if (!account.isPaired) MDBListSettings()
-        else mdbListSettingsFromSynced(account.settings(currentSlot).settings, account.providerKey(currentSlot, FetchProviderKeys.MDBLIST).orEmpty())
+        syncedJson()?.let { mdbListSettingsFromSynced(it, providerKey(FetchProviderKeys.MDBLIST).orEmpty()) } ?: MDBListSettings()
 
     /**
      * MDBList's ratings for [id], as the title page shows them: the providers the profile shows,
@@ -949,7 +967,7 @@ class FetchKit internal constructor(
      * recommendations when the profile uses them; Trakt's while unpaired.
      */
     fun moreLikeThis(type: String, id: String, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        val synced = if (account.isPaired) account.settings(currentSlot).settings else null
+        val synced = syncedJson()
         val tmdb = synced?.let { SyncedTmdbSuggestions.of(it) } ?: SyncedTmdbSuggestions()
         val found = when (moreLikeThisSource()) {
             MoreLikeThisChoice.Source.TRAKT -> traktRelatedOf(type, id)
@@ -977,7 +995,7 @@ class FetchKit internal constructor(
      * profile uses them; Trakt's while unpaired.
      */
     private suspend fun moreLikeThisSource(): MoreLikeThisChoice.Source {
-        val synced = if (account.isPaired) account.settings(currentSlot).settings else null
+        val synced = syncedJson()
         val tmdb = synced?.let { SyncedTmdbSuggestions.of(it) } ?: SyncedTmdbSuggestions()
         return MoreLikeThisChoice.pick(
             preferred = synced?.let { MoreLikeThisChoice.preference(it) } ?: MoreLikeThisChoice.Source.TRAKT,
@@ -1069,6 +1087,53 @@ class FetchKit internal constructor(
         account.unlockAddons(currentSlot, pin).toSummary()
     }
 
+    // --- The parent-PIN gate (the Android TV's ParentalGate) ---
+
+    private val parentGate = ParentPinGate(now)
+
+    /**
+     * Whether the open profile is behind the parent-PIN gate at all: a kids profile or one with
+     * an age limit, when the main profile has a PIN. Settings, addons, phone setup, trackers,
+     * signing out and leaving the profile then need that PIN, as on the Android TV.
+     */
+    fun parentGateApplies(): Boolean {
+        val limits = limits()
+        val restricted = limits.restriction.isRestricted || limits.rules != null
+        return ParentPinGate.guarded(currentSlot, restricted, account.profile(DeviceProfile.PRIMARY_SLOT)?.hasPin == true)
+    }
+
+    /** True when an action needs the parent PIN right now: the gate applies and isn't unlocked. */
+    fun parentGateNeeded(): Boolean = parentGateApplies() && !parentGate.isUnlocked(currentSlot)
+
+    /** Goes up each time an unlocked gate locks again: guarded screens on show ask again. */
+    val parentGateLocks: Int get() = parentGate.locks
+
+    /** The main profile, whose PIN the gate asks for. */
+    fun parentGateProfile(): ProfileSummary? = account.profile(DeviceProfile.PRIMARY_SLOT)?.toSummary()
+
+    /**
+     * Checks the main profile's PIN for the gate; when right, the gate opens for the open
+     * profile (see [ParentPinGate]). The main profile still asks for its PIN on the picker.
+     */
+    fun unlockParentGate(pin: String, completion: (UnlockResultSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val result = account.unlock(DeviceProfile.PRIMARY_SLOT, pin, trust = false)
+        if (result == UnlockResult.Opened && slot == currentSlot) parentGate.markUnlocked(slot)
+        result.toSummary()
+    }
+
+    /** A one-off guarded action ran (leaving the profile, signing out): the gate locks unless a guarded screen is open. */
+    fun parentGateFinishedOneOff() = parentGate.finishedOneOff()
+
+    /** A guarded screen keyed [key] is on show: the unlock lasts while it is. */
+    fun openGuardedScreen(key: String) = parentGate.openScreen(key)
+
+    /** A guarded screen closed; the last one to close locks the gate. */
+    fun closeGuardedScreen(key: String) = parentGate.closeScreen(key)
+
+    /** Locks the gate: the app left the screen, or another profile opened. */
+    fun lockParentGate() = parentGate.lock()
+
     private fun UnlockResult.toSummary() = when (this) {
         UnlockResult.Opened -> UnlockResultSummary(opened = true, wrongPin = false, retryAfterSeconds = 0, cantCheck = false)
         UnlockResult.WrongPin -> UnlockResultSummary(opened = false, wrongPin = true, retryAfterSeconds = 0, cantCheck = false)
@@ -1083,6 +1148,8 @@ class FetchKit internal constructor(
     fun openProfile(slot: Int): Boolean {
         val profile = account.profile(slot)
         if (profile == null || !account.canOpenWithoutPin(slot)) return false
+        // A parent's unlock never carries over to another profile, or to this one opened again.
+        parentGate.lock()
         account.rememberOpened(slot)
         if (slot == currentSlot && profile.websiteId == loadedProfileId) return true
         load(slot)
@@ -1345,6 +1412,32 @@ class FetchKit internal constructor(
                 if (DeviceAccount.addonKey(entry.manifestUrl) in keySet && next < orderedKeys.size) byKey[orderedKeys[next++]] ?: entry else entry
             }
         )
+    }
+
+    /**
+     * The profile's addons that are switched off (here, on the Android TV or on the website):
+     * kept in its list, in their places, but not loaded, as the Android TV's addon switch.
+     */
+    fun disabledAddons(): List<DisabledAddonSummary> = account.addons(currentSlot)
+        .filter { !it.enabled }
+        .map { DisabledAddonSummary(it.manifestUrl, it.name ?: it.manifestUrl.substringAfter("://").substringBefore('/')) }
+
+    /** Switches a loaded addon off for this profile: it keeps its place, and isn't asked anything. */
+    fun disableAddon(addonId: String) {
+        val url = installedUrls[addonId] ?: return
+        installed.remove(addonId)
+        installedUrls.remove(addonId)
+        setAddonEnabled(url, false)
+    }
+
+    /** Switches an addon from [disabledAddons] back on; load the addons again to see it. */
+    fun enableAddon(manifestUrl: String) = setAddonEnabled(manifestUrl, true)
+
+    private fun setAddonEnabled(url: String, enabled: Boolean) {
+        val key = DeviceAccount.addonKey(url)
+        val current = account.addons(currentSlot)
+        if (current.none { DeviceAccount.addonKey(it.manifestUrl) == key && it.enabled != enabled }) return
+        setAddons(current.map { if (DeviceAccount.addonKey(it.manifestUrl) == key) it.copy(enabled = enabled) else it })
     }
 
     // --- Backup (the phone setup page, #1631) ---
@@ -2692,15 +2785,15 @@ class FetchKit internal constructor(
 
     // --- Discover ---
 
-    private val tmdbDiscover = TmdbDiscover(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+    private val tmdbDiscover = TmdbDiscover(http, { providerKey(FetchProviderKeys.TMDB) })
 
     /** IMDb ids of TMDB titles, by [approvalTypeKey] of the TMDB id; null when TMDB has none. */
     private val imdbIdsOfTmdb = HashMap<String, String?>()
 
     /** The TMDB language Discover browses movies and series in, or null while it uses the addons' catalogs. */
     private fun discoverTmdbLanguage(): String? {
-        if (!account.isPaired || !tmdbDiscover.isConfigured) return null
-        val synced = SyncedTmdbDiscover.of(account.settings(currentSlot).settings)
+        if (!tmdbDiscover.isConfigured) return null
+        val synced = SyncedTmdbDiscover.of(syncedJson() ?: return null)
         return if (synced.enabled) TmdbTrailers.normalizeLanguage(synced.language) else null
     }
 
@@ -2983,7 +3076,7 @@ class FetchKit internal constructor(
 
     // --- TMDB enrichment (the profile's synced `tmdb_settings`) ---
 
-    private val tmdbMetadata = TmdbMetadata(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+    private val tmdbMetadata = TmdbMetadata(http, { providerKey(FetchProviderKeys.TMDB) })
 
     /**
      * Title pages as shown, with TMDB's details: only for display. Playback, marks and
@@ -2996,7 +3089,7 @@ class FetchKit internal constructor(
 
     /** The open profile's TMDB settings; TMDB off while unpaired, as the website holds the key. */
     private fun tmdbSettings(): TmdbSettings =
-        if (account.isPaired) SyncedTmdbSettings.of(account.settings(currentSlot).settings) else TmdbSettings()
+        syncedJson()?.let { SyncedTmdbSettings.of(it) } ?: TmdbSettings()
 
     /** Runs a TMDB lookup, null when it fails or takes too long: the addon's details then stand. */
     private suspend fun <T> tmdbOrNull(block: suspend () -> T?): T? = try {
@@ -3583,12 +3676,18 @@ class FetchKit internal constructor(
      * [SyncedSettingRows.DETAILS], [SyncedSettingRows.TMDB_PAGE]); empty while unpaired.
      */
     fun syncedSettings(page: String): List<SyncedSettingSectionSummary> {
-        if (!account.isPaired) return emptyList()
-        val settings = account.settings(currentSlot).settings
+        // Settings › Tracking's sources are the website's: unpaired, the Apple TV follows its defaults (watch-sync.md).
+        if (!account.isPaired && page == SyncedSettingRows.TRACKING_PAGE) return emptyList()
+        val settings = syncedJson() ?: JsonObject(emptyMap())
         val sections = SyncedSettingRows.page(page)
         val all = sections.flatMap { it.rows }
+        // MDBList's ratings in the profile's order, as the title page shows them.
+        val order = SyncedSettingRows.mdbListRatingOrder(settings)
+        fun ordered(rows: List<SyncedSettingRow>): List<SyncedSettingRow> =
+            if (page != SyncedSettingRows.MDBLIST_PAGE || rows.none { it.key.removePrefix("mdblist_show_") in order }) rows
+            else rows.sortedBy { order.indexOf(it.key.removePrefix("mdblist_show_")) }
         return sections.map { section ->
-            SyncedSettingSectionSummary(section.title, section.rows.map { row ->
+            SyncedSettingSectionSummary(section.title, ordered(section.rows).map { row ->
                 val available = SyncedSettingRows.available(settings, row, all)
                 when (row) {
                     is SyncedSettingRow.Toggle -> SyncedSettingSummary(
@@ -3606,18 +3705,48 @@ class FetchKit internal constructor(
         }
     }
 
-    /** Turns one of [syncedSettings]' switches on or off on the website; false while unpaired. */
+    /**
+     * Turns one of [syncedSettings]' switches on or off: on the website while paired, else on this
+     * Apple TV for the open profile, as the Android TV keeps its settings until it pairs.
+     */
     fun setSyncedToggle(feature: String, key: String, on: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
         val row = SyncedSettingRows.find(feature, key) as? SyncedSettingRow.Toggle ?: error("Unknown setting")
-        if (!account.isPaired) return@run false
-        account.editSettings(currentSlot) { SyncedSettingRows.withToggle(it, row, on) }
+        editSynced { SyncedSettingRows.withToggle(it, row, on) }
     }
 
-    /** Picks one of [syncedSettings]' choices on the website; false while unpaired. */
+    /** Picks one of [syncedSettings]' choices, where [setSyncedToggle] saves. */
     fun setSyncedChoice(feature: String, key: String, value: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
         val row = SyncedSettingRows.find(feature, key) as? SyncedSettingRow.Choice ?: error("Unknown setting")
-        if (!account.isPaired) return@run false
-        account.editSettings(currentSlot) { SyncedSettingRows.withChoice(it, row, value) }
+        // Unpaired, Settings › Tracking isn't offered: the Apple TV follows its defaults then (watch-sync.md).
+        if (!account.isPaired && feature == SyncedTrackingOptions.FEATURE) return@run false
+        editSynced { SyncedSettingRows.withChoice(it, row, value) }
+    }
+
+    /** Moves [provider] up (-1) or down (+1) in MDBList's rating order (Settings › MDBList), where [setSyncedToggle] saves. */
+    fun moveMdbListRating(provider: String, by: Int, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editSynced { SyncedSettingRows.withMdbListRatingMoved(it, provider, by) }
+    }
+
+    private suspend fun editSynced(edit: (JsonObject) -> JsonObject): Boolean =
+        if (account.isPaired) account.editSettings(currentSlot, edit) else deviceSettings.edit(currentSlot, edit)
+
+    // --- API keys (TMDB, MDBList, Anime Skip) ---
+
+    /** The open profile's API key [name] ([ProviderKeyNames]); null when it has none. */
+    fun providerKeyValue(name: String): String? = providerKey(name)?.takeIf { it.isNotBlank() }
+
+    /**
+     * Sets the open profile's API key [name] ([ProviderKeyNames]) to [value] (blank clears it): on
+     * the website while paired, where the profile's other devices read it, else on this Apple TV.
+     * False when the website couldn't save it.
+     */
+    fun setProviderKey(name: String, value: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        require(name in ProviderKeyNames.ALL) { "Unknown key" }
+        if (account.isPaired) account.setProviderKey(currentSlot, name, value)
+        else {
+            deviceKeys.set(currentSlot, name, value)
+            true
+        }
     }
 
     /**
@@ -3631,7 +3760,9 @@ class FetchKit internal constructor(
         val meta = metas[contentId]
         val video = meta?.videos?.firstOrNull { it.id == videoId }
         val isMovie = meta == null || meta.rawType == "movie" || video?.episode == null
-        val clientId = if (settings.animeSkipEnabled) account.providerKey(currentSlot, FetchProviderKeys.ANIME_SKIP) else null
+        // Anime Skip's switch is read where Settings › Anime Skip saves it: the website's, or this Apple TV's while unpaired.
+        val animeSkip = syncedJson()?.let { SyncedPlayerExtras.from(it).animeSkipEnabled } == true
+        val clientId = if (animeSkip) providerKey(FetchProviderKeys.ANIME_SKIP) else null
         val segments = if (meta == null) emptyList() else withTimeoutOrNull(ROW_TIMEOUT_MS) {
             skipSources.segments(contentId, videoId, video?.season, video?.episode, isMovie, clientId, imdbId = meta.imdbId)
         }.orEmpty()
@@ -3744,13 +3875,13 @@ class FetchKit internal constructor(
 
     /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
     val showsTrailerButton: Boolean
-        get() = !account.isPaired || SyncedTrailerButton.enabled(account.settings(currentSlot).settings)
+        get() = syncedJson()?.let { SyncedTrailerButton.enabled(it) } ?: true
 
     // --- Layout: the profile's Home, row and title-page settings (#1640) ---
 
     /** The profile's synced layout settings; the Android TV's defaults while unpaired. */
     private fun layout(): SyncedLayoutSettings =
-        if (account.isPaired) SyncedLayoutSettings.of(account.settings(currentSlot).settings) else SyncedLayoutSettings()
+        syncedJson()?.let { SyncedLayoutSettings.of(it) } ?: SyncedLayoutSettings()
 
     /** How the profile lays Home and the title page out, for the screens to follow. */
     fun layoutSettings(): LayoutSummary = layout().toSummary()
@@ -3819,11 +3950,11 @@ class FetchKit internal constructor(
     val spotlightAdvanceMs: Long get() = SpotlightRules.ADVANCE_MS
 
     val showsHomeHero: Boolean
-        get() = !isKidsProfile && !isSimpleProfile && (!account.isPaired || SpotlightRules.heroEnabled(account.settings(currentSlot).settings))
+        get() = !isKidsProfile && !isSimpleProfile && (syncedJson()?.let { SpotlightRules.heroEnabled(it) } ?: true)
 
     /** The hero's backdrop fills the screen behind the rows; off, only the hero's band (the synced `modern_hero_full_screen_backdrop`). */
     val heroFullScreenBackdrop: Boolean
-        get() = !account.isPaired || SpotlightRules.fullScreenBackdrop(account.settings(currentSlot).settings)
+        get() = syncedJson()?.let { SpotlightRules.fullScreenBackdrop(it) } ?: true
 
     /**
      * The Spotlight row's titles from Home's [rows] (in their order), as on the Android TV: for
@@ -3905,7 +4036,7 @@ class FetchKit internal constructor(
      */
     val trailerAutoplay: TrailerAutoplaySummary
         get() {
-            val synced = if (!account.isPaired) TrailerAutoplay() else SyncedTrailerAutoplay.of(account.settings(currentSlot).settings)
+            val synced = syncedJson()?.let { SyncedTrailerAutoplay.of(it) } ?: TrailerAutoplay()
             return TrailerAutoplaySummary(synced.enabled, synced.delaySeconds, synced.playInBackground, synced.pauseOnScroll)
         }
 
@@ -3915,7 +4046,7 @@ class FetchKit internal constructor(
      */
     val heroTrailer: HeroTrailerSummary
         get() {
-            val synced = if (!account.isPaired) HeroTrailer() else SyncedHeroTrailer.of(account.settings(currentSlot).settings)
+            val synced = syncedJson()?.let { SyncedHeroTrailer.of(it) } ?: HeroTrailer()
             // In the card only on landscape cards: the Apple TV's posters don't grow into a backdrop.
             return HeroTrailerSummary(
                 enabled = synced.enabled && showsHomeHero,
@@ -3966,7 +4097,7 @@ class FetchKit internal constructor(
             }
         }
 
-    private val tmdbTrailers = TmdbTrailers(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+    private val tmdbTrailers = TmdbTrailers(http, { providerKey(FetchProviderKeys.TMDB) })
 
     /** TMDB's trailers for a title, by [approvalTypeKey] of its id and the language asked in. */
     private val tmdbTrailerIds = HashMap<String, List<String>>()
@@ -3984,7 +4115,7 @@ class FetchKit internal constructor(
     private suspend fun trailerIdsOf(contentId: String): List<String> {
         val meta = metas[contentId] ?: return emptyList()
         val addon = meta.trailerYtIds.filter(YouTubeTrailers::isVideoId)
-        val settings = if (account.isPaired) SyncedTmdbTrailers.of(account.settings(currentSlot).settings) else SyncedTmdbTrailers()
+        val settings = syncedJson()?.let { SyncedTmdbTrailers.of(it) } ?: SyncedTmdbTrailers()
         if (!settings.enabled || !tmdbTrailers.isConfigured) return addon.distinct()
         val type = if (TmdbCertifications.isSeries(meta.rawType)) "series" else "movie"
         // Another profile opened meanwhile reads with its own key: its answer isn't this one's.
@@ -4258,7 +4389,7 @@ class FetchKit internal constructor(
 
     // --- Cast pages ---
 
-    private val people = TmdbPeople(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+    private val people = TmdbPeople(http, { providerKey(FetchProviderKeys.TMDB) })
 
     /**
      * The cast page of [tmdbId] (or, when 0, of the person TMDB finds as [name]), in [language]
@@ -5173,7 +5304,7 @@ class FetchKit internal constructor(
     /** Addons a collection names by address that aren't installed, read once. */
     private val collectionAddons = HashMap<String, Addon>()
 
-    private val tmdbCollections = TmdbCollectionSources(TmdbHttpSource(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) }))
+    private val tmdbCollections = TmdbCollectionSources(TmdbHttpSource(http, { providerKey(FetchProviderKeys.TMDB) }))
 
     /**
      * The profile's collections on the Fetch website, as the Android TV shows them on Home:
@@ -5348,7 +5479,7 @@ class FetchKit internal constructor(
     /** TMDB's movie collections, companies or people ([kind]: "collection", "company", "person") named like [query]. */
     fun searchTmdbSources(kind: String, query: String, completion: (List<TmdbSourceHit>?, String?) -> Unit): FetchRequest = run(completion) {
         val language = tmdbSettings().language
-        if (account.providerKey(currentSlot, FetchProviderKeys.TMDB).isNullOrBlank()) error("Add a TMDB API key on the Fetch website to use TMDB sources.")
+        if (providerKey(FetchProviderKeys.TMDB).isNullOrBlank()) error("Add a TMDB API key on the Fetch website to use TMDB sources.")
         val hits = when (kind) {
             "collection" -> tmdbCollections.searchCollections(query, language)
             "company" -> tmdbCollections.searchCompanies(query)
@@ -5658,7 +5789,7 @@ class FetchKit internal constructor(
 
     // --- Because you watched ---
 
-    private val suggestions = TmdbBecauseYouWatched(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+    private val suggestions = TmdbBecauseYouWatched(http, { providerKey(FetchProviderKeys.TMDB) })
 
     /** Complete rows already built, by seed, type and language: TMDB is asked once for each. */
     private val suggestionCache = HashMap<String, List<TmdbSuggestion>>()
@@ -5671,7 +5802,7 @@ class FetchKit internal constructor(
      * out. Fails quietly: no rows.
      */
     fun becauseYouWatched(completion: (List<SuggestionRow>?, String?) -> Unit): FetchRequest = run(completion) {
-        val settings = if (account.isPaired) SyncedTmdbSuggestions.of(account.settings(currentSlot).settings) else SyncedTmdbSuggestions()
+        val settings = syncedJson()?.let { SyncedTmdbSuggestions.of(it) } ?: SyncedTmdbSuggestions()
         if (!settings.enabled || !suggestions.isConfigured) return@run emptyList()
         val generation = profileGeneration
         val limits = limits()
@@ -5776,7 +5907,7 @@ class FetchKit internal constructor(
     private class PostPlayCandidate(val meta: MetaSummary, val backdrop: String?, val overview: String?, val reasonKind: String?, val reasonName: String?)
 
     private suspend fun tmdbPostPlay(seed: String, type: String, seedTmdb: (Int?) -> Unit): List<PostPlayCandidate>? {
-        val settings = if (account.isPaired) SyncedTmdbSuggestions.of(account.settings(currentSlot).settings) else SyncedTmdbSuggestions()
+        val settings = syncedJson()?.let { SyncedTmdbSuggestions.of(it) } ?: SyncedTmdbSuggestions()
         if (!settings.enabled || !suggestions.isConfigured) return null
         val tmdbId = tmdbIdOf(seed, type).also(seedTmdb) ?: return null
         val language = TmdbTrailers.normalizeLanguage(settings.language)
@@ -6621,6 +6752,164 @@ class FetchKit internal constructor(
 
     /** Cancels everything in flight; the kit can't be used afterwards. */
     fun close() = scope.cancel()
+
+    // --- Title page and poster menus: what Play starts, ratings and watched marks (Apple TV parity) ---
+
+    /**
+     * What show [contentId]'s Play starts when Continue Watching has nothing for it, as the
+     * Android TV's next-to-watch ([NextToWatch]): its part-watched episode, the one after the
+     * episode watched last, else its first (or the addon's default). Null for a movie, a show
+     * listing no episodes, or a title whose page wasn't opened through [meta]. Reads the
+     * progress only; changes nothing.
+     */
+    fun nextToWatch(contentId: String): NextToWatchSummary? {
+        val meta = metas[contentId] ?: return null
+        val episodes = meta.videos.filter { it.season != null && it.episode != null }
+        if (episodes.isEmpty()) return null
+        val entry = progress.entries.firstOrNull { it.contentId == contentId }
+        return NextToWatch.pick(
+            episodes, entry, progress.watched.toSet(), meta.behaviorHints?.defaultVideoId,
+            fromFurthest = trackingOptions().nextUpFromFurthest,
+            today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        )?.toSummary()
+    }
+
+    /** [block]'s answer, or null when it failed (a cancellation still cancels). */
+    private suspend fun <T> readQuietly(block: suspend () -> T?): T? = try {
+        block()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    /** The trackers a rating goes to, connected now: Trakt, then Simkl. Empty: no Rate. */
+    val ratingProviders: List<String>
+        get() = buildList {
+            if (trakt.available && trakt.account(currentSlot) != null) add("Trakt")
+            if (simkl.available && simkl.account(currentSlot) != null) add("Simkl")
+        }
+
+    /** Ratings made here, by profile and title, until a read sees them (Simkl's library can lag). */
+    private val ratedHere = HashMap<String, Int>()
+
+    /**
+     * The open profile's rating of [id] (the show or movie, never an episode): Trakt's, else
+     * Simkl's; 0 when it has none or none can be read.
+     */
+    fun titleRating(type: String, id: String, completion: (TitleRatingSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val providers = ratingProviders
+        if (providers.isEmpty()) error(RatingMessages.NOT_CONNECTED)
+        val imdb = imdbOf(id) ?: error(RatingMessages.NOT_RATABLE)
+        val slot = currentSlot
+        ratedHere["$slot|$imdb"]?.let { return@run TitleRatingSummary(it, providers) }
+        val isMovie = type == "movie"
+        val rating = readQuietly { trakt.withTokens(slot) { tokens -> trakt.client.rating(tokens, imdb, isMovie) } }
+            ?: readQuietly { simkl.withTokens(slot) { tokens -> simkl.client.rating(tokens, imdb, isMovie) } }
+        TitleRatingSummary(rating ?: 0, providers)
+    }
+
+    /**
+     * Rates [id] 1 to 10 on every connected tracker that takes ratings, or takes the rating off
+     * ([rating] 0), as the Android TV's rating picker does. Fails when none took it.
+     */
+    fun rateTitle(type: String, id: String, name: String, rating: Int, completion: (TitleRatingSummary?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val limits = limits()
+            if (limits.filters || limits.rules != null) error(RatingMessages.BLOCKED)
+            val providers = ratingProviders
+            if (providers.isEmpty()) error(RatingMessages.NOT_CONNECTED)
+            val imdb = imdbOf(id) ?: error(RatingMessages.NOT_RATABLE)
+            require(rating in 0..10) { "A rating is 1 to 10" }
+            val value = rating.takeIf { it > 0 }
+            val item = TrackedItem(imdb, if (type == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES, title = name)
+            val slot = currentSlot
+            var saved = false
+            var failure: Exception? = null
+            for (write in listOf<suspend () -> Boolean?>(
+                { trakt.withTokens(slot) { tokens -> trakt.client.setRating(tokens, item, value) } },
+                { simkl.withTokens(slot) { tokens -> simkl.client.setRating(tokens, item, value, now()) } },
+            )) {
+                try {
+                    if (write() == true) saved = true
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = e
+                }
+            }
+            if (!saved) throw failure ?: IllegalStateException(RatingMessages.REJECTED)
+            ratedHere["$slot|$imdb"] = rating
+            TitleRatingSummary(rating, providers)
+        }
+
+    /**
+     * Whether a poster's title is watched, as its menu says it: a movie marked watched, or a show
+     * whose every listed episode is (known once its page was read; otherwise not).
+     */
+    fun titleWatched(type: String, id: String): Boolean {
+        if (type == "movie") return id in progress.watched
+        val meta = metas[id] ?: return false
+        val watched = progress.watched.toSet()
+        val episodes = meta.videos.filter { (it.season ?: 0) > 0 && it.episode != null && it.available != false }
+        return episodes.isNotEmpty() && episodes.all { it.id in watched }
+    }
+
+    /**
+     * Marks a poster's title watched or unwatched, as its menu does on the Android TV: a movie,
+     * or every listed episode of a show (specials aside). Reads the title first when its page
+     * wasn't, then goes through [setWatched], so it reaches the website and the trackers the same way.
+     */
+    fun setTitleWatched(type: String, id: String, watched: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val meta = metas[id] ?: loadMeta(type, id)
+        val episodes = meta.videos.filter { (it.season ?: 0) > 0 && it.episode != null && it.available != false }
+        val videoIds = if (type == "movie" || episodes.isEmpty()) emptyList() else episodes.map { it.id }
+        setWatched(meta.id, videoIds, watched) != null
+    }
+
+    /**
+     * The networks and studios a title's page names (TMDB's, as the profile's switches allow),
+     * networks first, three of each, that TMDB knows by id, so each opens its titles
+     * ([companyPage]), as the Android TV's company logos. Needs the page opened through [meta].
+     */
+    fun titleCompanies(contentId: String): List<CompanySummary> {
+        val meta = tmdbMetas[contentId] ?: metas[contentId] ?: return emptyList()
+        fun of(list: List<com.fetch.tv.domain.model.MetaCompany>, kind: String) = list
+            .filter { it.name.isNotBlank() && it.tmdbId != null }
+            .distinctBy { it.tmdbId }
+            .take(3)
+            .map { CompanySummary(kind, it.tmdbId!!, it.name, it.logo?.takeIf { logo -> logo.isNotBlank() }) }
+        return of(meta.networks, CompanySummary.KIND_NETWORK) + of(meta.productionCompanies, CompanySummary.KIND_COMPANY)
+    }
+
+    /**
+     * A page of a studio's or network's titles on TMDB, as the Android TV's TmdbEntityBrowseScreen
+     * rows: a network's shows, or a studio's movies ([movies]) or shows; most popular first, or
+     * best rated ([topRated], with enough votes to count). Needs the profile's TMDB key; the
+     * profile's parental limits apply.
+     */
+    fun companyPage(
+        kind: String,
+        tmdbId: Int,
+        movies: Boolean,
+        topRated: Boolean,
+        page: Int,
+        language: String,
+        completion: (FolderPage?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val network = kind == CompanySummary.KIND_NETWORK
+        val source = TmdbCollectionSource(
+            sourceType = if (network) TmdbCollectionSourceType.NETWORK else TmdbCollectionSourceType.COMPANY,
+            title = "",
+            tmdbId = tmdbId,
+            mediaType = if (network || !movies) TmdbCollectionMediaType.TV else TmdbCollectionMediaType.MOVIE,
+            sortBy = if (topRated) TmdbCollectionSort.VOTE_AVERAGE_DESC.value else TmdbCollectionSort.POPULAR_DESC.value,
+            filters = if (topRated) TmdbCollectionFilters(voteCountGte = 200) else TmdbCollectionFilters()
+        )
+        val loaded = tmdbCollections.resolve(source, page, language)
+        val visible = parental.filter(loaded.items, limits()) { it.toRef() }
+        FolderPage(shownTitles(visible, CustomPosterScreens.COLLECTIONS), loaded.hasMore)
+    }
 
     // --- Internals ---
 

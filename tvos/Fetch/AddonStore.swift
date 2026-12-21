@@ -17,7 +17,11 @@ final class AddonStore: ObservableObject {
         case ready
     }
 
-    @Published private(set) var addons: [AddonSummary] = []
+    @Published private(set) var addons: [AddonSummary] = [] {
+        didSet { disabledAddons = kit.disabledAddons() }
+    }
+    /// The profile's addons that are switched off: listed in Addons to switch back on.
+    @Published private(set) var disabledAddons: [DisabledAddonSummary] = []
     @Published private(set) var phase: Phase = .loading
     /// The last install that failed, and why; shown until the next install.
     @Published var installError: String?
@@ -43,8 +47,14 @@ final class AddonStore: ObservableObject {
     /// Bumped each time the app comes back to the foreground with a profile open: what the website
     /// doesn't version for the sync (the profile's collections) is read again then.
     @Published private(set) var resumeCount = 0
-    /// The tab on screen.
-    @Published var tab: AppTab = .home
+    /// The tab on screen. Settings and Addons hold the parent-PIN gate open while they show.
+    @Published var tab: AppTab = .home {
+        didSet { if tab != oldValue { tabChanged(from: oldValue) } }
+    }
+    /// Goes up when the parent-PIN gate opens or locks ([parentGateOpen]).
+    @Published var gateVersion = 0
+    /// A one-off action waiting for the parent PIN ([runGuarded]).
+    @Published var gateRequest: ParentGateRequest?
     /// Goes up each time a screen asks for Home itself ([goHome]): Home's tab closes what it has open.
     @Published private(set) var homeRequests = 0
 
@@ -337,6 +347,9 @@ final class AddonStore: ObservableObject {
 
     /// Back in the foreground: the website may have changed meanwhile.
     func resumed() async {
+        // Leaving the app ends a parent's unlock on a restricted profile, as on the Android TV.
+        kit.lockParentGate()
+        parentGateChanged()
         guard phase == .ready, kit.isPaired || anyTrackerConnected else { return }
         if kit.isPaired {
             await syncAccount()
@@ -560,6 +573,24 @@ final class AddonStore: ObservableObject {
         if let loaded = try? await kit.loadAddons() { addons = loaded }
         addonsVersion += 1
         refreshProgress()
+    }
+
+    /// Switches [addon] off for this profile, as the Android TV's addon switch: it stays in the
+    /// list (and on the website's), but isn't asked for catalogs, details or sources.
+    func disable(_ addon: AddonSummary) {
+        kit.disableAddon(addonId: addon.id)
+        addons.removeAll { $0.id == addon.id }
+        addonsVersion += 1
+        Task { await syncAccount() }
+    }
+
+    /// Switches a switched-off addon back on and loads it.
+    func enable(_ addon: DisabledAddonSummary) async {
+        kit.enableAddon(manifestUrl: addon.manifestUrl)
+        disabledAddons = kit.disabledAddons()
+        if let loaded = try? await kit.loadAddons() { addons = loaded }
+        addonsVersion += 1
+        await syncAccount()
     }
 
     /// Moves [addon] one place up (-1) or down (+1). The order is the one detail pages and

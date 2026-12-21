@@ -14,6 +14,7 @@ import com.fetch.tv.data.remote.dto.trakt.TraktListItemDto
 import com.fetch.tv.data.remote.dto.trakt.TraktListSummaryDto
 import com.fetch.tv.data.remote.dto.trakt.TraktMovieDto
 import com.fetch.tv.data.remote.dto.trakt.TraktPlaybackItemDto
+import com.fetch.tv.data.remote.dto.trakt.TraktRatedItemDto
 import com.fetch.tv.data.remote.dto.trakt.TraktSeasonDto
 import com.fetch.tv.data.repository.EpisodeMappingEntry
 import com.fetch.tv.data.remote.dto.trakt.TraktSearchResultDto
@@ -305,6 +306,29 @@ class TraktClient(
         return !(on && answer.notFound(imdb))
     }
 
+    // --- Ratings (#652, as the TV's TraktRatingWriter) ---
+
+    /** Your rating of the movie or show [imdb], 1 to 10, or null when you haven't rated it (GET sync/ratings/{movies|shows}). */
+    suspend fun rating(tokens: TrackingTokens, imdb: String, isMovie: Boolean): Int? =
+        get(if (isMovie) "sync/ratings/movies" else "sync/ratings/shows", tokens).requireOk(SERVICE, "ratings")
+            .decodeTraktList<TraktRatedItemDto>()
+            .firstOrNull { (it.movie?.ids ?: it.show?.ids)?.imdb == imdb }
+            ?.rating?.takeIf { it in 1..10 }
+
+    /**
+     * Rates the movie or series [item] 1 to 10, or takes your rating off it ([rating] null)
+     * (POST sync/ratings[/remove]). False when Trakt answered with the title under `not_found`,
+     * or it has no IMDb id.
+     */
+    suspend fun setRating(tokens: TrackingTokens, item: TrackedItem, rating: Int?): Boolean {
+        val imdb = item.imdbId.imdbOrNull() ?: return false
+        require(rating == null || rating in 1..10) { "A rating is 1 to 10" }
+        val body = ratingBody(imdb, item.isMovie, rating)
+        val path = if (rating != null) "sync/ratings" else "sync/ratings/remove"
+        val answer = post(base + path, body, tokens).requireOk(SERVICE, "rating update")
+        return !answer.notFound(imdb)
+    }
+
     // --- Personal lists (users/me/lists) ---
 
     /** Your lists, in your order. */
@@ -433,6 +457,16 @@ class TraktClient(
 
         private fun idsOnly(imdb: String) = buildJsonObject { put("imdb", imdb) }
         private fun idsObject(imdb: String) = buildJsonObject { put("ids", idsOnly(imdb)) }
+
+        /** The `sync/ratings` body for one movie or show; a removal ([rating] null) gives its ids alone. */
+        fun ratingBody(imdb: String, isMovie: Boolean, rating: Int?): JsonObject = buildJsonObject {
+            putJsonArray(if (isMovie) "movies" else "shows") {
+                add(buildJsonObject {
+                    put("ids", idsOnly(imdb))
+                    rating?.let { put("rating", it) }
+                })
+            }
+        }
 
         /** The scrobble body, or null when the item can't be scrobbled. */
         fun scrobbleBody(item: TrackedItem, progressPercent: Float): JsonObject? {

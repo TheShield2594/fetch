@@ -881,6 +881,37 @@ class DeviceAccount(
         return true
     }
 
+    /**
+     * Sets [slot]'s API key [name] on the website to [value] (blank clears it), keeping the
+     * profile's other keys, then here. Sent with the version read, so a change made elsewhere
+     * meanwhile (412) is read again, once more at most, as [editSettings] does. False when the
+     * profile isn't on the website, or the website can't read the keys it holds (its encryption
+     * key changed): saving then would wipe the others.
+     */
+    suspend fun setProviderKey(slot: Int, name: String, value: String): Boolean {
+        val profile = profileFor(slot) ?: return false
+        val token = profileToken(profile.id)
+        val wanted = value.trim()
+        repeat(SETTINGS_WRITE_ATTEMPTS) { attempt ->
+            val current = client.providerKeys(profile.id, token)
+            if (!current.readable) return false
+            val keys = (current.keys - name).filterValues { it.isNotBlank() } + (if (wanted.isEmpty()) emptyMap() else mapOf(name to wanted))
+            val saved = try {
+                client.putProviderKeys(profile.id, token, keys, current.version)
+            } catch (e: FetchWebsiteException) {
+                if (e.status != 412 || attempt == SETTINGS_WRITE_ATTEMPTS - 1) throw e
+                return@repeat
+            }
+            if (holds(slot, profile.id)) {
+                val held = (if (saved.readable) saved.keys else keys).mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
+                if (held.isEmpty()) secrets.write(PROVIDER_KEYS_PREFIX + profile.id, null)
+                else writeSecret(PROVIDER_KEYS_PREFIX + profile.id, held, PROVIDER_KEYS)
+            }
+            return true
+        }
+        return false
+    }
+
     /** [slot]'s API key [name] ([com.fetch.tv.data.website.FetchProviderKeys]) as last read; null while unpaired. */
     fun providerKey(slot: Int, name: String): String? =
         knownProfileId(slot)?.let { providerKeys(it)[name] }

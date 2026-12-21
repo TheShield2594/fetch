@@ -120,4 +120,17 @@ class LocalLibraryTest {
         assertTrue(entries.last().watched)
         assertTrue(http.sent.all { "api_key=build-key" in it.url })
     }
+
+    @Test
+    fun `a profile with nothing connected imports into this Apple TV - and has nowhere to import from`() {
+        val scope = TestScope()
+        val kit = kit(scope, FakeHttp { HttpResponse(404, "") })
+        val choices = kit.importChoices()
+        assertEquals(ImportPlaces.DEVICE, choices.target.id)
+        assertEquals(ImportPlaces.DEVICE_NAME, choices.target.name)
+        assertTrue(choices.sources.isEmpty())
+        val (summary, failure) = answer<ImportSummary>(scope) { kit.importHistory(ImportPlaces.TRAKT, it) }
+        assertNull(summary)
+        assertNotNull(failure)
+    }
 }

@@ -769,6 +769,15 @@ exists there.
   watched marks on the profile, by the Android TV's rules (`buildAnimeListSnapshot`), shared as
   `animeListWatchedIds`; `AniListClient.animeLists` and `MalClient.animeList` read the lists.
   The marks stay on the Apple TV: the website, Trakt and Simkl take IMDb ids only.
+- [x] **Import from another source** (parity round, item 5). Settings › Import from another source
+  (`ImportView`) copies the watch history and resume points of the website, Trakt, Simkl,
+  MDBList or this Apple TV into the profile's source of truth (its watch progress source while
+  connected, else this Apple TV), by the Android TV's rules: `planTrackingImport` and its alias
+  matching moved to `:shared` (`TrackingImportPlan.kt`, same package; the app uses it unchanged),
+  and `TrackingImportSnapshots` reads and writes the snapshots. Marks are only added; a resume
+  point is copied unless the target has a newer one; another profile opening stops the rest.
+  - Not done: importing from a Stremio account (its library needs a zlib inflate the shared code
+    doesn't have yet).
 
 ### Player
 

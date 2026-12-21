@@ -130,6 +130,10 @@ import com.fetch.tv.data.repository.remapTraktReads
 import com.fetch.tv.data.repository.toEpisodeMappingEntries
 import com.fetch.tv.data.website.FETCH_WEBSITE_PROVIDER_STORAGE_ID
 import com.fetch.tv.core.tracking.TrackingExternalIds
+import com.fetch.tv.core.tracking.TrackingImportSnapshot
+import com.fetch.tv.core.tracking.TrackingImportSnapshots
+import com.fetch.tv.core.tracking.parseTrackingExternalIds
+import com.fetch.tv.core.tracking.planTrackingImport
 import com.fetch.tv.core.tracking.TrackingMediaReference
 import com.fetch.tv.core.tracking.buildTrackingMediaReference
 import com.fetch.tv.data.anime.ANIME_WATCHED_PERCENT
@@ -5670,6 +5674,163 @@ class FetchKit internal constructor(
 
     private suspend fun statsAllowed(titles: List<WebsiteRatedTitle>): Set<String> =
         parental.filter(titles, limits()) { TitleRef(it.imdbId, if (it.type == "movie") "movie" else "series") }.map { it.imdbId }.toSet()
+
+    // --- Import from another source ---
+
+    private fun importPlace(id: String): ImportPlace = ImportPlace(
+        id,
+        when (id) {
+            ImportPlaces.FETCH -> WatchProgressSourceOption.FETCH_WEBSITE.label
+            ImportPlaces.DEVICE -> ImportPlaces.DEVICE_NAME
+            else -> WatchProgressSourceOption.entries.firstOrNull { it.key == id }?.label ?: id
+        }
+    )
+
+    /**
+     * Where the open profile can import watch history from, and into, now: into its source of
+     * truth (the watch progress source it uses while that is connected, else this Apple TV),
+     * from every other place it has. As the Android TV's `TrackingImportService.importSources`.
+     */
+    fun importChoices(): ImportChoices {
+        val available = progressSources()
+        val source = effectiveProgressSource(trackingOptions().watchProgressSource, available)
+        val target = if (source in available) source.key.let { if (source == WatchProgressSourceOption.FETCH_WEBSITE) ImportPlaces.FETCH else it } else ImportPlaces.DEVICE
+        val places = buildList {
+            if (WatchProgressSourceOption.FETCH_WEBSITE in available) add(ImportPlaces.FETCH)
+            for (option in listOf(WatchProgressSourceOption.TRAKT, WatchProgressSourceOption.SIMKL, WatchProgressSourceOption.MDBLIST)) {
+                if (option in available) add(option.key)
+            }
+            add(ImportPlaces.DEVICE)
+        }
+        return ImportChoices(importPlace(target), places.filter { it != target }.map(::importPlace))
+    }
+
+    /**
+     * Copies [source]'s watch history into the profile's source of truth ([importChoices]), as
+     * the Android TV's import does (shared [planTrackingImport]): every title watched there is
+     * marked watched (marks are only added), and every resume point is copied unless the target
+     * has something at least as recent for it. Written one at a time, for the profile open when
+     * it began: another profile opening stops the rest ([ImportSummary.profileChanged]).
+     */
+    fun importHistory(source: String, completion: (ImportSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val generation = profileGeneration
+        val choices = importChoices()
+        val from = choices.sources.firstOrNull { it.id == source } ?: error("That source isn't connected")
+        val into = choices.target
+        val plan = planTrackingImport(importSnapshot(slot, from.id), importSnapshot(slot, into.id))
+        var changed = false
+        fun still(): Boolean {
+            if (generation != profileGeneration) changed = true
+            return !changed
+        }
+        if (!still()) error("Another profile was opened while this was imported")
+        var watchedDone = 0
+        var progressDone = 0
+        var failed = 0
+        when (into.id) {
+            ImportPlaces.DEVICE -> {
+                val (after, marked, resumed) = TrackingImportSnapshots.intoProgress(progress, plan.watched, plan.progress)
+                update(after)
+                watchedDone = marked
+                progressDone = resumed
+                failed = plan.watched.size + plan.progress.size - marked - resumed
+            }
+            ImportPlaces.FETCH -> {
+                val active = tracker
+                for (item in plan.watched) {
+                    if (!still()) break
+                    val target = importTarget(item.contentId, item.contentType, item.title, item.poster, item.season, item.episode)
+                    val sent = target != null && quietlyTrue {
+                        active.setWatched(target, true, item.watchedAt.takeIf { it > 0 }, dateUnknown = item.watchedAt <= 0)
+                        true
+                    }
+                    if (sent) watchedDone++ else failed++
+                }
+                for (point in plan.progress) {
+                    if (!still()) break
+                    val target = importTarget(point.contentId, point.contentType, point.name, point.poster, point.season, point.episode)
+                    // A pause leaves a resume point at this percentage, as it does from the player.
+                    val sent = target != null && quietlyTrue {
+                        active.scrobble(target, WebsiteScrobbleAction.PAUSE, point.progressPercentage * 100f)
+                        true
+                    }
+                    if (sent) progressDone++ else failed++
+                }
+                quietlyTrue { active.refresh(force = true); true }
+            }
+            else -> {
+                val sync = syncs.firstOrNull { it.link.source.key == into.id } ?: error("That service isn't connected")
+                val link = sync.link
+                for (item in plan.watched) {
+                    if (!still()) break
+                    val tracked = TrackingImportSnapshots.trackedItem(item)
+                    val sent = tracked != null && quietlyTrue {
+                        link.withTokens(slot) { tokens ->
+                            if (item.watchedAt > 0) link.recordPlay(tokens, tracked, item.watchedAt) else link.setHistory(tokens, tracked, true)
+                        } != null
+                    }
+                    if (sent) watchedDone++ else failed++
+                }
+                for (point in plan.progress) {
+                    if (!still()) break
+                    val tracked = TrackingImportSnapshots.trackedItem(point)
+                    val sent = tracked != null && quietlyTrue {
+                        link.withTokens(slot) { tokens -> link.scrobble(tokens, ScrobbleAction.PAUSE, tracked, point.progressPercentage * 100f) } != null
+                    }
+                    if (sent) progressDone++ else failed++
+                }
+                // Read again at the next refresh, with what was written.
+                sync.pulledAt = 0L
+            }
+        }
+        ImportSummary(
+            source = from,
+            target = into,
+            watchedImported = watchedDone,
+            watchedSkipped = plan.watchedSkipped,
+            progressImported = progressDone,
+            progressSkipped = plan.progressSkipped,
+            failed = if (changed) failed + (plan.watched.size + plan.progress.size - watchedDone - progressDone - failed) else failed,
+            profileChanged = changed
+        )
+    }
+
+    /** What [place] holds for the profile in [slot] now, read fresh. */
+    private suspend fun importSnapshot(slot: Int, place: String): TrackingImportSnapshot = when (place) {
+        ImportPlaces.DEVICE -> TrackingImportSnapshots.fromProgress(progress)
+        ImportPlaces.FETCH -> {
+            tracker.refresh(force = true)
+            val snapshot = tracker.snapshot ?: error("The Fetch website couldn't be read")
+            if (snapshot.locked) error("Enter the profile's PIN to read its history on the Fetch website")
+            TrackingImportSnapshots.fromWebsite(snapshot)
+        }
+        else -> {
+            val link = syncs.map { it.link }.firstOrNull { it.source.key == place } ?: error("That service isn't connected")
+            link.withTokens(slot) { tokens -> TrackingImportSnapshots.fromRemote(link.playback(tokens), link.watched(tokens), place) }
+                ?: error("${importPlace(place).name} isn't connected")
+        }
+    }
+
+    /** A title the import writes to the website, by its IMDb id; null without one. */
+    private fun importTarget(contentId: String, type: String, name: String, poster: String?, season: Int?, episode: Int?): PlaybackTarget? {
+        val imdb = parseTrackingExternalIds(contentId).imdb ?: contentId.substringBefore(':').takeIf { it.startsWith("tt") } ?: return null
+        val isMovie = type.lowercase().let { it == "movie" || it == "film" }
+        val video = if (!isMovie && season != null && episode != null) {
+            com.fetch.tv.domain.model.Video("$imdb:$season:$episode", "", null, null, season = season, episode = episode, overview = null)
+        } else null
+        if (!isMovie && video == null) return null
+        return PlaybackTarget(imdb, if (isMovie) "movie" else "series", name.ifBlank { imdb }, poster, null, null, video)
+    }
+
+    /** [block]'s answer, false for any failure but a cancellation. */
+    private suspend fun quietlyTrue(block: suspend () -> Boolean): Boolean = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
 
     // --- Calendar ---
 

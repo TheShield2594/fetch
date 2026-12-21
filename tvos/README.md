@@ -300,6 +300,16 @@ a film you've completed or started is marked. Planned entries are skipped. Marks
 so running it again is safe. They stay on this Apple TV's profile: the website, Trakt and Simkl
 know titles by IMDb id, so they aren't sent there.
 
+## Import from another source
+
+**Settings › Import from another source** copies a profile's watch history and resume points
+from one place it has into its source of truth, as the Android TV's import does. The source of
+truth is the watch progress source it uses (the Fetch website, Trakt, Simkl or MDBList) while
+that is connected, else this Apple TV; the others are offered as sources. Titles watched there are
+marked watched; a resume point is copied unless the target has a newer one; nothing is removed.
+Opening another profile while it runs stops the rest. Importing from a Stremio account isn't
+offered yet.
+
 ## MyAnimeList
 
 MyAnimeList works as AniList does: finishing an anime episode moves its entry forward, by the

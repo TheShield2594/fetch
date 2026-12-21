@@ -97,7 +97,7 @@ internal fun websiteManagement(lists: List<WebsiteList>) = ListManagement(
 
 /** The profile's lists on this Apple TV ([com.fetch.tv.data.lists.LocalLists]): private, with a description, in an order of their own. */
 internal fun localManagement(lists: List<com.fetch.tv.data.lists.LocalList>) = ListManagement(
-    LibrarySources.LOCAL, "this Apple TV", ListPrivacy.WEBSITE, supportsDescription = true, supportsReordering = true,
+    LibrarySources.LOCAL, ImportPlaces.DEVICE_NAME, ListPrivacy.WEBSITE, supportsDescription = true, supportsReordering = true,
     lists = lists.map { ManagedList(it.id, it.name, it.description.orEmpty(), ListPrivacy.PRIVATE) }
 )
 

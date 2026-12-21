@@ -172,6 +172,11 @@ extension FetchKit {
         try await bridge { completion in self.importMal(completion: completion) }
     }
 
+    /// Copies [source]'s watch history into the open profile's source of truth (`importChoices()`).
+    func importHistory(from source: String) async throws -> ImportSummary {
+        try await bridge { completion in self.importHistory(source: source, completion: completion) }
+    }
+
     /// The skip segments and Up Next timing for one playback (see `PlayerExtrasModel`).
     func playbackExtras(contentId: String, videoId: String) async throws -> PlaybackExtrasSession {
         try await bridge { completion in self.playbackExtras(contentId: contentId, videoId: videoId, completion: completion) }

@@ -476,5 +476,12 @@
   "Channel": "Csatorna",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Bejelentkezve a YouTube lap a kezdőlapodat, feliratkozásaidat, előzményeidet és lejátszási listáidat mutatja.",
   "YouTube row on Home": "YouTube-sor a kezdőképernyőn",
-  "The sign-in was turned down.": "A bejelentkezést elutasították."
+  "The sign-in was turned down.": "A bejelentkezést elutasították.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "A Stremio nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Olvasd be a kódot vagy nyisd meg a linket a telefonodon, jelentkezz be a Stremióba, és hagyd jóvá. A Fetch egyszer beolvassa a Stremio-könyvtáradat, majd kijelentkezik.",
+  "Stremio account": "Stremio-fiók",
+  "Stremio sign-in QR code": "QR-kód a Stremio-bejelentkezéshez",
+  "Waiting for you to approve on your phone…": "Várakozás a jóváhagyásodra a telefonon…",
+  "%@ Mbps": "%@ Mbit/s",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Mindkét lejátszóban működik. Bekapcsolva a HLS-stream az mpv-ben szól: az Apple lejátszója nem tudja tömöríteni a hangját."
 }

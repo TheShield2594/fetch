@@ -1,16 +1,18 @@
 package com.fetch.tv.core.tracking
 
+import com.fetch.tv.core.util.parseIsoInstantMillis
+import com.fetch.tv.core.util.zlibInflate
 import com.fetch.tv.domain.model.Video
 import com.fetch.tv.domain.model.WatchProgress
 import com.fetch.tv.domain.model.WatchedItem
-import java.io.ByteArrayOutputStream
-import java.time.Instant
-import java.time.OffsetDateTime
-import java.util.zip.Inflater
-import java.util.zip.InflaterInputStream
-import okio.ByteString.Companion.decodeBase64
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlin.io.encoding.Base64
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * Reading a Stremio account's library into an import snapshot.
@@ -47,19 +49,23 @@ data class StremioLibraryItem(
     }
 }
 
-/** Parses the `result` of `datastoreGet` on the `libraryItem` collection. Malformed items are dropped. */
+/**
+ * Parses the `result` of `datastoreGet` on the `libraryItem` collection. Malformed items are
+ * dropped. Read as leniently as `org.json`'s `opt*` getters, which the Android TV used: numbers
+ * and booleans may come as strings, a fraction is cut to a whole number.
+ */
 fun parseStremioLibrary(body: String): List<StremioLibraryItem> {
-    val root = JSONObject(body)
-    root.optJSONObject("error")?.let { error ->
-        throw StremioApiException(error.optInt("code"), error.optString("message"))
+    val root = Json.parseToJsonElement(body) as? JsonObject ?: throw IllegalArgumentException("Stremio returned no object")
+    (root["error"] as? JsonObject)?.let { error ->
+        throw StremioApiException(error.optLong("code").toInt(), error.optString("message"))
     }
-    val items = root.optJSONArray("result") ?: JSONArray()
+    val items = root["result"] as? JsonArray ?: JsonArray(emptyList())
     return buildList {
-        for (index in 0 until items.length()) {
-            val item = items.optJSONObject(index) ?: continue
+        for (element in items) {
+            val item = element as? JsonObject ?: continue
             val id = item.optString("_id").trim()
             if (id.isEmpty()) continue
-            val state = item.optJSONObject("state") ?: JSONObject()
+            val state = item["state"] as? JsonObject ?: JsonObject(emptyMap())
             add(
                 StremioLibraryItem(
                     id = id,
@@ -71,8 +77,8 @@ fun parseStremioLibrary(body: String): List<StremioLibraryItem> {
                     lastWatched = parseStremioTime(state.optNullableString("lastWatched")),
                     timeOffset = state.optLong("timeOffset").coerceAtLeast(0L),
                     duration = state.optLong("duration").coerceAtLeast(0L),
-                    timesWatched = state.optInt("timesWatched"),
-                    flaggedWatched = state.optInt("flaggedWatched"),
+                    timesWatched = state.optLong("timesWatched").toInt(),
+                    flaggedWatched = state.optLong("flaggedWatched").toInt(),
                     videoId = state.optNullableString("video_id"),
                     watched = state.optNullableString("watched")
                 )
@@ -128,24 +134,15 @@ internal fun parseStremioWatchedField(value: String): StremioWatchedField? {
     val anchorVideo = value.substring(0, lengthColon)
     val anchorLength = value.substring(lengthColon + 1, lastColon).toIntOrNull() ?: return null
     if (anchorLength <= 0 || anchorVideo == "undefined") return null
-    val compressed = value.substring(lastColon + 1).decodeBase64()?.toByteArray() ?: return null
-    val bits = inflateCapped(compressed) ?: return null
+    val compressed = decodeBase64OrNull(value.substring(lastColon + 1)) ?: return null
+    // One bit per episode: anything near this size is not a real series.
+    val bits = zlibInflate(compressed, MAX_BITFIELD_BYTES) ?: return null
     return StremioWatchedField(anchorVideo, anchorLength, bits)
 }
 
-private fun inflateCapped(compressed: ByteArray): ByteArray? = runCatching {
-    val output = ByteArrayOutputStream()
-    InflaterInputStream(compressed.inputStream(), Inflater()).use { input ->
-        val buffer = ByteArray(4096)
-        while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            output.write(buffer, 0, read)
-            // One bit per episode: anything near this size is not a real series.
-            if (output.size() > MAX_BITFIELD_BYTES) return null
-        }
-    }
-    output.toByteArray()
+/** Standard Base64, padding optional, as okio's `decodeBase64` reads it; null for anything else. */
+private fun decodeBase64OrNull(text: String): ByteArray? = runCatching {
+    Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(text.trim())
 }.getOrNull()
 
 private const val MAX_BITFIELD_BYTES = 64 * 1024
@@ -157,8 +154,8 @@ private const val MAX_BITFIELD_BYTES = 64 * 1024
  */
 fun stremioVideoOrder(videos: List<Video>): List<Video> = videos.sortedWith(
     compareBy<Video>(
-        { if (it.season != null && it.episode != null) it.season!!.toLong() else Long.MIN_VALUE },
-        { if (it.season != null && it.episode != null) it.episode!!.toLong() else Long.MIN_VALUE },
+        { if (it.season != null && it.episode != null) it.season.toLong() else Long.MIN_VALUE },
+        { if (it.season != null && it.episode != null) it.episode.toLong() else Long.MIN_VALUE },
         { parseStremioTime(it.released).takeIf { time -> time != 0L } ?: Long.MIN_VALUE }
     )
 )
@@ -308,10 +305,24 @@ private fun StremioLibraryItem.toProgress(
 internal fun parseStremioTime(value: String?): Long {
     val text = value?.trim().orEmpty()
     if (text.isEmpty()) return 0L
-    return runCatching { Instant.parse(text).toEpochMilli() }
-        .recoverCatching { OffsetDateTime.parse(text).toInstant().toEpochMilli() }
-        .getOrDefault(0L)
+    return parseIsoInstantMillis(text) ?: 0L
 }
 
-private fun JSONObject.optNullableString(name: String): String? =
-    if (isNull(name)) null else optString(name).takeIf(String::isNotBlank)
+// org.json's opt* rules, which the Android TV read the library with.
+
+private fun JsonObject.primitive(name: String): JsonPrimitive? = (this[name] as? JsonPrimitive)?.takeIf { it !is JsonNull }
+
+/** A string field as `optString`: absent is "", a number or boolean is its text. */
+private fun JsonObject.optString(name: String): String = primitive(name)?.content.orEmpty()
+
+private fun JsonObject.optNullableString(name: String): String? = primitive(name)?.content?.takeIf(String::isNotBlank)
+
+/** A whole number as `optLong`: a fraction is cut, a numeric string is read, anything else is 0. */
+private fun JsonObject.optLong(name: String): Long {
+    val value = primitive(name) ?: return 0L
+    value.longOrNull?.let { return it }
+    return value.doubleOrNull?.takeIf { it.isFinite() }?.toLong() ?: 0L
+}
+
+/** A boolean as `optBoolean`: `true` or the string "true" in any case. */
+private fun JsonObject.optBoolean(name: String): Boolean = primitive(name)?.content.equals("true", ignoreCase = true)

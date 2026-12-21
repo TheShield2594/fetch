@@ -476,5 +476,12 @@
   "Channel": "Kanaal",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Ingelogd toont het YouTube-tabblad je startfeed, abonnementen, geschiedenis en playlists.",
   "YouTube row on Home": "YouTube-rij op Start",
-  "The sign-in was turned down.": "Het inloggen is geweigerd."
+  "The sign-in was turned down.": "Het inloggen is geweigerd.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Kan Stremio niet bereiken. Controleer je verbinding en probeer het opnieuw.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Scan de code of open de link op je telefoon, log in bij Stremio en keur goed. Fetch leest je Stremio-bibliotheek één keer en meldt zich daarna af.",
+  "Stremio account": "Stremio-account",
+  "Stremio sign-in QR code": "QR-code om in te loggen bij Stremio",
+  "Waiting for you to approve on your phone…": "Wachten tot je goedkeurt op je telefoon…",
+  "%@ Mbps": "%@ Mbit/s",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Werkt in beide spelers. Staat het aan, dan speelt een HLS-stream in mpv: de speler van Apple kan het geluid daarvan niet comprimeren."
 }

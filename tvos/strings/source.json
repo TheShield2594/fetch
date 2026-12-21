@@ -455,5 +455,12 @@
   "Channel": "Settings › YouTube: menu choosing which of the account's YouTube channels (brand accounts) Fetch acts as",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Settings › YouTube footer under the sign-in. 'YouTube tab' is the app's YouTube tab",
   "YouTube row on Home": "Settings › YouTube switch: show a row of YouTube videos on Fetch's Home screen",
-  "The sign-in was turned down.": "YouTube sign-in screen: the user declined the sign-in on their phone"
+  "The sign-in was turned down.": "YouTube sign-in screen: the user declined the sign-in on their phone",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Import from a Stremio account: the request failed",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Import from a Stremio account: shown beside the QR code",
+  "Stremio account": "Import screen: section title",
+  "Stremio sign-in QR code": "Accessibility label of the QR code",
+  "Waiting for you to approve on your phone…": "Import from a Stremio account: while waiting for approval",
+  "%@ Mbps": "Stream speed test result; %@ is a number like '42.5'",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Settings › Playback: footer under Night mode. HLS and mpv are names; keep them"
 }

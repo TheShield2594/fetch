@@ -75,4 +75,64 @@ class YouTubeKitTest {
         assertFalse(youtube.summary().homeRow)
         assertTrue(youtube.settings().resume.isEmpty())
     }
+
+    @Test
+    fun captionsStartOffAndComeBackInTheLanguagePicked() = runTest {
+        val player = """{"captions":{"playerCaptionsTracklistRenderer":{
+            "captionTracks":[
+              {"baseUrl":"https://www.youtube.com/api/timedtext?v=vid&lang=en","languageCode":"en","name":{"simpleText":"English"}},
+              {"baseUrl":"https://www.youtube.com/api/timedtext?v=vid&lang=de","languageCode":"de","name":{"simpleText":"German"}}
+            ]}}}"""
+        val asked = mutableListOf<String>()
+        val youtube = kit(this) { url ->
+            asked += url
+            when {
+                url.contains("/player") -> 200 to player
+                url.contains("lang=de") -> 200 to """{"events":[{"tStartMs":1000,"dDurationMs":2000,"segs":[{"utf8":"Hallo"}]}]}"""
+                else -> 404 to ""
+            }
+        }
+        val first = youtube.extras("vid", kids = false, subtitleLanguages = listOf("en"))
+        assertEquals(listOf("en", "de"), first.tracks.map { it.languageCode })
+        assertNull(first.defaultTrackId)
+        // Signed out: nothing to rate with.
+        assertNull(first.likeStatus)
+
+        val german = first.tracks.single { it.languageCode == "de" }
+        val cues = youtube.captions("vid", german.id)
+        assertEquals("Hallo", cues.single().text)
+        assertTrue(asked.any { it.contains("lang=de") && it.contains("fmt=json3") })
+
+        // The next video starts with German on, before the profile's English.
+        val next = youtube.extras("vid", kids = false, subtitleLanguages = listOf("en"))
+        assertEquals(german.id, next.defaultTrackId)
+
+        // Off is remembered too.
+        assertTrue(youtube.captions("vid", null).isEmpty())
+        assertNull(youtube.extras("vid", kids = false, subtitleLanguages = listOf("en")).defaultTrackId)
+    }
+
+    @Test
+    fun youTubeKidsNeverAsksWithTheProfilesSignIn() = runTest {
+        val player = """{"captions":{"playerCaptionsTracklistRenderer":{"captionTracks":[
+            {"baseUrl":"https://www.youtube.com/api/timedtext?v=vid&lang=en","languageCode":"en","name":{"simpleText":"English"}}]}}}"""
+        val signedInPlayerCalls = mutableListOf<String>()
+        val youtube = YouTubeKit(
+            HttpTransport { request ->
+                if (request.url.contains("/player") && request.headers.keys.any { it.equals("Authorization", ignoreCase = true) }) {
+                    signedInPlayerCalls += request.url
+                }
+                if (request.url.contains("/player")) HttpResponse(200, player) else HttpResponse(404, "")
+            },
+            secrets, files, this, { slot }, { 1_000L }, { YouTubeLocale("en", "US") }
+        )
+        // A sign-in kept from before the profile's kids rules.
+        youtube.auth.save(1, StoredYouTubeAuth(accessToken = "at", refreshToken = "rt", accessTokenExpiresAt = Long.MAX_VALUE))
+
+        val extras = youtube.extras("vid", kids = true, subtitleLanguages = listOf("en"))
+
+        assertEquals(listOf("en"), extras.tracks.map { it.languageCode })
+        assertNull(extras.likeStatus)
+        assertTrue(signedInPlayerCalls.isEmpty(), "Kids asked with the sign-in: $signedInPlayerCalls")
+    }
 }

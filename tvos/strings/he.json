@@ -490,5 +490,12 @@
   "Channel": "ערוץ",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "לאחר התחברות, הכרטיסייה YouTube מציגה את הפיד הראשי, המינויים, ההיסטוריה והפלייליסטים שלך.",
   "YouTube row on Home": "שורת YouTube במסך הבית",
-  "The sign-in was turned down.": "ההתחברות נדחתה."
+  "The sign-in was turned down.": "ההתחברות נדחתה.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "לא ניתן להתחבר ל-Stremio. בדקו את החיבור ונסו שוב.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "סרקו את הקוד או פתחו את הקישור בטלפון, התחברו ל-Stremio ואשרו. Fetch קורא את ספריית ה-Stremio שלכם פעם אחת ואז מתנתק.",
+  "Stremio account": "חשבון Stremio",
+  "Stremio sign-in QR code": "קוד QR להתחברות ל-Stremio",
+  "Waiting for you to approve on your phone…": "ממתין לאישור שלכם בטלפון…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "פועל בשני הנגנים. כשהוא מופעל, זרם HLS מתנגן ב-mpv: הנגן של Apple לא יכול לדחוס את הצליל שלו."
 }

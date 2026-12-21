@@ -469,5 +469,12 @@
   "Channel": "Channel",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Setelah login, tab YouTube menampilkan beranda, langganan, histori, dan playlist Anda.",
   "YouTube row on Home": "Baris YouTube di Beranda",
-  "The sign-in was turned down.": "Login ditolak."
+  "The sign-in was turned down.": "Login ditolak.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Tidak dapat menjangkau Stremio. Periksa koneksi Anda dan coba lagi.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Pindai kode atau buka tautan di ponsel Anda, masuk ke Stremio, lalu setujui. Fetch membaca pustaka Stremio Anda sekali, lalu keluar.",
+  "Stremio account": "Akun Stremio",
+  "Stremio sign-in QR code": "Kode QR masuk Stremio",
+  "Waiting for you to approve on your phone…": "Menunggu persetujuan Anda di ponsel…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Berfungsi di kedua pemutar. Jika aktif, stream HLS diputar di mpv: pemutar Apple tidak dapat mengompresi suaranya."
 }

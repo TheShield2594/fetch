@@ -133,4 +133,59 @@ class LocalLibraryTest {
         assertNull(summary)
         assertNotNull(failure)
     }
+
+    @Test
+    fun `a Stremio account imports into this Apple TV once approved - and is signed out`() {
+        val scope = TestScope()
+        var approved = false
+        val http = FakeHttp { request ->
+            val url = request.url
+            when {
+                "/api/v2/create" in url -> HttpResponse(200, """{"result":{"code":"ABCD","link":"https://link.stremio.com/?code=ABCD"}}""")
+                "/api/v2/read" in url -> if (approved) {
+                    HttpResponse(200, """{"result":{"authKey":"key"}}""")
+                } else {
+                    approved = true
+                    HttpResponse(200, """{"error":{"code":1,"message":"invalid or expired"}}""")
+                }
+                url.endsWith("/api/datastoreGet") -> HttpResponse(200, """{"result":[
+                    {"_id":"tt1","type":"movie","name":"A Film","state":{"timesWatched":1,"lastWatched":"2023-11-01T00:00:00.000Z"}},
+                    {"_id":"tt9","type":"series","name":"The Show","state":{"watched":"tt9:1:2:2:eJxjBgAABAAE"}}]}""")
+                url.endsWith("/api/logout") -> HttpResponse(200, """{"result":{"success":true}}""")
+                else -> HttpResponse(404, "")
+            }
+        }
+        val kit = kit(scope, http)
+        kit.install("https://addon.example/manifest.json") { _, error -> assertNull(error) }
+        scope.testScheduler.advanceUntilIdle()
+
+        val (code, codeFailure) = answer<StremioCodeSummary>(scope) { kit.stremioLinkCode(it) }
+        assertNull(codeFailure)
+        assertEquals("ABCD", code!!.code)
+        val (summary, failure) = answer<ImportSummary>(scope) { kit.importFromStremio(code.code, it) }
+
+        assertNull(failure)
+        assertEquals(ImportPlaces.STREMIO, summary!!.source.id)
+        assertEquals(ImportPlaces.DEVICE, summary.target.id)
+        // The film and both episodes, placed by the addon's episode list.
+        assertEquals(3, summary.watchedImported)
+        assertEquals(0, summary.unreadable)
+        assertTrue(http.sent.any { it.url.endsWith("/api/logout") && "\"authKey\":\"key\"" in it.body.orEmpty() })
+    }
+
+    @Test
+    fun `a Stremio code that is never approved fails without reading the library`() {
+        val scope = TestScope()
+        val http = FakeHttp { request ->
+            if ("/api/v2/read" in request.url) HttpResponse(200, """{"error":{"code":1,"message":"invalid or expired"}}""")
+            else HttpResponse(404, "")
+        }
+        val kit = kit(scope, http)
+
+        val (summary, failure) = answer<ImportSummary>(scope) { kit.importFromStremio("ABCD", it) }
+
+        assertNull(summary)
+        assertEquals(FetchKit.STREMIO_EXPIRED, failure)
+        assertTrue(http.sent.none { "datastoreGet" in it.url || "logout" in it.url })
+    }
 }

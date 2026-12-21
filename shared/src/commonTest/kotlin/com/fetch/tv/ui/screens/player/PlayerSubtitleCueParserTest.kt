@@ -1,12 +1,12 @@
 package com.fetch.tv.ui.screens.player
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class PlayerSubtitleCueParserTest {
 
     @Test
-    fun `srt cues lose ASS override tags`() {
+    fun srtCuesLoseASSOverrideTags() {
         val srt = """
             1
             00:00:01,000 --> 00:00:02,500
@@ -21,7 +21,7 @@ class PlayerSubtitleCueParserTest {
     }
 
     @Test
-    fun `ass dialogue lines become cues`() {
+    fun assDialogueLinesBecomeCues() {
         val ass = """
             [Script Info]
             Title: Test
@@ -45,7 +45,7 @@ class PlayerSubtitleCueParserTest {
     }
 
     @Test
-    fun `ass drawing commands are not cue text`() {
+    fun assDrawingCommandsAreNotCueText() {
         val ass = """
             [Events]
             Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -58,7 +58,7 @@ class PlayerSubtitleCueParserTest {
     }
 
     @Test
-    fun `webvtt cues are parsed with or without cue identifiers and settings`() {
+    fun webvttCuesAreParsedWithOrWithoutCueIdentifiersAndSettings() {
         val vtt = """
             WEBVTT
 
@@ -86,7 +86,7 @@ class PlayerSubtitleCueParserTest {
     }
 
     @Test
-    fun `a vtt url is parsed as webvtt even without the header`() {
+    fun aVttUrlIsParsedAsWebvttEvenWithoutTheHeader() {
         val vtt = """
             00:00:01.000 --> 00:00:02.000
             Hello
@@ -97,7 +97,7 @@ class PlayerSubtitleCueParserTest {
     }
 
     @Test
-    fun `webvtt karaoke timestamps inside cue text are removed`() {
+    fun webvttKaraokeTimestampsInsideCueTextAreRemoved() {
         val vtt = """
             WEBVTT
 
@@ -109,7 +109,7 @@ class PlayerSubtitleCueParserTest {
     }
 
     @Test
-    fun `zero and negative duration cues are skipped`() {
+    fun zeroAndNegativeDurationCuesAreSkipped() {
         val srt = """
             1
             00:00:01,000 --> 00:00:01,000
@@ -128,7 +128,7 @@ class PlayerSubtitleCueParserTest {
     }
 
     @Test
-    fun `short millisecond fractions are scaled to milliseconds`() {
+    fun shortMillisecondFractionsAreScaledToMilliseconds() {
         val srt = """
             00:00:01,5 --> 00:00:02,25
             Fractions
@@ -144,7 +144,7 @@ class PlayerSubtitleCueParserTest {
     }
 
     @Test
-    fun `byte order marks and windows line endings are tolerated`() {
+    fun byteOrderMarksAndWindowsLineEndingsAreTolerated() {
         val srt = "\uFEFF1\r\n00:00:01,000 --> 00:00:02,000\r\n<i>Hello</i>\r\n\r\n" +
             "2\r\n00:00:03,000 --> 00:00:04,000\r\nWorld\r\n"
         val cues = PlayerSubtitleCueParser.parseFromText(srt, "https://example.com/sub.srt")
@@ -152,7 +152,7 @@ class PlayerSubtitleCueParserTest {
     }
 
     @Test
-    fun `srt blocks without timings or text are skipped`() {
+    fun srtBlocksWithoutTimingsOrTextAreSkipped() {
         val srt = """
             1
             not a timing line

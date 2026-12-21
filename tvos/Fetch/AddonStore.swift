@@ -26,7 +26,10 @@ final class AddonStore: ObservableObject {
     /// The last install that failed, and why; shown until the next install.
     @Published var installError: String?
     /// Continue Watching, refreshed after playback and from the website every minute.
-    @Published private(set) var continueWatching: [ProgressSummary] = []
+    @Published private(set) var continueWatching: [ProgressSummary] = [] {
+        // The Top Shelf's row, in a build with the extension.
+        didSet { TopShelfFeed.publish(continueWatching) }
+    }
     /// Next Up episodes not aired yet, for Home's Upcoming row (only with the profile's Continue
     /// Watching order set to a separate row).
     @Published private(set) var upcoming: [ProgressSummary] = []
@@ -55,6 +58,8 @@ final class AddonStore: ObservableObject {
     @Published var gateVersion = 0
     /// A one-off action waiting for the parent PIN ([runGuarded]).
     @Published var gateRequest: ParentGateRequest?
+    /// A title a Top Shelf item opened (fetchtv://), for Home to show once it's on screen.
+    @Published var openRequest: Route?
     /// Goes up each time a screen asks for Home itself ([goHome]): Home's tab closes what it has open.
     @Published private(set) var homeRequests = 0
 

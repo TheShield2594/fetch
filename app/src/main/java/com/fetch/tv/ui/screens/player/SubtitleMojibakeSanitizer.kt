@@ -12,30 +12,7 @@ import androidx.media3.common.text.Cue
  */
 internal object SubtitleMojibakeSanitizer {
 
-    // Longer patterns must precede their shorter fallback prefixes.
-    private val replacements = listOf(
-        "â™ª" to "♪",
-        "â™«" to "♫",
-        "â€™" to "’",
-        "â€˜" to "‘",
-        "â€œ" to "“",
-        "â€\u009D" to "”",
-        "â€\u009C" to "“",
-        "â€\u0098" to "‘",
-        "â€\u0099" to "’",
-        "â€“" to "–",
-        "â€”" to "—",
-        "â€¦" to "…",
-        "\u00C2\u00A0" to " ",
-        "Â¿" to "¿",
-        "Â¡" to "¡",
-        "Â«" to "«",
-        "Â»" to "»",
-        "Â " to " ",
-        "â™" to "♪",
-        "â€" to "”",
-        "\uFFFD" to ""
-    )
+    private val replacements get() = SubtitleMojibakeText.replacements
 
     fun sanitizeCue(cue: Cue): Cue {
         val text = cue.text ?: return cue
@@ -72,10 +49,5 @@ internal object SubtitleMojibakeSanitizer {
         return if (modified) sanitized else text
     }
 
-    private fun hasPotentialMojibake(text: CharSequence): Boolean {
-        for (index in 0 until text.length) {
-            if (text[index] == 'â' || text[index] == 'Â' || text[index] == '\uFFFD') return true
-        }
-        return false
-    }
+    private fun hasPotentialMojibake(text: CharSequence): Boolean = SubtitleMojibakeText.hasPotentialMojibake(text)
 }

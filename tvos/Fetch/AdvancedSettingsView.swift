@@ -10,6 +10,7 @@ struct AdvancedSettingsView: View {
     @State private var skipSlow = false
     @State private var confirmClear = false
     @State private var cleared = false
+    @ObservedObject private var speedTest = SpeedTestModel.shared
 
     var body: some View {
         List {
@@ -45,6 +46,48 @@ struct AdvancedSettingsView: View {
                 }
             }
             Section {
+                if let link = LastPlayedStream.link, let url = URL(string: link) {
+                    Button {
+                        speedTest.run(url)
+                    } label: {
+                        HStack {
+                            Text(speedTest.running ? "Measuring Baseline…" : "Run Last Played Stream Speed Test")
+                            if speedTest.running {
+                                Spacer()
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(speedTest.running)
+                    if let host = url.host {
+                        LabeledContent { EmptyView() } label: { Text(tr("Server: %@", host)) }
+                    }
+                    if let bitrate = speedTest.bitrate(for: link) {
+                        LabeledContent { EmptyView() } label: { Text(tr("Average Video Bitrate: %@", Self.mbps(Double(bitrate) / 1_000_000))) }
+                    }
+                    if speedTest.link == link, speedTest.running || speedTest.mbps != nil {
+                        LabeledContent {
+                            if let mbps = speedTest.mbps, !speedTest.running {
+                                Text(verbatim: Self.mbps(mbps))
+                            } else {
+                                ProgressView()
+                            }
+                        } label: {
+                            Text("Standard Single Connection (Baseline)")
+                        }
+                        if speedTest.mbps == 0, !speedTest.running {
+                            Text("Connection failed. The last played stream link may have expired or is unreachable. Please play the video again and retry.")
+                                .foregroundStyle(.red)
+                        }
+                    }
+                } else {
+                    Text("No playback recorded. Play a video to run diagnostic tests on its host.")
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Network tests")
+            }
+            Section {
                 Button("Clear Continue Watching cache") { confirmClear = true }
                 if cleared {
                     Text("Cache cleared").foregroundStyle(.secondary)
@@ -72,9 +115,62 @@ struct AdvancedSettingsView: View {
         }
     }
 
+    /// Megabits a second, one decimal under 10, as the Android TV's settings write them.
+    private static func mbps(_ value: Double) -> String {
+        tr("%@ Mbps", String(format: value < 10 ? "%.1f" : "%.0f", value))
+    }
+
     private func timeoutLabel(_ seconds: Int32) -> String {
         seconds == store.kit.defaultAddonTimeoutSeconds
             ? tr("%@ s (default)", String(seconds))
             : tr("%@ s", String(seconds))
+    }
+}
+
+/// The speed test's state, kept while the app runs so leaving Settings doesn't stop or forget
+/// it, as the Android TV keeps its test in the view model (#888).
+@MainActor
+final class SpeedTestModel: ObservableObject {
+    static let shared = SpeedTestModel()
+
+    /// The link the result is for.
+    @Published private(set) var link: String?
+    @Published private(set) var running = false
+    /// Megabits a second over one connection; 0 when the link couldn't be read.
+    @Published private(set) var mbps: Double?
+    /// The file's size, by link, for its average bitrate.
+    @Published private var sizes: [String: Int64] = [:]
+    private var task: Task<Void, Never>?
+
+    func run(_ url: URL) {
+        guard !running else { return }
+        let link = url.absoluteString
+        self.link = link
+        mbps = nil
+        running = true
+        task = Task {
+            // Asked again after a failed lookup (0), so the bitrate can still show.
+            if (sizes[link] ?? 0) <= 0 { sizes[link] = await StreamSpeedMeasurement.contentLength(url) }
+            let result = await StreamSpeedMeasurement.run(url)
+            mbps = result
+            running = false
+        }
+    }
+
+    /// The average bitrate of [link] in bits a second, once its size is known and it has played long enough to know its length.
+    func bitrate(for link: String) -> Int64? {
+        guard let size = sizes[link] else {
+            Task { await loadSize(link) }
+            return nil
+        }
+        return SpeedTests.shared.averageBitrate(contentLength: size, durationMs: LastPlayedStream.durationMs)?.int64Value
+    }
+
+    private var asked = Set<String>()
+
+    private func loadSize(_ link: String) async {
+        guard !asked.contains(link), let url = URL(string: link) else { return }
+        asked.insert(link)
+        sizes[link] = await StreamSpeedMeasurement.contentLength(url)
     }
 }

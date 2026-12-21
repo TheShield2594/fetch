@@ -8,8 +8,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import java.util.Locale
 
 /**
  * A subtitle a YouTube video has. [urls] are the same track as listed by each player response
@@ -74,10 +72,9 @@ object YouTubeCaptions {
             }
             (renderer["translationLanguages"] as? JsonArray).orEmpty().forEach { element ->
                 val language = (element as? JsonObject)?.string("languageCode") ?: return@forEach
-                translationLanguages.putIfAbsent(
-                    language,
-                    YouTubeResponseParser.text(element["languageName"]) ?: displayLanguage(language)
-                )
+                if (language !in translationLanguages) {
+                    translationLanguages[language] = YouTubeResponseParser.text(element["languageName"]) ?: displayLanguage(language)
+                }
             }
         }
 
@@ -158,17 +155,43 @@ object YouTubeCaptions {
     fun parseJson3(raw: String): List<YouTubeCaptionCue> =
         runCatching { parseJson3(json.parseToJsonElement(raw)) }.getOrDefault(emptyList())
 
-    /** [url] asking for [format] (`json3`, `vtt`) in place of whatever it asked for. */
-    fun withFormat(url: String, format: String): String =
-        url.toHttpUrlOrNull()?.newBuilder()?.setQueryParameter("fmt", format)?.build()?.toString() ?: url
+    /**
+     * [url] asking for [format] (`json3`, `vtt`) in place of whatever it asked for: every `fmt`
+     * parameter is dropped and one added at the end, as OkHttp's `setQueryParameter` does.
+     * Anything that isn't an http(s) link is left as it is.
+     */
+    fun withFormat(url: String, format: String): String {
+        if (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true)) return url
+        val fragmentAt = url.indexOf('#')
+        val beforeFragment = if (fragmentAt >= 0) url.substring(0, fragmentAt) else url
+        val fragment = if (fragmentAt >= 0) url.substring(fragmentAt) else ""
+        val queryAt = beforeFragment.indexOf('?')
+        val base = if (queryAt >= 0) beforeFragment.substring(0, queryAt) else beforeFragment
+        val kept = if (queryAt >= 0) {
+            beforeFragment.substring(queryAt + 1).split('&').filter { it.isNotEmpty() && it.substringBefore('=') != "fmt" }
+        } else {
+            emptyList()
+        }
+        return base + "?" + (kept + "fmt=$format").joinToString("&") + fragment
+    }
+
+    /**
+     * [track]'s cues, as [cues] reads them, from links fetched by a suspending [download] (null
+     * when the link failed): the Apple TV's, which has no blocking client.
+     */
+    suspend fun loadCues(track: YouTubeCaptionTrack, download: suspend (url: String) -> String?): List<YouTubeCaptionCue> {
+        for (url in track.urls) {
+            download(withFormat(url, "json3"))?.let(::parseJson3)?.takeIf { it.isNotEmpty() }?.let { return capped(it) }
+        }
+        return emptyList()
+    }
 
     private fun capped(cues: List<YouTubeCaptionCue>): List<YouTubeCaptionCue> =
         cues.map { if (it.endMs - it.startMs > MAX_CUE_MS) it.copy(endMs = it.startMs + MAX_CUE_MS) else it }
 
     private fun absoluteUrl(url: String) = if (url.startsWith("/")) "https://www.youtube.com$url" else url
 
-    private fun displayLanguage(code: String): String =
-        Locale.forLanguageTag(code).getDisplayName(Locale.getDefault()).ifBlank { code }
+    private fun displayLanguage(code: String): String = youTubeLanguageName(code).ifBlank { code }
 
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.isNotBlank() }
@@ -176,8 +199,8 @@ object YouTubeCaptions {
 
 /** "en" matches "en", "en-US" and "en-GB"; a regional preference matches only its region. */
 fun languageMatches(trackLanguage: String, wanted: String): Boolean {
-    val track = trackLanguage.lowercase(Locale.ROOT)
-    val want = wanted.lowercase(Locale.ROOT)
+    val track = trackLanguage.lowercase()
+    val want = wanted.lowercase()
     return track == want || (!want.contains('-') && track.substringBefore('-') == want)
 }
 
@@ -206,3 +229,6 @@ fun cueAt(cues: List<YouTubeCaptionCue>, positionMs: Long): YouTubeCaptionCue? {
     }
     return null
 }
+
+/** The name of language [code] ("en-GB") in the device's language; blank when unknown. */
+internal expect fun youTubeLanguageName(code: String): String

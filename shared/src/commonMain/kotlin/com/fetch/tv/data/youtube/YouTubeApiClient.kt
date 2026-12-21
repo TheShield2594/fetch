@@ -482,6 +482,22 @@ open class YouTubeApiClient(
         }
     }
 
+    /**
+     * The `captions` block of [videoId]'s TV player response, asked signed out: for viewers who
+     * aren't signed in (YouTube Kids among them), whom [loadPlayerInfo] can't ask. Null when the
+     * request fails or the video has none.
+     */
+    suspend fun loadSignedOutCaptions(videoId: String): JsonElement? = withContext(Dispatchers.Default) {
+        try {
+            (innertube("player", Auth.SignedOut) { put("videoId", videoId) } as? JsonObject)?.get("captions")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("No captions for $videoId: ${e.message}")
+            null
+        }
+    }
+
     /** A history session for [videoId] from its tracking links, or null when YouTube gave none. */
     fun newWatchSession(videoId: String, info: YouTubePlayerInfo?, startPositionSec: Float): YouTubeWatchSession? {
         val (playbackUrl, watchtimeUrl) = info?.trackingLinks ?: return null

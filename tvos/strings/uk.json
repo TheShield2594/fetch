@@ -490,5 +490,12 @@
   "Channel": "Канал",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Після входу вкладка YouTube показує вашу головну стрічку, підписки, історію та плейлисти.",
   "YouTube row on Home": "Ряд YouTube на головному екрані",
-  "The sign-in was turned down.": "Вхід відхилено."
+  "The sign-in was turned down.": "Вхід відхилено.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Не вдалося під’єднатися до Stremio. Перевірте з’єднання та спробуйте ще раз.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Відскануйте код або відкрийте посилання на телефоні, увійдіть у Stremio та підтвердьте. Fetch один раз прочитає вашу бібліотеку Stremio, а потім вийде.",
+  "Stremio account": "Обліковий запис Stremio",
+  "Stremio sign-in QR code": "QR-код для входу в Stremio",
+  "Waiting for you to approve on your phone…": "Очікування підтвердження на телефоні…",
+  "%@ Mbps": "%@ Мбіт/с",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Працює в обох плеєрах. Коли увімкнено, HLS-потік відтворюється в mpv: плеєр Apple не може стиснути його звук."
 }

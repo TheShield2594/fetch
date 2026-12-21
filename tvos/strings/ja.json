@@ -469,5 +469,12 @@
   "Channel": "チャンネル",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "ログインすると、YouTube タブにホームフィード、登録チャンネル、履歴、再生リストが表示されます。",
   "YouTube row on Home": "ホームに YouTube の列を表示",
-  "The sign-in was turned down.": "ログインが拒否されました。"
+  "The sign-in was turned down.": "ログインが拒否されました。",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Stremio に接続できませんでした。接続を確認してもう一度お試しください。",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "スマートフォンでコードをスキャンするかリンクを開き、Stremio にサインインして承認してください。Fetch は Stremio のライブラリを一度だけ読み込み、その後サインアウトします。",
+  "Stremio account": "Stremio アカウント",
+  "Stremio sign-in QR code": "Stremio サインイン用 QR コード",
+  "Waiting for you to approve on your phone…": "スマートフォンでの承認を待っています…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "どちらのプレーヤーでも使えます。オンにすると HLS ストリームは mpv で再生されます（Apple のプレーヤーではその音声を圧縮できないため）。"
 }

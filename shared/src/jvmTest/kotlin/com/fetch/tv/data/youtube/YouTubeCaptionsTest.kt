@@ -154,4 +154,27 @@ class YouTubeCaptionsTest {
         assertTrue(url.contains("fmt=json3"))
         assertFalse(url.contains("srv3"))
     }
+
+    @Test
+    fun `withFormat adds the format to a link without a query and keeps the fragment`() {
+        assertEquals("https://a.example/t?fmt=json3", YouTubeCaptions.withFormat("https://a.example/t", "json3"))
+        assertEquals(
+            "https://a.example/t?v=x&tlang=fr&fmt=json3#f",
+            YouTubeCaptions.withFormat("https://a.example/t?v=x&fmt=vtt&tlang=fr&fmt=srv3#f", "json3")
+        )
+        assertEquals("not a link", YouTubeCaptions.withFormat("not a link", "json3"))
+    }
+
+    @Test
+    fun `loadCues tries the next link when the first one fails`() = kotlinx.coroutines.runBlocking {
+        val track = YouTubeCaptionTrack("en", "English", false, false, listOf("https://a.example/1", "https://a.example/2"))
+        val asked = mutableListOf<String>()
+        val cues = YouTubeCaptions.loadCues(track) { url ->
+            asked += url
+            if (url.startsWith("https://a.example/2")) """{"events":[{"tStartMs":1000,"dDurationMs":500,"segs":[{"utf8":"Hi"}]}]}""" else null
+        }
+
+        assertEquals(listOf("https://a.example/1?fmt=json3", "https://a.example/2?fmt=json3"), asked)
+        assertEquals(listOf(YouTubeCaptionCue(1000, 1500, "Hi")), cues)
+    }
 }

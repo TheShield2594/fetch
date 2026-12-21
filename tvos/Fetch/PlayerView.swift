@@ -62,7 +62,7 @@ struct PlayerView: View {
             } else if let url = URL(string: link) {
                 switch engine ?? Self.engine(for: link) {
                 case .apple:
-                    SystemPlayer(url: url, title: title, resume: resume, extras: extras, onProgress: onProgress, onPlayback: onPlayback,
+                    SystemPlayer(url: url, title: title, resume: resume, extras: extras, onProgress: recordProgress, onPlayback: onPlayback,
                                  onEnded: { if !extras.ended() { dismiss() } }) { message, started in
                         if started {
                             // Failed mid-way: mpv would start again from the old resume point.
@@ -74,12 +74,24 @@ struct PlayerView: View {
                     }
                     .ignoresSafeArea()
                 case .mpv:
-                    MPVPlayer(url: url, title: title, resume: resume, extras: extras, streamAudioDelayMs: audioDelayMs, onProgress: onProgress, onPlayback: onPlayback) { message in
+                    MPVPlayer(url: url, title: title, resume: resume, extras: extras, streamAudioDelayMs: audioDelayMs, onProgress: recordProgress, onPlayback: onPlayback) { message in
                         fail(message, started: extras.hasPlayed)
                     }
                 }
             }
         }
+        .onAppear {
+            if LastPlayedStream.link != link {
+                LastPlayedStream.link = link
+                LastPlayedStream.durationMs = 0
+            }
+        }
+    }
+
+    /// Passes progress on, keeping the length for Settings › Advanced's speed test.
+    private func recordProgress(_ position: Int64, _ duration: Int64) {
+        if duration > 0 { LastPlayedStream.durationMs = duration }
+        onProgress(position, duration)
     }
 
     /// Shows why the source failed, unless the profile's "Try the next stream when one fails"
@@ -91,10 +103,12 @@ struct PlayerView: View {
     }
 
     /// AVPlayer for HLS and MP4/MOV, judged from the address (an HLS playlist named anywhere in
-    /// it, as in `play?file=index.m3u8`); mpv for the rest, which plays HLS too.
+    /// it, as in `play?file=index.m3u8`); mpv for the rest, which plays HLS too, and for HLS
+    /// while Night mode is on.
     static func engine(for link: String) -> Engine {
         let path = (URL(string: link)?.path ?? link).lowercased()
-        if link.lowercased().contains(".m3u8") { return .apple }
+        // Apple's player gives an HLS stream's sound no way in for Night mode; mpv compresses it.
+        if link.lowercased().contains(".m3u8") { return NightModeAudio.isOn ? .mpv : .apple }
         return [".mp4", ".m4v", ".mov"].contains { path.hasSuffix($0) } ? .apple : .mpv
     }
 }
@@ -133,6 +147,10 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         item.textStyleRules = SubtitleTextStyle.rules(for: extras.display.subtitles)
 
         let player = AVPlayer(playerItem: item)
+        // Night mode: the Android TV's compressor on the file's audio (a file Apple's player reads itself).
+        if NightModeAudio.isOn {
+            Task { @MainActor in await NightModeAudio.apply(true, to: item) }
+        }
         // The profile's audio languages, best first ("Preferred" and "Secondary audio language"),
         // as the Android TV asks its player for them; none leaves the file's default track.
         let languages = extras.audioLanguages
@@ -428,8 +446,31 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             if let markers = SkipMarkerMenu.make(extras) { menus.append(markers) }
             if let quality = qualityMenu(extras) { menus.append(quality) }
             menus.append(aspectMenu(extras))
+            if let night = nightModeAction(extras, on: controller) { menus.append(night) }
             menus.append(menu)
             controller.transportBarCustomMenuItems = menus
+        }
+
+        /// Night mode, as in the Android TV's Audio panel and mpv's: kept for every video. Not for
+        /// an HLS stream, which Apple's player gives no audio to compress (with Night mode on, one
+        /// opens in mpv instead).
+        @MainActor
+        private static func nightModeAction(_ extras: PlayerExtrasModel, on controller: AVPlayerViewController) -> UIAction? {
+            guard let item = controller.player?.currentItem, let asset = item.asset as? AVURLAsset,
+                  NightModeAudio.supports(asset.url.absoluteString) else { return nil }
+            let on = NightModeAudio.isOn
+            return UIAction(
+                title: tr(on ? "Night mode: ON" : "Night mode: OFF"),
+                subtitle: tr("Quieter loud scenes, clearer dialogue"),
+                image: UIImage(systemName: "moon.stars"),
+                state: on ? .on : .off
+            ) { [weak controller, weak item] _ in
+                NightModeAudio.setOn(!on)
+                Task { @MainActor in
+                    if let item { await NightModeAudio.apply(!on, to: item) }
+                    if let controller { showExtras(extras, on: controller) }
+                }
+            }
         }
 
         /// Video quality for an HLS stream: Auto, then its sizes highest first (the Android TV's

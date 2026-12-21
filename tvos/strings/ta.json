@@ -476,5 +476,12 @@
   "Channel": "சேனல்",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "உள்நுழைந்ததும், YouTube தாவல் உங்கள் முகப்பு ஊட்டம், சந்தாக்கள், வரலாறு, பிளேலிஸ்ட்களைக் காட்டும்.",
   "YouTube row on Home": "முகப்பில் YouTube வரிசை",
-  "The sign-in was turned down.": "உள்நுழைவு மறுக்கப்பட்டது."
+  "The sign-in was turned down.": "உள்நுழைவு மறுக்கப்பட்டது.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Stremio-ஐ அணுக முடியவில்லை. உங்கள் இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "உங்கள் ஃபோனில் குறியீட்டை ஸ்கேன் செய்யவும் அல்லது இணைப்பைத் திறக்கவும், Stremio-இல் உள்நுழைந்து ஒப்புதல் அளிக்கவும். Fetch உங்கள் Stremio நூலகத்தை ஒருமுறை படித்துவிட்டு வெளியேறும்.",
+  "Stremio account": "Stremio கணக்கு",
+  "Stremio sign-in QR code": "Stremio உள்நுழைவு QR குறியீடு",
+  "Waiting for you to approve on your phone…": "உங்கள் ஃபோனில் ஒப்புதலுக்காகக் காத்திருக்கிறது…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "இரண்டு பிளேயர்களிலும் வேலை செய்யும். இது இயக்கத்தில் இருக்கும்போது HLS ஸ்ட்ரீம் mpv-இல் இயங்கும்: Apple-இன் பிளேயரால் அதன் ஒலியைச் சுருக்க முடியாது."
 }

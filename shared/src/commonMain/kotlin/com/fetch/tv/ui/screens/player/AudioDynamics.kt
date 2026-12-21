@@ -14,8 +14,12 @@ import kotlin.math.tanh
  * the downmix balance stay put. There is no look-ahead: the limiter's attack is instant and its
  * knee is soft, so it never clips and adds no latency, which keeps A/V sync and flush/end of
  * stream trivial (nothing is held back). Allocation-free and confined to the audio thread.
+ *
+ * Moved from the Android TV (same package; the app uses it unchanged) so the Apple TV's Night
+ * mode in Apple's player takes its numbers from here: its audio tap runs the same curve in Swift,
+ * as Kotlin can't be called from a real-time audio thread.
  */
-internal class AudioDynamics {
+class AudioDynamics {
 
     private var rmsCoeff = 0f
     private var attackCoeff = 0f
@@ -36,12 +40,12 @@ internal class AudioDynamics {
     }
 
     fun configure(sampleRate: Int) {
-        val rate = if (sampleRate > 0) sampleRate else DEFAULT_SAMPLE_RATE
-        rmsCoeff = smoothingCoeff(COMPRESSOR_RMS_WINDOW_MS, rate)
-        attackCoeff = smoothingCoeff(COMPRESSOR_ATTACK_MS, rate)
-        releaseCoeff = smoothingCoeff(COMPRESSOR_RELEASE_MS, rate)
-        limiterReleaseCoeff = 1f - smoothingCoeff(LIMITER_RELEASE_MS, rate)
-        limiterHoldFrames = (LIMITER_HOLD_MS * rate / 1000f).toInt()
+        val coefficients = coefficients(sampleRate)
+        rmsCoeff = coefficients.rms
+        attackCoeff = coefficients.attack
+        releaseCoeff = coefficients.release
+        limiterReleaseCoeff = coefficients.limiterRelease
+        limiterHoldFrames = coefficients.limiterHoldFrames
         reset()
     }
 
@@ -84,8 +88,28 @@ internal class AudioDynamics {
         return preGain * softCeiling(envelope) / envelope
     }
 
-    internal companion object {
+    /** The smoothing values [configure] works out for one sample rate, for a port of [frameGain]. */
+    class Coefficients(
+        val rms: Float,
+        val attack: Float,
+        val release: Float,
+        val limiterRelease: Float,
+        val limiterHoldFrames: Int
+    )
+
+    companion object {
         const val DEFAULT_SAMPLE_RATE = 48_000
+
+        fun coefficients(sampleRate: Int): Coefficients {
+            val rate = if (sampleRate > 0) sampleRate else DEFAULT_SAMPLE_RATE
+            return Coefficients(
+                rms = smoothingCoeff(COMPRESSOR_RMS_WINDOW_MS, rate),
+                attack = smoothingCoeff(COMPRESSOR_ATTACK_MS, rate),
+                release = smoothingCoeff(COMPRESSOR_RELEASE_MS, rate),
+                limiterRelease = 1f - smoothingCoeff(LIMITER_RELEASE_MS, rate),
+                limiterHoldFrames = (LIMITER_HOLD_MS * rate / 1000f).toInt()
+            )
+        }
 
         const val COMPRESSOR_THRESHOLD_DB = -28f
         const val COMPRESSOR_RATIO = 4f
@@ -102,7 +126,7 @@ internal class AudioDynamics {
         const val LIMITER_HOLD_MS = 10f
         const val LIMITER_RELEASE_MS = 80f
 
-        private const val MEAN_SQUARE_FLOOR = 1e-12f
+        const val MEAN_SQUARE_FLOOR = 1e-12f
         /** ln(10) / 20, as a literal: a computed val here would still be 0 when the vals above use it. */
         private const val LN10_OVER_20 = 0.115129255f
 

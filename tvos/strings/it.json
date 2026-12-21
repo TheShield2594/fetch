@@ -476,5 +476,12 @@
   "Channel": "Canale",
   "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Con l’accesso, la scheda YouTube mostra la tua home, le iscrizioni, la cronologia e le playlist.",
   "YouTube row on Home": "Riga YouTube nella Home",
-  "The sign-in was turned down.": "L’accesso è stato rifiutato."
+  "The sign-in was turned down.": "L’accesso è stato rifiutato.",
+  "Couldn’t reach Stremio. Check your connection and try again.": "Impossibile raggiungere Stremio. Controlla la connessione e riprova.",
+  "Scan the code or open the link on your phone, sign in to Stremio and approve. Fetch reads your Stremio library once, then signs out.": "Scansiona il codice o apri il link sul telefono, accedi a Stremio e approva. Fetch legge la tua libreria di Stremio una volta, poi si disconnette.",
+  "Stremio account": "Account Stremio",
+  "Stremio sign-in QR code": "Codice QR per l’accesso a Stremio",
+  "Waiting for you to approve on your phone…": "In attesa della tua approvazione sul telefono…",
+  "%@ Mbps": "%@ Mbps",
+  "Works in both players. With it on, an HLS stream plays in mpv: Apple’s player can’t compress its sound.": "Funziona in entrambi i player. Se attiva, uno stream HLS viene riprodotto in mpv: il player di Apple non può comprimerne l’audio."
 }

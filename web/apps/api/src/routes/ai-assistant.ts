@@ -30,10 +30,12 @@ import {
   generateFolderCovers,
 } from "../lib/image-generation.js";
 import { TILE_SHAPES, type TileShape } from "../lib/cover-images.js";
+import { MAX_DESCRIBED_ROWS, suggestHomeFolders, type FolderRowSummary } from "../lib/folder-assistant.js";
 
 /**
- * The website's AI helpers (lib/ai-assistant.ts): a Home layout and TV display
- * settings from a request in plain words, and cover artwork for Home folders.
+ * The website's AI helpers (lib/ai-assistant.ts, lib/folder-assistant.ts): a
+ * Home layout, Home folders and TV display settings from a request in plain
+ * words, and cover artwork for Home folders.
  * All only suggest; the
  * website saves through the usual documents once the person keeps the result.
  *
@@ -81,6 +83,27 @@ const newRowsBodySchema = {
           title: { type: "string", minLength: 1, maxLength: MAX_SUGGESTED_TITLE },
           description: { type: "string", maxLength: MAX_NEW_ROW_DESCRIPTION },
           rules: { type: "object" },
+        },
+      },
+    },
+  },
+} as const;
+
+const foldersBodySchema = {
+  type: "object",
+  properties: {
+    instruction: { type: "string", maxLength: MAX_INSTRUCTION_LENGTH },
+    // The folder rows as the page has them, unsaved edits included, so the suggestion builds on them.
+    rows: {
+      type: "array",
+      maxItems: MAX_DESCRIBED_ROWS,
+      items: {
+        type: "object",
+        required: ["id", "title"],
+        properties: {
+          id: { type: "string", minLength: 1, maxLength: 300 },
+          title: { type: "string", maxLength: 300 },
+          folders: { type: "array", maxItems: 50, items: { type: "string", maxLength: 300 } },
         },
       },
     },
@@ -181,7 +204,7 @@ const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(409).send({ error: "This profile has no Home rows to arrange yet.", code: "no_rows" });
       }
       try {
-        return await suggestHomeLayout(profileId, rows, instruction);
+        return await suggestHomeLayout(profileId, rows, instruction, context.folderTitles);
       } catch (error) {
         return sendAiFailure(reply, error, (e) => request.log.warn(e, "AI Home layout suggestion failed"));
       }
@@ -208,6 +231,28 @@ const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
           return reply.code(409).send({ error: "New rows are filled from TMDB, which needs a TMDB key.", code: "tmdb_not_configured" });
         }
         throw error;
+      }
+    }
+  );
+
+  // Home folders from a request in plain words: new folder rows, and folders
+  // for rows the page has, for the page to put in as an unsaved edit. Nothing
+  // is saved here; the page's Save keeps them.
+  app.post<{ Params: { id: string }; Body: { instruction?: string; rows?: FolderRowSummary[] } | null }>(
+    "/profiles/:id/collections/assistant",
+    { schema: { body: foldersBodySchema }, config: AI_RATE_LIMIT },
+    async (request, reply) => {
+      const profileId = requireProfileId(request);
+      const instruction = request.body?.instruction?.trim() ?? "";
+      const rows = (request.body?.rows ?? []).map((row) => ({
+        id: row.id,
+        title: row.title.trim() || "Folder row",
+        folders: (row.folders ?? []).map((title) => title.trim()).filter(Boolean),
+      }));
+      try {
+        return await suggestHomeFolders(profileId, rows, instruction);
+      } catch (error) {
+        return sendAiFailure(reply, error, (e) => request.log.warn(e, "AI Home folders suggestion failed"));
       }
     }
   );

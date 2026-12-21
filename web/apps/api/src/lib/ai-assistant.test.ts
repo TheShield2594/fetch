@@ -178,6 +178,15 @@ describe("buildLayoutPrompt", () => {
   it("asks for a general tidy when nothing was typed", () => {
     expect(buildLayoutPrompt(ROWS, "  ")).toContain("Improve this Home screen");
   });
+
+  it("tells the model what each Home folder row holds, so it can place it", () => {
+    const rows = [...ROWS, row("collection:c1", { title: "Streaming", defaultTitle: "Streaming", source: "collection", addonName: null, type: null })];
+    const prompt = buildLayoutPrompt(rows, "", new Map([["collection:c1", ["Netflix", "Max"]], ["addon:a:movie:top", ["ignored"]]]));
+    const described = JSON.parse(prompt.slice(prompt.indexOf("["), prompt.indexOf("]\n") + 1)) as { key: string; folders?: string[] }[];
+    expect(described.find((r) => r.key === "collection:c1")?.folders).toEqual(["Netflix", "Max"]);
+    // Only folder rows list folders.
+    expect(described.find((r) => r.key === "addon:a:movie:top")?.folders).toBeUndefined();
+  });
 });
 
 describe("suggestHomeLayout", () => {

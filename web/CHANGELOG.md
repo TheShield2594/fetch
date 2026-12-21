@@ -12,6 +12,11 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+### Added
+
+- **Build Home folders by describing them.** With an AI provider saved, the Home folders page takes a request ("a row of genres", "my streaming services", "add Horror to my Genres row") or one of its ideas, and adds the folder rows and folders as an unsaved edit to save or undo. The AI names genres, streaming services, years and keywords; the server turns them into TMDB Discover sources in the account's region and checks them as hand-made ones are (`POST /profiles/:id/collections/assistant`).
+- **The Home rows assistant knows what's in each folder row.** It now sees the folders a Home folder row holds, so "streaming rows together near the top" places a row of Netflix and Max folders as asked.
+
 ## [2.0.0-beta.5] - 2026-12-21
 
 ### Added

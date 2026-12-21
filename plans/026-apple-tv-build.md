@@ -835,6 +835,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `PlayerExtrasModel.useChapters`). The device's delay is kept per audio output, as the Android
   TV's "Remember audio delay per device" does (`AudioDelay`, by `AVAudioSession`'s current
   route; a route change mid-film applies the new output's delay).
+- Player and playback parity (done, the Android TV's): Play's own pick (Auto stream selection),
+  preferred and secondary audio language, the mpv startup and mid-playback stall watchdogs (for
+  AVPlayer too), Night mode and Number of channels, skip steps and control timings, aspect modes
+  (shared `AspectScale`), track memory per title (shared `RememberedTracks`), the sleep timer's
+  Custom lengths and Stream info, all in mpv; mpv no longer picks subtitles before Fetch does.
+  Not done: "Prefer this next time" after a manual pick, subtitle "sync to a line" (mpv lists
+  only the line on screen, not a file's cues), an HLS quality picker and "Go live" for AVPlayer,
+  aspect modes, track memory and Night mode in AVPlayer, and subtitles or a start position
+  handed to Infuse and VLC (their link schemes for that aren't confirmed).
 - Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in
   `tvos/README.md`). The addon's YouTube id goes to YouTube's visionOS and iOS InnerTube clients
   (shared `YouTubeTrailers`, from the Android TV's InAppYouTubeExtractor), whose HLS manifest

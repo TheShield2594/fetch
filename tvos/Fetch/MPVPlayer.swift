@@ -73,6 +73,8 @@ struct MPVPlayer: View {
     /// "Keep the seek time up for".
     @State private var seekFeedback: String?
     @State private var seekFeedbackTask: Task<Void, Never>?
+    /// What mpv says about the file playing, for the panel's Stream info, read as it opens.
+    @State private var streamInfo: [MPVViewController.InfoRow] = []
     /// The sleep timer's custom lengths are listed.
     @State private var customSleepShown = false
     /// The aspect mode for this video ("Fit (Original)" until another is chosen), as the Android TV's.
@@ -372,6 +374,7 @@ struct MPVPlayer: View {
     private func openTracks() {
         let all = state.tracks
         withAnimation { tracks = all }
+        state.controller?.readStreamInfo { streamInfo = $0 }
         let selected = all.first { $0.kind == .audio && $0.selected } ?? all.first
         DispatchQueue.main.async { focus = .track(selected?.key ?? MPVTrack.subtitlesOffKey) }
     }
@@ -676,6 +679,9 @@ struct MPVPlayer: View {
                 chapterColumn
             }
             sleepColumn
+            if !streamInfo.isEmpty {
+                streamInfoColumn
+            }
         }
         .frame(maxHeight: 520)
         .padding(.horizontal, 80)
@@ -906,6 +912,32 @@ struct MPVPlayer: View {
             Text(total == 0 ? tr("In time with the video") : String(format: "%+d ms", total))
                 .font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// Stream info, as the Android TV's: the video's and the audio's format, the bitrate, how
+    /// much is buffered and how mpv decodes it.
+    private var streamInfoColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Stream info").font(.headline).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(streamInfo.enumerated()), id: \.offset) { _, row in
+                        if row.value.isEmpty {
+                            Text(tr(row.label)).font(.caption.bold()).foregroundStyle(.secondary).padding(.top, 8)
+                        } else {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(tr(row.label)).font(.caption).foregroundStyle(.secondary)
+                                Text(verbatim: row.value).font(.callout.monospacedDigit()).lineLimit(1)
+                            }
+                            // Focusable, so the column scrolls with the remote.
+                            .focusable()
+                        }
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The Android TV's aspect modes: Fit, Crop, Stretch, the two zooms and the two fits.
@@ -1924,6 +1956,39 @@ final class MPVViewController: UIViewController {
     }
 
     func setPaused(_ paused: Bool) { engine?.set("pause", paused ? "yes" : "no") }
+
+    /// One line of the panel's Stream info: a heading when [value] is empty.
+    struct InfoRow: Equatable {
+        let label: String
+        let value: String
+    }
+
+    /// What mpv says about the file playing, as the Android TV's Stream info lists it.
+    func readStreamInfo(completion: @escaping ([InfoRow]) -> Void) {
+        let names = [
+            "video-codec", "video-params/w", "video-params/h", "container-fps", "video-bitrate",
+            "audio-codec-name", "audio-params/channel-count", "audio-params/samplerate", "audio-bitrate",
+            "hwdec-current", "demuxer-cache-duration",
+        ]
+        engine?.read(names) { values in
+            func value(_ index: Int) -> String? { values[index].flatMap { $0.isEmpty ? nil : $0 } }
+            func kbps(_ index: Int) -> String? { value(index).flatMap { Double($0) }.map { String(format: "%.0f kb/s", $0 / 1000) } }
+            var rows: [InfoRow] = [InfoRow(label: "VIDEO", value: "")]
+            if let codec = value(0) { rows.append(InfoRow(label: "Codec", value: codec)) }
+            if let width = value(1), let height = value(2) { rows.append(InfoRow(label: "Resolution", value: "\(width)×\(height)")) }
+            if let fps = value(3).flatMap { Double($0) } { rows.append(InfoRow(label: "Frame Rate", value: String(format: "%.3g fps", fps))) }
+            if let bitrate = kbps(4) { rows.append(InfoRow(label: "Bitrate", value: bitrate)) }
+            rows.append(InfoRow(label: "AUDIO", value: ""))
+            if let codec = value(5) { rows.append(InfoRow(label: "Codec", value: codec)) }
+            if let channels = value(6) { rows.append(InfoRow(label: "Channels", value: channels)) }
+            if let rate = value(7).flatMap { Double($0) } { rows.append(InfoRow(label: "Sample Rate", value: String(format: "%.0f Hz", rate))) }
+            if let bitrate = kbps(8) { rows.append(InfoRow(label: "Bitrate", value: bitrate)) }
+            let decoder = value(9).map { $0 == "no" ? "mpv · software" : "mpv · \($0)" } ?? "mpv"
+            rows.append(InfoRow(label: "Player Engine", value: decoder))
+            if let buffered = value(10).flatMap { Double($0) } { rows.append(InfoRow(label: "Buffer", value: String(format: "%.0f s", buffered))) }
+            completion(rows)
+        }
+    }
 
     /// The aspect modes and their scales (shared with the Android TV's).
     static let aspectModes = AspectModes()

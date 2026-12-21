@@ -375,8 +375,12 @@ In mpv:
   the addon gives the file),
   subtitles (or off), the subtitle style (size, colour, a dark box, position, bold, outline) and
   timing (earlier or later by a quarter second, for this video), the file's chapters when it has
-  them, the playback speed (¼× to 3×, for this video) and the sleep timer. ASS subtitles keep
-  their own styling; only their size follows.
+  them, the aspect ratio (the Android TV's Fit, Crop, Stretch, Slight and Cinema Zoom, Fit Height
+  and Fit Width, for this video), the playback speed (¼× to 3×, for this video), the sleep timer,
+  Night mode and **Stream info** (the video's and the audio's format, bitrate, buffer and decoder).
+  ASS subtitles keep their own styling; only their size follows. The audio and subtitles chosen
+  there are kept for the title on this Apple TV, as the Android TV keeps them, and found again in
+  the next episode or another release (same language, then the name, channels and codec).
 - **The profile's player settings** on the website, as the Android TV's:
   - **Subtitle style:** the style starts from the profile's (size, bold, outline, position, text
     and background colour, "Remove hearing-impaired text", and the HDR style that dims subtitles
@@ -494,7 +498,8 @@ In both players:
   the website; off there turns it off), the episode plays to its end and then asks: Select plays
   the next one, Menu stops, and the player closes by itself after a minute. A kids profile's cap
   on episodes in a row asks the same way, even with the setting off.
-- **Sleep timer**: 15 to 90 minutes, or the end of what's playing, and it carries on into the
+- **Sleep timer**: 15 to 90 minutes, any length from 5 minutes to four hours (**Custom…**, in
+  mpv's panel), or the end of what's playing, and it carries on into the
   next episode. It closes the player when it runs out. In Apple's player it is in the
   transport bar's menu, beside **Sources** and a show's **Episodes**, and Skip and Up Next are
   buttons over the video.

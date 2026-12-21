@@ -4,6 +4,7 @@ import com.fetch.tv.core.util.SyncLock
 import com.fetch.tv.core.util.ConcurrentMap
 import com.fetch.tv.core.util.currentTimeMillis
 import com.fetch.tv.core.util.epochMillisToIsoInstant
+import com.fetch.tv.data.website.fetchWebsiteTimestamp
 import com.fetch.tv.core.util.secureRandomBytes
 import com.fetch.tv.core.util.toLowerHex
 import com.fetch.tv.data.history.CaughtUpShow
@@ -23,7 +24,6 @@ import com.fetch.tv.data.website.fetchWebsiteItemType
 import com.fetch.tv.data.website.fetchWebsiteListId
 import com.fetch.tv.data.website.fetchWebsitePlaybackBody
 import com.fetch.tv.data.website.isFetchWebsiteImdbId
-import com.fetch.tv.data.website.playbackIdsFor
 import com.fetch.tv.data.website.websiteListDescription
 import com.fetch.tv.data.website.withListMembership
 import com.fetch.tv.domain.model.LibraryEntryInput
@@ -611,15 +611,57 @@ class WebsiteWatchTracker(
     /** Each title's latest resume point still on its way, which its pause or stop waits for. */
     private val positionsOnTheirWay = ConcurrentMap<String, Job>()
 
-    /** Drops the website's resume points for [contentId] (every episode's without [season] and [episode]). */
-    suspend fun forgetPosition(contentId: String, season: Int?, episode: Int?) {
-        if (!paired || fetchWebsiteContentId(contentId) == null) return
-        // A point saved since the last read has no id here yet: read first.
-        refresh(force = true)
-        val ids = snapshot?.playbackIdsFor(contentId, season, episode).orEmpty()
-        if (ids.isEmpty()) return
-        quietly { asProfile { id, token -> ids.forEach { deletePlayback(id, token, it) } } } ?: return
-        mutate { s -> s.copy(playback = s.playback.filterNot { it.id in ids }) }
+    /**
+     * Drops the website's resume points for [contentId] (every episode's without [season] and
+     * [episode]), as the TV's "Remove from Continue Watching" does. Asks the website for its
+     * points first, so one saved since the last read goes too. With [beforeMs] (a removal sent
+     * again later), only points the website dates up to [FetchWebsiteProgress.CLOCK_SKEW_MS]
+     * after it go: one saved since by watching the title again stays. With [forProfileId], it is
+     * dropped unsent once another website profile has the slot.
+     *
+     * True when the website has none left for it, false when there is nothing this device can
+     * ask it to drop (unpaired, no website profile, a title the website can't key, refused for
+     * good), null when the website couldn't be reached (or answered with a server error, or the
+     * profile is locked here): try again later.
+     */
+    suspend fun forgetPosition(
+        contentId: String,
+        season: Int?,
+        episode: Int?,
+        beforeMs: Long? = null,
+        forProfileId: String? = null
+    ): Boolean? {
+        if (!paired) return false
+        val key = fetchWebsiteContentId(contentId) ?: return false
+        var dropped = emptySet<String>()
+        val done = try {
+            asProfile { id, token ->
+                if (forProfileId != null && forProfileId != id) return@asProfile false
+                val points = playback(id, token).filter { point ->
+                    point.imdbId.equals(key, ignoreCase = true) &&
+                        (season == null || episode == null || point.season == season && point.episode == episode) &&
+                        (beforeMs == null || fetchWebsiteTimestamp(point.pausedAt) <= beforeMs + FetchWebsiteProgress.CLOCK_SKEW_MS)
+                }
+                points.forEach { point ->
+                    try {
+                        deletePlayback(id, token, point.id)
+                    } catch (e: FetchWebsiteException) {
+                        // Already gone is what was asked for.
+                        if (e.status != 404) throw e
+                    }
+                }
+                dropped = points.mapTo(mutableSetOf()) { it.id }
+                true
+            } ?: false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FetchWebsiteException) {
+            if (e.status in 400..499 && e.status !in RETRYABLE && !e.isProfileLocked) false else null
+        } catch (_: Exception) {
+            null
+        }
+        if (dropped.isNotEmpty()) mutate { s -> s.copy(playback = s.playback.filterNot { it.id in dropped }) }
+        return done
     }
 
     // --- Lists ---

@@ -1,5 +1,6 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.data.repository.EpisodeMappingEntry
 import com.fetch.tv.data.tracking.DeviceCode
 import com.fetch.tv.data.tracking.RemotePlayback
 import com.fetch.tv.data.tracking.RemoteWatched
@@ -313,4 +314,38 @@ internal abstract class TrackerLink<C>(
 
     /** Adds [item] to the history ([watched]) or takes it off. */
     abstract suspend fun setHistory(tokens: TrackingTokens, item: TrackedItem, watched: Boolean)
+
+    /**
+     * Records a finished play of [item] at [watchedAtMs], for one whose stop didn't get through
+     * (the outbox's replay, as the Android TV's goes through its history writer).
+     */
+    abstract suspend fun recordPlay(tokens: TrackingTokens, item: TrackedItem, watchedAtMs: Long)
+
+    /**
+     * Removes the resume points kept for [imdb] (every episode's), as the Android TV's "Remove
+     * from Continue Watching" does. With [beforeMs] (a removal sent again later), only those
+     * paused up to [FORGET_CLOCK_SKEW_MS] after it: one saved since by watching again stays.
+     */
+    open suspend fun forgetPlayback(tokens: TrackingTokens, imdb: String, beforeMs: Long?) {
+        playback(tokens)
+            .filter { it.item.imdbId == imdb && (beforeMs == null || it.pausedAtEpochMs <= beforeMs + FORGET_CLOCK_SKEW_MS) }
+            .mapNotNull { it.playbackId }
+            .distinct()
+            .forEach { deletePlayback(tokens, it) }
+    }
+
+    /** Removes one resume point by the service's id for it. */
+    protected open suspend fun deletePlayback(tokens: TrackingTokens, playbackId: Long) {}
+
+    /**
+     * [item] as this service numbers its episodes: Trakt's own numbering for a show an addon
+     * numbers another way ([TraktLink]); as it is for the others. [addonEpisodes] is the episode
+     * list the title plays from, [videoId] the addon's episode.
+     */
+    open suspend fun serviceItem(tokens: TrackingTokens, item: TrackedItem, addonEpisodes: List<EpisodeMappingEntry>, videoId: String?): TrackedItem = item
+
+    companion object {
+        /** As the website's own tolerance for a client clock (15 min). */
+        const val FORGET_CLOCK_SKEW_MS = 15 * 60_000L
+    }
 }

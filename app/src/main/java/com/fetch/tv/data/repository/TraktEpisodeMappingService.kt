@@ -4,7 +4,6 @@ import android.util.Log
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.data.remote.api.TraktApi
 import com.fetch.tv.domain.model.Meta
-import com.fetch.tv.domain.model.Video
 import com.fetch.tv.domain.repository.MetaRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
@@ -131,18 +130,6 @@ class TraktEpisodeMappingService @Inject constructor(
             reverseMappingCache[reverseKey] = mapped
         }
         return mapped
-    }
-
-    private fun hasSameSeasonStructure(
-        addonEpisodes: List<EpisodeMappingEntry>,
-        traktEpisodes: List<EpisodeMappingEntry>
-    ): Boolean {
-        // Compare per-season episode counts, not just the set of season numbers.
-        // Anime often uses the same season numbers in both sources but with completely
-        // different episode distributions.
-        val addonPerSeason = addonEpisodes.groupBy { it.season }.mapValues { it.value.size }
-        val traktPerSeason = traktEpisodes.groupBy { it.season }.mapValues { it.value.size }
-        return addonPerSeason == traktPerSeason
     }
 
     internal suspend fun resolveEpisodeMapping(
@@ -403,23 +390,5 @@ class TraktEpisodeMappingService @Inject constructor(
             }
         }
         return null
-    }
-
-    private fun List<Video>.toEpisodeMappingEntries(): List<EpisodeMappingEntry> {
-        return asSequence()
-            .mapNotNull { video ->
-                val season = video.season ?: return@mapNotNull null
-                val episode = video.episode ?: return@mapNotNull null
-                if (season <= 0) return@mapNotNull null
-                EpisodeMappingEntry(
-                    season = season,
-                    episode = episode,
-                    title = video.title,
-                    videoId = video.id.takeIf { it.isNotBlank() }
-                )
-            }
-            .distinctBy { it.videoId ?: "${it.season}:${it.episode}" }
-            .sortedWith(compareBy(EpisodeMappingEntry::season, EpisodeMappingEntry::episode))
-            .toList()
     }
 }

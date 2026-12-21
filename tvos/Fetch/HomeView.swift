@@ -44,6 +44,14 @@ struct HomeView: View {
     @State private var simpleWatchlistLoaded = false
     /// Goes up with each Watchlist read; only the newest one's answer is kept.
     @State private var simpleWatchlistRead = 0
+    /// A Continue Watching card just removed, held back for a few seconds so it can be undone, as
+    /// the Android TV's undo banner (ContinueWatchingUndo): its card is gone at once, the removal
+    /// happens when the time is up, another card is removed, or Home goes.
+    @State private var pendingRemoval: ProgressSummary?
+    @State private var removalTimer: Task<Void, Never>?
+
+    /// How long Remove can be undone (the Android TV's `CW_REMOVAL_UNDO_WINDOW_MS`).
+    private static let undoWindowNs: UInt64 = 6_000_000_000
 
     /// The Android TV's `SIMPLE_HOME_CARD_SCALE` (1.4) on the usual 220-point card.
     private static let simpleCardWidth: CGFloat = 308
@@ -101,6 +109,7 @@ struct HomeView: View {
         .onDisappear {
             onScreen = false
             heroTrailer.stop()
+            commitRemoval()
         }
         .task(id: "\(store.currentSlot)-\(store.isSimple)-\(store.resumeCount)-\(store.traktConnected)-\(store.mdbListConnected)") {
             await loadSimpleWatchlist()
@@ -160,11 +169,56 @@ struct HomeView: View {
         .animation(.easeInOut(duration: 0.3), value: hero?.key)
     }
 
-    /// Continue Watching as Home shows it: none with the profile's Continue Watching turned off.
-    private var watching: [ProgressSummary] { store.layout.continueWatching ? store.continueWatching : [] }
+    /// Continue Watching as Home shows it: none with the profile's Continue Watching turned off,
+    /// and without a card whose removal can still be undone.
+    private var watching: [ProgressSummary] {
+        store.layout.continueWatching ? store.continueWatching.filter { $0.contentId != pendingRemoval?.contentId } : []
+    }
 
     /// The Upcoming row's episodes (with the profile's Continue Watching order set to a separate row).
-    private var upcomingShown: [ProgressSummary] { store.layout.continueWatching ? store.upcoming : [] }
+    private var upcomingShown: [ProgressSummary] {
+        store.layout.continueWatching ? store.upcoming.filter { $0.contentId != pendingRemoval?.contentId } : []
+    }
+
+    /// Removes [item] from Continue Watching after the undo window (committing one already waiting).
+    private func remove(_ item: ProgressSummary) {
+        commitRemoval()
+        pendingRemoval = item
+        removalTimer = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: Self.undoWindowNs)
+            guard !Task.isCancelled else { return }
+            commitRemoval()
+        }
+    }
+
+    /// The removal waiting for its undo window happens now.
+    private func commitRemoval() {
+        removalTimer?.cancel()
+        removalTimer = nil
+        guard let item = pendingRemoval else { return }
+        pendingRemoval = nil
+        store.hide(item)
+    }
+
+    /// Undo: the card comes back where it was; nothing was removed.
+    private func undoRemoval() {
+        removalTimer?.cancel()
+        removalTimer = nil
+        pendingRemoval = nil
+    }
+
+    /// "Removed Title" with Undo, while a removal can be undone.
+    @ViewBuilder
+    private var undoBanner: some View {
+        if let pending = pendingRemoval {
+            HStack(spacing: 30) {
+                Text(pending.name.isEmpty ? tr("Removed from Continue Watching") : tr("Removed %@", pending.name))
+                    .font(.headline)
+                Button(tr("Undo"), action: undoRemoval)
+            }
+            .padding(.vertical, 10)
+        }
+    }
 
     /// Before any card has focus: Continue Watching's first title, else the Spotlight's, else the first row's.
     private var firstTitle: HeroTitle? {
@@ -237,6 +291,7 @@ struct HomeView: View {
                 }
                 // With Continue Watching empty, the Spotlight leads, as on the Android TV.
                 spotlightRow(shown: shown)
+                undoBanner
                 continueWatchingRow(shown: shown)
                 upcomingRow(shown: shown)
                 readyTonightRow(shown: shown)
@@ -266,8 +321,10 @@ struct HomeView: View {
     private var simpleRowsView: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 50) {
-                if !store.continueWatching.isEmpty {
-                    PosterRow(title: tr("Continue Watching"), items: store.continueWatching) { item in
+                undoBanner
+                let simpleWatching = store.continueWatching.filter { $0.contentId != pendingRemoval?.contentId }
+                if !simpleWatching.isEmpty {
+                    PosterRow(title: tr("Continue Watching"), items: simpleWatching) { item in
                         PosterCard(name: item.name, poster: item.poster, fallback: item.posterFallback, caption: watchingCaption(item),
                                    progress: item.upNext ? nil : item.fraction, width: Self.simpleCardWidth) {
                             openWatching(item)
@@ -371,21 +428,32 @@ struct HomeView: View {
             openWatching(item)
         }
         .contextMenu {
+            // As the Android TV's Continue Watching options.
+            Button(tr("Go to details")) {
+                path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
+            }
+            if !item.upcoming && !item.upNext && !(item.shuffle && item.upNext) {
+                Button(tr("Start from beginning")) {
+                    path.append(Route.playFromStart(type: item.contentType, id: item.contentId, name: item.name, videoId: item.videoId))
+                }
+            }
             // As on the Android TV: the episode (or movie) waits in the player's Queue.
             if !item.upcoming {
                 Button("Add to queue") { store.addToQueue(item) }
             }
-            Button("Remove from Continue Watching", role: .destructive) { store.hide(item) }
+            Button("Remove from Continue Watching", role: .destructive) { remove(item) }
         }
     }
 
-    /// A Continue Watching card's title page; for a shuffling show's card with Home's own pick,
-    /// the page starts that episode, as the Android TV's card plays it.
+    /// A Continue Watching card plays its episode or movie from where it was stopped, as the
+    /// Android TV's card goes straight to its sources (the title's page opens under them, for
+    /// Back). A shuffling show's card without Home's own pick, and an episode not out yet, open
+    /// the title's page, which picks or waits.
     private func openWatching(_ item: ProgressSummary) {
-        if item.shufflePick {
-            path.append(Route.playVideo(type: item.contentType, id: item.contentId, name: item.name, videoId: item.videoId))
-        } else {
+        if item.upcoming || (item.shuffle && item.upNext && !item.shufflePick) {
             path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
+        } else {
+            path.append(Route.playVideo(type: item.contentType, id: item.contentId, name: item.name, videoId: item.videoId))
         }
     }
 
@@ -409,6 +477,7 @@ struct HomeView: View {
                 PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, ready: true, onFocus: { show(HeroTitle(meta)) }, onBlur: { unfocus(HeroTitle(meta)) }) {
                     path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                 }
+                .posterActions(meta)
             }
         }
     }
@@ -489,16 +558,13 @@ struct HomeView: View {
                     }
                 }
             }
-            .contextMenu {
-                // The addons' suggestions, not the profile's own lists or library.
-                if suggests {
-                    Button("Not interested") {
-                        store.notInterested(meta)
-                        // The hero lets go of a title the row no longer offers.
-                        if hero?.key == HeroTitle(meta).key { hero = nil }
-                    }
-                }
+            // Not interested only on the addons' suggestions, not the profile's own lists or library.
+            .posterActions(meta, notInterested: suggests) {
+                // The hero lets go of a title the row no longer offers.
+                if hero?.key == HeroTitle(meta).key { hero = nil }
             }
+            // Play/Pause starts the card's Best match, as the Android TV's (#812).
+            .onPlayPauseCommand { path.append(Route.play(type: meta.type, id: meta.id, name: meta.name)) }
         }
         // An addon catalog's or media server library's row: all of it, a page at
         // a time (Trakt's and MDBList's rows already hold their whole list).
@@ -620,6 +686,7 @@ struct HomeView: View {
                 PosterCard(name: item.meta.name, poster: item.meta.poster, caption: reason(item), onFocus: { show(HeroTitle(item.meta)) }, onBlur: { unfocus(HeroTitle(item.meta)) }) {
                     path.append(Route.detail(type: item.meta.type, id: item.meta.id, name: item.meta.name))
                 }
+                .posterActions(item.meta)
             }
         }
     }

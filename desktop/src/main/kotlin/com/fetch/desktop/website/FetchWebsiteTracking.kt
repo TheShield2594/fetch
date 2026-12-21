@@ -104,7 +104,8 @@ class FetchWebsiteTracker(
 
     fun savePosition(target: PlaybackTarget, positionMs: Long, durationMs: Long) = shared.savePosition(target, positionMs, durationMs)
 
-    suspend fun forgetPosition(contentId: String, season: Int?, episode: Int?) = shared.forgetPosition(contentId, season, episode)
+    suspend fun forgetPosition(contentId: String, season: Int?, episode: Int?, beforeMs: Long? = null, forProfileId: String? = null) =
+        shared.forgetPosition(contentId, season, episode, beforeMs, forProfileId)
 
     suspend fun setMember(key: String, preview: MetaPreview, on: Boolean) = shared.setMember(key, preview, on)
 

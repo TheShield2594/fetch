@@ -36,6 +36,9 @@ internal class SimklLink(
     override suspend fun watched(tokens: TrackingTokens) = client.watched(tokens)
     override suspend fun setHistory(tokens: TrackingTokens, item: TrackedItem, watched: Boolean) =
         if (watched) client.addToHistory(tokens, item) else client.removeFromHistory(tokens, item)
+    override suspend fun recordPlay(tokens: TrackingTokens, item: TrackedItem, watchedAtMs: Long) =
+        client.addToHistory(tokens, item, watchedAtMs)
+    override suspend fun deletePlayback(tokens: TrackingTokens, playbackId: Long) = client.deletePlayback(tokens, playbackId)
 }
 
 /**

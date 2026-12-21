@@ -42,7 +42,8 @@ Once signed in, as on the Android TV app:
 - **Profiles** are your website's, with their PINs. The PIN is checked by the website, then
   trusted on this Apple TV for 11 hours; offline, the last PIN entered here still works.
 - **Addons** are each profile's list on the website (a profile set to use the main profile's
-  addons uses those). Adding, removing or reordering them here goes back to the website. When
+  addons uses those). Adding, removing, reordering or disabling them here goes back to the
+  website; a disabled addon stays in the list under **Disabled**, to enable again. When
   the main profile has a PIN, a profile using its addons keeps the list it has here, and the
   Addons tab offers **Enter <main profile>'s PIN** to sync it; the main profile still asks for its
   PIN on the profile picker after.
@@ -91,6 +92,24 @@ Once signed in, as on the Android TV app:
   them. Both follow the profile through the website, as the Android TV's do.
 - **Watch progress:** what you play is sent as it plays, and finishing something records the
   watch. Continue Watching and Next Up take the website's state on start and every minute.
+- **Play on a title page:** a show with nothing to resume or continue still has Play, named for
+  the episode it starts ("Play S1 E1", "Next S2 E4"), picked as the Android TV picks it (the
+  shared `NextToWatch`): never an episode that hasn't aired. When a title or episode has a resume
+  point, hold Select on Play, the episode or the Continue Watching card for **Start from
+  beginning**. Episode rows show a bar for how far you got.
+- **Continue Watching cards** play their episode at once from where you stopped. Hold Select for
+  Go to details, Start from beginning, Add to queue and Remove; Remove can be undone for six
+  seconds.
+- **Poster menu:** hold Select on a poster on Home, View all, Discover or More like this for Go to
+  details, Manage lists (the website's watchlist and lists, Trakt's and MDBList's), Mark as watched
+  or unwatched, Rate and Not interested. Play/Pause on a Home poster starts it (Best match).
+  A Simple profile has no menu.
+- **Rating:** with Trakt or Simkl connected, **Rate** on a title's page (and in the poster menu)
+  gives it a score from 1 to 10 on both, or removes it; the button shows your rating. A profile
+  with an age limit or kids' rules can't rate.
+- **Studios and networks:** a title's page shows its networks and studios (with TMDB); each opens a
+  page of their popular and top rated movies and shows.
+- **Read more** opens a long synopsis in full.
 
 - **Parental controls:** a profile's age limit hides titles above it everywhere (Home, search,
   catalogs, lists, Continue Watching, and a title's page). A title's rating is its addon's, else
@@ -100,6 +119,11 @@ Once signed in, as on the Android TV app:
   the daily screen time and bedtime (counted on this Apple TV), stopping at the limit or after
   the title, and the cap on episodes autoplayed in a row. At the limit, a parent (with the main
   profile's PIN, when it has one) can add 15 or 30 minutes or lift the limits until midnight.
+  When the main profile has a PIN, a kids profile or one with an age limit needs that PIN to open
+  the **Settings** and **Addons** tabs, and so to switch profile, sign out, connect or disconnect
+  a tracker or configure from a phone, as on the Android TV. The tab shows **Enter <main
+  profile>'s PIN**; once entered, it stays open while you're on Settings or Addons, and locks
+  again when you go to another tab, open another profile, or leave the app.
 
 - **Library** (its own tab) has the Android TV's tabs. **Watchlist**: the profile's watchlist on
   the website, its Trakt and MDBList watchlists and Simkl's Plan to watch (a choice of them when
@@ -166,8 +190,17 @@ Once signed in, as on the Android TV app:
   read here, and an addon switched off for the profile isn't read. Home reads the collections
   again when the app comes back to the foreground, so an edit on the website shows then.
 
-Not yet on Apple TV: editing collections and lists here, and changing
-the synced settings here.
+The synced settings pages (**Settings › Layout, Details, TMDB, MDBList ratings, Anime Skip,
+Tracking**, and Playback) change the profile's settings on the website, as the Android TV's do.
+Without a website, Layout, Details, TMDB, MDBList ratings and Anime Skip are kept on this Apple TV
+for the profile (once signed in, the website's are used instead); Playback then has only this Apple
+TV's skip-marker server (**Settings › Skip markers**), and Tracking isn't offered. TMDB, MDBList
+ratings and Anime Skip each take an API key (or Client ID) typed here: signed in, it's saved for
+the profile on the website, where its other devices read it; without a website it stays on this
+Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
+
+Not yet on Apple TV: restoring shows hidden from Up Next, MDBList's library lists, and the
+Android TV's settings with no Apple TV page (stream ranking and badges, card sizes, the sidebar).
 
 ## Trakt
 
@@ -175,9 +208,14 @@ the synced settings here.
 [trakt.tv/activate](https://trakt.tv/activate), or scan the QR code. Each profile connects its
 own Trakt account. While connected:
 
-- What you play scrobbles to Trakt as it plays; finishing it records the watch there.
+- What you play scrobbles to Trakt as it plays; finishing it records the watch there. An anime
+  episode an addon numbers its own way goes to Trakt by Trakt's numbering, as on the Android TV.
+  A finish Trakt (or Simkl, MDBList, AniList or MyAnimeList) couldn't take is kept on the Apple TV
+  and sent again later, even after the app quits.
+- **Remove from Continue Watching** also removes the title's resume points from the website and
+  Trakt, Simkl and MDBList, as on the Android TV; one that can't go now is sent again later.
 - Continue Watching takes Trakt's progress and Next Up when Trakt is the profile's watch
-  progress source (Settings › Tracking on the Android TV app or the website; Trakt is the
+  progress source (Settings › Tracking here, on the Android TV app or the website; Trakt is the
   default). Trakt is read on start, after connecting, and every five minutes after that.
 - Home shows the profile's Trakt watchlist and its lists (up to 20) as rows, before the addons'.
   They're read at most every five minutes (a minute after Trakt couldn't be reached).
@@ -216,9 +254,11 @@ The IPA has Simkl only when it was built with a Simkl client id (`SIMKL_CLIENT_I
 ## MDBList ratings
 
 A title's page shows MDBList's ratings (IMDb, Rotten Tomatoes, Metacritic and the rest) under its
-details when the profile has them on, with nothing to set up on the Apple TV: the MDBList API key
-and the choice of providers and their order come from your Fetch website (typed on the Android TV
-app or the desktop app; the key syncs encrypted). Ratings are read once per title per session; a
+details when the profile has them on. **Settings › MDBList ratings** turns them on, picks the
+providers (hold Select on one to move it up or down; the first three that are on show in Home's
+hero with **Use ratings on hero**) and takes the MDBList API key, as on the Android TV; signed in,
+they're the profile's on your Fetch website (the key syncs encrypted), so a change on the Android
+TV or desktop app shows here too. Ratings are read once per title per session; a
 title without an IMDb id, or MDBList being unreachable, just shows none.
 
 ## MDBList lists
@@ -326,8 +366,10 @@ on the Android TV and desktop apps:
 
 A server's copies of a title then come first in its sources, labelled with the server's name
 ("Jellyfin · Den"), and Home shows what was added lately to each library you picked. Titles only
-on your server open from those rows and play from the server. When you stop, the server hears
-where you got to, and marks it played when you finished. Each profile keeps its own servers; the
+on your server open from those rows and play from the server. The server hears when you start,
+pause and resume, where you are as it plays, and where you got to when you stop, and marks it
+played when you finished. Marking a server title watched or unwatched here changes it on the
+server too, and opening one takes the server's watched marks. Each profile keeps its own servers; the
 sign-in is kept in the Keychain.
 
 What you were watching on your servers joins Continue Watching as Home opens (a server's resume

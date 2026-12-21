@@ -44,7 +44,7 @@ struct DiscoverView: View {
                             PosterCard(name: meta.name, poster: meta.poster, fallback: meta.posterFallback, caption: meta.releaseInfo) {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                             }
-                            .contextMenu { Button("Not interested") { store.notInterested(meta) } }
+                            .posterActions(meta, notInterested: true)
                         }
                     }
                     let shown = visible(titles)
@@ -57,7 +57,7 @@ struct DiscoverView: View {
                                 PosterLabel(name: title.name, poster: title.poster, fallback: title.posterFallback)
                             }
                             .buttonStyle(.card)
-                            .contextMenu { Button("Not interested") { store.notInterested(title) } }
+                            .posterActions(title, notInterested: true)
                             .onAppear {
                                 if index >= shown.count - 6 { Task { await loadMore() } }
                             }

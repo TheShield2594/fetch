@@ -12,6 +12,9 @@ struct DetailView: View {
     var playOnLoad = false
     /// With [playOnLoad], the episode to start (from the queue) instead of the one Play would pick.
     var playVideoId: String? = nil
+    /// With [playOnLoad], start it from the beginning rather than where it was stopped
+    /// (Continue Watching's "Start from beginning").
+    var fromStart = false
 
     @EnvironmentObject private var store: AddonStore
     /// Handed on to the sources this page opens itself, for the card that ends a movie.
@@ -22,6 +25,13 @@ struct DetailView: View {
     @State private var startedMovie: MetaDetail?
     /// [playOnLoad] ran: coming back from the sources page doesn't open them again.
     @State private var autoStarted = false
+    /// What [started] or [startedMovie] opens plays from the beginning ("Start from beginning").
+    @State private var startsOver = false
+    /// The profile's rating of the title (0: none), once read, while Trakt or Simkl is connected.
+    @State private var userRating: Int?
+    @State private var rating = false
+    /// The whole plot, opened from "Read more".
+    @State private var readingPlot = false
     @State private var error: String?
     @State private var season = 0
     /// Where it is on Trakt: the watchlist and each list. Nil until read, or without Trakt.
@@ -170,12 +180,29 @@ struct DetailView: View {
                 .environment(\.openRoute, openRoute)
         }
         .navigationDestination(item: $started) { target in
-            SourcesView(meta: target.meta, videoId: target.episode.id, title: target.title)
+            SourcesView(meta: target.meta, videoId: target.episode.id, title: target.title, fromStart: startsOver)
                 .environment(\.openRoute, openRoute)
         }
         .navigationDestination(item: $startedMovie) { movie in
-            SourcesView(meta: movie, videoId: movie.id, title: movie.name)
+            SourcesView(meta: movie, videoId: movie.id, title: movie.name, fromStart: startsOver)
                 .environment(\.openRoute, openRoute)
+        }
+        .sheet(isPresented: $rating) {
+            if let meta {
+                RatingSheet(type: meta.type, id: meta.id, name: meta.name) { userRating = $0 }
+            }
+        }
+        .sheet(isPresented: $readingPlot) {
+            if let overview = meta?.overview {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        Text(verbatim: meta?.name ?? name).font(.title2.bold())
+                        Text(verbatim: overview)
+                    }
+                    .frame(maxWidth: 1200, alignment: .leading)
+                    .padding(80)
+                }
+            }
         }
         .fullScreenCover(item: $trailer) { item in
             TrailerPlayer(ytIds: item.ytIds, title: meta?.name ?? name)
@@ -241,9 +268,25 @@ struct DetailView: View {
                     ratingsRow
                 }
                 if let overview = meta.overview {
-                    Text(overview).frame(maxWidth: 1100, alignment: .leading).lineLimit(6)
+                    // A long plot is cut at six lines; selecting it reads the rest, as the
+                    // Android TV's "Read more".
+                    if overview.count > 420 {
+                        Button { readingPlot = true } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(overview).lineLimit(6)
+                                Text(tr("Read more")).font(.caption.bold()).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: 1100, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text(overview).frame(maxWidth: 1100, alignment: .leading).lineLimit(6)
+                    }
                 }
-                if let madeBy = madeBy(meta) {
+                let companies = shownCompanies(meta)
+                if !companies.isEmpty {
+                    companiesRow(companies)
+                } else if let madeBy = madeBy(meta) {
                     Text(verbatim: madeBy).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                 }
                 actions(meta)
@@ -291,9 +334,7 @@ struct DetailView: View {
                                 PosterLabel(name: item.name, poster: item.poster, fallback: item.posterFallback)
                             }
                             .buttonStyle(.card)
-                            .contextMenu {
-                                Button("Not interested") { store.notInterested(item) }
-                            }
+                            .posterActions(item, notInterested: true)
                             Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
                         }
                     }
@@ -338,6 +379,42 @@ struct DetailView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    /// The networks and studios the page names that TMDB knows by id, each opening its titles.
+    private func shownCompanies(_ meta: MetaDetail) -> [CompanySummary] {
+        let named = Set(meta.networks + meta.studios)
+        return store.kit.titleCompanies(contentId: meta.id).filter { named.contains($0.name) }
+    }
+
+    /// The networks and studios as the Android TV's company logos: each opens its titles on TMDB.
+    private func companiesRow(_ companies: [CompanySummary]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 24) {
+                ForEach(Array(companies.enumerated()), id: \.offset) { _, company in
+                    NavigationLink(value: Route.company(kind: company.kind, id: Int(company.tmdbId), name: company.name)) {
+                        Group {
+                            if let logo = company.logo {
+                                AsyncImage(url: URL(string: logo)) { image in
+                                    image.resizable().scaledToFit()
+                                } placeholder: {
+                                    Text(verbatim: company.name).font(.callout)
+                                }
+                                .frame(width: 160, height: 56)
+                            } else {
+                                Text(verbatim: company.name).font(.callout).lineLimit(1)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(.white.opacity(company.logo == nil ? 0 : 0.85), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.card)
+                    .accessibilityLabel(Text(verbatim: "\(company.isNetwork ? tr("Network") : tr("Production")): \(company.name)"))
+                }
+            }
+            .padding(.vertical, 12)
+        }
+    }
+
     /// The title's Continue Watching entry, for Play and Continue: never a Next Up episode that
     /// hasn't aired (it shows on Home with the profile's unaired Next Up on, but nothing plays it yet).
     private func watchingEntry(_ id: String) -> ProgressSummary? {
@@ -345,12 +422,49 @@ struct DetailView: View {
     }
 
     /// The video Play (or Continue) starts: the shuffled episode, the one Continue Watching
-    /// names, or the movie; none for a show with nothing to continue, whose episodes play from the list.
+    /// names, the movie, or for a show with nothing in Continue Watching its next to watch.
     private func playVideoId(_ meta: MetaDetail) -> String? {
         let progress = watchingEntry(meta.id)
         if progress == nil || progress?.upNext == true, let episode = shufflePick?.episode { return episode.id }
         if let progress { return progress.videoId }
-        return meta.isSeries ? nil : meta.id
+        return meta.isSeries ? nextToWatch(meta)?.videoId : meta.id
+    }
+
+    /// A show's Play with nothing in Continue Watching (removed from it, watched to the end, or
+    /// not started), as the Android TV's next to watch: "Resume S1 E3", "Next S1 E4" or "Play S1 E1".
+    private func nextToWatch(_ meta: MetaDetail) -> NextToWatchSummary? {
+        guard meta.isSeries else { return nil }
+        // Read again when a mark changes the page or Continue Watching changes.
+        _ = store.continueWatching.count
+        return store.kit.nextToWatch(contentId: meta.id)
+    }
+
+    private func nextLabel(_ next: NextToWatchSummary) -> String {
+        let season = "\(next.season)", episode = "\(next.episode)"
+        if next.isResume { return tr("Resume S%@ E%@", season, episode) }
+        if next.isNext { return tr("Next S%@ E%@", season, episode) }
+        return tr("Play S%@ E%@", season, episode)
+    }
+
+    /// The episode [videoId] of [meta], with its title for the sources page.
+    private func episodeTarget(_ meta: MetaDetail, _ videoId: String) -> ShuffleTarget? {
+        meta.seasons.flatMap(\.episodes).first { $0.id == videoId }.map { ShuffleTarget(meta: meta, episode: $0) }
+    }
+
+    /// Whether Play would resume a point part-way through rather than start.
+    private func resumes(_ meta: MetaDetail, progress: ProgressSummary?, next: NextToWatchSummary?) -> Bool {
+        if let progress { return !progress.upNext }
+        return next?.isResume == true
+    }
+
+    /// "Start from beginning" on Play's long press, when it would resume, as the Android TV's.
+    private func startOver(_ meta: MetaDetail, videoId: String) {
+        startsOver = true
+        if meta.isSeries {
+            started = episodeTarget(meta, videoId)
+        } else {
+            startedMovie = meta
+        }
     }
 
     /// "4K · DV · Atmos · Cached" under the buttons once the pick for Play's video is known, or
@@ -391,6 +505,7 @@ struct DetailView: View {
         let progress = watchingEntry(meta.id)
         // While shuffle is on, Play is its episode, unless one is part-watched (as on the Android TV).
         let shuffled = (progress == nil || progress?.upNext == true) ? shufflePick?.episode : nil
+        let next = shuffled == nil && progress == nil ? nextToWatch(meta) : nil
         HStack(spacing: 30) {
             if let shuffled {
                 NavigationLink(value: Route.sources(meta, videoId: shuffled.id, title: ShuffleTarget(meta: meta, episode: shuffled).title)) {
@@ -402,6 +517,22 @@ struct DetailView: View {
                     Label(resumeLabel(progress), systemImage: "play.fill")
                 }
                 .focused($firstButtonFocused)
+                .contextMenu {
+                    if resumes(meta, progress: progress, next: nil) {
+                        Button(tr("Start from beginning")) { startOver(meta, videoId: progress.videoId) }
+                    }
+                }
+            } else if let next, let target = episodeTarget(meta, next.videoId) {
+                // Nothing in Continue Watching: Play still starts the show, as on the Android TV.
+                NavigationLink(value: Route.sources(meta, videoId: next.videoId, title: target.title)) {
+                    Label(nextLabel(next), systemImage: "play.fill")
+                }
+                .focused($firstButtonFocused)
+                .contextMenu {
+                    if next.isResume {
+                        Button(tr("Start from beginning")) { startOver(meta, videoId: next.videoId) }
+                    }
+                }
             }
             // A Simple profile sees no sources: a part-watched movie has Continue alone.
             if !meta.isSeries && !(store.isSimple && progress != nil) {
@@ -425,13 +556,25 @@ struct DetailView: View {
                 } label: {
                     Label("Trailer", systemImage: "film")
                 }
-                .firstButton(progress == nil && shuffled == nil && meta.isSeries, $firstButtonFocused)
+                .firstButton(progress == nil && shuffled == nil && next == nil && meta.isSeries, $firstButtonFocused)
             }
             if meta.isSeries, let shuffle {
                 Button {
                     choosingShuffle = true
                 } label: {
                     Label(shuffleLabel(shuffle), systemImage: "shuffle")
+                }
+            }
+            // Rate on Trakt and Simkl while one is connected, as the Android TV's title page.
+            if !store.isSimple, !store.kit.ratingProviders.isEmpty {
+                Button {
+                    rating = true
+                } label: {
+                    if let userRating, userRating > 0 {
+                        Label(tr("Your rating: %@/10", "\(userRating)"), systemImage: "star.fill")
+                    } else {
+                        Label(tr("Rate"), systemImage: "star")
+                    }
                 }
             }
             if let fetchMembership {
@@ -550,6 +693,7 @@ struct DetailView: View {
     /// Play, as the page's first button would: a movie's sources; a show's shuffle pick unless
     /// an episode is part-watched, else its episode in Continue Watching, else its first.
     private func start(_ meta: MetaDetail) {
+        startsOver = fromStart
         guard meta.isSeries else {
             startedMovie = meta
             return
@@ -564,6 +708,7 @@ struct DetailView: View {
         let episode = queued
             ?? shuffled
             ?? progress.flatMap { p in episodes.first { $0.id == p.videoId } }
+            ?? nextToWatch(meta).flatMap { next in episodes.first { $0.id == next.videoId } }
             ?? meta.seasons.first { $0.number != 0 }?.episodes.first
             ?? episodes.first
         if let episode { started = ShuffleTarget(meta: meta, episode: episode) }
@@ -607,6 +752,12 @@ struct DetailView: View {
                                 .frame(width: 280, height: 158)
                                 .blur(radius: hidden ? 24 : 0)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                                // How far the part-watched episode got, as on the Android TV's episode cards.
+                                .overlay(alignment: .bottom) {
+                                    if let fraction = partWatched(meta, episode) {
+                                        ProgressView(value: fraction).tint(.white).padding(10)
+                                    }
+                                }
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(verbatim: hidden ? tr("Episode") + " \(episode.episode)" : "\(episode.episode). \(episode.title)").font(.headline)
                                 if let released = episode.released {
@@ -625,6 +776,9 @@ struct DetailView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
+                        if partWatched(meta, episode) != nil {
+                            Button(tr("Start from beginning")) { startOver(meta, videoId: episode.id) }
+                        }
                         Button(episode.watched ? tr("Mark unwatched") : tr("Mark watched")) {
                             setWatched(meta, videoIds: [episode.id], watched: !episode.watched)
                         }
@@ -638,6 +792,13 @@ struct DetailView: View {
                 }
             }
         }
+    }
+
+    /// How far [episode] got, when it's the show's part-watched one (the progress keeps one per show).
+    private func partWatched(_ meta: MetaDetail, _ episode: EpisodeSummary) -> Double? {
+        guard let entry = store.continueWatching.first(where: { $0.contentId == meta.id && $0.videoId == episode.id }),
+              !entry.upNext, entry.fraction > 0 else { return nil }
+        return entry.fraction
     }
 
     /// Marks here, on the website and on Trakt; the page shows the new marks at once.
@@ -679,6 +840,14 @@ struct DetailView: View {
         comments = (try? await store.kit.loadTraktComments(meta)) ?? []
     }
 
+    /// The profile's rating for the Rate button; fails quietly (the button says Rate).
+    private func loadRating(_ meta: MetaDetail) async {
+        guard !store.isSimple, !store.kit.ratingProviders.isEmpty, meta.imdbId != nil else { return }
+        if let read = try? await store.kit.loadTitleRating(type: meta.type, id: meta.id) {
+            userRating = Int(read.rating)
+        }
+    }
+
     private func load() async {
         error = nil
         do {
@@ -690,6 +859,7 @@ struct DetailView: View {
                 if let ids = try? await store.kit.loadTrailerIds(contentId: loaded.id) { trailerIds = ids }
             }
             Task { await loadTrakt(loaded) }
+            Task { await loadRating(loaded) }
             if store.isPaired {
                 // Fails quietly, as Trakt's: the page doesn't depend on it.
                 Task { fetchMembership = try? await store.kit.loadFetchMembership(loaded) }

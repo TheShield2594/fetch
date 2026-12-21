@@ -15,6 +15,8 @@ struct DetailView: View {
     /// With [playOnLoad], start it from the beginning rather than where it was stopped
     /// (Continue Watching's "Start from beginning").
     var fromStart = false
+    /// With [playOnLoad], open the sources list rather than Play's own pick ("Play manually").
+    var manual = false
 
     @EnvironmentObject private var store: AddonStore
     /// Handed on to the sources this page opens itself, for the card that ends a movie.
@@ -27,6 +29,8 @@ struct DetailView: View {
     @State private var autoStarted = false
     /// What [started] or [startedMovie] opens plays from the beginning ("Start from beginning").
     @State private var startsOver = false
+    /// What [started] or [startedMovie] opens is the sources list, not Play's own pick ("Play manually").
+    @State private var startsManual = false
     /// The profile's rating of the title (0: none), once read, while Trakt or Simkl is connected.
     @State private var userRating: Int?
     @State private var rating = false
@@ -187,11 +191,11 @@ struct DetailView: View {
                 .environment(\.openRoute, openRoute)
         }
         .navigationDestination(item: $started) { target in
-            SourcesView(meta: target.meta, videoId: target.episode.id, title: target.title, fromStart: startsOver)
+            SourcesView(meta: target.meta, videoId: target.episode.id, title: target.title, fromStart: startsOver, manual: startsManual)
                 .environment(\.openRoute, openRoute)
         }
         .navigationDestination(item: $startedMovie) { movie in
-            SourcesView(meta: movie, videoId: movie.id, title: movie.name, fromStart: startsOver)
+            SourcesView(meta: movie, videoId: movie.id, title: movie.name, fromStart: startsOver, manual: startsManual)
                 .environment(\.openRoute, openRoute)
         }
         .sheet(item: $watchedOn) { target in
@@ -486,6 +490,24 @@ struct DetailView: View {
     /// "Start from beginning" on Play's long press, when it would resume, as the Android TV's.
     private func startOver(_ meta: MetaDetail, videoId: String) {
         startsOver = true
+        startsManual = false
+        if meta.isSeries {
+            started = episodeTarget(meta, videoId)
+        } else {
+            startedMovie = meta
+        }
+    }
+
+    /// "Play manually" on Play's long press, as the Android TV offers it: only when Play would
+    /// otherwise pick a source by itself (Auto stream selection, or a show's remembered release).
+    private func canPlayManually(_ meta: MetaDetail, videoId: String) -> Bool {
+        !store.isSimple && store.kit.autoPlayActive(contentId: meta.id, videoId: videoId)
+    }
+
+    /// Opens [videoId]'s sources list, without Play's own pick or the last link.
+    private func playManually(_ meta: MetaDetail, videoId: String) {
+        startsOver = false
+        startsManual = true
         if meta.isSeries {
             started = episodeTarget(meta, videoId)
         } else {
@@ -538,12 +560,20 @@ struct DetailView: View {
                     Label(tr("Play %@", "S\(shuffled.season) E\(shuffled.episode)"), systemImage: "shuffle")
                 }
                 .focused($firstButtonFocused)
+                .contextMenu {
+                    if canPlayManually(meta, videoId: shuffled.id) {
+                        Button(tr("Play manually")) { playManually(meta, videoId: shuffled.id) }
+                    }
+                }
             } else if let progress {
                 NavigationLink(value: Route.sources(meta, videoId: progress.videoId, title: title(meta, progress))) {
                     Label(resumeLabel(progress), systemImage: "play.fill")
                 }
                 .focused($firstButtonFocused)
                 .contextMenu {
+                    if canPlayManually(meta, videoId: progress.videoId) {
+                        Button(tr("Play manually")) { playManually(meta, videoId: progress.videoId) }
+                    }
                     if resumes(meta, progress: progress, next: nil) {
                         Button(tr("Start from beginning")) { startOver(meta, videoId: progress.videoId) }
                     }
@@ -555,6 +585,9 @@ struct DetailView: View {
                 }
                 .focused($firstButtonFocused)
                 .contextMenu {
+                    if canPlayManually(meta, videoId: next.videoId) {
+                        Button(tr("Play manually")) { playManually(meta, videoId: next.videoId) }
+                    }
                     if next.isResume {
                         Button(tr("Start from beginning")) { startOver(meta, videoId: next.videoId) }
                     }
@@ -566,6 +599,12 @@ struct DetailView: View {
                     Label(progress == nil ? tr("Play") : sourcesLabel(meta), systemImage: progress == nil ? "play.fill" : "list.bullet")
                 }
                 .firstButton(progress == nil, $firstButtonFocused)
+                // With progress this is already the list; as Play it can pick by itself.
+                .contextMenu {
+                    if progress == nil, canPlayManually(meta, videoId: meta.id) {
+                        Button(tr("Play manually")) { playManually(meta, videoId: meta.id) }
+                    }
+                }
             }
             if !meta.isSeries {
                 Button {
@@ -728,6 +767,7 @@ struct DetailView: View {
     /// an episode is part-watched, else its episode in Continue Watching, else its first.
     private func start(_ meta: MetaDetail) {
         startsOver = fromStart
+        startsManual = manual
         guard meta.isSeries else {
             startedMovie = meta
             return
@@ -810,6 +850,9 @@ struct DetailView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
+                        if canPlayManually(meta, videoId: episode.id) {
+                            Button(tr("Play manually")) { playManually(meta, videoId: episode.id) }
+                        }
                         if partWatched(meta, episode) != nil {
                             Button(tr("Start from beginning")) { startOver(meta, videoId: episode.id) }
                         }

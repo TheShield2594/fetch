@@ -18,6 +18,8 @@ struct SourcesView: View {
     let title: String
     /// Plays from the beginning rather than the saved resume point ("Start from beginning").
     var fromStart = false
+    /// "Play manually": the list, without Play's own pick or the last link starting by itself.
+    var manual = false
 
     @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
@@ -88,11 +90,11 @@ struct SourcesView: View {
             reusable = store.kit.reusableLink(videoId: videoId)
             if store.isSimple, let reusable {
                 startSimple(reusable.source, reusedAt: reusable.savedAtMs)
-            } else if let reusable {
+            } else if let reusable, !manual {
                 // "Reuse last link": Play starts it at once, as on the Android TV.
                 autoPicked = true
                 select(reusable.source, reusedAt: reusable.savedAtMs)
-            } else if !store.isSimple, store.kit.autoPlayActive(contentId: meta.id, videoId: videoId) {
+            } else if !store.isSimple, !manual, store.kit.autoPlayActive(contentId: meta.id, videoId: videoId) {
                 autoStartedAt = Date()
                 autoPlaying = true
             }
@@ -324,7 +326,18 @@ extension SourcesView {
     private func openExternally(_ stream: StreamSummary, in player: ExternalPlayer, thenLeave: Bool = false) {
         guard let link = stream.url else { return }
         Task {
-            if await player.open(link) {
+            // Infuse takes the profile's addon subtitle and the resume point, as Fetch's player would start.
+            var subtitle: String?
+            var start = 0.0
+            if player.takesSubtitleAndPosition {
+                start = fromStart ? 0 : store.kit.resumePoint(videoId: videoId).seconds
+                let session = store.kit.subtitleSession(deviceLanguage: PlayerExtrasModel.deviceLanguage)
+                let found = (try? await store.kit.loadAddonSubtitles(contentId: meta.id, videoId: videoId, session: session)) ?? []
+                subtitle = session.decide(fileTracks: [], audioLanguage: nil, addons: found, addonsLoaded: true).addon?.url
+            }
+            if await player.open(link, subtitle: subtitle, startSeconds: start) {
+                // Another player doesn't ask "Prefer this next time?": the next one here mustn't either.
+                _ = store.kit.takePreferenceSuggestions()
                 if thenLeave { dismiss() }
             } else {
                 openFailed = tr("%@ didn't open this source.", player.name)
@@ -340,6 +353,8 @@ extension SourcesView {
         let onTop = badges?.badgesOnTop ?? false
         let strip = SourceBadges(badges: stream.badges, size: (badges?.showFileSize ?? true) ? stream.sizeBadge : nil)
         return Button {
+            // Picked over Best match's choice: the player offers "Prefer this next time?".
+            store.kit.recordManualPick(source: stream, answers: answers)
             select(stream)
         } label: {
             HStack(alignment: .center, spacing: 24) {

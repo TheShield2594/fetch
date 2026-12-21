@@ -564,6 +564,21 @@ In both players:
   sources** shows the list; nothing fitting shows the list too, and after a minute it shows
   whatever came. A show's remembered release (Reuse binge group) plays at once, and so does the
   last link with Reuse last link. Leaving a player Play picked goes back to the title's page.
+  While Play would pick a source, **Play manually** (in the Continue Watching card's menu, an
+  episode's menu and the title page's Play, Continue and next-episode buttons) opens the list
+  instead.
+- **Prefer this next time?** A source picked from the list, or from the player's Sources, over
+  Best match's choice is remembered. Four seconds into playback the player offers what set it
+  apart (its release group, audio language, resolution or a smaller file size) for 12 seconds:
+  in mpv press Up to choose, in Apple's player each is a button. The choice is saved in the
+  profile's Stream Selection rules on the website. Only for a profile signed in to the website.
+- **Apple's player** (HLS, MP4 and MOV) has, in its transport bar: **Video quality** for an HLS
+  stream with two or more sizes (Auto, under the profile's resolution cap, or a size, which holds
+  the player under it; on a slow link it can still drop lower), the **Aspect ratio** (Fit, Crop
+  and Stretch always; the zooms and the two fits when its video layer can be scaled), and the
+  sleep timer with its Custom lengths. **Go live** shows over a live stream more than 10 seconds
+  behind its edge. The audio and subtitles you pick in its menus are kept for the title, as in
+  mpv. Night mode is mpv's only: Apple's player has no audio compressor to switch on.
 - **Audio language.** The file's audio track in the profile's Preferred audio language (the
   Apple TV's languages, the title's original one from TMDB, or a chosen one), else the
   Secondary one, else the file's default, as on the Android TV: mpv's `alang` and its track
@@ -618,6 +633,9 @@ In both players:
 If you have [Infuse](https://firecore.com/infuse) or VLC, Fetch can open sources in them too.
 Choose in **Addons › Playback › Play sources in**: Ask each time, Fetch, Infuse or VLC. Fetch
 can't tell how far you got in another player, so those don't update Continue Watching.
+Infuse is also handed the subtitle Fetch would show from your addons (in the profile's
+subtitle language) and where you left off, as its link documents (`sub` and `position`). VLC's
+link documents neither, so VLC starts from the beginning without them.
 
 ## Trailers
 

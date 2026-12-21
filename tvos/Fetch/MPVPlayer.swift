@@ -79,6 +79,8 @@ struct MPVPlayer: View {
     @State private var customSleepShown = false
     /// The aspect mode for this video ("Fit (Original)" until another is chosen), as the Android TV's.
     @State private var aspectMode = "ORIGINAL"
+    /// "Prefer this next time?"'s choices are open (Up, as on the Android TV).
+    @State private var preferChoosing = false
 
     private enum Focus: Hashable {
         case player
@@ -135,6 +137,8 @@ struct MPVPlayer: View {
                         RecommendationCard(title: first)
                     } else if let skip = extras.skipButton {
                         SkipButtonView(button: skip)
+                    } else if let suggestions = extras.preferSuggestions {
+                        PreferNextTimeCard(suggestions: suggestions)
                     } else if let queued = queueCardItem {
                         QueueUpNextCard(item: queued)
                     }
@@ -184,6 +188,16 @@ struct MPVPlayer: View {
         .animation(.easeInOut(duration: 0.25), value: parentalGuideShown)
         .animation(.easeInOut(duration: 0.3), value: state.started)
         .animation(.easeInOut(duration: 0.25), value: extras.skipButton)
+        .animation(.easeInOut(duration: 0.25), value: extras.preferSuggestions == nil)
+        .confirmationDialog(tr("Prefer this next time?"), isPresented: $preferChoosing, titleVisibility: .visible) {
+            ForEach(Array((extras.preferSuggestions ?? []).enumerated()), id: \.offset) { index, suggestion in
+                Button(PlayerExtrasModel.preferenceLabel(suggestion)) { extras.preferNextTime(index) }
+            }
+            Button(tr("Not now"), role: .cancel) { extras.dismissPreferNextTime() }
+        }
+        .onChange(of: preferChoosing) { _, open in
+            if !open { focus = .player }
+        }
         .animation(.easeInOut(duration: 0.25), value: extras.upNext?.id)
         .animation(.easeInOut(duration: 0.25), value: extras.stillWatching == nil)
         .animation(.easeInOut(duration: 0.25), value: extras.recommending)
@@ -214,6 +228,8 @@ struct MPVPlayer: View {
             case .down:
                 scrubTarget = nil
                 openTracks()
+            case .up where scrubTarget == nil && preferPromptShown:
+                preferChoosing = true
             case .up:
                 scrubTarget = nil
                 openSwitcher()
@@ -257,6 +273,8 @@ struct MPVPlayer: View {
                 extras.dismissRecommendations()
             } else if extras.skipButton != nil {
                 extras.dismissSkip()
+            } else if extras.preferSuggestions != nil {
+                extras.dismissPreferNextTime()
             } else {
                 dismiss()
             }
@@ -381,6 +399,12 @@ struct MPVPlayer: View {
 
     /// Whether a panel covers the video and has the remote.
     private var panelOpen: Bool { tracks != nil || switching }
+
+    /// "Prefer this next time?" is the card on screen: nothing else that Select or Menu answers shows.
+    private var preferPromptShown: Bool {
+        extras.preferSuggestions != nil && extras.stillWatching == nil && extras.upNext == nil
+            && !extras.recommending && extras.skipButton == nil
+    }
 
     /// Up: the other sources of this video, and the show's episodes.
     /// The queue's next entry, while the controls show and no other card is up (the Android TV's

@@ -5,6 +5,10 @@ import com.fetch.tv.data.remote.addon.AddonHttpResponse
 import com.fetch.tv.data.remote.addon.AddonTransport
 import com.fetch.tv.data.remote.http.HttpTransport
 import kotlinx.coroutines.test.TestScope
+import com.fetch.tv.core.streams.ranking.PreferNextTime
+import com.fetch.tv.core.streams.ranking.PreferenceSuggestion
+import com.fetch.tv.core.streams.ranking.StreamLanguage
+import com.fetch.tv.core.streams.ranking.StreamResolution
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -103,5 +107,25 @@ class PlaybackParityKitTest {
         }
         assertEquals("stall", answers.last())
         assertTrue(answers.dropLast(1).all { it == null })
+    }
+
+    @Test
+    fun `Prefer this next time names each suggestion as the Android TV does`() {
+        assertEquals("group|FLUX", preferenceSummary(PreferenceSuggestion.ReleaseGroup("FLUX")).let { it.kind + "|" + it.value })
+        assertEquals("resolution|1080p", preferenceSummary(PreferenceSuggestion.Resolution(StreamResolution.FHD_1080)).let { it.kind + "|" + it.value })
+        assertEquals("size|8", preferenceSummary(PreferenceSuggestion.SizeUpTo(8.0)).let { it.kind + "|" + it.value })
+        assertEquals("language", preferenceSummary(PreferenceSuggestion.Language(StreamLanguage.SPANISH)).kind)
+    }
+
+    @Test
+    fun `unpaired - nothing to prefer and nothing saved`() {
+        val scope = TestScope()
+        val kit = kit(scope)
+        PreferNextTime.clear()
+        assertTrue(kit.takePreferenceSuggestions().isEmpty())
+        var saved: Boolean? = null
+        kit.applyPreferenceSuggestion(0) { result, _ -> saved = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(false, saved)
     }
 }

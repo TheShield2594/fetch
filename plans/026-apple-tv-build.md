@@ -864,10 +864,17 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   AVPlayer too), Night mode and Number of channels, skip steps and control timings, aspect modes
   (shared `AspectScale`), track memory per title (shared `RememberedTracks`), the sleep timer's
   Custom lengths and Stream info, all in mpv; mpv no longer picks subtitles before Fetch does.
-  Not done: "Prefer this next time" after a manual pick, subtitle "sync to a line" (mpv lists
-  only the line on screen, not a file's cues), an HLS quality picker and "Go live" for AVPlayer,
-  aspect modes, track memory and Night mode in AVPlayer, and subtitles or a start position
-  handed to Infuse and VLC (their link schemes for that aren't confirmed).
+  Then (done): Play manually where Play would pick a source; "Prefer this next time" (shared
+  `PreferNextTime`, kit `recordManualPick`/`takePreferenceSuggestions`/`applyPreferenceSuggestion`);
+  in AVPlayer an HLS Video quality menu (shared `HlsQuality`, read from the master playlist,
+  applied as `preferredMaximumResolution`), Go live (the seekable window's end less
+  `recommendedTimeOffsetFromLive`), aspect modes (`videoGravity`, plus a transform on its
+  `AVPlayerLayer` for the zooms and fits), track memory (`AVMediaSelectionGroup`) and the
+  Custom sleep timer; Infuse gets `sub` and `position`, as its x-callback API documents.
+  Not done: subtitle "sync to a line" (mpv lists only the line on screen, not a file's cues);
+  Night mode in AVPlayer (no compressor to switch on; an `MTAudioProcessingTap` audio mix
+  doesn't reach HLS audio); a subtitle or start position for VLC (its x-callback `stream`
+  action documents only `url`, `x-success` and `x-error`).
 - Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in
   `tvos/README.md`). The addon's YouTube id goes to YouTube's visionOS and iOS InnerTube clients
   (shared `YouTubeTrailers`, from the Android TV's InAppYouTubeExtractor), whose HLS manifest

@@ -107,6 +107,8 @@ enum Route: Hashable {
     case playVideo(type: String, id: String, name: String, videoId: String)
     /// As [playVideo], from the beginning rather than where it was stopped ("Start from beginning").
     case playFromStart(type: String, id: String, name: String, videoId: String)
+    /// As [playVideo], to the sources list rather than Play's own pick ("Play manually").
+    case playVideoManually(type: String, id: String, name: String, videoId: String)
     /// A studio's or network's titles on TMDB ([kind] "company" or "network").
     case company(kind: String, id: Int, name: String)
     case sources(MetaDetail, videoId: String, title: String)
@@ -148,6 +150,8 @@ private struct RouteView: View {
             DetailView(type: type, id: id, name: name, playOnLoad: true, playVideoId: videoId)
         case .playFromStart(let type, let id, let name, let videoId):
             DetailView(type: type, id: id, name: name, playOnLoad: true, playVideoId: videoId, fromStart: true)
+        case .playVideoManually(let type, let id, let name, let videoId):
+            DetailView(type: type, id: id, name: name, playOnLoad: true, playVideoId: videoId, manual: true)
         case .company(let kind, let id, let name):
             CompanyView(kind: kind, id: id, name: name)
         case .sources(let meta, let videoId, let title):

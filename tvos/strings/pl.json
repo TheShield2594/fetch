@@ -485,5 +485,10 @@
   "Show all sources": "Pokaż wszystkie źródła",
   "The source took too long to respond.": "Źródło zbyt długo nie odpowiadało.",
   "This stream couldn't be played.": "Nie udało się odtworzyć tego strumienia.",
-  "Fetch couldn't reach the source.": "Fetch nie mógł połączyć się ze źródłem."
+  "Fetch couldn't reach the source.": "Fetch nie mógł połączyć się ze źródłem.",
+  "YouTube subscriptions": "Subskrypcje YouTube",
+  "Channel": "Kanał",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Po zalogowaniu karta YouTube pokazuje Twój kanał główny, subskrypcje, historię i playlisty.",
+  "YouTube row on Home": "Wiersz YouTube na ekranie głównym",
+  "The sign-in was turned down.": "Logowanie zostało odrzucone."
 }

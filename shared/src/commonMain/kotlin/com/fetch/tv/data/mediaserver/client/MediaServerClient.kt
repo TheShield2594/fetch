@@ -43,6 +43,12 @@ interface MediaServerClient {
      */
     suspend fun browse(account: ServerAccount, lib: ServerLib, start: Int, limit: Int, sort: ServerSort = ServerSort.ADDED): ServerPageResult
 
+    /**
+     * [lib]'s titles matching [query] by name (at most [limit]), for Search, as the Android TV's
+     * server search. Ids follow [latest]. None from a server that can't search.
+     */
+    suspend fun search(account: ServerAccount, lib: ServerLib, query: String, limit: Int): List<MetaPreview> = emptyList()
+
     /** A page of [lib] narrowed and sorted by a filter row's [filters], applied by the server (TV: `filteredLibraryPage`). */
     suspend fun filteredPage(account: ServerAccount, lib: ServerLib, filters: ServerRowFilters, start: Int, limit: Int): ServerPageResult
 

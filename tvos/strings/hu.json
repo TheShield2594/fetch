@@ -471,5 +471,10 @@
   "Show all sources": "Összes forrás megjelenítése",
   "The source took too long to respond.": "A forrás túl sokáig nem válaszolt.",
   "This stream couldn't be played.": "Ezt a streamet nem sikerült lejátszani.",
-  "Fetch couldn't reach the source.": "A Fetch nem érte el a forrást."
+  "Fetch couldn't reach the source.": "A Fetch nem érte el a forrást.",
+  "YouTube subscriptions": "YouTube-feliratkozások",
+  "Channel": "Csatorna",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Bejelentkezve a YouTube lap a kezdőlapodat, feliratkozásaidat, előzményeidet és lejátszási listáidat mutatja.",
+  "YouTube row on Home": "YouTube-sor a kezdőképernyőn",
+  "The sign-in was turned down.": "A bejelentkezést elutasították."
 }

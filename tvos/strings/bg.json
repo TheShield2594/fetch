@@ -471,5 +471,10 @@
   "Show all sources": "Покажи всички източници",
   "The source took too long to respond.": "Източникът се забави твърде много с отговора.",
   "This stream couldn't be played.": "Този поток не може да бъде възпроизведен.",
-  "Fetch couldn't reach the source.": "Fetch не успя да се свърже с източника."
+  "Fetch couldn't reach the source.": "Fetch не успя да се свърже с източника.",
+  "YouTube subscriptions": "Абонаменти в YouTube",
+  "Channel": "Канал",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "След вход разделът YouTube показва началната ви емисия, абонаментите, историята и плейлистите.",
+  "YouTube row on Home": "Ред с YouTube на началния екран",
+  "The sign-in was turned down.": "Входът беше отказан."
 }

@@ -150,14 +150,16 @@ Once signed in, as on the Android TV app:
 - **Library** (its own tab) has the Android TV's tabs. **Watchlist**: the profile's watchlist on
   the website, its Trakt and MDBList watchlists and Simkl's Plan to watch (a choice of them when
   there are several). **In progress**: what it started on this Apple TV and didn't finish, with
-  how far in. **History**: what it watched here, newest first. **Lists**: its other lists on the
+  how far in. **History**: what it watched here, newest first, by month. **Lists**: its other lists on the
   website, Trakt, MDBList and Simkl (Watching, On hold, Completed, Dropped) while connected. A
   tab shows as a poster grid, by type (all, movies, shows), watched or not, in the list's own
   order or sorted by when added, release year or title, as on the Android TV. Hold Select on a
   poster for **Go to details**, **Mark as watched** (or unwatched: a show's aired episodes, as
   its page does) and **Remove** (off the list, or off Continue Watching for a title in
   progress; Simkl asks first, as taking a title off its lists clears its history there).
-  **Select** chooses several titles at once to remove or mark watched. The Library reads its
+  **Select** chooses several titles at once to remove, mark watched, **Add to list** or **Move
+  to list** (onto the website's, Trakt's or MDBList's lists or Simkl's Plan to watch; Move isn't
+  offered on Simkl's lists, which ask before each removal). **Upcoming** opens the Calendar tab. The Library reads its
   lists again when you come back to it, so a change made on a title's page, pairing, another
   profile or a tracker connecting shows at once.
   **Manage lists** (while paired, or while Trakt or MDBList is connected) creates the
@@ -182,8 +184,9 @@ Once signed in, as on the Android TV app:
   For someone known for directing or writing the rows are their work behind the camera. A title
   opened from there is found by its IMDb id.
 
-- **Search** asks every addon catalog that takes a search and merges the answers, as on the
-  Android TV: a **Top result**, then one row each for movies, series and any other type, each
+- **Search** asks every addon catalog that takes a search, and each library you picked on your
+  media servers, and merges the answers, as on the Android TV (a title on your server and in an
+  addon shows once, with both as its sources): a **Top result**, then one row each for movies, series and any other type, each
   title once however many addons found it, best match first (how closely its name matches, how
   many addons found it, where they put it). **All / Movies / Series / In my library** narrow
   them ("In my library": titles on the profile's website, Trakt, Simkl or MDBList lists). A
@@ -660,10 +663,23 @@ instead, where it keeps playing as you move about and pauses while the page is s
 
 ## YouTube
 
-Not available yet. The Android TV's YouTube and YouTube Kids tabs (feeds, subscriptions,
-history, playlists, channels and the YouTube player) need a YouTube sign-in: signed out, YouTube's
-TV home has no videos, only search. The Apple TV doesn't have that sign-in or a YouTube player
-beyond trailers yet. Trailers play as described above.
+Settings › YouTube signs the profile in to YouTube the way YouTube's own TV app does, as on the
+Android TV: scan the QR code, or open youtube.com/activate, and enter the code shown. The sign-in
+is kept in the Keychain, one per profile, and refreshed by itself. A **YouTube** tab then shows
+**Home**, **Subscriptions**, **History**, **Library** (Watch later, Liked videos and your
+playlists) and **Search**; a channel or playlist opens its own page, and **View all** opens all of
+a row. An account with several channels picks the one Fetch acts as. Not offered to a kids profile
+or one with an age limit; a kids profile whose parent turned YouTube Kids on in its rules gets a
+**YouTube Kids** tab instead (no sign-in, no channels, no history).
+
+A video plays full screen in Apple's player through the same stream finding as trailers: from
+where this profile stopped it (or further, when YouTube's own progress is ahead), skipping the
+parts SponsorBlock users marked (sponsors, self-promotion, reminders to subscribe), and telling
+YouTube how far you got so it shows in your history. Settings › YouTube turns SponsorBlock and
+Watch history off, leaves Shorts, live streams or watched videos out of the feeds, and turns on a
+**YouTube subscriptions** row on Home. Not yet as on the Android TV: captions and a quality
+choice (the stream YouTube gives Apple's player chooses its own quality), Up next and autoplay,
+liking, subscribing, saving to playlists, comments, DeArrow and Return YouTube Dislike.
 
 ## Because you watched
 

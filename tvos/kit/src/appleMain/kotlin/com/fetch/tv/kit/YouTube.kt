@@ -1,0 +1,530 @@
+package com.fetch.tv.kit
+
+import com.fetch.tv.data.remote.http.HttpTransport
+import com.fetch.tv.data.website.device.DeviceFiles
+import com.fetch.tv.data.website.device.DeviceProfile
+import com.fetch.tv.data.website.device.DeviceSecrets
+import com.fetch.tv.data.youtube.SponsorBlockApi
+import com.fetch.tv.data.youtube.TrailerResult
+import com.fetch.tv.data.youtube.YouTubeAccount
+import com.fetch.tv.data.youtube.YouTubeApiClient
+import com.fetch.tv.data.youtube.YouTubeAuthStorage
+import com.fetch.tv.data.youtube.YouTubeBrowseTarget
+import com.fetch.tv.data.youtube.YouTubeFeed
+import com.fetch.tv.data.youtube.YouTubeFeedFilter
+import com.fetch.tv.data.youtube.YouTubeInnerTube
+import com.fetch.tv.data.youtube.YouTubeLink
+import com.fetch.tv.data.youtube.YouTubeLinkKind
+import com.fetch.tv.data.youtube.YouTubeLocale
+import com.fetch.tv.data.youtube.YouTubePage
+import com.fetch.tv.data.youtube.YouTubeResume
+import com.fetch.tv.data.youtube.YouTubeResumePoint
+import com.fetch.tv.data.youtube.YouTubeStoredAuth
+import com.fetch.tv.data.youtube.YouTubeToken
+import com.fetch.tv.data.youtube.YouTubeTokenPollResult
+import com.fetch.tv.data.youtube.YouTubeTrailers
+import com.fetch.tv.data.youtube.YouTubeVideo
+import com.fetch.tv.data.youtube.YouTubeWatchSession
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+// --- What Swift sees ---
+
+/** A video on a YouTube shelf. [watchedPercent] is -1 when YouTube shows no progress for it. */
+class YouTubeVideoSummary(
+    val videoId: String,
+    val title: String,
+    val channelName: String?,
+    /** "1.2M views · 3 days ago", as YouTube words it. */
+    val detail: String?,
+    val thumbnail: String,
+    /** "4:13", or YouTube's "LIVE". */
+    val duration: String?,
+    val watchedPercent: Int,
+    val isShort: Boolean,
+    val isLive: Boolean,
+    val channelId: String?
+)
+
+/** A channel or playlist on a shelf; opens with [FetchKit.youTubeBrowse]. */
+class YouTubeLinkSummary(
+    val browseId: String,
+    val params: String?,
+    /** Null for Watch later and Liked videos, which the app names ([kind]). */
+    val title: String?,
+    val subtitle: String?,
+    val thumbnail: String?,
+    /** One of [YouTubeLinkKinds]. */
+    val kind: String
+)
+
+object YouTubeLinkKinds {
+    const val CHANNEL = "channel"
+    const val PLAYLIST = "playlist"
+    const val WATCH_LATER = "watch_later"
+    const val LIKED = "liked"
+}
+
+/** A titled row of a YouTube page. [viewAllBrowseId] opens all of it, when YouTube links one. */
+class YouTubeShelfSummary(
+    val title: String?,
+    val videos: List<YouTubeVideoSummary>,
+    val links: List<YouTubeLinkSummary>,
+    val isShorts: Boolean,
+    val viewAllBrowseId: String?,
+    val viewAllParams: String?
+)
+
+/** One page of a feed; [continuation] reads the next ([FetchKit.youTubeMore]), null on the last. */
+class YouTubePageSummary(val shelves: List<YouTubeShelfSummary>, val continuation: String?)
+
+/** The feeds of the YouTube tab, as the Android TV's ([YouTubeFeed]). */
+object YouTubeFeeds {
+    const val HOME = "home"
+    const val SUBSCRIPTIONS = "subscriptions"
+    const val HISTORY = "history"
+    const val LIBRARY = "library"
+    const val SEARCH = "search"
+
+    internal fun of(key: String): YouTubeFeed = when (key) {
+        SUBSCRIPTIONS -> YouTubeFeed.SUBSCRIPTIONS
+        HISTORY -> YouTubeFeed.HISTORY
+        LIBRARY -> YouTubeFeed.LIBRARY
+        SEARCH -> YouTubeFeed.SEARCH
+        else -> YouTubeFeed.HOME
+    }
+}
+
+/** A sign-in to finish on a phone: enter [userCode] at [verificationUrl] (the QR opens it). */
+class YouTubeSignInCode(val userCode: String, val verificationUrl: String, val expiresInSeconds: Int, val intervalSeconds: Int)
+
+/** How a sign-in poll went: one of [YouTubeSignInStates], and the account's name once approved. */
+class YouTubeSignInPoll(val state: String, val accountName: String?, val message: String?, val intervalSeconds: Int)
+
+object YouTubeSignInStates {
+    const val PENDING = "pending"
+    const val APPROVED = "approved"
+    const val EXPIRED = "expired"
+    const val DENIED = "denied"
+    const val FAILED = "failed"
+}
+
+/** A channel the signed-in Google account can act as: its own ([pageId] null) or a brand account. */
+class YouTubeChannelSummary(val name: String, val handle: String?, val photo: String?, val pageId: String?, val selected: Boolean)
+
+/** The open profile's YouTube settings and sign-in, for Settings › YouTube. */
+class YouTubeSettingsSummary(
+    val signedIn: Boolean,
+    val accountName: String?,
+    val sponsorBlock: Boolean,
+    val watchHistory: Boolean,
+    val showShorts: Boolean,
+    val showLive: Boolean,
+    val hideWatched: Boolean,
+    val homeRow: Boolean
+)
+
+/** The keys [FetchKit.setYouTubeSetting] takes. */
+object YouTubeSettingKeys {
+    const val SPONSOR_BLOCK = "sponsor_block"
+    const val WATCH_HISTORY = "watch_history"
+    const val SHOW_SHORTS = "show_shorts"
+    const val SHOW_LIVE = "show_live"
+    const val HIDE_WATCHED = "hide_watched"
+    const val HOME_ROW = "home_row"
+}
+
+/** A part of the video SponsorBlock users marked, skipped as it plays. */
+class YouTubeSegmentSummary(val startMs: Long, val endMs: Long, val category: String)
+
+/**
+ * How to play a video: [url] in Apple's player ([isHls]), from [startMs] (0 for the start),
+ * skipping [segments]; [error] says why it can't play when [url] is null.
+ */
+class YouTubePlaybackSummary(
+    val url: String?,
+    val isHls: Boolean,
+    val error: String?,
+    val startMs: Long,
+    val segments: List<YouTubeSegmentSummary>
+)
+
+/** The YouTube Kids home: its tabs (by name, opened with their [tabParams]) and the open tab's videos. */
+class YouTubeKidsSummary(val tabs: List<String>, val tabParams: List<String>, val selectedTab: Int, val videos: List<YouTubeVideoSummary>)
+
+// --- Kept on this Apple TV ---
+
+/** A profile's YouTube sign-in, in the Keychain (as the trackers' are), with a pending sign-in's code. */
+@Serializable
+internal data class StoredYouTubeAuth(
+    val accessToken: String? = null,
+    val refreshToken: String? = null,
+    val accessTokenExpiresAt: Long? = null,
+    val clientId: String? = null,
+    val clientSecret: String? = null,
+    val pageId: String? = null,
+    val accountName: String? = null,
+    val deviceCode: String? = null,
+    val deviceClientId: String? = null,
+    val deviceClientSecret: String? = null
+) {
+    val signedIn: Boolean get() = !refreshToken.isNullOrBlank()
+}
+
+/** A profile's YouTube settings and resume points (youtube.json), as the Android TV keeps them per profile. */
+@Serializable
+internal data class YouTubeProfileSettings(
+    val sponsorBlock: Boolean = true,
+    val watchHistory: Boolean = true,
+    val showShorts: Boolean = true,
+    val showLive: Boolean = true,
+    val hideWatched: Boolean = false,
+    // Off until turned on, as on the Android TV (DEFAULT_HOME_ROW_ENABLED).
+    val homeRow: Boolean = false,
+    val resume: List<YouTubeResumePoint> = emptyList()
+) {
+    val filter: YouTubeFeedFilter get() = YouTubeFeedFilter(showShorts, showLive, hideWatched)
+}
+
+/** The sign-ins of every profile, by slot, kept under one Keychain key each. */
+internal class YouTubeAuthStore(private val secrets: DeviceSecrets) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private fun key(slot: Int) = "$KEY_PREFIX.$slot"
+
+    fun load(slot: Int): StoredYouTubeAuth =
+        secrets.read(key(slot))?.let { runCatching { json.decodeFromString(StoredYouTubeAuth.serializer(), it) }.getOrNull() }
+            ?: StoredYouTubeAuth()
+
+    fun save(slot: Int, auth: StoredYouTubeAuth?) {
+        val empty = auth == null || (auth.refreshToken == null && auth.deviceCode == null)
+        secrets.write(key(slot), if (empty) null else json.encodeToString(StoredYouTubeAuth.serializer(), auth!!))
+    }
+
+    /** [change] applied only while [slot] still holds the sign-in [from] was read from. */
+    fun updateIf(slot: Int, from: YouTubeStoredAuth, change: (StoredYouTubeAuth) -> StoredYouTubeAuth?) {
+        val current = load(slot)
+        if (current.refreshToken != from.refreshToken) return
+        save(slot, change(current))
+    }
+
+    companion object {
+        const val KEY_PREFIX = "youtube.auth"
+    }
+}
+
+/** [YouTubeAuthStorage] over [store], for the profile [slot] gives at the time of each read. */
+internal class KitYouTubeAuthStorage(private val store: YouTubeAuthStore, private val slot: () -> Int) : YouTubeAuthStorage {
+    override suspend fun read(): YouTubeStoredAuth {
+        val at = slot()
+        val auth = store.load(at)
+        return YouTubeStoredAuth(at, auth.accessToken, auth.refreshToken, auth.accessTokenExpiresAt, auth.clientId, auth.clientSecret, auth.pageId)
+    }
+
+    override suspend fun saveRefreshedToken(from: YouTubeStoredAuth, token: YouTubeToken, nowMs: Long) {
+        val at = from.location as? Int ?: return
+        store.updateIf(at, from) {
+            it.copy(
+                accessToken = token.accessToken,
+                refreshToken = token.refreshToken?.takeIf { new -> new.isNotBlank() } ?: it.refreshToken,
+                accessTokenExpiresAt = nowMs + token.expiresInSeconds * 1000L
+            )
+        }
+    }
+
+    override suspend fun expireAccessToken(from: YouTubeStoredAuth) {
+        val at = from.location as? Int ?: return
+        store.updateIf(at, from) { it.copy(accessTokenExpiresAt = 0L) }
+    }
+
+    override suspend fun clearRevokedSignIn(from: YouTubeStoredAuth) {
+        val at = from.location as? Int ?: return
+        store.updateIf(at, from) { null }
+    }
+}
+
+/** The shared client, with the device-code sign-in's steps the kit drives. */
+internal class KitYouTubeClient(http: HttpTransport, storage: YouTubeAuthStorage, locale: () -> YouTubeLocale, now: () -> Long) :
+    YouTubeApiClient(http, storage, locale, now) {
+    suspend fun poll(deviceCode: String, clientId: String, clientSecret: String): TokenPoll = exchangeDeviceCode(deviceCode, clientId, clientSecret)
+    suspend fun account(accessToken: String?, pageId: String?): YouTubeAccount? = fetchAccount(accessToken, pageId)
+    suspend fun forget(refreshToken: String) = revoke(refreshToken)
+    suspend fun accountNow(): Pair<YouTubeStoredAuth, YouTubeAccount>? = currentAccount()
+}
+
+// --- The kit's part ---
+
+/**
+ * YouTube on the Apple TV, as the Android TV has it: the TV client's device-code sign-in (the
+ * sign-in per profile in the Keychain), the signed-in feeds, search, channel and playlist pages,
+ * YouTube Kids for a kids profile whose parent turned it on, SponsorBlock, Fetch's own resume
+ * points and YouTube's watch history. Videos play through the trailer path's stream finding.
+ */
+internal class YouTubeKit(
+    http: HttpTransport,
+    secrets: DeviceSecrets,
+    private val files: DeviceFiles,
+    private val scope: CoroutineScope,
+    private val slot: () -> Int,
+    private val now: () -> Long,
+    locale: () -> YouTubeLocale
+) {
+    private val http = http
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    val auth = YouTubeAuthStore(secrets)
+    val client = KitYouTubeClient(http, KitYouTubeAuthStorage(auth, slot), locale, now)
+    private val streams = YouTubeTrailers(http, now = now)
+    // Touched on the main thread only, where the kit runs its work.
+    private val sessions = HashMap<String, YouTubeWatchSession>()
+
+    private fun settingsPath(at: Int = slot()) = DeviceProfile.folderOf(at) + SETTINGS_FILE
+
+    fun settings(at: Int = slot()): YouTubeProfileSettings =
+        files.read(settingsPath(at))?.let { runCatching { json.decodeFromString(YouTubeProfileSettings.serializer(), it) }.getOrNull() }
+            ?: YouTubeProfileSettings()
+
+    fun saveSettings(settings: YouTubeProfileSettings, at: Int = slot()) {
+        files.write(settingsPath(at), json.encodeToString(YouTubeProfileSettings.serializer(), settings))
+    }
+
+    fun summary(): YouTubeSettingsSummary {
+        val s = settings()
+        val a = auth.load(slot())
+        return YouTubeSettingsSummary(a.signedIn, a.accountName, s.sponsorBlock, s.watchHistory, s.showShorts, s.showLive, s.hideWatched, s.homeRow)
+    }
+
+    fun set(key: String, on: Boolean) {
+        val s = settings()
+        saveSettings(
+            when (key) {
+                YouTubeSettingKeys.SPONSOR_BLOCK -> s.copy(sponsorBlock = on)
+                YouTubeSettingKeys.WATCH_HISTORY -> s.copy(watchHistory = on)
+                YouTubeSettingKeys.SHOW_SHORTS -> s.copy(showShorts = on)
+                YouTubeSettingKeys.SHOW_LIVE -> s.copy(showLive = on)
+                YouTubeSettingKeys.HIDE_WATCHED -> s.copy(hideWatched = on)
+                YouTubeSettingKeys.HOME_ROW -> s.copy(homeRow = on)
+                else -> error("Unknown YouTube setting $key")
+            }
+        )
+    }
+
+    // --- Sign-in ---
+
+    suspend fun startSignIn(): YouTubeSignInCode {
+        val at = slot()
+        val code = client.requestDeviceCode()
+        auth.save(at, auth.load(at).copy(deviceCode = code.deviceCode, deviceClientId = code.clientId, deviceClientSecret = code.clientSecret))
+        return YouTubeSignInCode(code.userCode, code.verificationUrl, code.expiresInSeconds, code.intervalSeconds)
+    }
+
+    suspend fun pollSignIn(): YouTubeSignInPoll {
+        val at = slot()
+        val pending = auth.load(at)
+        val deviceCode = pending.deviceCode ?: return YouTubeSignInPoll(YouTubeSignInStates.EXPIRED, null, null, 0)
+        val clientId = pending.deviceClientId ?: YouTubeInnerTube.CLIENT_ID
+        val clientSecret = pending.deviceClientSecret ?: YouTubeInnerTube.CLIENT_SECRET
+        val result = try {
+            client.poll(deviceCode, clientId, clientSecret)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return YouTubeSignInPoll(YouTubeSignInStates.FAILED, null, e.message ?: "Network error", 0)
+        }
+        return when (result) {
+            is YouTubeApiClient.TokenPoll.Token -> {
+                val token = result.token
+                auth.save(
+                    at,
+                    StoredYouTubeAuth(
+                        accessToken = token.accessToken,
+                        refreshToken = token.refreshToken,
+                        accessTokenExpiresAt = now() + token.expiresInSeconds * 1000L,
+                        clientId = clientId,
+                        clientSecret = clientSecret
+                    )
+                )
+                val account = try {
+                    client.account(token.accessToken, null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                // Only onto this sign-in: a sign-out meanwhile stays as it is.
+                val saved = auth.load(at)
+                if (account != null && saved.refreshToken == token.refreshToken) {
+                    auth.save(at, saved.copy(accountName = account.name ?: account.handle))
+                }
+                YouTubeSignInPoll(YouTubeSignInStates.APPROVED, account?.name, null, 0)
+            }
+            is YouTubeApiClient.TokenPoll.Status -> when (val status = result.status) {
+                YouTubeTokenPollResult.Pending -> YouTubeSignInPoll(YouTubeSignInStates.PENDING, null, null, 0)
+                is YouTubeTokenPollResult.SlowDown -> YouTubeSignInPoll(YouTubeSignInStates.PENDING, null, null, status.intervalSeconds)
+                YouTubeTokenPollResult.Expired -> {
+                    cancelSignIn()
+                    YouTubeSignInPoll(YouTubeSignInStates.EXPIRED, null, null, 0)
+                }
+                YouTubeTokenPollResult.Denied -> {
+                    cancelSignIn()
+                    YouTubeSignInPoll(YouTubeSignInStates.DENIED, null, null, 0)
+                }
+                is YouTubeTokenPollResult.Approved -> YouTubeSignInPoll(YouTubeSignInStates.APPROVED, status.accountName, null, 0)
+                is YouTubeTokenPollResult.Failed -> YouTubeSignInPoll(YouTubeSignInStates.FAILED, null, status.reason, 0)
+            }
+        }
+    }
+
+    fun cancelSignIn() {
+        val at = slot()
+        auth.save(at, auth.load(at).copy(deviceCode = null, deviceClientId = null, deviceClientSecret = null))
+    }
+
+    /** Signs the profile out here at once, then tells Google to drop the sign-in. */
+    fun signOut() {
+        val at = slot()
+        val token = auth.load(at).refreshToken
+        auth.save(at, null)
+        sessions.clear()
+        if (!token.isNullOrBlank()) scope.launch { runCatching { client.forget(token) } }
+    }
+
+    suspend fun channels(): List<YouTubeChannelSummary> {
+        val selected = auth.load(slot()).pageId
+        return client.listAccounts().map {
+            YouTubeChannelSummary(it.name ?: it.handle.orEmpty(), it.handle, it.photoUrl, it.pageId, it.pageId == selected)
+        }
+    }
+
+    /** Acts as the channel [pageId] (null for the account's own) from now on, as the Android TV's channel pick. */
+    fun selectChannel(pageId: String?, name: String) {
+        val at = slot()
+        val current = auth.load(at)
+        if (!current.signedIn) return
+        auth.save(at, current.copy(pageId = pageId, accountName = name))
+    }
+
+    // --- Pages ---
+
+    suspend fun feed(key: String, query: String?): YouTubePageSummary {
+        val feed = YouTubeFeeds.of(key)
+        if (feed != YouTubeFeed.SEARCH) requireSignedIn()
+        return settings().filter.apply(client.loadFeed(feed, query), feed).toSummary()
+    }
+
+    suspend fun more(key: String, token: String): YouTubePageSummary {
+        val feed = YouTubeFeeds.of(key)
+        return settings().filter.apply(client.loadMore(feed, token), feed).toSummary()
+    }
+
+    suspend fun browse(browseId: String, params: String?): YouTubePageSummary =
+        settings().filter.apply(client.loadBrowse(YouTubeBrowseTarget(browseId, params)), YouTubeFeed.HOME).toSummary()
+
+    /**
+     * The newest videos of the profile's subscriptions, for Home's "YouTube subscriptions" row, as
+     * the Android TV's; none when the row is off or the profile is signed out.
+     */
+    suspend fun homeRow(): List<YouTubeVideoSummary> {
+        if (!settings().homeRow || !auth.load(slot()).signedIn) return emptyList()
+        val page = settings().filter.apply(client.loadFeed(YouTubeFeed.SUBSCRIPTIONS), YouTubeFeed.SUBSCRIPTIONS)
+        return page.shelves.flatMap { it.videos }.take(HOME_ROW_SIZE).map { it.toSummary() }
+    }
+
+    suspend fun kidsHome(): YouTubeKidsSummary {
+        val home = client.loadKidsHome()
+        return YouTubeKidsSummary(home.tabs.map { it.title }, home.tabs.map { it.params }, home.selectedTab ?: -1, home.videos.map { it.toSummary() })
+    }
+
+    suspend fun kidsTab(params: String): List<YouTubeVideoSummary> = client.loadKidsTab(params).map { it.toSummary() }
+
+    private fun requireSignedIn() {
+        if (!auth.load(slot()).signedIn) error(SIGNED_OUT)
+    }
+
+    // --- Playback ---
+
+    /**
+     * How to play [videoId]: its stream as trailers find it, where to start (this profile's saved
+     * place unless YouTube's progress, [watchedPercent], is clearly further), and the SponsorBlock
+     * segments to skip when that is on. While signed in with Watch history on, YouTube is told
+     * about the playback ([report]) so it shows in the account's history.
+     */
+    suspend fun play(videoId: String, watchedPercent: Int, durationLabel: String?, language: String, region: String, kids: Boolean): YouTubePlaybackSummary {
+        val settings = settings()
+        val stream = streams.resolve(videoId, language.ifBlank { "en" }, region.ifBlank { "US" })
+        if (stream is TrailerResult.Failed) return YouTubePlaybackSummary(null, false, stream.reason.message, 0, emptyList())
+        stream as TrailerResult.Playable
+        val saved = settings.resume.firstOrNull { it.videoId == videoId }
+        val durationMs = saved?.durationMs?.takeIf { it > 0 } ?: YouTubeResume.durationLabelMs(durationLabel) ?: 0L
+        val percent = watchedPercent.takeIf { it >= 0 }
+        val start = YouTubeResume.startPositionMs(saved?.positionMs, percent, durationMs) ?: 0L
+        val segments = if (settings.sponsorBlock) SponsorBlockApi.segments(http, videoId) else emptyList()
+        // History goes only to a signed-in account, never from YouTube Kids.
+        if (!kids && settings.watchHistory && auth.load(slot()).signedIn) {
+            scope.launch {
+                runCatching {
+                    val info = client.loadPlayerInfo(videoId)
+                    client.newWatchSession(videoId, info, start / 1000f)?.let { sessions[videoId] = it }
+                }
+            }
+        }
+        return YouTubePlaybackSummary(
+            stream.url,
+            stream.isHls,
+            null,
+            start,
+            segments.map { YouTubeSegmentSummary(it.startMs, it.endMs, it.category) }
+        )
+    }
+
+    /** Where [videoId] got to: saved as this profile's resume point, and reported to YouTube's history. */
+    fun report(videoId: String, positionMs: Long, durationMs: Long) {
+        if (durationMs <= 0L) return
+        val at = slot()
+        val settings = settings(at)
+        saveSettings(settings.copy(resume = YouTubeResume.updatePoints(settings.resume, videoId, positionMs, durationMs, now())), at)
+        val session = sessions[videoId] ?: return
+        scope.launch { client.reportWatchTime(session, positionMs / 1000f, durationMs / 1000f) }
+    }
+
+    private fun YouTubePage.toSummary() = YouTubePageSummary(
+        shelves.map { shelf ->
+            YouTubeShelfSummary(
+                shelf.title,
+                shelf.videos.map { it.toSummary() },
+                shelf.links.map { it.toSummary() },
+                shelf.isShorts,
+                shelf.viewAll?.browseId,
+                shelf.viewAll?.params
+            )
+        },
+        continuation
+    )
+
+    companion object {
+        const val SETTINGS_FILE = "youtube.json"
+        const val HOME_ROW_SIZE = 20
+        const val SIGNED_OUT = "Sign in to YouTube in Settings › YouTube"
+    }
+}
+
+internal fun YouTubeVideo.toSummary() = YouTubeVideoSummary(
+    videoId, title, channelName, detail, thumbnailUrl, duration, watchedPercent ?: -1, isShort, isLive, channelId
+)
+
+internal fun YouTubeLink.toSummary() = YouTubeLinkSummary(
+    target.browseId,
+    target.params,
+    title ?: target.title,
+    subtitle,
+    thumbnailUrl,
+    when (kind) {
+        YouTubeLinkKind.CHANNEL -> YouTubeLinkKinds.CHANNEL
+        YouTubeLinkKind.PLAYLIST -> YouTubeLinkKinds.PLAYLIST
+        YouTubeLinkKind.WATCH_LATER -> YouTubeLinkKinds.WATCH_LATER
+        YouTubeLinkKind.LIKED -> YouTubeLinkKinds.LIKED
+    }
+)
+

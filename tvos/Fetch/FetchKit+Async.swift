@@ -329,6 +329,63 @@ extension FetchKit {
         try await bridge { completion in self.mediaServerRows(completion: completion) }
     }
 
+    // MARK: YouTube
+
+    func loadYouTubeSignInCode() async throws -> YouTubeSignInCode {
+        try await bridge { completion in self.startYouTubeSignIn(completion: completion) }
+    }
+
+    func loadYouTubeSignInPoll() async throws -> YouTubeSignInPoll {
+        try await bridge { completion in self.pollYouTubeSignIn(completion: completion) }
+    }
+
+    func loadYouTubeChannels() async throws -> [YouTubeChannelSummary] {
+        try await bridge { completion in self.youTubeChannels(completion: completion) }
+    }
+
+    func loadYouTubeFeed(_ feed: String, query: String? = nil) async throws -> YouTubePageSummary {
+        try await bridge { completion in self.youTubeFeed(feed: feed, query: query, completion: completion) }
+    }
+
+    func loadYouTubeMore(_ feed: String, token: String) async throws -> YouTubePageSummary {
+        try await bridge { completion in self.youTubeMore(feed: feed, token: token, completion: completion) }
+    }
+
+    func loadYouTubeBrowse(browseId: String, params: String?) async throws -> YouTubePageSummary {
+        try await bridge { completion in self.youTubeBrowse(browseId: browseId, params: params, completion: completion) }
+    }
+
+    func loadYouTubeSuggestions(_ query: String) async throws -> [String] {
+        try await bridge { completion in self.youTubeSuggestions(query: query, completion: completion) }
+    }
+
+    func loadYouTubeHomeRow() async throws -> [YouTubeVideoSummary] {
+        try await bridge { completion in self.youTubeHomeRow(completion: completion) }
+    }
+
+    func loadYouTubeKidsHome() async throws -> YouTubeKidsSummary {
+        try await bridge { completion in self.youTubeKidsHome(completion: completion) }
+    }
+
+    func loadYouTubeKidsTab(params: String) async throws -> [YouTubeVideoSummary] {
+        try await bridge { completion in self.youTubeKidsTab(params: params, completion: completion) }
+    }
+
+    func loadYouTubePlayback(_ video: YouTubeVideoSummary, kids: Bool) async throws -> YouTubePlaybackSummary {
+        let locale = Locale.current
+        return try await bridge { completion in
+            self.youTubePlay(
+                videoId: video.videoId,
+                watchedPercent: video.watchedPercent,
+                durationLabel: video.duration,
+                language: locale.language.languageCode?.identifier ?? "en",
+                region: locale.region?.identifier ?? "US",
+                kids: kids,
+                completion: completion
+            )
+        }
+    }
+
     /// The Servers page: a shelf for each picked library of the open profile's enabled servers.
     func loadMediaServerShelves() async throws -> [ServerShelfSummary] {
         try await bridge { completion in self.mediaServerShelves(completion: completion) }
@@ -394,6 +451,13 @@ extension FetchKit {
     func removeFromLibrary(source: String, listId: String, type: String, id: String, name: String) async throws {
         let _: KotlinBoolean = try await bridge { completion in
             self.removeFromLibraryList(source: source, listId: listId, type: type, id: id, name: name, completion: completion)
+        }
+    }
+
+    /// Puts a title on a Library list, for Select's Add to list and Move to list.
+    func addToLibrary(source: String, listId: String, type: String, id: String, name: String) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.addToLibraryList(source: source, listId: listId, type: type, id: id, name: name, completion: completion)
         }
     }
 

@@ -67,6 +67,13 @@ struct SettingsView: View {
                     }
                     MediaServersSection()
                     LiveTvSettingsSection()
+                    // The profile's YouTube sign-in and settings (YouTubeSettingsView.swift); not offered to
+                    // a kids profile or one with an age limit, which get no YouTube tab.
+                    if store.kit.youTubeAllowed() {
+                        Section {
+                            NavigationLink(destination: YouTubeSettingsView()) { Text(verbatim: "YouTube") }
+                        }
+                    }
                     TrackerSection(tracker: .trakt)
                     TrackerSection(tracker: .simkl)
                     TrackerSection(tracker: .mdblist)

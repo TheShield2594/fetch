@@ -471,5 +471,10 @@
   "Show all sources": "Visa alla källor",
   "The source took too long to respond.": "Källan tog för lång tid att svara.",
   "This stream couldn't be played.": "Den här strömmen kunde inte spelas upp.",
-  "Fetch couldn't reach the source.": "Fetch kunde inte nå källan."
+  "Fetch couldn't reach the source.": "Fetch kunde inte nå källan.",
+  "YouTube subscriptions": "YouTube-prenumerationer",
+  "Channel": "Kanal",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Inloggad visar fliken YouTube ditt startflöde, dina prenumerationer, din historik och dina spellistor.",
+  "YouTube row on Home": "YouTube-rad på Hem",
+  "The sign-in was turned down.": "Inloggningen nekades."
 }

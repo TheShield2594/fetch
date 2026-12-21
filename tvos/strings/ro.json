@@ -478,5 +478,10 @@
   "Show all sources": "Afișează toate sursele",
   "The source took too long to respond.": "Sursa a răspuns prea greu.",
   "This stream couldn't be played.": "Acest flux nu a putut fi redat.",
-  "Fetch couldn't reach the source.": "Fetch nu a putut accesa sursa."
+  "Fetch couldn't reach the source.": "Fetch nu a putut accesa sursa.",
+  "YouTube subscriptions": "Abonamente YouTube",
+  "Channel": "Canal",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "După conectare, fila YouTube afișează feedul principal, abonamentele, istoricul și playlisturile tale.",
+  "YouTube row on Home": "Rând YouTube pe ecranul principal",
+  "The sign-in was turned down.": "Conectarea a fost refuzată."
 }

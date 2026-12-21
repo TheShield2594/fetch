@@ -499,5 +499,10 @@
   "Show all sources": "عرض كل المصادر",
   "The source took too long to respond.": "استغرق المصدر وقتًا طويلًا للرد.",
   "This stream couldn't be played.": "تعذّر تشغيل هذا البث.",
-  "Fetch couldn't reach the source.": "تعذّر على Fetch الوصول إلى المصدر."
+  "Fetch couldn't reach the source.": "تعذّر على Fetch الوصول إلى المصدر.",
+  "YouTube subscriptions": "اشتراكات YouTube",
+  "Channel": "القناة",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "بعد تسجيل الدخول، تعرض علامة تبويب YouTube صفحتك الرئيسية واشتراكاتك وسجلّك وقوائم التشغيل.",
+  "YouTube row on Home": "صف YouTube في الشاشة الرئيسية",
+  "The sign-in was turned down.": "تم رفض تسجيل الدخول."
 }

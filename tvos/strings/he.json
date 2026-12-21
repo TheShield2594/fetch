@@ -485,5 +485,10 @@
   "Show all sources": "הצג את כל המקורות",
   "The source took too long to respond.": "למקור לקח יותר מדי זמן להגיב.",
   "This stream couldn't be played.": "לא ניתן היה להפעיל את הזרם הזה.",
-  "Fetch couldn't reach the source.": "Fetch לא הצליח להגיע למקור."
+  "Fetch couldn't reach the source.": "Fetch לא הצליח להגיע למקור.",
+  "YouTube subscriptions": "מינויים ב-YouTube",
+  "Channel": "ערוץ",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "לאחר התחברות, הכרטיסייה YouTube מציגה את הפיד הראשי, המינויים, ההיסטוריה והפלייליסטים שלך.",
+  "YouTube row on Home": "שורת YouTube במסך הבית",
+  "The sign-in was turned down.": "ההתחברות נדחתה."
 }

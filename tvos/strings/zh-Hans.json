@@ -464,5 +464,10 @@
   "Show all sources": "显示所有片源",
   "The source took too long to respond.": "片源响应时间过长。",
   "This stream couldn't be played.": "无法播放此串流。",
-  "Fetch couldn't reach the source.": "Fetch 无法连接到片源。"
+  "Fetch couldn't reach the source.": "Fetch 无法连接到片源。",
+  "YouTube subscriptions": "YouTube 订阅",
+  "Channel": "频道",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "登录后，YouTube 标签页会显示你的首页推荐、订阅、观看记录和播放列表。",
+  "YouTube row on Home": "首页显示 YouTube 行",
+  "The sign-in was turned down.": "登录被拒绝。"
 }

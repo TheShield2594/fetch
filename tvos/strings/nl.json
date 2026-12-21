@@ -471,5 +471,10 @@
   "Show all sources": "Alle bronnen tonen",
   "The source took too long to respond.": "De bron deed er te lang over om te reageren.",
   "This stream couldn't be played.": "Deze stream kon niet worden afgespeeld.",
-  "Fetch couldn't reach the source.": "Fetch kon de bron niet bereiken."
+  "Fetch couldn't reach the source.": "Fetch kon de bron niet bereiken.",
+  "YouTube subscriptions": "YouTube-abonnementen",
+  "Channel": "Kanaal",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Ingelogd toont het YouTube-tabblad je startfeed, abonnementen, geschiedenis en playlists.",
+  "YouTube row on Home": "YouTube-rij op Start",
+  "The sign-in was turned down.": "Het inloggen is geweigerd."
 }

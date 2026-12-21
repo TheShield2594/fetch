@@ -471,5 +471,10 @@
   "Show all sources": "Mostra tutte le fonti",
   "The source took too long to respond.": "La fonte ha impiegato troppo tempo a rispondere.",
   "This stream couldn't be played.": "Impossibile riprodurre questo stream.",
-  "Fetch couldn't reach the source.": "Fetch non è riuscito a raggiungere la fonte."
+  "Fetch couldn't reach the source.": "Fetch non è riuscito a raggiungere la fonte.",
+  "YouTube subscriptions": "Iscrizioni YouTube",
+  "Channel": "Canale",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Con l’accesso, la scheda YouTube mostra la tua home, le iscrizioni, la cronologia e le playlist.",
+  "YouTube row on Home": "Riga YouTube nella Home",
+  "The sign-in was turned down.": "L’accesso è stato rifiutato."
 }

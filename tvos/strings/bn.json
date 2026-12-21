@@ -471,5 +471,10 @@
   "Show all sources": "সব উৎস দেখান",
   "The source took too long to respond.": "উৎসটি সাড়া দিতে খুব বেশি সময় নিয়েছে।",
   "This stream couldn't be played.": "এই স্ট্রিমটি চালানো যায়নি।",
-  "Fetch couldn't reach the source.": "Fetch উৎসে পৌঁছাতে পারেনি।"
+  "Fetch couldn't reach the source.": "Fetch উৎসে পৌঁছাতে পারেনি।",
+  "YouTube subscriptions": "YouTube সাবস্ক্রিপশন",
+  "Channel": "চ্যানেল",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "সাইন ইন করলে YouTube ট্যাবে আপনার হোম ফিড, সাবস্ক্রিপশন, ইতিহাস ও প্লেলিস্ট দেখায়।",
+  "YouTube row on Home": "হোমে YouTube সারি",
+  "The sign-in was turned down.": "সাইন ইন প্রত্যাখ্যান করা হয়েছে।"
 }

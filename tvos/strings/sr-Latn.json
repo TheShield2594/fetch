@@ -478,5 +478,10 @@
   "Show all sources": "Prikaži sve izvore",
   "The source took too long to respond.": "Izvoru je trebalo predugo da odgovori.",
   "This stream couldn't be played.": "Ovaj strim nije moguće reprodukovati.",
-  "Fetch couldn't reach the source.": "Fetch nije mogao da dođe do izvora."
+  "Fetch couldn't reach the source.": "Fetch nije mogao da dođe do izvora.",
+  "YouTube subscriptions": "YouTube pretplate",
+  "Channel": "Kanal",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Kada ste prijavljeni, kartica YouTube prikazuje vaš početni fid, pretplate, istoriju i plejliste.",
+  "YouTube row on Home": "YouTube red na početnom ekranu",
+  "The sign-in was turned down.": "Prijava je odbijena."
 }

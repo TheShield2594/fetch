@@ -47,30 +47,9 @@ class SponsorBlockClient(
             SponsorBlockCategory.entries.filter { it.defaultMode != SponsorBlockMode.OFF }.map { it.apiName }
 
         /** The first characters of the video id's SHA-256, which SponsorBlock and DeArrow are asked by. */
-        fun hashPrefixOf(videoId: String): String {
-            val digest = MessageDigest.getInstance("SHA-256").digest(videoId.toByteArray())
-            return digest.joinToString("") { "%02x".format(it) }.take(HASH_PREFIX_LENGTH)
-        }
+        fun hashPrefixOf(videoId: String): String = SponsorBlockApi.hashPrefixOf(videoId)
 
-        fun parseSegments(root: JsonElement, videoId: String): List<YouTubeSkipSegment> {
-            val video = (root as? JsonArray)?.firstOrNull {
-                ((it as? JsonObject)?.get("videoID") as? JsonPrimitive)?.contentOrNull == videoId
-            } as? JsonObject ?: return emptyList()
-            return (video["segments"] as? JsonArray).orEmpty().mapNotNull { element ->
-                val segment = element as? JsonObject ?: return@mapNotNull null
-                val actionType = (segment["actionType"] as? JsonPrimitive)?.contentOrNull
-                if (actionType != null && actionType != "skip") return@mapNotNull null
-                val bounds = segment["segment"] as? JsonArray ?: return@mapNotNull null
-                val start = (bounds.getOrNull(0) as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
-                val end = (bounds.getOrNull(1) as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
-                if (end <= start) return@mapNotNull null
-                YouTubeSkipSegment(
-                    startMs = (start * 1000).toLong(),
-                    endMs = (end * 1000).toLong(),
-                    category = (segment["category"] as? JsonPrimitive)?.contentOrNull ?: "sponsor"
-                )
-            }.sortedBy { it.startMs }
-        }
+        fun parseSegments(root: JsonElement, videoId: String): List<YouTubeSkipSegment> = SponsorBlockApi.parseSegments(root, videoId)
     }
 
     /** The segments of [videoId] in [categories] (SponsorBlock's names); empty when there are none or it can't be read. */

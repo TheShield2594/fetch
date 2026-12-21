@@ -471,5 +471,10 @@
   "Show all sources": "Shfaq të gjitha burimet",
   "The source took too long to respond.": "Burimit iu desh shumë kohë të përgjigjej.",
   "This stream couldn't be played.": "Ky transmetim nuk mund të luhej.",
-  "Fetch couldn't reach the source.": "Fetch nuk arriti ta kapte burimin."
+  "Fetch couldn't reach the source.": "Fetch nuk arriti ta kapte burimin.",
+  "YouTube subscriptions": "Abonimet në YouTube",
+  "Channel": "Kanali",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Pasi të identifikoheni, skeda YouTube shfaq faqen kryesore, abonimet, historikun dhe listat tuaja.",
+  "YouTube row on Home": "Rresht YouTube në Kreu",
+  "The sign-in was turned down.": "Identifikimi u refuzua."
 }

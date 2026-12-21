@@ -3306,7 +3306,42 @@ class FetchKit internal constructor(
             }.awaitAll()
             // A title several addons found opens from the first of them.
             rows.asReversed().forEach { row -> row.items.forEach { titleOrigins[it.id] = row.addonId } }
-            SearchResultsSummary(text, rows, library.await(), catalogs.size)
+            val serverRows = serverSearchRows(text, limits)
+            SearchResultsSummary(text, rows + serverRows.awaitAll().filterNotNull(), library.await(), catalogs.size + serverRows.size)
+        }
+    }
+
+    /**
+     * A search of each picked library of the open profile's enabled media servers, as the Android
+     * TV searches them beside its addons: a row per library, marked as a server's
+     * ([com.fetch.tv.domain.search.SERVER_BASE_URL_PREFIX]) so the merger folds its titles into
+     * the addons' on their IMDb ids and names it as its source. A server that fails or is slow
+     * adds nothing, as an addon doesn't.
+     */
+    private fun CoroutineScope.serverSearchRows(text: String, limits: ProfileLimits) = servers.enabled(currentSlot).flatMap { account ->
+        val slot = currentSlot
+        account.libraries.filter { it.selected && (it.type == "movie" || it.type == "series") }.map { lib ->
+            async {
+                val items = try {
+                    withTimeoutOrNull(ROW_TIMEOUT_MS) { servers.search(slot, account.id, lib.id, text) }.orEmpty()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                if (items.isEmpty()) null
+                else com.fetch.tv.domain.model.CatalogRow(
+                    addonId = SERVER_CATALOG,
+                    addonName = servers.label(account),
+                    addonBaseUrl = com.fetch.tv.domain.search.SERVER_BASE_URL_PREFIX + account.id,
+                    catalogId = "${account.id}|${lib.id}",
+                    catalogName = lib.name,
+                    type = com.fetch.tv.domain.model.ContentType.fromString(lib.type),
+                    rawType = lib.type,
+                    items = parental.filter(items, limits) { item -> item.toRef() },
+                    hasMore = false
+                )
+            }
         }
     }
 
@@ -4241,6 +4276,9 @@ class FetchKit internal constructor(
     // --- Trailers ---
 
     private val trailers = YouTubeTrailers(http, now = now)
+    /** This Apple TV's language and region for YouTube's feeds, as the app sets it ([setYouTubeLocale]). */
+    private var youTubeLocale = com.fetch.tv.data.youtube.YouTubeLocale.DEFAULT
+    private val youtube = YouTubeKit(http, secrets, files, scope, { currentSlot }, now) { youTubeLocale }
 
     /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
     val showsTrailerButton: Boolean
@@ -4470,6 +4508,98 @@ class FetchKit internal constructor(
 
     /** TMDB's trailers for a title, by [approvalTypeKey] of its id and the language asked in. */
     private val tmdbTrailerIds = HashMap<String, List<String>>()
+
+    // --- YouTube ---
+
+    /**
+     * Whether the YouTube tab shows: the profile is signed in to YouTube and is neither a kids
+     * profile nor one with an age limit, as the Android TV's sidebar.
+     */
+    fun youTubeTabShown(): Boolean = youTubeAllowed() && youtube.auth.load(currentSlot).signedIn
+
+    /** Whether the profile may use regular YouTube at all (Settings › YouTube): not a kids profile or one with an age limit. */
+    fun youTubeAllowed(): Boolean = limits().allowsLiveTv
+
+    /** Whether the YouTube Kids tab shows: a kids profile whose parent turned YouTube Kids on in its rules. */
+    fun youTubeKidsShown(): Boolean = limits().rules?.youTubeKids == true
+
+    /** The language and region ("en", "US") YouTube's feeds and search come in. */
+    fun setYouTubeLocale(language: String, region: String) {
+        youTubeLocale = com.fetch.tv.data.youtube.YouTubeLocale(language.ifBlank { "en" }, region)
+    }
+
+    /** The open profile's YouTube sign-in and settings, for Settings › YouTube. */
+    fun youTubeSettings(): YouTubeSettingsSummary = youtube.summary()
+
+    /** Turns one of the profile's YouTube settings ([YouTubeSettingKeys]) on or off. */
+    fun setYouTubeSetting(key: String, on: Boolean) = youtube.set(key, on)
+
+    /** Starts the device sign-in: a code to enter at youtube.com/activate (or the QR). */
+    fun startYouTubeSignIn(completion: (YouTubeSignInCode?, String?) -> Unit): FetchRequest = run(completion) { youtube.startSignIn() }
+
+    /** One poll of the pending sign-in; on approval it is saved to the profile that started it. */
+    fun pollYouTubeSignIn(completion: (YouTubeSignInPoll?, String?) -> Unit): FetchRequest = run(completion) { youtube.pollSignIn() }
+
+    fun cancelYouTubeSignIn() = youtube.cancelSignIn()
+
+    /** Signs the profile out of YouTube here, and tells Google to drop the sign-in. */
+    fun signOutOfYouTube() = youtube.signOut()
+
+    /** The channels the signed-in account can act as. */
+    fun youTubeChannels(completion: (List<YouTubeChannelSummary>?, String?) -> Unit): FetchRequest = run(completion) { youtube.channels() }
+
+    /** Acts as [pageId]'s channel (null: the account's own) for feeds, history and search. */
+    fun selectYouTubeChannel(pageId: String?, name: String) = youtube.selectChannel(pageId, name)
+
+    /** A feed of the YouTube tab ([YouTubeFeeds]); [query] for Search. Left out per the profile's filter. */
+    fun youTubeFeed(feed: String, query: String?, completion: (YouTubePageSummary?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.feed(feed, query) }
+
+    /** The page after [token] of [feed]. */
+    fun youTubeMore(feed: String, token: String, completion: (YouTubePageSummary?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.more(feed, token) }
+
+    /** A channel's or playlist's page, or all of a row. */
+    fun youTubeBrowse(browseId: String, params: String?, completion: (YouTubePageSummary?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.browse(browseId, params) }
+
+    /** What YouTube's search box would suggest for [query]. */
+    fun youTubeSuggestions(query: String, completion: (List<String>?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.client.searchSuggestions(query) }
+
+    /** Home's "YouTube subscriptions" row, when the profile turned it on (Settings › YouTube). */
+    fun youTubeHomeRow(completion: (List<YouTubeVideoSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!youTubeAllowed()) emptyList() else youtube.homeRow()
+    }
+
+    fun youTubeKidsHome(completion: (YouTubeKidsSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!youTubeKidsShown()) error("YouTube Kids is off for this profile")
+        youtube.kidsHome()
+    }
+
+    fun youTubeKidsTab(params: String, completion: (List<YouTubeVideoSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!youTubeKidsShown()) error("YouTube Kids is off for this profile")
+        youtube.kidsTab(params)
+    }
+
+    /**
+     * How to play YouTube video [videoId] in Apple's player: its stream (as trailers are found),
+     * where to start, and SponsorBlock's segments. [watchedPercent] is the card's progress (-1:
+     * none), [durationLabel] its length ("4:13"); [kids] for YouTube Kids, which never reports
+     * history.
+     */
+    fun youTubePlay(
+        videoId: String,
+        watchedPercent: Int,
+        durationLabel: String?,
+        language: String,
+        region: String,
+        kids: Boolean,
+        completion: (YouTubePlaybackSummary?, String?) -> Unit
+    ): FetchRequest = run(completion) { youtube.play(videoId, watchedPercent, durationLabel, language, region, kids) }
+
+    /** Where a YouTube video got to: the profile's resume point, and YouTube's watch history. */
+    fun youTubeReport(videoId: String, positionMs: Long, durationMs: Long) = youtube.report(videoId, positionMs, durationMs)
 
     /**
      * The YouTube trailers of [contentId] (a title [meta] opened) to try, best first, as the
@@ -5535,47 +5665,60 @@ class FetchKit internal constructor(
      * (MDBList's dynamic lists, the watch history).
      */
     fun removeFromLibraryList(source: String, listId: String, type: String, id: String, name: String, completion: (Boolean?, String?) -> Unit): FetchRequest =
-        run(completion) {
-            val kind = if (TmdbCertifications.isSeries(type)) "series" else "movie"
-            when (source) {
-                LibrarySources.FETCH -> setFetchListedIn(listId, kind, id, name, on = false)
-                LibrarySources.TRAKT -> {
-                    val (tracked, item) = traktItem(kind, id, name)
-                    if (listId == LibrarySources.WATCHLIST) {
-                        traktShelf.edit({ tokens -> trakt.client.setWatchlisted(tokens, tracked, false) }, TRAKT_UNKNOWN_TITLE) { it.withWatchlisted(item, false) }
-                    } else {
-                        val list = listId.toLongOrNull() ?: error(LIBRARY_LIST_FIXED)
-                        traktShelf.edit({ tokens -> trakt.client.setListed(tokens, list, tracked, false) }, TRAKT_UNKNOWN_TITLE) { it.withListed(list, item, false) }
-                    }
+        run(completion) { setLibraryListed(source, listId, type, id, name, on = false) }
+
+    /**
+     * Puts [id] on Library list [listId] of [source], as the Android TV's selection-mode Add to
+     * list and Move to list do (Move then takes it off the list it was on with
+     * [removeFromLibraryList]): the website's lists, Trakt's and MDBList's watchlist and own
+     * lists, Simkl's Plan to watch. Fails for a list that can't take titles (Simkl's other
+     * lists, MDBList's dynamic lists, In progress, the watch history).
+     */
+    fun addToLibraryList(source: String, listId: String, type: String, id: String, name: String, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { setLibraryListed(source, listId, type, id, name, on = true) }
+
+    private suspend fun setLibraryListed(source: String, listId: String, type: String, id: String, name: String, on: Boolean): Boolean {
+        val kind = if (TmdbCertifications.isSeries(type)) "series" else "movie"
+        when (source) {
+            LibrarySources.FETCH -> setFetchListedIn(listId, kind, id, name, on = on)
+            LibrarySources.TRAKT -> {
+                val (tracked, item) = traktItem(kind, id, name)
+                if (listId == LibrarySources.WATCHLIST) {
+                    traktShelf.edit({ tokens -> trakt.client.setWatchlisted(tokens, tracked, on) }, TRAKT_UNKNOWN_TITLE) { it.withWatchlisted(item, on) }
+                } else {
+                    val list = listId.toLongOrNull() ?: error(LIBRARY_LIST_FIXED)
+                    traktShelf.edit({ tokens -> trakt.client.setListed(tokens, list, tracked, on) }, TRAKT_UNKNOWN_TITLE) { it.withListed(list, item, on) }
                 }
-                LibrarySources.MDBLIST -> {
-                    val item = mdbListItem(kind, id, name)
-                    if (listId == LibrarySources.WATCHLIST) {
-                        mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(MdbListList.WATCHLIST, item, false, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
-                            it.withWatchlisted(item, false)
-                        }
-                    } else {
-                        val shelf = mdbListShelf.require()
-                        val listed = shelf.lists.firstOrNull { it.first.key == listId }?.first ?: error(LIST_GONE)
-                        val list = shelf.list(listed.id) ?: error(LIBRARY_LIST_FIXED)
-                        mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(list, item, false, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
-                            it.withListed(listed.id, item, false)
-                        }
-                    }
-                }
-                LibrarySources.SIMKL -> {
-                    val imdb = imdbOf(id) ?: error(SIMKL_NO_IMDB)
-                    val trackedKind = if (kind == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES
-                    val ids = setOf(id, imdb)
-                    simklShelf.edit({ tokens -> simkl.client.setWatchlisted(tokens, TrackedItem(imdb, trackedKind, title = name), on = false); true }, SIMKL_NO_IMDB) {
-                        it.withStatus(RemoteListItem(imdb, trackedKind, name, null, now()), ids, null)
-                    }
-                }
-                LibrarySources.IN_PROGRESS -> if (!hideFromContinueWatching(id)) error(LIBRARY_LIST_FIXED)
-                else -> error(LIBRARY_LIST_FIXED)
             }
-            true
+            LibrarySources.MDBLIST -> {
+                val item = mdbListItem(kind, id, name)
+                if (listId == LibrarySources.WATCHLIST) {
+                    mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(MdbListList.WATCHLIST, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
+                        it.withWatchlisted(item, on)
+                    }
+                } else {
+                    val shelf = mdbListShelf.require()
+                    val listed = shelf.lists.firstOrNull { it.first.key == listId }?.first ?: error(LIST_GONE)
+                    val list = shelf.list(listed.id) ?: error(LIBRARY_LIST_FIXED)
+                    mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(list, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
+                        it.withListed(listed.id, item, on)
+                    }
+                }
+            }
+            LibrarySources.SIMKL -> {
+                if (on && listId != SimklStatuses.PLAN_TO_WATCH) error(LIBRARY_LIST_FIXED)
+                val imdb = imdbOf(id) ?: error(SIMKL_NO_IMDB)
+                val trackedKind = if (kind == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES
+                val ids = setOf(id, imdb)
+                simklShelf.edit({ tokens -> simkl.client.setWatchlisted(tokens, TrackedItem(imdb, trackedKind, title = name), on = on); true }, SIMKL_NO_IMDB) {
+                    it.withStatus(RemoteListItem(imdb, trackedKind, name, null, now()), ids, if (on) SimklStatuses.PLAN_TO_WATCH else null)
+                }
+            }
+            LibrarySources.IN_PROGRESS -> if (on || !hideFromContinueWatching(id)) error(LIBRARY_LIST_FIXED)
+            else -> error(LIBRARY_LIST_FIXED)
         }
+        return true
+    }
 
     /**
      * Marks [id] watched or unwatched from the Library, as its page's "Mark as watched" does

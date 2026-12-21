@@ -122,7 +122,7 @@ class YouTubeKidsTest {
     }
 
     private fun client(recorder: Recorder) =
-        YouTubeApiClient(OkHttpClient.Builder().addInterceptor(recorder).build(), signedIn, locale = { Locale.GERMANY })
+        YouTubeApiClient(com.fetch.tv.data.remote.http.OkHttpTransport(OkHttpClient.Builder().addInterceptor(recorder).build()), signedIn, locale = { Locale.GERMANY.toYouTubeLocale() })
 
     private val JsonElement.context get() = jsonObject["context"]!!.jsonObject
 

@@ -471,5 +471,10 @@
   "Show all sources": "Tüm kaynakları göster",
   "The source took too long to respond.": "Kaynağın yanıt vermesi çok uzun sürdü.",
   "This stream couldn't be played.": "Bu yayın oynatılamadı.",
-  "Fetch couldn't reach the source.": "Fetch kaynağa ulaşamadı."
+  "Fetch couldn't reach the source.": "Fetch kaynağa ulaşamadı.",
+  "YouTube subscriptions": "YouTube abonelikleri",
+  "Channel": "Kanal",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "Oturum açıkken YouTube sekmesi ana akışınızı, aboneliklerinizi, geçmişinizi ve oynatma listelerinizi gösterir.",
+  "YouTube row on Home": "Ana sayfada YouTube satırı",
+  "The sign-in was turned down.": "Oturum açma reddedildi."
 }

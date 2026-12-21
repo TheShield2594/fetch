@@ -471,5 +471,10 @@
   "Show all sources": "எல்லா மூலங்களையும் காட்டு",
   "The source took too long to respond.": "மூலம் பதிலளிக்க அதிக நேரம் எடுத்தது.",
   "This stream couldn't be played.": "இந்த ஸ்ட்ரீமை இயக்க முடியவில்லை.",
-  "Fetch couldn't reach the source.": "Fetch மூலத்தை அடைய முடியவில்லை."
+  "Fetch couldn't reach the source.": "Fetch மூலத்தை அடைய முடியவில்லை.",
+  "YouTube subscriptions": "YouTube சந்தாக்கள்",
+  "Channel": "சேனல்",
+  "Signed in, the YouTube tab shows your home feed, subscriptions, history and playlists.": "உள்நுழைந்ததும், YouTube தாவல் உங்கள் முகப்பு ஊட்டம், சந்தாக்கள், வரலாறு, பிளேலிஸ்ட்களைக் காட்டும்.",
+  "YouTube row on Home": "முகப்பில் YouTube வரிசை",
+  "The sign-in was turned down.": "உள்நுழைவு மறுக்கப்பட்டது."
 }

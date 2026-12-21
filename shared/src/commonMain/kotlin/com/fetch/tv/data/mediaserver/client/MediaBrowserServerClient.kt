@@ -289,6 +289,17 @@ class MediaBrowserServerClient(
         )
     }
 
+    override suspend fun search(account: ServerAccount, lib: ServerLib, query: String, limit: Int): List<MetaPreview> {
+        val items = items(
+            account,
+            libraryQuery(lib) + listQuery() + mapOf(
+                "searchTerm" to query,
+                "limit" to limit.coerceIn(1, 100).toString()
+            )
+        )
+        return items.mapNotNull { preview(account, it) }.take(limit)
+    }
+
     override suspend fun filteredPage(
         account: ServerAccount,
         lib: ServerLib,

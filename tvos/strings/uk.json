@@ -457,5 +457,7 @@
   "YouTube only plays this trailer when signed in.": "YouTube відтворює цей трейлер лише після входу в акаунт.",
   "▲ Sources": "▲ Джерела",
   "▲ Sources & episodes": "▲ Джерела й серії",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 с  ▶︎ 30 с  ▼ Аудіо, субтитри й таймер сну"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 с  ▶︎ 30 с  ▼ Аудіо, субтитри й таймер сну",
+  "Removed %@": "Вилучено: %@",
+  "Removed from Continue Watching": "Вилучено з «Продовжити перегляд»"
 }

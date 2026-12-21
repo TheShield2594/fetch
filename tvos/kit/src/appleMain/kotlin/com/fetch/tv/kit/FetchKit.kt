@@ -21,6 +21,7 @@ import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
 import com.fetch.tv.data.history.WatchHistory
+import com.fetch.tv.data.history.ShuffleContinueWatching
 import com.fetch.tv.data.history.episodeTag
 import com.fetch.tv.data.history.remainingLabel
 import com.fetch.tv.data.remote.addon.AddonClient
@@ -191,6 +192,10 @@ import com.fetch.tv.data.tracking.playbackForSource
 import com.fetch.tv.data.tracking.toProgressEntry
 import com.fetch.tv.data.tracking.trackedItem
 import com.fetch.tv.data.tracking.videoIds
+import com.fetch.tv.data.stats.LocalTitle
+import com.fetch.tv.data.stats.LocalWatchHistories
+import com.fetch.tv.data.stats.LocalWatchHistory
+import com.fetch.tv.data.stats.LocalWatchStats
 import com.fetch.tv.data.website.PairingHubClient
 import com.fetch.tv.data.website.api.WebsiteRatedTitle
 import com.fetch.tv.data.website.api.FetchWebsiteException
@@ -467,6 +472,15 @@ class FetchKit internal constructor(
 
     /** When each show's episode list was last looked up for Next Up, by content id. */
     private val airingChecked = HashMap<String, Long>()
+
+    /**
+     * The episodes of the shows in Continue Watching (and caught up), as last looked up for Next
+     * Up, by content id: what Home's shuffled pick is made from for a show whose page isn't open.
+     */
+    private val showEpisodes = HashMap<String, List<com.fetch.tv.domain.model.Video>>()
+
+    /** Bumped each time Home is shown: a shuffling show's card picks another episode for the new visit. */
+    private var homeShuffleVisit = 0L
 
     /**
      * The tracking service whose resume points Continue Watching last kept (null: none), once
@@ -1042,6 +1056,7 @@ class FetchKit internal constructor(
         progressStore = progressStoreFor(slot)
         progress = progressStore.load()
         airingChecked.clear()
+        showEpisodes.clear()
         hiddenBySlot.clear()
         hiddenPending.clear()
         queueBySlot.clear()
@@ -3761,7 +3776,8 @@ class FetchKit internal constructor(
     /** Turns shuffle on or off for show [contentId], from every episode ([includeWatched]) or the unwatched ones. */
     fun setShuffle(contentId: String, enabled: Boolean, includeWatched: Boolean) {
         if (contentId.isBlank()) return
-        shuffleShows.save(shuffleProfile, contentId, SavedShuffle(enabled, includeWatched))
+        val removedAt = shuffleShows.of(shuffleProfile)[contentId]?.removedAt ?: 0L
+        shuffleShows.save(shuffleProfile, contentId, SavedShuffle(enabled, includeWatched, removedAt))
         if (!enabled) episodeShuffle.clearSelection(currentSlot, contentId, ShuffleSurface.DETAIL)
     }
 
@@ -5267,12 +5283,26 @@ class FetchKit internal constructor(
     // --- Stats ---
 
     /**
-     * The profile's watch statistics as the Fetch website works them out (totals, streaks,
-     * badges, the last twelve months, genres, top-rated titles), as the Android TV's Stats shows
-     * them; top-rated titles the profile may not see are left out. Needs the website.
+     * The profile's watch statistics (totals, streaks, badges, the last twelve months, genres,
+     * top-rated titles), as the Android TV's Stats shows them. From the Fetch website for a
+     * profile it has, top-rated titles the profile may not see left out; for any other, worked out
+     * here from the profile's watch history ([localStatsHistory]), as the Android TV's
+     * `LocalStatsSource` does.
      */
     fun stats(completion: (StatsSummary?, String?) -> Unit): FetchRequest = run(completion) {
-        val profileId = account.knownProfileId(currentSlot) ?: error(STATS_NOT_PAIRED)
+        val profileId = account.knownProfileId(currentSlot)
+        if (profileId == null) {
+            val history = localStatsHistory(fresh = true)
+            return@run statsSummary(
+                LocalWatchStats.totals(history, now()),
+                LocalWatchStats.detailed(history, localNow().date, TimeZone.currentSystemDefault()),
+                localNow().date.year,
+                allowed = { true },
+                fromWebsite = false,
+                detailsPartial = history.detailsPartial,
+                datesPartial = history.datesPartial
+            )
+        }
         val token = account.profileToken(profileId)
         val (totals, detailed) = coroutineScope {
             val totals = async { account.client.watchStats(profileId, token) }
@@ -5280,15 +5310,74 @@ class FetchKit internal constructor(
             totals.await() to detailed.await()
         }
         val allowed = statsAllowed(detailed.topRated)
-        statsSummary(totals, detailed, localNow().date.year) { it.imdbId in allowed }
+        statsSummary(totals, detailed, localNow().date.year, { it.imdbId in allowed })
     }
 
-    /** The profile's year in review for [year], from the Fetch website. */
+    /** The profile's year in review for [year]: from the Fetch website, or worked out here as [stats] is. */
     fun yearInReview(year: Int, completion: (YearReviewSummary?, String?) -> Unit): FetchRequest = run(completion) {
-        val profileId = account.knownProfileId(currentSlot) ?: error(STATS_NOT_PAIRED)
+        val profileId = account.knownProfileId(currentSlot)
+        if (profileId == null) {
+            val history = localStatsHistory(fresh = false)
+            return@run yearReviewSummary(LocalWatchStats.yearInReview(history, year, TimeZone.currentSystemDefault())) { true }
+        }
         val review = account.client.yearInReview(profileId, account.profileToken(profileId), year)
         val allowed = statsAllowed(review.topRated)
         yearReviewSummary(review) { it.imdbId in allowed }
+    }
+
+    /** Whether [stats] reads the Fetch website (a profile it has) rather than working them out here. */
+    val statsFromWebsite: Boolean get() = account.knownProfileId(currentSlot) != null
+
+    /** The history [stats] last worked from, by profile slot, so a year in review needn't read it again. */
+    private var statsHistory: Pair<Int, LocalWatchHistory>? = null
+
+    /**
+     * The open profile's watch history, for stats worked out here: read from the tracker it
+     * follows (its watch progress source when that is Trakt, Simkl or MDBList and connected, else
+     * the first of them connected), Trakt's with each title's genres, runtime and rating; with
+     * none, what this Apple TV keeps ([LocalWatchHistories.fromProgress]). Titles still without
+     * genres are looked up on TMDB when there is a key, the most recently watched first. Read
+     * again when [fresh]; otherwise the last read for this profile is kept.
+     */
+    private suspend fun localStatsHistory(fresh: Boolean): LocalWatchHistory {
+        val slot = currentSlot
+        if (!fresh) statsHistory?.takeIf { it.first == slot }?.let { return it.second }
+        val connected = syncs.map { it.link }.filter { it.account(slot) != null }
+        val chosen = effectiveProgressSource(trackingOptions().watchProgressSource, connected.mapTo(mutableSetOf()) { it.source })
+        val link = connected.firstOrNull { it.source == chosen } ?: connected.firstOrNull()
+        val read = when {
+            link == null -> LocalWatchHistories.fromProgress(progress)
+            link === trakt -> trakt.withTokens(slot) { trakt.client.watchedHistory(it) }
+            else -> link.withTokens(slot) { LocalWatchHistories.fromRemote(link.watched(it)) }
+        } ?: error(STATS_HISTORY_UNREADABLE)
+        val history = withStatsDetails(read)
+        // Another profile opened meanwhile: this is the last one's, and not kept.
+        if (slot == currentSlot) statsHistory = slot to history
+        return history
+    }
+
+    /** [history] with TMDB's genres, runtime, rating and poster for its titles that have none, when there is a TMDB key. */
+    private suspend fun withStatsDetails(history: LocalWatchHistory): LocalWatchHistory {
+        if (!tmdbMetadata.isConfigured) return history
+        val wanted = LocalWatchStats.titlesToLookUp(history)
+        if (wanted.isEmpty()) return history
+        val language = tmdbSettings().language.ifBlank { "en" }
+        val permits = Semaphore(STATS_LOOKUPS_AT_ONCE)
+        val found = coroutineScope {
+            wanted.map { title ->
+                async {
+                    permits.withPermit {
+                        tmdbOrNull {
+                            val series = title.type != "movie"
+                            val tmdbId = tmdbMetadata.tmdbId(title.id, series) ?: return@tmdbOrNull null
+                            val details = tmdbMetadata.title(tmdbId, series, language) ?: return@tmdbOrNull null
+                            LocalTitle(title.id, title.type, details.title ?: title.name, details.poster, details.genres, details.runtimeMinutes, details.rating)
+                        }
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        return LocalWatchStats.withDetails(history, found)
     }
 
     private suspend fun statsAllowed(titles: List<WebsiteRatedTitle>): Set<String> =
@@ -5555,7 +5644,8 @@ class FetchKit internal constructor(
 
     /**
      * Continue Watching, newest first: titles in progress and Next Up episodes that have aired.
-     * A show that shuffles is marked [ProgressSummary.shuffle]; which entries show is unchanged.
+     * A show that shuffles is marked [ProgressSummary.shuffle], and shows as on the Android TV's
+     * Home ([continueWatchingRows]).
      */
     fun continueWatching(): List<ProgressSummary> = continueWatchingRows().first
 
@@ -5570,13 +5660,33 @@ class FetchKit internal constructor(
      * Continue Watching and the Upcoming row by the profile's synced layout settings, as the
      * Android TV's (`show_unaired_next_up`, `continue_watching_sort_mode`; see
      * [WatchHistory.continueWatchingRows]): which entries the progress holds is unchanged.
+     *
+     * A show that shuffles shows as on the Android TV's Home (#1639; [ShuffleContinueWatching]):
+     * caught up, it keeps a card while it shuffles, and its Next Up card names Home's own
+     * shuffled pick ([ProgressSummary.shufflePick]) for this visit ([beginShuffleHomeVisit])
+     * once its episodes are known, which the card plays. Only what shows changes; nothing here is
+     * saved.
      */
     private fun continueWatchingRows(): Pair<List<ProgressSummary>, List<ProgressSummary>> {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         val layout = layout()
-        val shuffling = if (shuffleAvailable) shuffleShows.of(shuffleProfile).filterValues { it.enabled }.keys else emptySet()
+        val saved = if (shuffleAvailable) shuffleShows.of(shuffleProfile).filterValues { it.enabled } else emptyMap()
+        val shuffling = saved.keys
         val pattern = layout.customPosterPatternFor(CustomPosterScreens.CONTINUE_WATCHING)
         val tmdb = tmdbSettings()
+        // The shows whose Next Up card shows Home's pick.
+        val picked = HashSet<String>()
+        fun shown(entry: ProgressEntry): ProgressEntry {
+            if (!entry.upNext || entry.contentType == "movie" || entry.contentId !in shuffling) return entry
+            val videos = metas[entry.contentId]?.videos ?: showEpisodes[entry.contentId] ?: return entry
+            val watched = ShuffleContinueWatching.watchedEpisodes(videos, progress.watched.toSet())
+            val pick = episodeShuffle.select(
+                currentSlot, entry.contentId, videos, saved[entry.contentId]?.includeWatched ?: false, watched,
+                surface = ShuffleSurface.HOME, visit = homeShuffleVisit
+            ) ?: return entry
+            picked += entry.contentId
+            return ShuffleContinueWatching.withPick(entry, pick)
+        }
         fun summaries(entries: List<ProgressEntry>) = parental.filterNow(
             entries.map { entry ->
                 entry.toProgressSummary(
@@ -5585,12 +5695,26 @@ class FetchKit internal constructor(
                     thumbnail = entry.episodeThumbnail ?: metas[entry.contentId]?.videos?.firstOrNull { it.id == entry.videoId }?.thumbnail,
                     customPoster = pattern?.let { CustomPosters.of(it, entry.contentId, entry.contentId.takeIf { id -> id.startsWith("tt") }, entry.contentType)?.poster },
                     art = continueWatchingArtOf(entry, tmdb),
+                    shufflePick = entry.contentId in picked,
                 )
             },
             limits()
         )
-        val (main, upcoming) = WatchHistory.continueWatchingRows(progress, today, layout.showUnairedNextUp, layout.continueWatchingSortMode)
+        val days = trackingOptions().continueWatchingDays
+        val cutoff = if (days <= 0) Long.MIN_VALUE else now() - days * 86_400_000L
+        val cards = ShuffleContinueWatching.caughtUpCards(progress, shuffling, cutoff) { saved[it]?.removedAt ?: 0L }
+        val visible = ShuffleContinueWatching.withoutRemoved(progress, shuffling) { saved[it]?.removedAt ?: 0L }
+        val display = ShuffleContinueWatching.withCards(visible, cards).let { file -> file.copy(entries = file.entries.map(::shown)) }
+        val (main, upcoming) = WatchHistory.continueWatchingRows(display, today, layout.showUnairedNextUp, layout.continueWatchingSortMode)
         return summaries(main) to summaries(upcoming)
+    }
+
+    /**
+     * Home is shown again: a shuffling show's Continue Watching card picks another episode, as
+     * each visit to the Android TV's Home does. Read [continueWatching] again after.
+     */
+    fun beginShuffleHomeVisit() {
+        homeShuffleVisit++
     }
 
     /**
@@ -5678,8 +5802,9 @@ class FetchKit internal constructor(
         }
         // Next Up's episode lookups, all at once and each cut off, so they hold this back by
         // one slow addon at most.
-        refreshAiring(force = WatchHistory.changedCaughtUp(before, progress), generation)
-        progress != before
+        val learned = refreshAiring(force = WatchHistory.changedCaughtUp(before, progress), generation)
+        // A shuffling show's episodes now known change its card (Home's pick) though the progress doesn't.
+        progress != before || learned
     }
 
     /**
@@ -5869,9 +5994,10 @@ class FetchKit internal constructor(
     /**
      * Turns caught-up shows (a finished episode, here or on the website) into Next Up for the
      * episode after, looking each show's episode list up at most every [AIRING_RECHECK_MS]
-     * unless it is in [force]. A lookup that fails is tried again next time.
+     * unless it is in [force]. A lookup that fails is tried again next time. True when a show
+     * that shuffles had its episodes looked up for the first time ([showEpisodes]).
      */
-    private suspend fun refreshAiring(force: Set<String>, generation: Int) {
+    private suspend fun refreshAiring(force: Set<String>, generation: Int): Boolean {
         val at = now()
         val shows = (progress.caughtUp.map { Triple(it.contentId, it.contentType, it.name) } +
             progress.entries.filter { it.upNext && it.contentType != "movie" }.map { Triple(it.contentId, it.contentType, it.name) })
@@ -5897,11 +6023,14 @@ class FetchKit internal constructor(
             }.awaitAll().filterNotNull()
         }
         // Another profile opened meanwhile: these are the last one's shows.
-        if (generation != profileGeneration) return
+        if (generation != profileGeneration) return false
+        val shuffling = if (shuffleAvailable) shuffleShows.of(shuffleProfile).filterValues { it.enabled }.keys else emptySet()
+        var learned = false
         for ((show, meta) in looked) {
             val (id, type, name) = show
             airingChecked[id] = at
             if (meta.videos.isEmpty()) continue
+            if (showEpisodes.put(id, meta.videos) == null && id in shuffling) learned = true
             val known = progress.entries.firstOrNull { it.contentId == id }
             val caught = progress.caughtUp.firstOrNull { it.contentId == id }
             val target = PlaybackTarget(
@@ -5916,6 +6045,7 @@ class FetchKit internal constructor(
             )
             update(WatchHistory.refreshShow(progress, target, now(), fromFurthest = false))
         }
+        return learned
     }
 
     /** Where to resume [videoId], in seconds; 0 to start from the beginning. */
@@ -6017,9 +6147,19 @@ class FetchKit internal constructor(
         }
     }
 
-    /** Takes [contentId] off Continue Watching until it is watched again. */
-    fun hideFromContinueWatching(contentId: String) {
+    /**
+     * Takes [contentId] off Continue Watching until it is watched again. False when a shuffling
+     * show's caught-up card couldn't be noted as removed, so it would stay: the app says so.
+     */
+    fun hideFromContinueWatching(contentId: String): Boolean {
+        // A caught-up show's card while it shuffles has no entry to hide: its shuffle notes it.
+        val noted = if (progress.entries.none { it.contentId == contentId } && progress.caughtUp.any { it.contentId == contentId }) {
+            shuffleShows.removeCard(shuffleProfile, contentId, now())
+        } else {
+            true
+        }
         update(WatchHistory.hide(progress, contentId, now = now()))
+        return noted
     }
 
     /** Cancels everything in flight; the kit can't be used afterwards. */
@@ -6256,7 +6396,10 @@ class FetchKit internal constructor(
         /** TMDB-to-IMDb lookups at once for a Discover page. */
         const val DISCOVER_LOOKUPS = 6
 
-        const val STATS_NOT_PAIRED = "Your stats live on the Fetch website"
+        const val STATS_HISTORY_UNREADABLE = "Couldn’t read your watch history."
+
+        /** TMDB lookups for stats worked out here, at once. */
+        const val STATS_LOOKUPS_AT_ONCE = 8
 
         const val LISTS_NOT_EDITABLE = "These lists can't be changed here"
         const val FETCH_NO_ID = "The Fetch website can't keep this title in a list: it has no id the website knows"
@@ -6386,6 +6529,7 @@ internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = em
 
 internal fun ProgressEntry.toProgressSummary(
     shuffle: Boolean = false,
+    shufflePick: Boolean = false,
     upcoming: Boolean = false,
     thumbnail: String? = null,
     customPoster: String? = null,
@@ -6412,6 +6556,7 @@ internal fun ProgressEntry.toProgressSummary(
         fraction = if (durationMs > 0) (positionMs.toDouble() / durationMs).coerceIn(0.0, 1.0)
         else (remotePercent?.toDouble() ?: 0.0) / 100.0,
         shuffle = shuffle,
+        shufflePick = shufflePick,
         upcoming = upcoming,
         airDate = airDate?.take(10)?.takeIf { upNext },
         thumbnail = (art?.thumbnail ?: thumbnail)?.takeIf { it.isNotBlank() && season != null },

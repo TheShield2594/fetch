@@ -496,10 +496,13 @@ exists there.
     shuffled episode unless one is part-watched. In the player, Up Next and autoplay go on to a
     shuffled episode while the show shuffles (`nextEpisode`, the `PLAYBACK` surface), as the
     Android TV's `EpisodeShufflePlayback`. On Home, a shuffling show's Continue Watching card
-    has the shuffle badge, and its Next Up card says Shuffle rather than the next episode
-    (`ProgressSummary.shuffle`): the card opens the show's page, which plays the shuffled
-    episode. Not yet: Home's own shuffled pick on the card, and a caught-up show staying in
-    Continue Watching while it shuffles.
+    has the shuffle badge (`ProgressSummary.shuffle`). As on the Android TV's Home (#1639, shared
+    `ShuffleContinueWatching`): its Next Up card names Home's own shuffled pick for the visit
+    (the `HOME` surface, a new visit each time Home shows; `ProgressSummary.shufflePick`) and
+    plays it, once the show's episodes are known (else it says Shuffle and opens the page, which
+    plays its own pick); and a caught-up show keeps a card in Continue Watching while it
+    shuffles, until it is removed from there (back once watched again). Display only: the saved
+    progress is unchanged (`docs/architecture/watch-sync.md`).
 - [~] **Sources.** Every addon's sources in one list, ranked as each answer arrives by the
   shared `StreamRanker` with the profile's Stream Selection rules (synced from the website;
   defaults while unpaired). "Play best match" on top; each source has its parsed chips (4K,
@@ -951,8 +954,13 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
   the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,
-  opened from Library). Not yet: stats worked out on the device for a profile that isn't on the
-  website (the Android TV's `LocalStatsSource`).
+  opened from Library). For a profile that isn't on the website (#1637), worked out on the
+  device as the Android TV's `LocalStatsSource` does: the shared `LocalWatchStats` (its rules,
+  ported to kotlinx-datetime), from the profile's Trakt (`TraktClient.watchedHistory`, with
+  genres, runtime and rating), Simkl or MDBList watched list, or with none of them what this
+  Apple TV keeps (`LocalWatchHistories.fromProgress`: every video watched to the end, dated where
+  `progress.json` still says when; the rest count in the totals only, and the screen says so).
+  Titles without genres are looked up on TMDB when there is a key.
 - Kept on the device, never synced (#1644), each in Settings › This Apple TV:
   - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
     the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with

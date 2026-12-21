@@ -35,8 +35,12 @@ internal object SyncedShuffle {
     }
 }
 
+/**
+ * A show's shuffle as saved. [removedAt]: when its caught-up card was last removed from Continue
+ * Watching (0 for never); it comes back once the show is watched after that.
+ */
 @Serializable
-internal data class SavedShuffle(val enabled: Boolean = false, val includeWatched: Boolean = false)
+internal data class SavedShuffle(val enabled: Boolean = false, val includeWatched: Boolean = false, val removedAt: Long = 0L)
 
 /**
  * The shows each profile shuffles, in `shuffle/<profile>.json`: by its website id, so a profile
@@ -49,10 +53,22 @@ internal class ShuffleShows(private val files: DeviceFiles) {
     fun of(profile: String): Map<String, SavedShuffle> =
         files.read(path(profile))?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }.orEmpty()
 
-    fun save(profile: String, contentId: String, settings: SavedShuffle) {
+    /**
+     * Notes that show [contentId]'s caught-up card was removed from Continue Watching at [at].
+     * False when that couldn't be saved (or the show no longer shuffles), so the card stays.
+     */
+    fun removeCard(profile: String, contentId: String, at: Long): Boolean {
+        val saved = of(profile)[contentId] ?: return false
+        return save(profile, contentId, saved.copy(removedAt = at))
+    }
+
+    /** Saves [settings] for show [contentId]; false when the file didn't take it (read back to check). */
+    fun save(profile: String, contentId: String, settings: SavedShuffle): Boolean {
         val shows = of(profile) - contentId
         val kept = if (settings == SavedShuffle()) shows else shows + (contentId to settings)
-        files.write(path(profile), if (kept.isEmpty()) null else json.encodeToString(serializer, kept))
+        val text = if (kept.isEmpty()) null else json.encodeToString(serializer, kept)
+        files.write(path(profile), text)
+        return files.read(path(profile)) == text
     }
 
     private fun path(profile: String) = "shuffle/${profile.filter { it.isLetterOrDigit() || it == '-' || it == '_' }}.json"

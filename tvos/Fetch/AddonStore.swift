@@ -616,8 +616,13 @@ final class AddonStore: ObservableObject {
         }
     }
 
+    /// Removing a shuffling show's card couldn't be saved, so it stays; Home says so.
+    @Published var hideFailed = false
+
     func hide(_ item: ProgressSummary) {
-        kit.hideFromContinueWatching(contentId: item.contentId)
+        if !kit.hideFromContinueWatching(contentId: item.contentId) {
+            hideFailed = true
+        }
         refreshProgress()
     }
 

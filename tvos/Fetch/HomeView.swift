@@ -72,6 +72,9 @@ struct HomeView: View {
         .alert(tr("Couldn't save the queue. Try again."), isPresented: $store.queueSaveFailed) {
             Button("OK") {}
         }
+        .alert(tr("Couldn't remove it from Continue Watching. Try again."), isPresented: $store.hideFailed) {
+            Button("OK") {}
+        }
         // A card with no backdrop or plot in its catalog: the title's page fills the hero in,
         // once focus has rested on it a moment.
         .task(id: "\(hero?.key ?? "")-\(store.tmdbKey)") { await fillHero() }
@@ -122,10 +125,18 @@ struct HomeView: View {
             // A folder open from the website's collections closes with the sign-out.
             if !paired { path = NavigationPath() }
         }
+        // A Continue Watching card read again (a new shuffle pick): the hero showing it follows.
+        .onChange(of: store.continueWatching.map { "\($0.contentId)|\($0.videoId)|\($0.shufflePick)" }) { _, _ in
+            guard let shown = hero, shown.isProgress,
+                  let item = store.continueWatching.first(where: { $0.contentId == shown.id }) else { return }
+            hero?.refresh(from: item)
+        }
         // Home asked for itself (a Simple profile back from the player): nothing stays open over it.
         .onChange(of: store.homeRequests) { _, _ in path = NavigationPath() }
         .onAppear {
             onScreen = true
+            // A new visit: a shuffling show's card picks another episode, as on the Android TV.
+            store.kit.beginShuffleHomeVisit()
             store.refreshProgress()
             // A title added on its page shows here on the way back (the kit keeps what it read).
             Task { await loadTrakt() }
@@ -259,7 +270,7 @@ struct HomeView: View {
                     PosterRow(title: tr("Continue Watching"), items: store.continueWatching) { item in
                         PosterCard(name: item.name, poster: item.poster, fallback: item.posterFallback, caption: watchingCaption(item),
                                    progress: item.upNext ? nil : item.fraction, width: Self.simpleCardWidth) {
-                            path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
+                            openWatching(item)
                         }
                     }
                 }
@@ -349,15 +360,15 @@ struct HomeView: View {
 
     /// One Continue Watching (or Upcoming) card, in the profile's card style.
     private func watchingCard(_ item: ProgressSummary) -> some View {
-        // A show that shuffles plays a shuffled episode from its page: its Next Up card
-        // says Shuffle rather than naming the next episode, as on the Android TV.
+        // A show that shuffles plays a shuffled episode, as on the Android TV: Home's own pick
+        // when its episodes are known (the card names it), else the one its page picks.
         let shuffled = item.shuffle && item.upNext
         return ContinueWatchingCard(
             item: item, layout: store.layout, caption: watchingCaption(item),
             ready: !shuffled && !item.upcoming && readyKeys.contains(store.kit.bestMatchKey(type: item.contentType, videoId: item.videoId)),
             onFocus: { show(HeroTitle(item)) }, onBlur: { unfocus(HeroTitle(item)) }
         ) {
-            path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
+            openWatching(item)
         }
         .contextMenu {
             // As on the Android TV: the episode (or movie) waits in the player's Queue.
@@ -368,8 +379,20 @@ struct HomeView: View {
         }
     }
 
-    /// What a Continue Watching card says: Shuffle, when a Next Up episode airs, or its label.
+    /// A Continue Watching card's title page; for a shuffling show's card with Home's own pick,
+    /// the page starts that episode, as the Android TV's card plays it.
+    private func openWatching(_ item: ProgressSummary) {
+        if item.shufflePick {
+            path.append(Route.playVideo(type: item.contentType, id: item.contentId, name: item.name, videoId: item.videoId))
+        } else {
+            path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
+        }
+    }
+
+    /// What a Continue Watching card says: Shuffle (with Home's pick when it has one), when a
+    /// Next Up episode airs, or its label.
     private func watchingCaption(_ item: ProgressSummary) -> String {
+        if item.shufflePick { return "\(tr("Shuffle")) · S\(item.season) E\(item.episode)" }
         if item.shuffle && item.upNext { return tr("Shuffle") }
         if item.upcoming, let airs = ReleaseDate.airs(item.airDate) {
             return [item.season > 0 ? "S\(item.season) E\(item.episode)" : nil, airs].compactMap { $0 }.joined(separator: " · ")

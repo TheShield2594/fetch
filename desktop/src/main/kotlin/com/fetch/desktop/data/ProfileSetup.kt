@@ -31,15 +31,15 @@ object BundledAvatars {
         Triple("panda", "animals", "#43A047"), Triple("koala", "animals", "#78909C"), Triple("lion", "animals", "#00897B"),
         Triple("tiger", "animals", "#00838F"), Triple("frog", "animals", "#00897B"), Triple("owl", "animals", "#5C6BC0"),
         Triple("penguin", "animals", "#1E88E5"), Triple("unicorn", "animals", "#D81B60"), Triple("dragon", "animals", "#C62828"),
-        Triple("octopus", "animals", "#8E24AA"), Triple("monkey", "animals", "#26A69A"), Triple("rabbit", "animals", "#EC407A"),
-        Triple("bear", "animals", "#FFB300"), Triple("hamster", "animals", "#5C6BC0"), Triple("sloth", "animals", "#7CB342"),
-        Triple("dinosaur", "animals", "#F9A825"), Triple("butterfly", "animals", "#00ACC1"),
+        Triple("octopus", "animals", "#8E24AA"), Triple("monkey", "animals", "#00796B"), Triple("rabbit", "animals", "#EC407A"),
+        Triple("bear", "animals", "#A86400"), Triple("hamster", "animals", "#5C6BC0"), Triple("sloth", "animals", "#558B2F"),
+        Triple("dinosaur", "animals", "#C25E00"), Triple("butterfly", "animals", "#00838F"),
         Triple("robot", "characters", "#546E7A"), Triple("alien", "characters", "#7B1FA2"), Triple("ghost", "characters", "#5E35B1"),
-        Triple("space_invader", "characters", "#00ACC1"), Triple("cool", "characters", "#1E88E5"), Triple("pumpkin", "characters", "#4527A0"),
+        Triple("space_invader", "characters", "#0277BD"), Triple("cool", "characters", "#1E88E5"), Triple("pumpkin", "characters", "#4527A0"),
         Triple("rocket", "fun", "#F4511E"), Triple("star", "fun", "#3949AB"), Triple("pizza", "fun", "#00897B"),
         Triple("popcorn", "fun", "#1E88E5"), Triple("controller", "fun", "#455A64"), Triple("guitar", "fun", "#6A1B9A"),
-        Triple("soccer", "fun", "#43A047"), Triple("basketball", "fun", "#3949AB"), Triple("rainbow", "fun", "#26A69A"),
-        Triple("cactus", "fun", "#689F38"), Triple("sun", "fun", "#1565C0"), Triple("crystal_ball", "fun", "#263238"),
+        Triple("soccer", "fun", "#43A047"), Triple("basketball", "fun", "#3949AB"), Triple("rainbow", "fun", "#00796B"),
+        Triple("cactus", "fun", "#558B2F"), Triple("sun", "fun", "#1565C0"), Triple("crystal_ball", "fun", "#263238"),
         Triple("clapper", "fun", "#37474F"), Triple("donut", "fun", "#D81B60")
     )
 

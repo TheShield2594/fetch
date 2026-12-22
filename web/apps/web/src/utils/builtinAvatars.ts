@@ -22,17 +22,17 @@ export const BUILTIN_AVATARS: BuiltinAvatar[] = [
   { id: "fetch:unicorn", name: "Unicorn", category: "animals", bgColor: "#D81B60" },
   { id: "fetch:dragon", name: "Dragon", category: "animals", bgColor: "#C62828" },
   { id: "fetch:octopus", name: "Octopus", category: "animals", bgColor: "#8E24AA" },
-  { id: "fetch:monkey", name: "Monkey", category: "animals", bgColor: "#26A69A" },
+  { id: "fetch:monkey", name: "Monkey", category: "animals", bgColor: "#00796B" },
   { id: "fetch:rabbit", name: "Rabbit", category: "animals", bgColor: "#EC407A" },
-  { id: "fetch:bear", name: "Bear", category: "animals", bgColor: "#FFB300" },
+  { id: "fetch:bear", name: "Bear", category: "animals", bgColor: "#A86400" },
   { id: "fetch:hamster", name: "Hamster", category: "animals", bgColor: "#5C6BC0" },
-  { id: "fetch:sloth", name: "Sloth", category: "animals", bgColor: "#7CB342" },
-  { id: "fetch:dinosaur", name: "Dinosaur", category: "animals", bgColor: "#F9A825" },
-  { id: "fetch:butterfly", name: "Butterfly", category: "animals", bgColor: "#00ACC1" },
+  { id: "fetch:sloth", name: "Sloth", category: "animals", bgColor: "#558B2F" },
+  { id: "fetch:dinosaur", name: "Dinosaur", category: "animals", bgColor: "#C25E00" },
+  { id: "fetch:butterfly", name: "Butterfly", category: "animals", bgColor: "#00838F" },
   { id: "fetch:robot", name: "Robot", category: "characters", bgColor: "#546E7A" },
   { id: "fetch:alien", name: "Alien", category: "characters", bgColor: "#7B1FA2" },
   { id: "fetch:ghost", name: "Ghost", category: "characters", bgColor: "#5E35B1" },
-  { id: "fetch:space_invader", name: "Space Invader", category: "characters", bgColor: "#00ACC1" },
+  { id: "fetch:space_invader", name: "Space Invader", category: "characters", bgColor: "#0277BD" },
   { id: "fetch:cool", name: "Cool", category: "characters", bgColor: "#1E88E5" },
   { id: "fetch:pumpkin", name: "Pumpkin", category: "characters", bgColor: "#4527A0" },
   { id: "fetch:rocket", name: "Rocket", category: "fun", bgColor: "#F4511E" },
@@ -43,8 +43,8 @@ export const BUILTIN_AVATARS: BuiltinAvatar[] = [
   { id: "fetch:guitar", name: "Guitar", category: "fun", bgColor: "#6A1B9A" },
   { id: "fetch:soccer", name: "Soccer", category: "fun", bgColor: "#43A047" },
   { id: "fetch:basketball", name: "Basketball", category: "fun", bgColor: "#3949AB" },
-  { id: "fetch:rainbow", name: "Rainbow", category: "fun", bgColor: "#26A69A" },
-  { id: "fetch:cactus", name: "Cactus", category: "fun", bgColor: "#689F38" },
+  { id: "fetch:rainbow", name: "Rainbow", category: "fun", bgColor: "#00796B" },
+  { id: "fetch:cactus", name: "Cactus", category: "fun", bgColor: "#558B2F" },
   { id: "fetch:sun", name: "Sun", category: "fun", bgColor: "#1565C0" },
   { id: "fetch:crystal_ball", name: "Crystal Ball", category: "fun", bgColor: "#263238" },
   { id: "fetch:clapper", name: "Clapper", category: "fun", bgColor: "#37474F" },
@@ -90,10 +90,24 @@ export const PROFILE_COLORS: { hex: string; name: string }[] = [
 const LEGACY_PROFILE_COLORS = ["#E53935", "#1E88E5", "#8E24AA", "#43A047", "#FFB300", "#D81B60", "#00ACC1", "#6D4C41"];
 
 /**
+ * Avatars' backgrounds from when their pictures were in full colour, and the
+ * shade each has now: white pictures don't show on the old ones, and profiles
+ * set up on a TV still have them saved. Mirrors :shared.
+ */
+const RETIRED_AVATAR_BACKGROUNDS: Record<string, string> = {
+  "#F9A825": "#C25E00",
+  "#7CB342": "#558B2F",
+  "#689F38": "#558B2F",
+  "#26A69A": "#00796B",
+};
+
+/**
  * The colour to draw for a stored hex: one from the old bright palette takes
- * its muted shade, so a profile made before the change matches one made after.
+ * its muted shade, and an avatar's old background its darker one, so a profile
+ * made before the change matches one made after.
  */
 export function profileColor(hex: string): string {
-  const index = LEGACY_PROFILE_COLORS.findIndex((old) => old.toLowerCase() === hex.trim().toLowerCase());
-  return index >= 0 ? (PROFILE_COLORS[index]?.hex ?? hex) : hex;
+  const stored = hex.trim().toUpperCase();
+  const index = LEGACY_PROFILE_COLORS.indexOf(stored);
+  return (index >= 0 ? PROFILE_COLORS[index]?.hex : RETIRED_AVATAR_BACKGROUNDS[stored]) ?? hex;
 }

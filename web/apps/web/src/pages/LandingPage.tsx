@@ -16,6 +16,7 @@ import { api, isTotpChallenge, runtimeConfig } from "../api";
 import { BrandMark } from "../components/BrandMark";
 import { DOT_RADIUS } from "../components/dotMatrix";
 import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
+import { avatarImageUrl, builtinAvatar } from "../utils/builtinAvatars";
 import { clearBootLanding } from "../utils/bootLanding";
 import { handOffWithTransition } from "../utils/viewTransition";
 import { useReducedMotion } from "../hooks/useMotionPreference";
@@ -608,10 +609,10 @@ function Screenshot({
 }
 
 const PROFILES = [
-  { name: "Sam", avatar: "bear" },
-  { name: "Jo", avatar: "cat" },
-  { name: "Grandad", avatar: "owl" },
-  { name: "Kids", avatar: "cactus", kids: true },
+  { name: "Sam", avatar: "fetch:bear" },
+  { name: "Jo", avatar: "fetch:cat" },
+  { name: "Grandad", avatar: "fetch:owl" },
+  { name: "Kids", avatar: "fetch:cactus", kids: true },
 ] as const;
 
 // The same test sentry.ts uses to decide whether to start.
@@ -739,7 +740,15 @@ export function LandingPage({
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
               <div key={p.name} className="landing-tile landing-profile" data-tile tabIndex={0}>
                 {"kids" in p && <DotLock className="landing-lock" />}
-                <img src={`/avatars/128/${p.avatar}.webp`} alt="" width={84} height={84} loading="lazy" decoding="async" />
+                <img
+                  src={avatarImageUrl(p.avatar, 128)}
+                  alt=""
+                  width={84}
+                  height={84}
+                  loading="lazy"
+                  decoding="async"
+                  style={{ background: builtinAvatar(p.avatar)?.bgColor }}
+                />
                 <span>
                   {p.name}
                   {"kids" in p && <span className="landing-sr">, a kids' profile locked with a PIN</span>}

@@ -11,6 +11,12 @@ class ProfileAvatarColorsTest {
     }
 
     @Test
+    fun `a background too light for a white picture is drawn darker`() {
+        assertEquals("#C25E00", profileAvatarColor("#F9A825"))
+        assertEquals("#558B2F", profileAvatarColor("#7cb342"))
+    }
+
+    @Test
     fun `a current or unknown colour is kept as stored`() {
         assertEquals("#2F6B4A", profileAvatarColor("#2F6B4A"))
         assertEquals("#123456", profileAvatarColor("#123456"))

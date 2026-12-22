@@ -89,6 +89,7 @@ fun ProfilePicker(profiles: ProfilesState) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(40.dp)) {
             Text(tr("Who's watching?"), style = MaterialTheme.typography.displaySmall, color = Color.White)
             notice?.let { Text(it, color = FetchPalette.TextSecondary, fontSize = 15.sp) }
+            profiles.problem?.let { Text(tr(it), modifier = Modifier.widthIn(max = 640.dp), color = FetchPalette.TextSecondary, fontSize = 15.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 profiles.profiles.forEach { profile ->
                     PickerTile(profile.name, locked = profile.isLocked || profiles.needsParentPinToOpen(profile), onHover = { on ->

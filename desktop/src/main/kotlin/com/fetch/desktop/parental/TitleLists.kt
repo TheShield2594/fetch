@@ -160,12 +160,19 @@ fun titleListsFile(dir: File = AppDirs.config) = JsonFile(
  * restrictions store. Like the TV, they stay on this device: a sync pull never changes them and
  * they aren't pushed. The main profile is the parent's and has none.
  */
-class TitleListsState(private val store: JsonFile<Map<String, ProfileTitleLists>> = titleListsFile()) {
+class TitleListsState(
+    private val store: JsonFile<Map<String, ProfileTitleLists>> = titleListsFile(),
+    private val onProblem: (String) -> Unit = {}
+) {
     var all: Map<Int, ProfileTitleLists> by mutableStateOf(load())
         private set
 
+    init {
+        if (store.unreadable) onProblem("Couldn't read the hidden and allowed titles, so none apply. The old file is kept as parental-titles.json.unreadable once they change.")
+    }
+
     private fun load(): Map<Int, ProfileTitleLists> =
-        runCatching { store.load() }.getOrDefault(emptyMap()).mapNotNull { (id, lists) -> id.toIntOrNull()?.let { it to lists } }.toMap()
+        store.load().mapNotNull { (id, lists) -> id.toIntOrNull()?.let { it to lists } }.toMap()
 
     fun listsFor(profileId: Int): ProfileTitleLists = all[profileId] ?: ProfileTitleLists.Empty
 
@@ -194,6 +201,7 @@ class TitleListsState(private val store: JsonFile<Map<String, ProfileTitleLists>
     private fun save(updated: Map<Int, ProfileTitleLists>) {
         all = updated
         runCatching { store.save(updated.mapKeys { it.key.toString() }) }
+            .onFailure { onProblem("Couldn't save the hidden and allowed titles: ${it.message}. The change may be lost when the app quits.") }
     }
 
     // --- The poster menu's dialog and PIN request (one at a time, for the whole window) ---

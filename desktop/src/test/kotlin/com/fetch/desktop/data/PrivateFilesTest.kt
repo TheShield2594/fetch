@@ -75,4 +75,21 @@ class PrivateFilesTest {
         assertEquals(0f to 0f, SavedWindow(x = 48f, y = 48f).positionOn(screen, 1280f to 720f))
         assertEquals(280f to 0f, SavedWindow(x = 600f, y = 10f).positionOn(screen, 1000f to 720f))
     }
+
+    @Test
+    fun `a broken json file is moved aside on save, keeping earlier ones`() {
+        val file = File(temp.root, "window.json")
+        listOf("{first", "{second").forEach { broken ->
+            file.writeText(broken)
+            val store = savedWindowFile(temp.root)
+            assertEquals(SavedWindow(), store.load())
+            assertTrue(store.unreadable)
+            store.save(SavedWindow(maximized = true))
+            store.save(SavedWindow(maximized = true))
+        }
+        assertEquals("{first", File(temp.root, "window.json.unreadable").readText())
+        assertEquals("{second", File(temp.root, "window.json.unreadable-2").readText())
+        assertTrue(savedWindowFile(temp.root).load().maximized)
+        assertEquals(3, temp.root.list()!!.size)
+    }
 }

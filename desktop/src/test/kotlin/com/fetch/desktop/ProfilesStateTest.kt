@@ -110,4 +110,42 @@ class ProfilesStateTest {
         assertNull(ProfilesState.initialProfile(file))
         assertEquals(3, ProfilesState.initialProfile(file.copy(lockUnrestrictedProfiles = false))?.id)
     }
+
+    @Test
+    fun `unreadable profiles ask at start-up, say so, and are moved aside rather than written over`() {
+        val root = Files.createTempDirectory("profiles").toFile()
+        val saved = File(root, "profiles.json").apply { writeText("{broken") }
+        val state = ProfilesState(profilesFile(root), root)
+
+        assertNull("the stand-in profile has no PIN", state.active)
+        assertEquals(ProfilesState.UNREADABLE, state.problem)
+        assertEquals("untouched until something changes", "{broken", saved.readText())
+
+        state.select(state.primary)
+        state.add("Kid")
+        assertEquals("{broken", File(root, "profiles.json.unreadable").readText())
+        val reopened = ProfilesState(profilesFile(root), root)
+        assertEquals(2, reopened.profiles.size)
+        assertNull(reopened.problem)
+    }
+
+    @Test
+    fun `a PIN that couldn't be saved says so every time`() {
+        val root = Files.createTempDirectory("profiles").toFile()
+        val state = ProfilesState(profilesFile(File(root, "blocked").apply { writeText("a file, not a folder") }), root)
+        state.setPin(state.primary, "1234")
+        assertTrue(state.takeProblem()!!.startsWith("Couldn't save the profiles"))
+        assertNull(state.problem)
+        state.setPin(state.primary, "5678")
+        assertTrue(state.problem!!.startsWith("Couldn't save the profiles"))
+    }
+
+    @Test
+    fun `unreadable title lists are reported`() {
+        val root = Files.createTempDirectory("profiles").toFile()
+        File(root, "parental-titles.json").writeText("{broken")
+        val state = ProfilesState(profilesFile(root), root)
+        assertTrue(state.problem!!.startsWith("Couldn't read the hidden and allowed titles"))
+        assertEquals("the profiles themselves are fine", state.primary, state.active)
+    }
 }

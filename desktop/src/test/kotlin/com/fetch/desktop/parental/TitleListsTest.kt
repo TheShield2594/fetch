@@ -54,4 +54,12 @@ class TitleListsTest {
         val lists = ProfileTitleLists.Empty.with(show, ParentalTitleState.HIDDEN)
         assertEquals(listOf("tt200"), visibleProgress(file, lists).entries.map { it.contentId })
     }
+
+    @Test
+    fun `lists that couldn't be saved are reported`() {
+        val blocked = java.io.File(Files.createTempDirectory("titles").toFile(), "blocked").apply { writeText("a file, not a folder") }
+        val problems = mutableListOf<String>()
+        TitleListsState(titleListsFile(blocked), problems::add).setState(2, show, ParentalTitleState.HIDDEN)
+        assertTrue(problems.single().startsWith("Couldn't save the hidden and allowed titles"))
+    }
 }

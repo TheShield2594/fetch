@@ -496,7 +496,7 @@ class AppState(
     /** "More time (parent)": extra minutes today, or no limit for the rest of it. */
     fun addScreenTime(minutes: Int?) {
         screenTime = Parental.withMoreTime(Parental.today(screenTime, LocalDate.now()), minutes, System.currentTimeMillis())
-        profileWrites.run { runCatching { screenTimeStore.save(screenTime) } }
+        saveScreenTime()
         screenTimeBlock = null
     }
 
@@ -510,10 +510,24 @@ class AppState(
     val settingsGuarded: Boolean
         get() = com.fetch.tv.core.parental.ParentPinGate.guarded(profile.id, limits.isRestricted, profiles.primary.isLocked)
 
+    private var screenTimeSaveFailed = false
+
+    /** Saved every few seconds of playback, so a failure is said once until a save works again. */
+    private fun saveScreenTime() {
+        profileWrites.run {
+            runCatching { screenTimeStore.save(screenTime) }
+                .onSuccess { screenTimeSaveFailed = false }
+                .onFailure {
+                    if (!screenTimeSaveFailed) message = "Couldn't save today's screen time: ${it.message}. It may start over when the app restarts."
+                    screenTimeSaveFailed = true
+                }
+        }
+    }
+
     private fun countWatched(deltaMs: Long) {
         if (deltaMs <= 0) return
         screenTime = Parental.today(screenTime, LocalDate.now()).let { it.copy(watchedMs = it.watchedMs + deltaMs) }
-        profileWrites.run { runCatching { screenTimeStore.save(screenTime) } }
+        saveScreenTime()
         // "Stop right away at the limit": what's playing ends now. Without it, it may finish.
         if (kidsRules?.hardStop == true && screenTimeBlock == null) currentBlock()?.let {
             screenTimeBlock = it
@@ -738,6 +752,12 @@ class AppState(
     init {
         // Badge packs and how badges show sync through the settings blob, as on TV.
         badges.onChanged = { before, _ -> queueBadgesPush(before) }
+        if (screenTimeStore.unreadable) message = "Couldn't read today's screen time, so it starts from zero."
+        scope.launch {
+            androidx.compose.runtime.snapshotFlow { profiles.problem }.collect { problem ->
+                if (problem != null) message = listOfNotNull(message, profiles.takeProblem()).distinct().joinToString(" ")
+            }
+        }
         // A waiting change that couldn't be written to disk is lost on restart: say so once.
         scope.launch {
             androidx.compose.runtime.snapshotFlow { website?.saveError }.collect { error ->

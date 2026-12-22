@@ -2950,7 +2950,8 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
                     tmdbMetadataService.fetchEnrichment(
                         tmdbId = tmdbId,
                         contentType = ContentType.MOVIE,
-                        language = language
+                        language = language,
+                        includeTrailers = currentTmdbSettings.useTrailers
                     )
                 }.getOrNull()
             }
@@ -2990,7 +2991,8 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
                 tmdbMetadataService.fetchEnrichment(
                     tmdbId = tmdbId,
                     contentType = ContentType.SERIES,
-                    language = language
+                    language = language,
+                    includeTrailers = currentTmdbSettings.useTrailers
                 )
             }.getOrNull()
         }

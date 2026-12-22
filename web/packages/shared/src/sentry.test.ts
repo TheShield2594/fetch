@@ -88,6 +88,13 @@ describe("scrubSentryEvent (#636)", () => {
     expect(scrubSentryBreadcrumb({ data: { url: "/u/a/b?pin=1234" } }).data?.["url"]).toBe("/u/a/REDACTED");
   });
 
+  it("masks a long run of slashes in linear time", () => {
+    const message = "/".repeat(200_000);
+    const started = performance.now();
+    expect(scrubSentryBreadcrumb({ message }).message).toBe(message);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
   it("keeps no query of a breadcrumb's address, in its message either", () => {
     const { data, message } = scrubSentryBreadcrumb({
       data: { url: "https://api.themoviedb.org/3/search/movie?api_key=k3y&language=en#top" },

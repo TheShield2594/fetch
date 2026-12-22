@@ -456,9 +456,11 @@ fun ModernHomeContent(
         LaunchedEffect(
             focusedCatalogSelection.value?.focusKey,
             effectiveAutoplayEnabled,
+            uiState.trailersEnabled,
             verticalRowListState.isScrollInProgress
         ) {
-            if (!effectiveAutoplayEnabled) {
+            // Forgotten while trailers are off, so turning them on asks again for the focused card.
+            if (!effectiveAutoplayEnabled || !uiState.trailersEnabled) {
                 lastRequestedTrailerFocusKey = null
                 return@LaunchedEffect
             }

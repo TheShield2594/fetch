@@ -125,7 +125,7 @@ internal fun HomeViewModel.observeTmdbSettingsPipeline() {
                 currentTmdbSettings = settings
                 val tmdbEnabledForLayout = settings.enabled && settings.modernHomeEnabled
                 val enrichEnabled = tmdbEnabledForLayout || externalMetaPrefetchEnabled
-                _uiState.update { it.copy(heroEnrichmentEnabled = enrichEnabled) }
+                _uiState.update { it.copy(heroEnrichmentEnabled = enrichEnabled, trailersEnabled = settings.useTrailers) }
                 if (languageChanged) {
                     // Allow re-enrichment with the updated TMDB metadata selection on next focus.
                     prefetchedTmdbIds.clear()

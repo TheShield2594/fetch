@@ -578,9 +578,10 @@ export const refreshDueAiRecommendations = async (): Promise<void> => {
     const due = await shouldRefreshAiRecs(owner);
     const types = due ? (["movie", "series"] as const) : (unfinishedRefreshes.get(owner) ?? []);
     if (types.length === 0) continue;
-    unfinishedRefreshes.delete(owner);
     const profileId = await getDefaultProfileId(accountOfOwner(owner));
     if (await isKidsProfile(profileId)) continue;
+    // Only now: a lookup above that fails must leave the list to be tried next time.
+    unfinishedRefreshes.delete(owner);
     if (due) aiRecsCacheDeleteForProfiles([profileId]);
     const results = await Promise.allSettled(types.map((type) => getAiRecommendations(type, LISTED_RECS, profileId)));
     const failed = types.filter((_, i) => {

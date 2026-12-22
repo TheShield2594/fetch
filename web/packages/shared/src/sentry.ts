@@ -87,8 +87,12 @@ export const scrubSentryEvent = <T extends Event>(event: T): T => {
   return event;
 };
 
-/** An address without its query or fragment, wherever one stands in `text`. */
-const dropQueries = (text: string): string => text.replace(/((?:https?:\/)?\/[^\s?#"'<>]*)[?#][^\s"'<>)]*/gi, "$1");
+/**
+ * An address without its query or fragment, wherever one stands in `text`. It starts from the `?` or
+ * `#` and looks back for the path: matching from each slash took quadratic time on a run of them.
+ */
+const dropQueries = (text: string): string =>
+  text.replace(/[?#](?<=\/[^\s?#"'<>]*[?#])[^\s"'<>)]*/g, "");
 
 /** Leaves the URL an HTTP breadcrumb records (an outgoing fetch, or an incoming request) its masked path. */
 export const scrubSentryBreadcrumb = (breadcrumb: Breadcrumb): Breadcrumb => {

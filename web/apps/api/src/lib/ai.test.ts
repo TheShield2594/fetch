@@ -474,6 +474,25 @@ describe("refreshDueAiRecommendations", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("still tries the failed list after a profile lookup fails", async () => {
+    prismaMock.kV.findUnique.mockResolvedValue(daysAgo(8));
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+      if ((init.body as string).includes("TV series")) throw new Error("provider down");
+      return aiResponse(ONE_REC);
+    });
+    await refreshDueAiRecommendations();
+
+    prismaMock.kV.findUnique.mockResolvedValue(daysAgo(1));
+    fetchMock.mockReset().mockResolvedValue(aiResponse(ONE_REC));
+    prismaMock.profile.findFirst.mockRejectedValueOnce(new Error("database down"));
+    await expect(refreshDueAiRecommendations()).rejects.toThrow("database down");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await refreshDueAiRecommendations();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentBody().messages[0].content).toContain("TV series");
+  });
+
   it("sends nothing when the first profile is a kids profile", async () => {
     prismaMock.profile.findUnique.mockResolvedValue({ isKidsProfile: true });
 

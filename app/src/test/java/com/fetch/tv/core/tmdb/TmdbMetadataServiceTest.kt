@@ -141,6 +141,27 @@ class TmdbMetadataServiceTest {
     }
 
     @Test
+    fun `fetchEnrichment asks for a title's videos only when trailers are on`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getMovieDetails(any(), any(), any()) } returns Response.success(
+            TmdbDetailsResponse(id = 10, title = "Movie", overview = "Synopsis")
+        )
+        coEvery { api.getMovieCredits(any(), any(), any()) } returns Response.success(TmdbCreditsResponse())
+        coEvery { api.getMovieImages(any(), any(), any()) } returns Response.success(TmdbImagesResponse())
+        coEvery { api.getMovieReleaseDates(any(), any()) } returns Response.success(TmdbMovieReleaseDatesResponse())
+        coEvery { api.getMovieVideos(any(), any(), any()) } returns Response.success(TmdbVideosResponse(id = 10))
+        val service = TmdbMetadataService(api)
+
+        val off = service.fetchEnrichment("10", ContentType.MOVIE, "en", includeTrailers = false)
+        assertEquals("Synopsis", off?.description)
+        coVerify(exactly = 0) { api.getMovieVideos(any(), any(), any()) }
+
+        // Turned on later, the copy cached without trailers isn't used.
+        service.fetchEnrichment("10", ContentType.MOVIE, "en", includeTrailers = true)
+        coVerify(atLeast = 1) { api.getMovieVideos(10, any(), any()) }
+    }
+
+    @Test
     fun `fetchEnrichment deduplicates concurrent requests for same key`() = runTest {
         val api = mockk<TmdbApi>()
         val gate = CompletableDeferred<Unit>()

@@ -890,7 +890,8 @@ class MetaDetailsViewModel @Inject constructor(
         val enrichment = tmdbMetadataService.fetchEnrichment(
             tmdbId = tmdbId.toString(),
             contentType = type,
-            language = settings.language
+            language = settings.language,
+            includeTrailers = settings.useTrailers
         ) ?: return false
         val meta = Meta(
             id = itemId,
@@ -1656,7 +1657,8 @@ class MetaDetailsViewModel @Inject constructor(
                 tmdbMetadataService.fetchEnrichment(
                     tmdbId = tmdbId,
                     contentType = tmdbContentType,
-                    language = settings.language
+                    language = settings.language,
+                    includeTrailers = settings.useTrailers
                 )
             }
             val episodes = if (needsEpisodes) {

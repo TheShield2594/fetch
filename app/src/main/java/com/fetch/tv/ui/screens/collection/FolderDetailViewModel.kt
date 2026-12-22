@@ -1350,7 +1350,8 @@ class FolderDetailViewModel @Inject constructor(
                         tmdbMetadataService.fetchEnrichment(
                             tmdbId = tmdbId,
                             contentType = item.type,
-                            language = tmdbSettings.language
+                            language = tmdbSettings.language,
+                            includeTrailers = tmdbSettings.useTrailers
                         )
                     }.getOrNull()
                 }
@@ -1642,7 +1643,8 @@ class FolderDetailViewModel @Inject constructor(
                             tmdbMetadataService.fetchEnrichment(
                                 tmdbId = tmdbId,
                                 contentType = item.type,
-                                language = tmdbSettings.language
+                                language = tmdbSettings.language,
+                                includeTrailers = tmdbSettings.useTrailers
                             )
                         }.getOrNull()
                         if (enrichment != null) {

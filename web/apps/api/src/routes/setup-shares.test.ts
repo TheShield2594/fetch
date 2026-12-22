@@ -189,6 +189,35 @@ describe("setup shares: the sharer", () => {
     expect(prismaMock.accountEvent.create).toHaveBeenCalled();
   });
 
+  it("shares settings without the ones that hold an address, which an unticked addon's key is in", async () => {
+    prismaMock.setupShare.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: SHARE_ID,
+      createdAt: new Date(),
+      revokedAt: null,
+      ...data,
+    }));
+    const favourites = { type: "string_set", value: ["addon:https://addon.example/KEY123:tv:all|bbc1"] };
+    const enabled = { type: "boolean", value: true };
+    prismaMock.profileDocument.findUnique.mockResolvedValue({
+      document: { version: 1, features: { live_tv_settings: { live_tv_enabled: enabled, live_tv_favourites: favourites } } },
+      version: 2,
+      updatedAt: new Date(),
+    });
+    const app = await buildApp(SHARER);
+    const response = await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: [], includeSettings: true },
+    });
+    expect(response.statusCode).toBe(201);
+    const [{ data }] = prismaMock.setupShare.create.mock.calls[0] as [{ data: Record<string, string> }];
+    const { SECRET_CONTEXT, decryptSecret } = await import("../lib/secret-box.js");
+    expect(JSON.parse(decryptSecret(SECRET_CONTEXT.setupShareSnapshot, data.snapshot!)!)).toEqual({
+      addons: [],
+      settings: { version: 1, features: { live_tv_settings: { live_tv_enabled: enabled } } },
+    });
+  });
+
   it("offers the Home folder rows that would still hold something", async () => {
     const app = await buildApp(SHARER);
     const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/setup-shares/candidates` });

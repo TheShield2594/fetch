@@ -97,15 +97,26 @@ describe("sendPushToSubscription", () => {
   it("sends to that one subscription and nothing else", async () => {
     sendNotification.mockResolvedValue({ statusCode: 201 });
     const { sendPushToSubscription } = await import("./push.js");
+    const { pushAgent } = await import("./ssrf.js");
 
     expect(await sendPushToSubscription(SUB, PAYLOAD)).toBe("sent");
     expect(sendNotification).toHaveBeenCalledTimes(1);
     expect(sendNotification).toHaveBeenCalledWith(
       { endpoint: SUB.endpoint, keys: { p256dh: "p", auth: "a" } },
-      JSON.stringify(PAYLOAD)
+      JSON.stringify(PAYLOAD),
+      { agent: pushAgent }
     );
     expect(prismaMock.pushSubscription.findMany).not.toHaveBeenCalled();
   });
+
+  it.each(["https://192.168.1.10/push", "https://[::1]/push", "http://push.example.com/x"])(
+    "doesn't connect to a stored endpoint it wouldn't accept now (%s)",
+    async (endpoint) => {
+      const { sendPushToSubscription } = await import("./push.js");
+      await expect(sendPushToSubscription({ ...SUB, endpoint }, PAYLOAD)).rejects.toThrow(/may connect to/);
+      expect(sendNotification).not.toHaveBeenCalled();
+    }
+  );
 
   it.each([404, 410])("deletes the subscription when the push service answers %i", async (statusCode) => {
     sendNotification.mockRejectedValue(Object.assign(new Error("gone"), { statusCode }));

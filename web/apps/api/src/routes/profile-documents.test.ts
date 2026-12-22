@@ -15,9 +15,11 @@ const prismaMock = {
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 
+let helping = false;
 vi.mock("../lib/profile.js", () => ({
-  resolveProfileParam: async (request: { profileId?: string }) => {
+  resolveProfileParam: async (request: { profileId?: string; viaHelpGrantOnly?: boolean }) => {
     request.profileId = PROFILE_ID;
+    request.viaHelpGrantOnly = helping;
   },
 }));
 
@@ -31,6 +33,7 @@ const SETTINGS = {
 describe("profile document routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    helping = false;
     prismaMock.profileDocument.findUnique.mockResolvedValue(null);
     prismaMock.profileAddon.findMany.mockResolvedValue([
       {
@@ -194,6 +197,57 @@ describe("profile document routes", () => {
         payload: { settings: [1, 2] },
       });
       expect(response.statusCode).toBe(400);
+    });
+
+    describe("with an address in them", () => {
+      const guide = { type: "string", value: '{"https://addon.example/KEY123":"http://guide.example/x?password=hunter2"}' };
+      const enabled = { type: "boolean", value: true };
+      const WITH_GUIDE = { version: 1, features: { live_tv_settings: { live_tv_enabled: enabled, xmltv_urls: guide } } };
+      const SHOWN = { version: 1, features: { live_tv_settings: { live_tv_enabled: enabled } } };
+      const url = `/profiles/${PROFILE_ID}/settings/tv`;
+
+      beforeEach(() => {
+        prismaMock.profileDocument.findUnique.mockResolvedValue({ document: WITH_GUIDE, version: 4, updatedAt: UPDATED_AT });
+        prismaMock.profileDocument.updateMany.mockResolvedValue({ count: 1 });
+      });
+
+      it("sends the profile's own TV and website all of them", async () => {
+        const app = await buildApp();
+        expect((await app.inject({ method: "GET", url })).json().settings).toEqual(WITH_GUIDE);
+      });
+
+      it("doesn't send a helper the address, and says the same version", async () => {
+        helping = true;
+        const app = await buildApp();
+        const response = await app.inject({ method: "GET", url });
+        expect(response.json()).toMatchObject({ settings: SHOWN, version: 4 });
+        expect(response.body).not.toMatch(/KEY123|hunter2/);
+      });
+
+      it("keeps the address when a helper saves, and doesn't answer with it", async () => {
+        helping = true;
+        const app = await buildApp();
+        const response = await app.inject({ method: "PUT", url, headers: { "if-match": '"4"' }, payload: { settings: SHOWN } });
+        expect(response.statusCode).toBe(200);
+        expect(prismaMock.profileDocument.updateMany.mock.calls[0]![0].data.document).toEqual(WITH_GUIDE);
+        expect(response.json()).toMatchObject({ settings: SHOWN, version: 5 });
+        expect(response.body).not.toMatch(/KEY123|hunter2/);
+      });
+
+      it("answers a helper's stale save with 412 before merging anything", async () => {
+        helping = true;
+        const app = await buildApp();
+        const response = await app.inject({ method: "PUT", url, headers: { "if-match": '"3"' }, payload: { settings: SHOWN } });
+        expect(response.statusCode).toBe(412);
+        expect(response.json()).toMatchObject({ code: "version_conflict", version: 4 });
+        expect(prismaMock.profileDocument.updateMany).not.toHaveBeenCalled();
+      });
+
+      it("lets the owner remove it", async () => {
+        const app = await buildApp();
+        await app.inject({ method: "PUT", url, headers: { "if-match": '"4"' }, payload: { settings: SHOWN } });
+        expect(prismaMock.profileDocument.updateMany.mock.calls[0]![0].data.document).toEqual(SHOWN);
+      });
     });
   });
 

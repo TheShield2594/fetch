@@ -29,6 +29,10 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Ask a helper no longer shows the helper addon addresses.** They can hold a debrid key, which kept working after the session ended; the helper now sees only each addon's host, and can't read the profile's Home folders. If someone you don't fully trust has helped you before, make a new debrid key.
 - **A helper can't make the server reach your home network.** Addon addresses they add to an admin's profile are now held to what their own account may reach.
 - **Server errors no longer show how the server is built.** An unexpected failure, such as the database being down, used to answer anyone with file paths, source lines and the database's address. It now answers with a plain sentence and a request id; the details are in the API's log under that id.
+- **One person's wrong passwords no longer lock everyone out.** On an install without a reverse proxy the API saw every browser as the `web` container, so five wrong guesses for an account locked it for the whole household, for up to an hour. The API and add-on now trust that container by name (`TRUST_PROXY` defaults to `web`, and takes container names); an existing `TRUST_PROXY` works as before. Take the new `docker-compose.yml` to get this.
+- **A helper no longer sees the addresses in a profile's TV settings.** Live TV guide links, favourite channels and a custom poster link can hold a login or an addon's key. They are now left out of what a helper is sent, and stay as they are when the helper saves or copies their setup. They are also left out of a setup you share, so a friend sets their own.
+- **Push notifications can't be pointed at your home network.** The server checked a browser's push address only when it was saved; it now checks it again for each send and connects only to public addresses.
+- **The images are built with a fixed Corepack version** instead of whichever was newest that day.
 
 ### Fixed
 

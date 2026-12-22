@@ -32,6 +32,7 @@
 
 import { type LookupAddress, lookup as dnsLookup } from "node:dns";
 import { lookup } from "node:dns/promises";
+import { Agent as HttpsAgent } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 import { Agent, fetch as undiciFetch } from "undici";
 
@@ -295,6 +296,14 @@ const pinnedLookup =
       callback(null, first.address, first.family);
     });
   };
+
+/**
+ * For sending to a browser's push endpoint: the web-push library makes the
+ * request itself, over node:https, so it is handed an agent whose connections
+ * are pinned the way `guardedFetch`'s are. The caller still checks the endpoint
+ * with `validatePushEndpoint` first, since an IP literal never reaches a lookup.
+ */
+export const pushAgent = new HttpsAgent({ lookup: pinnedLookup(isBlockedPushHostname) });
 
 /**
  * The most a guarded response body may hold. A server the user points us at

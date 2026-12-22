@@ -26,6 +26,7 @@ import {
 } from "../lib/setup-share.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { withoutAddressSettings } from "../lib/tv-settings-addresses.js";
 import { nullable, stringParams } from "../lib/request-schema.js";
 
 /*
@@ -243,7 +244,8 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
       const settingsDoc = body.includeSettings ? await getProfileDocument(profileId, "tv-settings") : null;
       const settings =
         settingsDoc && settingsDoc.document && typeof settingsDoc.document === "object" && !Array.isArray(settingsDoc.document)
-          ? (settingsDoc.document as Record<string, unknown>)
+          ? // An addon the sharer left unticked is still named, address and all, by its Live TV favourites.
+            (withoutAddressSettings(settingsDoc.document) as Record<string, unknown>)
           : null;
       let homeFolders: SetupSnapshot["homeFolders"];
       if (homeFolderIds.size > 0) {

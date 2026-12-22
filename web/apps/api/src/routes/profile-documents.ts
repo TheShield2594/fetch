@@ -26,6 +26,7 @@ import {
   type StoredRow,
 } from "../lib/home-layout.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { keepAddressSettings, withoutAddressSettings } from "../lib/tv-settings-addresses.js";
 
 /**
  * The per-profile documents a TV or computer syncs as a whole: its settings,
@@ -119,7 +120,8 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
   // TV app owns its schema (today `{ version, features: { <feature>: { <key>:
   // { type, value } } } }`), so a TV on a newer version can add settings
   // without this server learning about them, and the website's forms edit the
-  // keys they know while carrying the rest through untouched.
+  // keys they know while carrying the rest through untouched. A helper isn't
+  // sent the settings that hold an address; see lib/tv-settings-addresses.ts.
 
   app.get<{ Params: { id: string } }>("/profiles/:id/settings/tv", async (request, reply) => {
     // A TV checking in the foreground for a change made here sends the version it
@@ -134,7 +136,12 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
     const stored = await getProfileDocument(requireProfileId(request), "tv-settings");
     const version = stored?.version ?? 0;
     reply.header("ETag", etagFor(version)).header("Cache-Control", "no-store");
-    return { settings: stored?.document ?? {}, version, updatedAt: stored?.updatedAt.toISOString() ?? null };
+    const settings = stored?.document ?? {};
+    return {
+      settings: request.viaHelpGrantOnly ? withoutAddressSettings(settings) : settings,
+      version,
+      updatedAt: stored?.updatedAt.toISOString() ?? null,
+    };
   });
 
   app.put<{ Params: { id: string }; Body: { settings: Record<string, unknown> } }>(
@@ -144,20 +151,24 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
       const expected = requireIfMatch(request.headers["if-match"], reply);
       if (expected === null) return reply;
 
-      const problem = opaqueDocumentProblem(request.body.settings, MAX_TV_SETTINGS_BYTES);
+      const profileId = requireProfileId(request);
+      let settings = request.body.settings;
+      if (request.viaHelpGrantOnly) {
+        // Read before the write, which only lands on `expected`: a save in
+        // between is a 412, never a merge with an older document.
+        const stored = await getProfileDocument(profileId, "tv-settings");
+        if ((stored?.version ?? 0) !== expected) return sendVersionConflict(reply, stored);
+        if (stored) settings = keepAddressSettings(settings, stored.document);
+      }
+      const problem = opaqueDocumentProblem(settings, MAX_TV_SETTINGS_BYTES);
       if (problem) return reply.code(400).send({ error: `settings ${problem}` });
 
-      const result = await writeProfileDocument(
-        requireProfileId(request),
-        "tv-settings",
-        request.body.settings as Prisma.InputJsonValue,
-        expected
-      );
+      const result = await writeProfileDocument(profileId, "tv-settings", settings as Prisma.InputJsonValue, expected);
       if (!result.ok) return sendVersionConflict(reply, result.current);
 
       reply.header("ETag", etagFor(result.stored.version));
       return {
-        settings: result.stored.document,
+        settings: request.viaHelpGrantOnly ? withoutAddressSettings(result.stored.document) : result.stored.document,
         version: result.stored.version,
         updatedAt: result.stored.updatedAt.toISOString(),
       };

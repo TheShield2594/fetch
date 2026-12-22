@@ -251,9 +251,11 @@ Each of these is recorded in the account's Settings → Account → Recent activ
 Each signed-in browser (and each paired TV or access token) gets 600
 requests/minute of its own; anything not yet signed in shares 300/minute per IP.
 The app says "Slow down — too many requests…" when it hits either. Behind a
-reverse proxy without `TRUST_PROXY` set correctly, every client looks like the
-proxy, so the per-IP budget is shared by the whole household — that's the usual
-cause of this appearing out of nowhere.
+reverse proxy of your own without `TRUST_PROXY` set correctly, every client
+looks like the proxy, so the per-IP budget is shared by the whole household, and
+so is the lockout after five wrong passwords — that's the usual cause of either
+appearing out of nowhere. The `web` container is trusted without setting
+anything; if you set `TRUST_PROXY` yourself, keep `web` (or its network) in it.
 
 ## Installing as an app, offline and push
 

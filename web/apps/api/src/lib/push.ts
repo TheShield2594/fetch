@@ -5,6 +5,7 @@ import { invalidateKv, readKv } from "./kv.js";
 import { decryptSecret, encryptSecret, kvSecretContext } from "./secret-box.js";
 import { readSecretKv } from "./secret-store.js";
 import { isUniqueConstraintError } from "./prisma-tolerant.js";
+import { pushAgent, validatePushEndpoint } from "./ssrf.js";
 
 export const VAPID_KEYS_KV = "push:vapidKeys";
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT ?? "mailto:admin@fetch.local";
@@ -87,11 +88,17 @@ type StoredSubscription = { id: string; endpoint: string; p256dh: string; auth: 
 export type PushSendResult = "sent" | "expired";
 
 // Assumes `getPushPublicKey` has configured web-push already.
+//
+// The endpoint was checked when it was stored, but a browser chose it and its
+// DNS records can change afterwards, so it is checked again and the connection
+// is pinned to public addresses.
 const sendToSubscription = async (sub: StoredSubscription, json: string): Promise<PushSendResult> => {
+  if (!validatePushEndpoint(sub.endpoint)) throw new Error("The push endpoint is not one this server may connect to");
   try {
     await webpush.sendNotification(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-      json
+      json,
+      { agent: pushAgent }
     );
     return "sent";
   } catch (error) {

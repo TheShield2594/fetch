@@ -176,6 +176,10 @@ sealed interface Screen {
     /** The channels of live-TV addons and media servers, with a guide. */
     data object LiveTv : Screen
     data object Library : Screen
+    /** Upcoming and recent episodes of the shows this profile follows (from the Library). */
+    data object Calendar : Screen
+    /** Watch statistics and the year in review (from the Library). */
+    data object Stats : Screen
     data class Settings(val page: SettingsPage = SettingsPage.PLAYER) : Screen
     /**
      * [autoPlay] starts the best match as soon as the sources are in (Play on the home hero or a
@@ -2062,6 +2066,8 @@ class AppState(
         videos: List<Video>,
         watched: Boolean,
         episodes: List<Video> = detailMeta?.takeIf { it.id == preview.id }?.videos.orEmpty(),
+        /** Tells the trackers even when it's already so here, as the Calendar (which shows the website's marks) needs. */
+        resend: Boolean = false,
         /** "Mark as watched on…": when, instead of now. Only used for marking watched. */
         whenWatched: com.fetch.tv.core.util.WatchedWhen? = null
     ) {
@@ -2077,7 +2083,7 @@ class AppState(
         )
         val targets = if (videos.isEmpty()) listOf(base) else videos.map { base.copy(video = it) }
         val ids = targets.map { it.videoId }
-        val changed = ids.filter { (it in watchedSet) != watched }
+        val changed = if (resend) ids else ids.filter { (it in watchedSet) != watched }
         if (changed.isEmpty()) return
         val now = System.currentTimeMillis()
         saveProgress(WatchHistory.setWatched(progress, base, ids, watched, now))
@@ -2140,6 +2146,23 @@ class AppState(
             }
             setWatched(preview, episodes, watched, meta?.videos.orEmpty())
         }
+    }
+
+    /** The Calendar's and Watch statistics' data. */
+    val insights = com.fetch.desktop.insights.InsightsState(this, scope)
+
+    /** Marks a calendar entry watched, or not. False when no addon lists its episode. */
+    suspend fun setCalendarWatched(entry: com.fetch.tv.data.website.api.WebsiteCalendarEntry, watched: Boolean): Boolean {
+        val type = if (entry.isMovie) "movie" else "series"
+        val meta = runCatching { withContext(Dispatchers.IO) { client.meta(activeAddons, type, entry.seriesImdbId) } }.getOrNull()
+        val preview = com.fetch.desktop.data.LibraryEntry(id = entry.seriesImdbId, type = type, name = entry.seriesName, poster = entry.poster, addedAt = 0).toPreview()
+        val videos = if (entry.isMovie) {
+            emptyList()
+        } else {
+            listOf(meta?.videos.orEmpty().firstOrNull { it.season == entry.season && it.episode == entry.episode } ?: return false)
+        }
+        setWatched(preview, videos, watched, meta?.videos.orEmpty(), resend = true)
+        return true
     }
 
     /** Saves a change made on this computer. */

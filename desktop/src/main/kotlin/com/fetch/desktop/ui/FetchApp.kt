@@ -242,6 +242,8 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                         Screen.Search -> SearchScreen(state)
                         Screen.Discover -> DiscoverScreen(state)
                         Screen.Library -> LibraryScreen(state)
+                        Screen.Calendar -> CalendarScreen(state)
+                        Screen.Stats -> StatsScreen(state)
                         Screen.LiveTv -> LiveTvScreen(state)
                         // Read the live page, since Settings pages share one transition key.
                         is Screen.Settings -> ParentGate(state) {
@@ -273,7 +275,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                         add(SidebarItem(tr("Search"), FetchIcons.Search, state.screen == Screen.Search) {
                             state.openSection(Screen.Search)
                         })
-                        add(SidebarItem(tr("Library"), FetchIcons.Library, state.screen == Screen.Library) {
+                        add(SidebarItem(tr("Library"), FetchIcons.Library, state.screen == Screen.Library || state.screen == Screen.Calendar || state.screen == Screen.Stats) {
                             state.openSection(Screen.Library)
                         })
                         // Live TV, turned on and with channels to show (as on TV).

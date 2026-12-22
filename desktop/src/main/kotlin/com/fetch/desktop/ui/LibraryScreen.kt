@@ -133,6 +133,7 @@ fun LibraryScreen(state: AppState) {
                     )
                     SecondaryButton("Search for titles", onClick = { state.openSection(Screen.Search) }, icon = FetchIcons.Search)
                     SecondaryButton("New list", onClick = { managing = true }, icon = FetchIcons.Add)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { InsightButtons(state) }
                 }
             }
         }
@@ -152,6 +153,7 @@ fun LibraryScreen(state: AppState) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         picker()
                         if (provider != ListProvider.SIMKL) SecondaryButton("Manage lists", onClick = { managing = true }, icon = FetchIcons.List)
+                        InsightButtons(state)
                         if (provider != ListProvider.LOCAL && state.lists.refreshing) {
                             CircularProgressIndicator(Modifier.size(20.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)
                         }
@@ -187,6 +189,13 @@ fun LibraryScreen(state: AppState) {
             }
         }
     )
+}
+
+/** The way to the Calendar and Watch statistics, as the TV's Library has it. */
+@Composable
+private fun InsightButtons(state: AppState) {
+    SecondaryButton("Calendar", onClick = { state.navigate(Screen.Calendar) })
+    SecondaryButton("Stats", onClick = { state.navigate(Screen.Stats) })
 }
 
 /** Where the Library's titles come from. */

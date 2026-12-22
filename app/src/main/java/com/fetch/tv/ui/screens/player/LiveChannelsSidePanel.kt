@@ -46,6 +46,8 @@ import com.fetch.tv.core.livetv.LiveTvLineup
 import com.fetch.tv.ui.components.FetchChip
 import com.fetch.tv.ui.components.FetchFocusSpec
 import com.fetch.tv.ui.components.LightweightCard
+import com.fetch.tv.ui.screens.livetv.LiveChannelNumberDialog
+import com.fetch.tv.ui.screens.livetv.LiveTvRecordState
 import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.ui.theme.LiveTvGuideTokens
 import com.fetch.tv.ui.util.LongPressKeyTracker
@@ -62,6 +64,8 @@ internal class LiveChannelsPanelActions(
     val onToggleFavourite: (LiveTvChannel) -> Unit,
     val onFavouritesOnly: (Boolean) -> Unit,
     val onSelectGroup: (String?) -> Unit,
+    /** Records what is on the channel playing, or takes that back (#1695). */
+    val onToggleRecording: () -> Unit,
     /** The rows on screen, whose now and next are kept current (#1688). */
     val onShown: (List<LiveTvChannel>) -> Unit,
     val onClose: () -> Unit
@@ -71,7 +75,8 @@ internal class LiveChannelsPanelActions(
  * The player's Channels panel (#1684), the guide over the video (#1685): the channels with what is
  * on each and what follows, opened on the one playing. OK tunes, holding it (or Menu) makes the
  * channel a favourite, and the chips narrow the list to favourites or one of the source's groups
- * (#1695).
+ * (#1695). Above them: the last channel, a number pad (#1719), and recording what is on. Left or
+ * Right on a channel goes up to those, however far down the list it is.
  */
 @Composable
 internal fun LiveChannelsSidePanel(
@@ -86,6 +91,19 @@ internal fun LiveChannelsSidePanel(
         if (panel.favouritesOnly) listed.filter { it.key in favourites } else listed
     }
     val currentFocusRequester = remember { FocusRequester() }
+    val shortcutsFocusRequester = remember { FocusRequester() }
+    var enteringNumber by remember { mutableStateOf(false) }
+    if (enteringNumber) {
+        LiveChannelNumberDialog(
+            // The numbers belong to the lineup; a group picked in the panel shows them too.
+            find = remember(lineup.channels) { lineup::byNumber },
+            onTune = {
+                enteringNumber = false
+                actions.onTune(it)
+            },
+            onDismiss = { enteringNumber = false }
+        )
+    }
     var panelHasFocus by remember { mutableStateOf(false) }
     val currentIndex = remember { lineup.channels.indexOfFirst { it.key == lineup.currentKey }.coerceAtLeast(0) }
     // A couple of channels above the one playing show that the list goes both ways.
@@ -132,6 +150,14 @@ internal fun LiveChannelsSidePanel(
             .fillMaxSize()
     ) {
         PlayerPanelHeader(title = stringResource(R.string.live_tv_channels), onClose = actions.onClose) {}
+        PanelShortcuts(
+            previous = lineup.previous,
+            record = panel.record,
+            onTune = actions.onTune,
+            onEnterNumber = { enteringNumber = true },
+            onToggleRecording = actions.onToggleRecording,
+            firstFocusRequester = shortcutsFocusRequester
+        )
         PanelFilters(panel, showFavourites = panel.favouritesOnly || listed.any { it.key in favourites }, actions = actions)
         if (channels.isEmpty()) {
             Text(
@@ -149,7 +175,12 @@ internal fun LiveChannelsSidePanel(
         }
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
+                val sideways = event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT ||
+                    event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
+                if (sideways && event.type == KeyEventType.KeyDown) runCatching { shortcutsFocusRequester.requestFocus() }
+                sideways
+            },
             verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
         ) {
             items(channels, key = { it.key }) { channel ->
@@ -175,6 +206,63 @@ internal fun LiveChannelsSidePanel(
 
 private const val SHOWN_DEBOUNCE_MS = 250L
 private const val CLOCK_TICK_MS = 30_000L
+
+/** Last channel, Channel number, and recording what is on when its server can. */
+@Composable
+private fun PanelShortcuts(
+    previous: LiveTvChannel?,
+    record: LiveTvRecordState?,
+    onTune: (LiveTvChannel) -> Unit,
+    onEnterNumber: () -> Unit,
+    onToggleRecording: () -> Unit,
+    firstFocusRequester: FocusRequester
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
+        modifier = Modifier.padding(bottom = FetchTheme.spacing.md)
+    ) {
+        if (previous != null) {
+            item(key = "last") {
+                FetchChip(
+                    label = stringResource(R.string.live_tv_last_channel, previous.name),
+                    selected = false,
+                    onClick = { onTune(previous) },
+                    modifier = Modifier.focusRequester(firstFocusRequester)
+                )
+            }
+        }
+        item(key = "number") {
+            FetchChip(
+                label = stringResource(R.string.live_tv_channel_number),
+                selected = false,
+                onClick = onEnterNumber,
+                modifier = if (previous == null) Modifier.focusRequester(firstFocusRequester) else Modifier
+            )
+        }
+        record?.schedule?.let { schedule ->
+            val recording = schedule.recordingId != null
+            item(key = "record") {
+                FetchChip(
+                    label = if (recording) {
+                        stringResource(R.string.live_tv_record_cancel)
+                    } else {
+                        stringResource(R.string.live_tv_record_now, record.program.title)
+                    },
+                    selected = recording,
+                    onClick = onToggleRecording
+                )
+            }
+        }
+    }
+    record?.error?.let {
+        Text(
+            text = stringResource(it),
+            style = MaterialTheme.typography.bodySmall,
+            color = FetchTheme.colors.Error,
+            modifier = Modifier.padding(bottom = FetchTheme.spacing.md)
+        )
+    }
+}
 
 /** Favourites and the source's groups, only when there is something to pick. */
 @Composable

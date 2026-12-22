@@ -1443,6 +1443,23 @@ private fun PlaybackNavHost(
                             )
                         )
                     },
+                    onPlayCatchUp = { channel, program ->
+                        // No ids: a programme watched again leaves no resume point, history or
+                        // scrobble, as a channel doesn't.
+                        program.catchUpUrl?.let { url ->
+                            navController.navigate(
+                                Screen.Player.createRoute(
+                                    requestId = PlaybackRequests.put(PlaybackRequest(url)),
+                                    title = program.title,
+                                    streamName = channel.name,
+                                    contentName = program.title,
+                                    poster = channel.logo,
+                                    logo = channel.logo,
+                                    startFromBeginning = true
+                                )
+                            )
+                        }
+                    },
                     onOpenSettings = { navController.openLiveTvSettings() }
                 )
             }

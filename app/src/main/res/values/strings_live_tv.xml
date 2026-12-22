@@ -89,4 +89,11 @@
     <string name="live_tv_record_series_cancel">Cancel the series recording</string>
     <string name="live_tv_record_failed">The server didn’t take that. Try again in a moment.</string>
     <string name="live_tv_record_forbidden">This account isn’t allowed to schedule recordings on the server.</string>
+    <!-- Watching a programme again (#1695), and the number pad (#1719). -->
+    <string name="live_tv_catch_up">Can be watched again</string>
+    <string name="live_tv_watch_from_start">Watch from the start</string>
+    <string name="live_tv_channel_number">Channel number</string>
+    <string name="live_tv_channel_number_hint">Enter the number shown beside the channel.</string>
+    <string name="live_tv_last_channel">Last channel: %1$s</string>
+    <string name="live_tv_record_now">Record %1$s</string>
 </resources>

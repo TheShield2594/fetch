@@ -3,6 +3,7 @@ package com.fetch.tv.core.livetv
 import android.util.Log
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.core.util.runSuspendCatching
+import com.fetch.tv.domain.livetv.LiveGuideWindow
 import com.fetch.tv.domain.livetv.LiveTvAddons
 import com.fetch.tv.domain.livetv.XmltvGuide
 import com.fetch.tv.domain.livetv.XmltvParser
@@ -90,7 +91,11 @@ class AddonGuideSource internal constructor(
                     }
                 }
             }.awaitAll().flatten()
-        }.filter { it.endMs > fromMs && it.startMs < toMs }
+        }.filter { program ->
+            // One to watch again comes along whenever it was on: it is what opens the guide's past.
+            val from = if (program.catchUpUrl != null) minOf(fromMs, clock() - LiveGuideWindow.CATCH_UP_MS) else fromMs
+            program.endMs > from && program.startMs < toMs
+        }
     }
 
     /** Whether an XMLTV guide file is set for [addon] in Live TV settings. */
@@ -116,7 +121,11 @@ class AddonGuideSource internal constructor(
             val until = maxOf(toMs, now + GUIDE_KEEP_AHEAD_MS)
             val guide = runSuspendCatching {
                 // What each programme is about is left out: a big guide's would fill a TV's memory.
-                withContext(Dispatchers.IO) { download(url).use { XmltvParser.parse(it, from, until, keepDescriptions = false) } }
+                withContext(Dispatchers.IO) {
+                    download(url).use {
+                        XmltvParser.parse(it, from, until, keepDescriptions = false, catchUpFromMs = now - LiveGuideWindow.CATCH_UP_MS)
+                    }
+                }
             }.onFailure { Log.w(TAG, "Couldn't read the XMLTV guide: ${it.message}") }.getOrNull()
             // A failed read is remembered for a short while, so the guide doesn't retry on every scroll.
             guides[url] = CachedGuide(guide, if (guide == null) now - GUIDE_TTL_MS + FAILURE_RETRY_MS else now, until)

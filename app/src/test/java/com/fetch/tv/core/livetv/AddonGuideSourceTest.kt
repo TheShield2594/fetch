@@ -192,4 +192,19 @@ class AddonGuideSourceTest {
         assertFalse(LiveTvAddons.servesMeta(addon(withMeta = false), "tv"))
         assertFalse(LiveTvAddons.servesMeta(addon(), "movie"))
     }
+
+    @Test
+    fun `programmes to watch again come from up to a day back, others only from the window`() = runTest {
+        val again = """
+            <tv><channel id="bbc1.uk"><display-name>BBC One</display-name></channel>
+              <programme start="20261202080000 +0000" stop="20261202090000 +0000" channel="bbc1.uk" catchup-id="https://iptv/breakfast.m3u8"><title>Breakfast</title></programme>
+              <programme start="20261202090000 +0000" stop="20261202100000 +0000" channel="bbc1.uk"><title>Gone</title></programme>
+              <programme start="20261130080000 +0000" stop="20261130090000 +0000" channel="bbc1.uk" catchup-id="https://iptv/old.m3u8"><title>Too old</title></programme>
+              <programme start="20261202180000 +0000" stop="20261202190000 +0000" channel="bbc1.uk"><title>The News</title></programme>
+            </tv>
+        """.trimIndent()
+        val source = AddonGuideSource(metaRepository, xmltvUrls = { urls }, download = { again.byteInputStream() }, clock = { now })
+        val programs = source.programs(addon(withMeta = false), listOf(channel("iptv:bbc1.uk", "BBC One")), from, to)
+        assertEquals(listOf("Breakfast" to "https://iptv/breakfast.m3u8", "The News" to null), programs.map { it.title to it.catchUpUrl })
+    }
 }

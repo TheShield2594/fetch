@@ -1,5 +1,8 @@
 package com.fetch.tv.domain.livetv
 
+import com.fetch.tv.domain.model.ProxyHeaders
+import com.fetch.tv.domain.model.StreamBehaviorHints
+import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.CatalogExtra
 import com.fetch.tv.domain.model.ContentType
@@ -101,5 +104,35 @@ class LiveTvTest {
         assertEquals(LiveGuideWindow.startFor(now), LiveGuideWindow.shift(LiveGuideWindow.startFor(now), -1, now))
         assertEquals(LiveGuideWindow.startFor(now) + LiveGuideWindow.SLOT_MS, LiveGuideWindow.shift(LiveGuideWindow.startFor(now), 1, now))
         assertEquals(LiveGuideWindow.latestStart(now), LiveGuideWindow.shift(LiveGuideWindow.startFor(now), 1_000, now))
+    }
+
+    @Test
+    fun `the window goes back before now only as far as there is something to watch again`() {
+        val now = 100 * LiveGuideWindow.SLOT_MS + 1234
+        val start = LiveGuideWindow.startFor(now)
+        val behind = LiveGuideWindow.CATCH_UP_MS
+        assertEquals(start - LiveGuideWindow.SLOT_MS, LiveGuideWindow.shift(start, -1, now, behind))
+        assertEquals(start - behind, LiveGuideWindow.shift(start, -1_000, now, behind))
+        assertEquals(start, LiveGuideWindow.shift(start, -1, now))
+    }
+
+    @Test
+    fun `a programme with a stream of its own can be watched again unless it needs headers`() {
+        fun stream(url: String, headers: Boolean = false) = Stream(
+            name = null, title = null, description = null, url = url, ytId = null, infoHash = null, fileIdx = null, externalUrl = null,
+            behaviorHints = if (headers) StreamBehaviorHints(
+                notWebReady = null, bingeGroup = null, countryWhitelist = null, proxyHeaders = ProxyHeaders(mapOf("Referer" to "x"), null)
+            ) else null,
+            addonName = "", addonLogo = null
+        )
+        val urls = LiveTvAddons.programmesFromVideos(
+            "k",
+            listOf(
+                video("News", "2026-12-18T20:00:00Z").copy(streams = listOf(stream("https://iptv/news.m3u8"))),
+                video("Film", "2026-12-18T20:30:00Z").copy(streams = listOf(stream("https://iptv/film.m3u8", headers = true))),
+                video("Late", "2026-12-18T21:00:00Z")
+            )
+        ).map { it.catchUpUrl }
+        assertEquals(listOf<String?>("https://iptv/news.m3u8", null, null), urls)
     }
 }

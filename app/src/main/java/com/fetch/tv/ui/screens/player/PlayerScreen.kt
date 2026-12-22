@@ -2043,6 +2043,7 @@ fun PlayerScreen(
                         onToggleFavourite = liveTvViewModel::toggleFavourite,
                         onFavouritesOnly = { liveTvViewModel.setFavouritesOnly(it) },
                         onSelectGroup = liveTvViewModel::selectGroup,
+                        onToggleRecording = liveTvViewModel::toggleRecording,
                         onShown = liveTvViewModel::onShown,
                         onClose = { viewModel.onEvent(PlayerEvent.OnDismissChannelsPanel) }
                     )

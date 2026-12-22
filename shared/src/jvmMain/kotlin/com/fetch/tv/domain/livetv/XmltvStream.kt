@@ -11,9 +11,15 @@ import java.util.zip.GZIPInputStream
  * declares, keeping the programmes that overlap [fromMs] to [toMs] (see [XmltvReader]). The
  * caller closes [input].
  */
-fun XmltvParser.parse(input: InputStream, fromMs: Long, toMs: Long, keepDescriptions: Boolean = true): XmltvGuide {
+fun XmltvParser.parse(
+    input: InputStream,
+    fromMs: Long,
+    toMs: Long,
+    keepDescriptions: Boolean = true,
+    catchUpFromMs: Long = fromMs
+): XmltvGuide {
     val stream = ungzipped(input)
-    val reader = XmltvReader(fromMs, toMs, keepDescriptions)
+    val reader = XmltvReader(fromMs, toMs, keepDescriptions, catchUpFromMs)
     val text = InputStreamReader(stream, declaredCharset(stream))
     val buffer = CharArray(PIECE_CHARS)
     while (true) {

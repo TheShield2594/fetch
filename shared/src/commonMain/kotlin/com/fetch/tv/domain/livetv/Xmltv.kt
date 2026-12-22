@@ -16,7 +16,9 @@ data class XmltvProgramme(
     /** It has `<previously-shown>`: a repeat. */
     val previouslyShown: Boolean = false,
     /** Its first usable `<icon src>` (#1676). */
-    val icon: String? = null
+    val icon: String? = null,
+    /** Where it can be watched again, when its `catchup-id` is an address (#1695). */
+    val catchUpUrl: String? = null
 ) {
     /** As the guide shows it, for [channelKey]: the title, then the episode's own title. */
     fun toProgramme(channelKey: String): LiveProgramme = LiveProgramme(
@@ -27,7 +29,8 @@ data class XmltvProgramme(
         description = description,
         categories = categories,
         previouslyShown = previouslyShown,
-        image = icon
+        image = icon,
+        catchUpUrl = catchUpUrl
     )
 }
 
@@ -82,12 +85,14 @@ class XmltvGuide(
  * one thread at a time.
  *
  * Keeps the programmes that overlap [fromMs] to [toMs]. [keepDescriptions] off leaves out what
- * each is about, which is most of a guide's text, for an app that doesn't show it.
+ * each is about, which is most of a guide's text, for an app that doesn't show it. Programmes over
+ * by [fromMs] are kept back to [catchUpFromMs] when they can be watched again.
  */
 class XmltvReader(
     private val fromMs: Long,
     private val toMs: Long,
-    private val keepDescriptions: Boolean = true
+    private val keepDescriptions: Boolean = true,
+    private val catchUpFromMs: Long = fromMs
 ) {
     private val channels = mutableListOf<XmltvChannel>()
     private val programmes = HashMap<String, MutableList<XmltvProgramme>>()
@@ -198,7 +203,10 @@ class XmltvReader(
         val channel = attributes["channel"]?.trim()?.takeIf { it.isNotEmpty() } ?: return
         val start = XmltvParser.parseTime(attributes["start"]) ?: return
         val stop = XmltvParser.parseTime(attributes["stop"]) ?: return
-        if (stop <= start || stop <= fromMs || start >= toMs) return
+        if (stop <= start || start >= toMs) return
+        // Providers give either the whole address or a number only a playlist can turn into one.
+        val catchUpUrl = httpAddress(attributes["catchup-id"])
+        if (stop <= if (catchUpUrl != null) minOf(fromMs, catchUpFromMs) else fromMs) return
         val children = body ?: text.substring(end + 1, close)
         // The first title is the main one; others are translations.
         val title = XmltvText.children(children, "title").firstOrNull() ?: return
@@ -212,7 +220,8 @@ class XmltvReader(
             description = if (keepDescriptions) XmltvText.children(children, "desc").firstOrNull() else null,
             categories = XmltvText.children(children, "category").distinct().map(::shared),
             previouslyShown = XmltvText.childTags(children, "previously-shown").isNotEmpty(),
-            icon = XmltvText.childTags(children, "icon").firstNotNullOfOrNull { guideImageUrl(it["src"]) }
+            icon = XmltvText.childTags(children, "icon").firstNotNullOfOrNull { guideImageUrl(it["src"]) },
+            catchUpUrl = catchUpUrl
         )
     }
 

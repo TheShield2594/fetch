@@ -41,6 +41,31 @@ data class LiveTvRecordState(
     @StringRes val error: Int? = null
 )
 
+/** What a press on Record came to: what the server has set [now], and why it did nothing, if it didn't. */
+internal class LiveTvRecordResult(val now: ServerLiveSchedule, val failure: Throwable?)
+
+/** Sets or takes back a recording, then reads back what is set: a series rule sets this airing too. */
+internal suspend fun LiveTvRepository.toggleAndRead(
+    channel: LiveTvChannel,
+    program: LiveTvProgram,
+    schedule: ServerLiveSchedule,
+    series: Boolean
+): LiveTvRecordResult {
+    val failure = runSuspendCatching { toggleRecording(channel, program, schedule, series) }.exceptionOrNull()
+    val now = runSuspendCatching { schedule(channel, program) }.getOrNull() ?: schedule
+    return LiveTvRecordResult(now, failure)
+}
+
+internal fun LiveTvRecordState.toggled(result: LiveTvRecordResult): LiveTvRecordState = copy(
+    schedule = result.now,
+    busy = false,
+    error = when {
+        result.failure == null -> null
+        result.failure.serverFailure() == ServerFailure.FORBIDDEN -> R.string.live_tv_record_forbidden
+        else -> R.string.live_tv_record_failed
+    }
+)
+
 /** What the guide shows for the source picked at the top. */
 data class LiveTvUiState(
     val sources: List<LiveTvSource> = emptyList(),
@@ -77,6 +102,12 @@ data class LiveTvUiState(
     /** What the guide is searched for (#1689): channel names and programme titles; blank shows all. */
     val query: String = ""
 ) {
+    /** How far before now the guide goes: only as far as there are programmes to watch again (#1695). */
+    val behindMs: Long by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val any = programs.values.any { list -> list.any { it.catchUpUrl != null } }
+        if (any) LiveTvGuideWindow.CATCH_UP_MS else 0L
+    }
+
     val selectedSource: LiveTvSource? get() = sources.firstOrNull { it.key == selectedKey }
 
     /** The channels on screen: all of them, or those the Favourites filter and the search leave. */
@@ -88,43 +119,53 @@ data class LiveTvUiState(
 
 /**
  * The guide's time window ([LiveGuideWindow], as on the Apple TV): three hours wide, starting on a half hour. It starts at the current
- * half hour and moves by half hours (#684), never back before now and never past about a day
- * ahead.
+ * half hour and moves by half hours (#684), never past about a day ahead, and back before now only
+ * when there are programmes to watch again (#1695): `behindMs` is how far.
  */
 object LiveTvGuideWindow {
     const val SLOT_MS = LiveGuideWindow.SLOT_MS
     const val WIDTH_MS = LiveGuideWindow.WIDTH_MS
     /** How far ahead the window's right edge may go. */
     const val MAX_AHEAD_MS = LiveGuideWindow.MAX_AHEAD_MS
+    const val CATCH_UP_MS = LiveGuideWindow.CATCH_UP_MS
 
     fun startFor(nowMs: Long): Long = LiveGuideWindow.startFor(nowMs)
 
     /** The latest the window may start at: its end a day after the current half hour. */
     fun latestStart(nowMs: Long): Long = LiveGuideWindow.latestStart(nowMs)
 
-    /** [windowStartMs] kept between now's half hour and [latestStart]. */
-    fun clamp(windowStartMs: Long, nowMs: Long): Long = LiveGuideWindow.clamp(windowStartMs, nowMs)
+    /** [windowStartMs] kept between now's half hour, or [behindMs] before it, and [latestStart]. */
+    fun clamp(windowStartMs: Long, nowMs: Long, behindMs: Long = 0L): Long =
+        LiveGuideWindow.clamp(windowStartMs, nowMs, behindMs)
 
     /** The window moved by [slots] half hours, clamped; the same start when it can't move that way. */
-    fun shift(windowStartMs: Long, slots: Int, nowMs: Long): Long = LiveGuideWindow.shift(windowStartMs, slots, nowMs)
+    fun shift(windowStartMs: Long, slots: Int, nowMs: Long, behindMs: Long = 0L): Long =
+        LiveGuideWindow.shift(windowStartMs, slots, nowMs, behindMs)
 
     /**
      * Where a press of Left or Right on a guide block moves the window: Left on a row's first
      * block goes back a half hour, Right on its last goes on one. Null when the press should move
      * focus instead: any other block, or the window already at that end.
      */
-    fun edgeShift(left: Boolean, firstBlock: Boolean, lastBlock: Boolean, windowStartMs: Long, nowMs: Long): Long? {
+    fun edgeShift(
+        left: Boolean,
+        firstBlock: Boolean,
+        lastBlock: Boolean,
+        windowStartMs: Long,
+        nowMs: Long,
+        behindMs: Long = 0L
+    ): Long? {
         if (left && !firstBlock) return null
         if (!left && !lastBlock) return null
-        return shift(windowStartMs, if (left) -1 else 1, nowMs).takeIf { it != windowStartMs }
+        return shift(windowStartMs, if (left) -1 else 1, nowMs, behindMs).takeIf { it != windowStartMs }
     }
 
     /** Rewind and Fast-forward, and the guide's arrows, move it by its own width (#1689). */
     const val PAGE_SLOTS = (WIDTH_MS / SLOT_MS).toInt()
 
     /** The window moved a page back or on; null when it is already at that end. */
-    fun page(back: Boolean, windowStartMs: Long, nowMs: Long): Long? =
-        shift(windowStartMs, if (back) -PAGE_SLOTS else PAGE_SLOTS, nowMs).takeIf { it != windowStartMs }
+    fun page(back: Boolean, windowStartMs: Long, nowMs: Long, behindMs: Long = 0L): Long? =
+        shift(windowStartMs, if (back) -PAGE_SLOTS else PAGE_SLOTS, nowMs, behindMs).takeIf { it != windowStartMs }
 
     /** The programmes of a channel that overlap the window, clipped to it, in order. */
     fun visible(programs: List<LiveTvProgram>, windowStartMs: Long): List<LiveTvProgram> {
@@ -240,7 +281,7 @@ class LiveTvViewModel @Inject constructor(
     }
 
     private fun LiveTvUiState.isInUse(): Boolean =
-        sourcePicked || showRecordings || query.isNotEmpty() || favouritesOnly || windowStartMs > nowSlotMs
+        sourcePicked || showRecordings || query.isNotEmpty() || favouritesOnly || windowStartMs != nowSlotMs
 
     /** The viewer picks a source: the guide opens on it next time too. */
     fun pickSource(sourceKey: String) {
@@ -282,24 +323,11 @@ class LiveTvViewModel @Inject constructor(
         _state.update { it.copy(record = record.copy(busy = true, error = null)) }
         // Runs to its end even if the details are closed: the server may already have it.
         viewModelScope.launch {
-            val failure = runSuspendCatching { repository.toggleRecording(record.channel, record.program, schedule, series) }
-                .exceptionOrNull()
-            // Read back rather than assumed: a series rule sets this airing too.
-            val now = runSuspendCatching { repository.schedule(record.channel, record.program) }.getOrNull() ?: schedule
+            val result = repository.toggleAndRead(record.channel, record.program, schedule, series)
             _state.update { state ->
                 val open = state.record?.takeIf { it.program == record.program && it.channel.key == record.channel.key }
                     ?: return@update state
-                state.copy(
-                    record = open.copy(
-                        schedule = now,
-                        busy = false,
-                        error = when {
-                            failure == null -> null
-                            failure.serverFailure() == ServerFailure.FORBIDDEN -> R.string.live_tv_record_forbidden
-                            else -> R.string.live_tv_record_failed
-                        }
-                    )
-                )
+                state.copy(record = open.toggled(result))
             }
         }
     }
@@ -401,13 +429,20 @@ class LiveTvViewModel @Inject constructor(
     fun refreshGuideIfStale(nowMs: Long = System.currentTimeMillis()) {
         val slot = LiveTvGuideWindow.startFor(nowMs)
         if (slot == nowSlotMs) return
-        reloadGuide(LiveTvGuideWindow.clamp(_state.value.windowStartMs, nowMs), slot)
+        reloadGuide(windowAt(nowMs), slot)
+    }
+
+    /** Where the window belongs at [nowMs]: one that was on "now" goes on with it, one moved away stays. */
+    private fun windowAt(nowMs: Long): Long {
+        val state = _state.value
+        if (state.windowStartMs == nowSlotMs) return LiveTvGuideWindow.startFor(nowMs)
+        return LiveTvGuideWindow.clamp(state.windowStartMs, nowMs, state.behindMs)
     }
 
     /** Asks for the guide again after it failed to load (#748). */
     fun retryGuide() {
         val now = System.currentTimeMillis()
-        reloadGuide(LiveTvGuideWindow.clamp(_state.value.windowStartMs, now), LiveTvGuideWindow.startFor(now))
+        reloadGuide(windowAt(now), LiveTvGuideWindow.startFor(now))
     }
 
     /**
@@ -419,7 +454,7 @@ class LiveTvViewModel @Inject constructor(
         val state = _state.value
         val source = state.selectedSource ?: return false
         if (state.loadingChannels || state.error != null) return false
-        val target = LiveTvGuideWindow.edgeShift(left, firstBlock, lastBlock, state.windowStartMs, nowMs) ?: return false
+        val target = LiveTvGuideWindow.edgeShift(left, firstBlock, lastBlock, state.windowStartMs, nowMs, state.behindMs) ?: return false
         _state.update { it.copy(windowStartMs = target) }
         viewModelScope.launch { loadPrograms(source, _state.value.channels, target) }
         return true
@@ -427,7 +462,8 @@ class LiveTvViewModel @Inject constructor(
 
     /** Rewind or Fast-forward, and the arrows above the guide: a page back or on (#1689). */
     fun onGuidePage(back: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
-        val target = LiveTvGuideWindow.page(back, _state.value.windowStartMs, nowMs) ?: return false
+        val state = _state.value
+        val target = LiveTvGuideWindow.page(back, state.windowStartMs, nowMs, state.behindMs) ?: return false
         return moveWindow(target)
     }
 

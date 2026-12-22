@@ -274,7 +274,7 @@ fun QueueSidePanel(state: AppState, currentVideoId: String?, modifier: Modifier 
         }
         if (upcoming.isEmpty()) {
             Text(
-                tr("Nothing in your queue. Right-click a title, an episode or a Continue Watching card and choose Add to queue."),
+                tr("Nothing in your queue. Right-click a title, an episode or a Continue Watching card (or press Shift+F10 on it) and choose Add to queue."),
                 color = FetchPalette.TextMuted,
                 modifier = Modifier.padding(end = 12.dp)
             )

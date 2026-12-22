@@ -104,7 +104,9 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   at 90% (or at the credits, when their start is known), one card per show, and a finished
   episode turns into Next Up for the following one. An episode Up Next moves on from counts as
   finished wherever it stopped, for Trakt, Simkl and the media server too.
-  Right-click a card (or the × on hover) for Go to details, Start from beginning and Remove.
+  Right-click a card for Go to details, Start from beginning and Remove (also the × on hover).
+  This and every other right-click menu below (posters, episodes, sources, YouTube videos) opens
+  from the keyboard too: the Menu key, or Shift+F10, on the focused card.
   Finishing a show's last listed episode makes it caught up: Fetch re-reads its episode list at
   start-up and every six hours, and when a new episode appears the show comes back as Next Up,
   marked "Airs Fri, Nov 7" until it airs and "New episode" after. Layout › Continue Watching
@@ -504,8 +506,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   favourites, recordings, reminders, typed channel numbers, and a Live now row of sports on Home.
   Its choices sync with the profile. A profile with limits has no Live TV.
 - **Home rows of your own**: Watchlist, New episodes and any catalog as a Top 10. Pinned rows sync.
-- **Not interested** on a card's right-click menu hides the title from Home, See all, Search and
-  More like this; Layout › Hidden titles brings it back, and can hide watched titles too.
+- **Not interested** on a card's right-click menu, or under More on its page, hides the title from
+  Home, See all, Search and More like this; Layout › Hidden titles brings it back, and can hide watched titles too.
 - **Hidden from Up Next**: a show removed from Continue Watching stays off Next Up on every device
   of the profile until it is watched again, or restored in Layout › Continue Watching.
 - **Calendar and Watch statistics**, from the Library: the Fetch website's when paired, else worked

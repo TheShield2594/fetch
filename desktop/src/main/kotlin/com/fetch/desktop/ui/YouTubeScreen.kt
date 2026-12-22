@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.ContextMenuArea
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
@@ -119,7 +118,7 @@ private val LiveRed = Color(BrandPalette.Marks.YOUTUBE_LIVE)
 
 /**
  * The YouTube page, as on the TV: Home, Subscriptions, History, Library and Search tabs over the
- * signed-in feeds. A click plays a video; right-click opens the TV's long-press menu.
+ * signed-in feeds. A click plays a video; right-click, the Menu key or Shift+F10 opens the TV's long-press menu.
  */
 @Composable
 fun YouTubeScreen(state: AppState) {
@@ -589,7 +588,7 @@ fun YouTubeVideoCard(
     val hovered by interaction.collectIsHoveredAsState()
     val scale by animateFloatAsState(if (hovered) 1.04f else 1f, tween(160))
     val corner = RoundedCornerShape(10.dp)
-    ContextMenuArea(items = menu) {
+    ActionsMenuArea(items = menu) {
         Column(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
@@ -606,6 +605,7 @@ fun YouTubeVideoCard(
                     .clip(corner)
                     .background(FetchPalette.SurfaceRaised)
                     .then(if (hovered) Modifier.border(3.dp, Color.White, corner) else Modifier)
+                    .fetchFocusRing(interaction, corner)
             ) {
                 AsyncImage(model = video.thumbnailUrl, contentDescription = video.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 val badge = if (video.isLive) "LIVE" else video.duration
@@ -691,7 +691,7 @@ private fun openLink(state: AppState, link: YouTubeLink) {
     state.navigate(Screen.YouTubeBrowse(link.target.copy(title = link.target.title ?: title)))
 }
 
-/** The TV's long-press menu for a video, as a right-click menu. */
+/** The TV's long-press menu for a video ([ActionsMenuArea]). */
 private fun videoMenu(state: AppState, video: YouTubeVideo, key: YouTubeFeedKey?): List<ContextMenuItem> = buildList {
     val yt = state.youtube
     add(ContextMenuItem(tr("Play")) { yt.play(video) })

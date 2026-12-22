@@ -286,7 +286,7 @@ fun cardSize(shape: PosterShape): CardSize = when (shape) {
     PosterShape.SQUARE -> CardSize(200.dp, 200.dp)
 }
 
-/** What a poster's right-click menu offers and whether it's watched; provided by the app. */
+/** What a poster's menu ([ActionsMenuArea]) offers and whether it's watched; provided by the app. */
 interface PosterActions {
     fun menu(item: MetaPreview): List<androidx.compose.foundation.ContextMenuItem>
     fun isWatched(item: MetaPreview): Boolean
@@ -338,7 +338,7 @@ fun PosterCard(
     val scale by animateFloatAsState(if (lifted && !expanded) 1.05f else 1f, tween(160))
     val corner = RoundedCornerShape(style.corner)
     val actions = LocalPosterActions.current
-    androidx.compose.foundation.ContextMenuArea(items = { actions?.menu(item).orEmpty() }) {
+    ActionsMenuArea(items = { actions?.menu(item).orEmpty() }) {
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier

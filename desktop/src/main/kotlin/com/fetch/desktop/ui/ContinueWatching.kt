@@ -5,7 +5,6 @@ import kotlinx.datetime.toJavaLocalDate
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ContextMenuArea
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -103,8 +102,8 @@ fun ProgressEntry.playLabel(): String {
 
 /**
  * The TV app's Continue Watching row: landscape cards with the time left, a progress bar in the
- * accent and the episode under the title. Clicking resumes; right-click (or the × on hover)
- * offers the TV long-press options. A card [isReady] picks gets the ready dot:
+ * accent and the episode under the title. Clicking resumes; right-click, the Menu key or
+ * Shift+F10 offers the TV long-press options, and the × on hover removes. A card [isReady] picks gets the ready dot:
  * it will start at once.
  */
 @Composable
@@ -161,7 +160,7 @@ internal fun ContinueCard(
     LaunchedEffect(entry.contentId, entry.videoId, style.episodeThumbnails) { style.requestArt(entry) }
     val wide = style.card == com.fetch.tv.domain.model.ContinueWatchingCardStyle.WIDE
 
-    ContextMenuArea(items = {
+    ActionsMenuArea(items = {
         buildList {
             val upcoming = com.fetch.tv.data.history.WatchHistory.isUpcoming(entry, java.time.LocalDate.now().toKotlinLocalDate())
             if (!upcoming) add(ContextMenuItem(entry.playLabel()) { actions.onPlay(entry) })
@@ -171,7 +170,7 @@ internal fun ContinueCard(
                 add(ContextMenuItem(if (actions.isQueued(entry)) tr("Remove from queue") else tr("Add to queue")) { toggle(entry) })
             }
             if (entry.season != null) actions.onShuffle?.let { shuffle -> add(ContextMenuItem(tr("Shuffle episodes")) { shuffle(entry) }) }
-            add(ContextMenuItem(tr("Remove")) { actions.onRemove(entry) })
+            add(RemovingMenuItem(tr("Remove")) { actions.onRemove(entry) })
         }
     }) {
         Column(

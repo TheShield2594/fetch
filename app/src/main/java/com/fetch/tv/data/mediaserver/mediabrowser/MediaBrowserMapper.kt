@@ -188,7 +188,9 @@ internal class MediaBrowserMapper(
                 item.genres
             },
             isRepeat = item.isRepeat == true,
-            image = item.programImage()
+            image = item.programImage(),
+            recordId = item.id,
+            inSeries = item.isSeries == true
         )
     }
 

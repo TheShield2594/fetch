@@ -46,6 +46,45 @@ private fun titleKind(type: String?): String? = when (type?.trim()?.lowercase())
     else -> type.trim().lowercase()
 }
 
+/** A title approved on the website, matched as the lists here match theirs. */
+fun com.fetch.tv.core.parental.ApprovedTitle.toParentalTitle(): ParentalTitle =
+    ParentalTitle(ids.filter { it.isNotBlank() }, type, name, poster, background)
+
+/**
+ * What a kids Home starts with in "Approved titles only" mode, as on TV: the approved movies,
+ * then the approved shows, newest approval first. Empty in any other mode.
+ */
+fun approvedTitleRows(
+    rules: com.fetch.tv.core.parental.KidsRules?,
+    lists: ProfileTitleLists
+): Pair<List<ParentalTitle>, List<ParentalTitle>> {
+    if (rules?.approvedTitlesOnly != true) return emptyList<ParentalTitle>() to emptyList()
+    return (rules.approvedTitles.map { it.toParentalTitle() } + lists.allowed)
+        .filter { it.ids.isNotEmpty() && !lists.isHidden(it.ids.first(), null, it.type) }
+        .asReversed()
+        .distinctBy { titleKind(it.type) to it.ids.first() }
+        .partition { titleKind(it.type) == "movie" }
+}
+
+fun ParentalTitle.toPreview(): MetaPreview {
+    val apiType = type.ifBlank { "movie" }
+    return MetaPreview(
+        id = ids.first(),
+        type = com.fetch.tv.domain.model.ContentType.fromString(apiType),
+        rawType = apiType,
+        name = name,
+        poster = poster,
+        posterShape = com.fetch.tv.domain.model.PosterShape.POSTER,
+        background = background,
+        logo = null,
+        description = null,
+        releaseInfo = null,
+        imdbRating = null,
+        genres = emptyList(),
+        imdbId = ids.firstOrNull { it.startsWith("tt") }
+    )
+}
+
 /** The title a poster's menu was opened on, as the lists store it (the TV's `parentalTitleOf`). */
 fun parentalTitleOf(item: MetaPreview): ParentalTitle = ParentalTitle(
     ids = listOfNotNull(item.id, item.imdbId).filter { it.isNotBlank() }.distinct(),

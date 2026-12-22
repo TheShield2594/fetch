@@ -75,6 +75,15 @@ class WatchHistoryTest {
     }
 
     @Test
+    fun `undoing a removal puts the title back as it was, unless it was played since`() {
+        val file = WatchHistory.record(ProgressFile(), movie, 1_800_000, 6_000_000, now = 1)
+        val hidden = WatchHistory.hide(file, "tt9", now = 2)
+        assertEquals(file.entries, WatchHistory.unhide(hidden, "tt9", file.entries).entries)
+        val again = WatchHistory.record(hidden, movie, 2_400_000, 6_000_000, now = 3)
+        assertEquals(again, WatchHistory.unhide(again, "tt9", file.entries))
+    }
+
+    @Test
     fun `specials never count as the next episode`() {
         assertNull(WatchHistory.nextEpisode(episodes, ep(0, 1)))
     }

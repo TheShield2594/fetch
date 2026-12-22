@@ -243,7 +243,9 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                         Screen.Discover -> DiscoverScreen(state)
                         Screen.Library -> LibraryScreen(state)
                         // Read the live page, since Settings pages share one transition key.
-                        is Screen.Settings -> SettingsScreen(state, (state.screen as? Screen.Settings)?.page ?: screen.page)
+                        is Screen.Settings -> ParentGate(state) {
+                            SettingsScreen(state, (state.screen as? Screen.Settings)?.page ?: screen.page)
+                        }
                         // Read the live screen: a TMDB title's page swaps in its IMDb id once known.
                         is Screen.Detail -> DetailScreen(state, (state.screen as? Screen.Detail)?.preview ?: screen.preview)
                         is Screen.Person -> PersonScreen(state, screen)

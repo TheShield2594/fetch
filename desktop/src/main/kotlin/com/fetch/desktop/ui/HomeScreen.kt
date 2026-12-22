@@ -2,6 +2,7 @@ package com.fetch.desktop.ui
 
 import kotlinx.datetime.toKotlinLocalDate
 import com.fetch.desktop.i18n.tr
+import com.fetch.desktop.parental.toPreview
 import com.fetch.desktop.SettingsPage
 import com.fetch.desktop.data.givesStreams
 import androidx.compose.animation.Crossfade
@@ -255,6 +256,24 @@ private fun HomeContent(state: AppState) {
                 if (upcoming.isNotEmpty()) {
                     item(key = "upcoming") {
                         ContinueWatchingRow(upcoming, cwActions, onHover = { hovered = HeroSubject.Resume(it) }, title = tr("Upcoming"))
+                    }
+                }
+                // "Approved titles only" on a kids profile: its approved titles come first.
+                if (kids) {
+                    val (movies, shows) = com.fetch.desktop.parental.approvedTitleRows(state.kidsRules, state.titleLists)
+                    listOf("Movies" to movies, "Shows" to shows).filter { it.second.isNotEmpty() }.forEach { (title, titles) ->
+                        item(key = "approved-$title") {
+                            MediaRowView(
+                                title = tr(title),
+                                subtitle = null,
+                                items = titles.map { it.toPreview() },
+                                loading = false,
+                                error = null,
+                                onOpen = { state.navigate(Screen.Detail(it)) },
+                                onHover = {},
+                                showLabels = settings.showPosterLabels
+                            )
+                        }
                     }
                 }
                 // "YouTube subscriptions" (Settings › YouTube), after Continue Watching as on TV.

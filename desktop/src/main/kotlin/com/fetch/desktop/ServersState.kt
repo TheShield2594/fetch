@@ -317,6 +317,58 @@ class ServersState(
         }
     }
 
+    // --- Watched marks ---
+
+    /**
+     * Copies marks made by hand to the servers: [videoIds] of a server title to its own server,
+     * and those of a catalog title (`tt…` or `tt…:season:episode`) to every enabled server's
+     * copies, found as its sources are, as the TV's `ServerWatched.mirror` does. A server that
+     * doesn't take one is left as it is.
+     */
+    fun mirrorWatched(type: String, videoIds: List<String>, played: Boolean): Job? {
+        if (videoIds.isEmpty() || enabled.isEmpty()) return null
+        return scope.launch(Dispatchers.IO) {
+            for (videoId in videoIds) {
+                val ref = ServerItemRef.parse(videoId)
+                if (ref != null) {
+                    val account = accountFor(ref) ?: continue
+                    runCatching { client(account.kind).setPlayed(account, ref.itemId, played) }
+                    continue
+                }
+                val parts = videoId.split(':')
+                val imdb = parts[0].takeIf { it.startsWith("tt") } ?: continue
+                val season = parts.getOrNull(1)?.toIntOrNull()
+                val episode = parts.getOrNull(2)?.toIntOrNull()
+                val kind = if (type == "movie") "movie" else "series"
+                if (kind == "series" && (season == null || episode == null)) continue
+                enabled.forEach { account ->
+                    try {
+                        withTimeoutOrNull(STREAM_TIMEOUT_MS) { client(account.kind).streams(account, imdb, kind, season, episode, null, null) }
+                            .orEmpty().map { it.itemId }.distinct()
+                            .forEach { client(account.kind).setPlayed(account, it, played) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Its server keeps its own mark.
+                    }
+                }
+            }
+        }
+    }
+
+    /** The server title [id]'s played state, by movie or episode id; null when it can't be read now. */
+    suspend fun playedStates(id: String): Map<String, Boolean>? {
+        val account = ServerItemRef.parse(id)?.let(::accountFor) ?: return null
+        val ref = ServerItemRef.parse(id) ?: return null
+        return try {
+            withContext(Dispatchers.IO) { client(account.kind).playedStates(account, ref.itemId) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     // --- Home and Continue Watching ---
 
     /** "Recently added" for every picked library of every enabled server. */

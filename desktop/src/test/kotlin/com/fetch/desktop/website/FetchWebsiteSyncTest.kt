@@ -73,6 +73,13 @@ class FetchWebsiteSyncTest {
         assertEquals("kid-hash", kid.pinHash)
         assertFalse(kid.serverLocked)
         assertEquals("Kiddo", kid.name)
+        // A kids profile follows the website's rules, or the TV's defaults until it holds some.
+        assertEquals(com.fetch.tv.core.parental.KidsRules.Default, kid.kidsRules)
+        assertNull(me.kidsRules)
+        assertNull(new.kidsRules)
+        val ruled = com.fetch.tv.core.parental.KidsRules(dailyMinutes = 45, hardStop = true)
+        val again = FetchWebsiteMappings.mergeProfiles(merged, remote.map { if (it.slot == 2) it.copy(parental = it.parental.copy(kidsRules = ruled)) else it })
+        assertEquals(ruled, again.first { it.id == 2 }.kidsRules)
         assertEquals(ProfileLimits(maxRating = "PARENTAL_GUIDANCE", allowUnrated = false, dailyMinutes = 60, kidsProfile = true), kid.limits)
         // Locked there, never unlocked here: checked online.
         assertTrue(new.serverLocked)

@@ -235,7 +235,8 @@ fun PlayerScreen(
     // the Stream screen for the episode that was playing, or null when that isn't known.
     onStreamUnavailable: (restoreStreamRoute: String?) -> Unit = { onBackPress(null, null, null, false, false) },
     /** Tunes another channel of the guide's lineup (#751); the caller opens its stream. */
-    onZapChannel: (com.fetch.tv.core.livetv.LiveTvChannel) -> Unit = {}
+    onZapChannel: (com.fetch.tv.core.livetv.LiveTvChannel) -> Unit = {},
+    liveTvViewModel: LiveTvPlayerViewModel = hiltViewModel()
 ) {
     if (viewModel.isStreamMissing) {
         LaunchedEffect(Unit) { onStreamUnavailable(viewModel.restoreStreamRoute) }
@@ -800,6 +801,15 @@ fun PlayerScreen(
     val zapTo: (com.fetch.tv.core.livetv.LiveTvChannel) -> Unit = { channel -> tuneFromPlayer(channel, onZapChannel) }
     // A channel just tuned shows its banner, so a zap lands with the channel's name and what's on.
     LaunchedEffect(zapLineup?.currentKey) { zapLineup?.current?.let(zapState::show) }
+    LaunchedEffect(uiState.currentVideoId) { liveTvViewModel.onPlaying(uiState.currentVideoId) }
+    // The banner's now and next are the guide's, not only what it held when the channel was tuned (#1688).
+    LaunchedEffect(zapState.bannerToken) { zapState.bannerChannel?.let { liveTvViewModel.onShown(listOf(it)) } }
+    // The guide over the video (#1685): the Guide key, or OK while the banner shows.
+    val openMiniGuide = {
+        zapState.hide()
+        panelReturnFocus = null
+        viewModel.onEvent(PlayerEvent.OnShowChannelsPanel)
+    }
     // The channel list goes with its lineup: an open panel nobody sees would keep every key.
     LaunchedEffect(zapLineup == null, uiState.showChannelsPanel) {
         if (zapLineup == null && uiState.showChannelsPanel) viewModel.onEvent(PlayerEvent.OnDismissChannelsPanel)
@@ -847,6 +857,10 @@ fun PlayerScreen(
                     // Up and Down change the channel here, so OK is what brings up the controls
                     // (with Play/Pause focused) while a channel plays (#1684).
                     val showsControls = zapLineup != null && (uiState.isPlaying || uiState.isBuffering)
+                    if (showsControls && zapState.showsChannel) {
+                        openMiniGuide()
+                        return@onPreviewKeyEvent true
+                    }
                     viewModel.onEvent(if (showsControls) PlayerEvent.OnToggleControls else PlayerEvent.OnPlayPause)
                     return@onPreviewKeyEvent true
                 }
@@ -1074,6 +1088,7 @@ fun PlayerScreen(
                             state = zapState,
                             // Over the pause overlay any key only dismisses it.
                             dpadSteps = !uiState.showControls && !uiState.showPauseOverlay,
+                            onOpenGuide = openMiniGuide,
                             onZap = zapTo
                         )
                     ) {
@@ -2010,13 +2025,27 @@ fun PlayerScreen(
             width = PlayerPanelWidth.List
         ) {
             zapLineup?.let { lineup ->
+                val panel by liveTvViewModel.panel.collectAsStateWithLifecycle()
+                val favourites by liveTvViewModel.favourites.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { lineup.current?.let(liveTvViewModel::onPanelOpened) }
                 LiveChannelsSidePanel(
                     lineup = lineup,
-                    onTune = { channel ->
-                        viewModel.onEvent(PlayerEvent.OnDismissChannelsPanel)
-                        if (channel.key != lineup.currentKey) zapTo(channel)
-                    },
-                    onClose = { viewModel.onEvent(PlayerEvent.OnDismissChannelsPanel) }
+                    panel = panel,
+                    favourites = favourites,
+                    actions = LiveChannelsPanelActions(
+                        onTune = { channel ->
+                            viewModel.onEvent(PlayerEvent.OnDismissChannelsPanel)
+                            if (channel.key != lineup.currentKey) {
+                                liveTvViewModel.onTuneFromPanel(channel)
+                                zapTo(channel)
+                            }
+                        },
+                        onToggleFavourite = liveTvViewModel::toggleFavourite,
+                        onFavouritesOnly = { liveTvViewModel.setFavouritesOnly(it) },
+                        onSelectGroup = liveTvViewModel::selectGroup,
+                        onShown = liveTvViewModel::onShown,
+                        onClose = { viewModel.onEvent(PlayerEvent.OnDismissChannelsPanel) }
+                    )
                 )
             }
         }

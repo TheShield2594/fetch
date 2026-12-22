@@ -871,7 +871,7 @@ internal fun PlayerRuntimeController.forgetRememberedSubtitleSelection() {
 internal fun PlayerRuntimeController.persistTrackPreference(saveDelay: Boolean = true) {
     // Saved before the contentId check: a delay is worth keeping even when the title has no id.
     if (saveDelay) persistSubtitleDelay()
-    val id = contentId ?: return
+    val id = trackPreferenceKey() ?: return
     // This session's picks layered over the preference as loaded, so a field the user did not
     // touch keeps its saved value (#1063, #691). Delay changes call persistSubtitleDelay() alone.
     val pref = currentTrackPreferenceForPersistence()
@@ -899,7 +899,8 @@ internal fun PlayerRuntimeController.persistTrackPreference(saveDelay: Boolean =
         audioName = audio?.name,
         audioTrackId = audio?.trackId
     )
-    scope.launch { trackPreferenceDataStore.save(id, persisted) }
+    val saved = if (isLiveTrackPreferenceKey(id)) persisted.forAnyChannel() else persisted
+    scope.launch { trackPreferenceDataStore.save(id, saved) }
 }
 
 internal fun PlayerRuntimeController.captureCurrentAudioSelectionForSubtitleRefresh(

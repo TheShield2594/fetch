@@ -2461,4 +2461,7 @@
     <string name="stream_badge_qr_use_this_tv">代わりにこのテレビのページを使う</string>
     <string name="phone_web_card_on_website_sub">Fetch ウェブサイトで、そこで開いているプロフィールに適用</string>
     <string name="phone_web_on_this_tv_instead">ウェブサイトに接続できない場合は、このテレビのページを使えます:</string>
+    <string name="layout_sidebar_discover">サイドバーにディスカバーを表示</string>
+    <string name="layout_sidebar_library">サイドバーにライブラリを表示</string>
+    <string name="layout_sidebar_entry_sub">オフにするとサイドバーが短くなります。</string>
 </resources>

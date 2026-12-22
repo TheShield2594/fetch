@@ -246,6 +246,8 @@ private data class MainUiPrefs(
     val experienceModeLoaded: Boolean = false,
     val addonSetupSkipped: Boolean = false,
     val sidebarCollapsed: Boolean = false,
+    val sidebarDiscoverShown: Boolean = true,
+    val sidebarLibraryShown: Boolean = true,
     val smoothBringIntoViewEnabled: Boolean = true,
     val fastHorizontalNavigationEnabled: Boolean = false,
     val composeHighlighterEnabled: Boolean = false,
@@ -515,10 +517,14 @@ open class MainActivity : ComponentActivity() {
                 val layoutAndFeaturesFlow = combine(
                     layoutPreferenceDataStore.homeSetUp,
                     layoutPreferenceDataStore.sidebarCollapsedByDefault,
-                ) { homeSetUp, sidebarCollapsed ->
+                    layoutPreferenceDataStore.sidebarDiscoverShown,
+                    layoutPreferenceDataStore.sidebarLibraryShown,
+                ) { homeSetUp, sidebarCollapsed, discoverShown, libraryShown ->
                     MainUiPrefs(
                         homeSetUp = homeSetUp,
                         sidebarCollapsed = sidebarCollapsed,
+                        sidebarDiscoverShown = discoverShown,
+                        sidebarLibraryShown = libraryShown,
                     )
                 }
                 val extraFeaturesFlow = combine(
@@ -549,6 +555,8 @@ open class MainActivity : ComponentActivity() {
                     themePrefs.copy(
                         homeSetUp = layoutPrefs.homeSetUp,
                         sidebarCollapsed = layoutPrefs.sidebarCollapsed,
+                        sidebarDiscoverShown = layoutPrefs.sidebarDiscoverShown,
+                        sidebarLibraryShown = layoutPrefs.sidebarLibraryShown,
                         addonSetupSkipped = extraPrefs.addonSetupSkipped,
                         smoothBringIntoViewEnabled = extraPrefs.smoothBringIntoViewEnabled,
                         fastHorizontalNavigationEnabled = extraPrefs.fastHorizontalNavigationEnabled,
@@ -1057,6 +1065,21 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // Discover and the Library can be hidden to keep the sidebar short. Hidden from the
+                    // website while open here, the page gives way to Home like the others.
+                    val discoverInSidebar = mainUiPrefs.sidebarDiscoverShown
+                    val libraryInSidebar = mainUiPrefs.sidebarLibraryShown
+                    LaunchedEffect(discoverInSidebar, libraryInSidebar, currentRoute) {
+                        val hidden = (!discoverInSidebar && currentRoute == Screen.Discover.route) ||
+                            (!libraryInSidebar && currentRoute == Screen.Library.route)
+                        if (hidden) {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = false }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+
                     val rootRoutes = remember(youTubeInSidebar, youTubeKidsInSidebar, liveTvInSidebar, serversInSidebar) {
                         buildSet {
                             add(Screen.Home.route)
@@ -1101,7 +1124,9 @@ open class MainActivity : ComponentActivity() {
                         strNavLiveTv,
                         liveTvInSidebar,
                         strNavServers,
-                        serversInSidebar
+                        serversInSidebar,
+                        discoverInSidebar,
+                        libraryInSidebar
                     ) {
                         buildList {
                             add(
@@ -1118,20 +1143,24 @@ open class MainActivity : ComponentActivity() {
                                     icon = Icons.Default.Search
                                 )
                             )
-                            add(
-                                DrawerItem(
-                                    route = Screen.Discover.route,
-                                    label = strNavDiscover,
-                                    icon = Icons.Default.Explore
+                            if (discoverInSidebar) {
+                                add(
+                                    DrawerItem(
+                                        route = Screen.Discover.route,
+                                        label = strNavDiscover,
+                                        icon = Icons.Default.Explore
+                                    )
                                 )
-                            )
-                            add(
-                                DrawerItem(
-                                    route = Screen.Library.route,
-                                    label = strNavLibrary,
-                                    icon = Icons.Default.VideoLibrary
+                            }
+                            if (libraryInSidebar) {
+                                add(
+                                    DrawerItem(
+                                        route = Screen.Library.route,
+                                        label = strNavLibrary,
+                                        icon = Icons.Default.VideoLibrary
+                                    )
                                 )
-                            )
+                            }
                             if (serversInSidebar) {
                                 add(
                                     DrawerItem(

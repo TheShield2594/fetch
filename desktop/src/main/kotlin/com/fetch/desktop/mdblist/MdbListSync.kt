@@ -3,6 +3,7 @@ package com.fetch.desktop.mdblist
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.mdblist.sync.toProgressEntry
+import com.fetch.tv.data.tracking.OutboxEntry
 import com.fetch.tv.data.tracking.ScrobbleAction
 import kotlinx.coroutines.CancellationException
 
@@ -38,23 +39,44 @@ class MdbListTracker(
 ) {
     val connected: Boolean get() = account.connected
 
-    suspend fun scrobble(target: PlaybackTarget, action: ScrobbleAction, percent: Float) {
-        val item = MdbListTarget.of(target) ?: return
-        quietly { account.withAuth { auth -> client.scrobble(auth, action, item, percent.toDouble()) } }
+    /** Which account it is, so a write kept for later never reaches another. */
+    val accountId: String? get() = account.account?.userId?.toString()
+
+    /** False when MDBList couldn't be reached or refused it; a title it can't name counts as sent. */
+    suspend fun scrobble(target: PlaybackTarget, action: ScrobbleAction, percent: Float): Boolean {
+        val item = MdbListTarget.of(target) ?: return true
+        return attempt { account.withAuth { auth -> client.scrobble(auth, action, item, percent.toDouble()) } }
     }
 
-    suspend fun setWatched(target: PlaybackTarget, watched: Boolean, atMs: Long? = null) {
-        val item = MdbListTarget.of(target) ?: return
-        quietly { account.withAuth { auth -> client.setWatched(auth, listOf(item), watched, atMs ?: System.currentTimeMillis()) } }
+    suspend fun setWatched(target: PlaybackTarget, watched: Boolean, atMs: Long? = null): Boolean {
+        val item = MdbListTarget.of(target) ?: return true
+        return attempt { account.withAuth { auth -> client.setWatched(auth, listOf(item), watched, atMs ?: System.currentTimeMillis()) } }
     }
 
-    /** Drops [entry]'s resume point on MDBList (Remove from Continue Watching). */
-    suspend fun clear(entry: ProgressEntry) {
-        val ids = MdbListIds.fromContentId(entry.contentId) ?: return
-        val target = if (entry.season != null && entry.episode != null) MdbListTarget(ids, false, entry.season, entry.episode)
-        else MdbListTarget(ids, isMovie = entry.contentType == "movie")
-        if (!target.isMovie && !target.isEpisode) return
-        quietly { account.withAuth { auth -> client.clearPlayback(auth, target) } }
+    /** Adds a finished play kept in the outbox to the history, at the time it was watched. */
+    suspend fun recordPlay(entry: OutboxEntry): Boolean {
+        val ids = MdbListIds.fromContentId(entry.contentId) ?: return true
+        val isMovie = entry.contentType == "movie"
+        val target = MdbListTarget(ids, isMovie, entry.season.takeIf { !isMovie }, entry.episode.takeIf { !isMovie })
+        if (!target.isMovie && !target.isEpisode) return true
+        return attempt { account.withAuth { auth -> client.setWatched(auth, listOf(target), true, entry.atMs) } }
+    }
+
+    /**
+     * Drops the resume points of [contentId], every episode's (Remove from Continue Watching),
+     * except one saved after the removal at [atMs] by watching it again.
+     */
+    suspend fun forget(contentId: String, atMs: Long): Boolean {
+        val ids = MdbListIds.fromContentId(contentId) ?: return true
+        return attempt {
+            account.withAuth { auth ->
+                client.playback(auth)
+                    .filter { it.ids.matches(ids) && it.updatedAtMs <= atMs + FORGET_CLOCK_SKEW_MS }
+                    .forEach { point ->
+                        client.clearPlayback(auth, MdbListTarget(point.ids, point.isMovie, point.season.takeIf { !point.isMovie }, point.episode.takeIf { !point.isMovie }, point.title))
+                    }
+            }
+        }
     }
 
     /**
@@ -72,13 +94,17 @@ class MdbListTracker(
         }
     }
 
-    private suspend fun quietly(block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // A failed scrobble or history change isn't worth interrupting playback for, as on TV.
-        }
+    /** Whether [block]'s request got through; one that didn't isn't worth interrupting playback for. */
+    private suspend fun attempt(block: suspend () -> Any?): Boolean = try {
+        block() != null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    private companion object {
+        /** The website's own tolerance for a client's clock (15 min). */
+        const val FORGET_CLOCK_SKEW_MS = 15 * 60_000L
     }
 }

@@ -93,6 +93,14 @@ class LiveChannelZapState {
     /** Bumped on every show, so the hide timer restarts. */
     var bannerToken by mutableIntStateOf(0)
 
+    /** The banner is about a channel, not a number being typed. */
+    val showsChannel: Boolean get() = bannerChannel != null && digits.isEmpty() && missingNumber == null
+
+    fun hide() {
+        bannerChannel = null
+        missingNumber = null
+    }
+
     fun show(channel: LiveTvChannel?) {
         bannerChannel = channel
         missingNumber = null
@@ -101,7 +109,8 @@ class LiveChannelZapState {
 }
 
 /**
- * Handles a key-down for zapping. Returns true when it was taken; [onZap] tunes another channel.
+ * Handles a key-down for zapping. Returns true when it was taken; [onZap] tunes another channel and
+ * [onOpenGuide] opens the Channels panel, the guide over the video (#1685).
  * With [dpadSteps] (the controls and every overlay are hidden), D-pad Up and Down step too.
  */
 fun handleLiveZapKey(
@@ -110,6 +119,7 @@ fun handleLiveZapKey(
     lineup: LiveTvLineup,
     state: LiveChannelZapState,
     dpadSteps: Boolean = false,
+    onOpenGuide: () -> Unit = {},
     onZap: (LiveTvChannel) -> Unit
 ): Boolean {
     val step = LiveChannelZapKeys.stepFor(keyCode) ?: if (dpadSteps) LiveChannelZapKeys.dpadStepFor(keyCode) else null
@@ -133,7 +143,7 @@ fun handleLiveZapKey(
         return true
     }
     if (LiveChannelZapKeys.isGuide(keyCode)) {
-        if (repeatCount == 0) state.show(lineup.current)
+        if (repeatCount == 0) onOpenGuide()
         return true
     }
     return false
@@ -148,7 +158,7 @@ fun tuneFromPlayer(channel: LiveTvChannel, onZapChannel: (LiveTvChannel) -> Unit
 
 /**
  * The now/next banner at the bottom of the player, and the typed-number commit. Shown for a moment
- * after a channel change or the Guide key.
+ * after a channel change; OK while it does opens the Channels panel (#1685).
  */
 @Composable
 fun LiveChannelBanner(

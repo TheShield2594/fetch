@@ -243,6 +243,7 @@
   "Open in %@": "Mở bằng %@",
   "Open this profile with its PIN first, then try again.": "Hãy mở hồ sơ này bằng mã PIN của nó trước, rồi thử lại.",
   "Open-source licenses": "Giấy phép mã nguồn mở",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Fetch sử dụng API TMDB để lấy dữ liệu phim và TV, ảnh hiển thị, trailer, diễn viên, thông tin sản xuất, bộ sưu tập và đề xuất. Sản phẩm này sử dụng API TMDB nhưng không được TMDB xác thực hoặc chứng nhận.",
   "Opens outside Fetch": "Mở bên ngoài Fetch",
   "Original": "Gốc",
   "Outline": "Viền chữ",

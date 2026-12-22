@@ -1,0 +1,28 @@
+# What the desktop package is built from, for Settings > About > Licenses & attribution.
+# Maven group (one ending in "." covers every group under it; "-" is something inside another
+# library or a resource), name, license, source, file in texts/ (apache-2.0 and re2j are the TV
+# app's, from app/src/main/res/raw). The build adds the versions, and fails when a packaged
+# library's group is missing here or a group here is no longer packaged.
+androidx.	AndroidX (Compose runtime, Lifecycle, Collection)	Apache License 2.0	https://developer.android.com/jetpack/androidx	apache-2.0
+com.github.hypfvieh	dbus-java	MIT License	https://github.com/hypfvieh/dbus-java	dbus-java
+com.google.re2j	RE2/J	BSD 3-Clause License	https://github.com/google/re2j	re2j
+com.squareup.moshi	Moshi	Apache License 2.0	https://github.com/square/moshi	apache-2.0
+com.squareup.okhttp3	OkHttp, with the Public Suffix List (MPL 2.0, publicsuffix.org)	Apache License 2.0	https://github.com/square/okhttp	apache-2.0
+com.squareup.okio	Okio	Apache License 2.0	https://github.com/square/okio	apache-2.0
+com.squareup.retrofit2	Retrofit	Apache License 2.0	https://github.com/square/retrofit	apache-2.0
+io.coil-kt.coil3	Coil	Apache License 2.0	https://github.com/coil-kt/coil	apache-2.0
+javax.inject	javax.inject	Apache License 2.0	https://github.com/javax-inject/javax-inject	apache-2.0
+net.java.dev.jna	Java Native Access (JNA)	Apache License 2.0	https://github.com/java-native-access/jna	apache-2.0
+org.jetbrains	JetBrains Java annotations	Apache License 2.0	https://github.com/JetBrains/java-annotations	apache-2.0
+org.jetbrains.androidx.	AndroidX for Compose Multiplatform	Apache License 2.0	https://github.com/JetBrains/compose-multiplatform-core	apache-2.0
+org.jetbrains.compose.	Compose Multiplatform	Apache License 2.0	https://github.com/JetBrains/compose-multiplatform	apache-2.0
+org.jetbrains.kotlin	Kotlin	Apache License 2.0	https://github.com/JetBrains/kotlin	apache-2.0
+org.jetbrains.kotlinx	kotlinx (coroutines, serialization, datetime, atomicfu)	Apache License 2.0	https://github.com/Kotlin	apache-2.0
+org.jetbrains.runtime	JetBrains Runtime API	Apache License 2.0	https://github.com/JetBrains/JetBrainsRuntimeApi	apache-2.0
+org.jetbrains.skiko	Skiko	Apache License 2.0	https://github.com/JetBrains/skiko	apache-2.0
+org.jspecify	JSpecify	Apache License 2.0	https://github.com/jspecify/jspecify	apache-2.0
+org.slf4j	SLF4J	MIT License	https://www.slf4j.org	slf4j
+-	Skia, in Skiko	BSD 3-Clause License	https://skia.org	skia
+-	libffi, in JNA	MIT License	https://github.com/libffi/libffi	libffi
+-	Fonts: Schibsted Grotesk, Inter, DM Sans, Open Sans	SIL Open Font License 1.1	https://openfontlicense.org	ofl-1.1
+-	OpenJDK, the bundled Java runtime	GNU General Public License 2.0 with the Classpath Exception	https://openjdk.org	openjdk

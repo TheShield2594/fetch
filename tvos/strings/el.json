@@ -250,6 +250,7 @@
   "Open in %@": "Άνοιγμα στο %@",
   "Open this profile with its PIN first, then try again.": "Ανοίξτε πρώτα αυτό το προφίλ με το PIN του και δοκιμάστε ξανά.",
   "Open-source licenses": "Άδειες ανοιχτού κώδικα",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Το Fetch χρησιμοποιεί το API του TMDB για μεταδεδομένα ταινιών και σειρών, εικόνες, τρέιλερ, ηθοποιούς, λεπτομέρειες παραγωγής, συλλογές και προτάσεις. Αυτό το προϊόν χρησιμοποιεί το API του TMDB αλλά δεν υποστηρίζεται ούτε πιστοποιείται από το TMDB.",
   "Opens outside Fetch": "Ανοίγει εκτός Fetch",
   "Original": "Αρχικό",
   "Outline": "Περίγραμμα",

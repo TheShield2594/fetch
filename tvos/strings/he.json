@@ -264,6 +264,7 @@
   "Open in %@": "פתיחה ב-%@",
   "Open this profile with its PIN first, then try again.": "פתחו קודם את הפרופיל הזה עם ה-PIN שלו ונסו שוב.",
   "Open-source licenses": "רישיונות קוד פתוח",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Fetch משתמשת ב-API של TMDB עבור מטא-דאטה של סרטים וסדרות, תמונות, טריילרים, שחקנים, פרטי הפקה, אוספים והמלצות. מוצר זה משתמש ב-API של TMDB אך אינו מאושר או מאומת על ידי TMDB.",
   "Opens outside Fetch": "נפתח מחוץ ל-Fetch",
   "Original": "מקורי",
   "Outline": "קו מתאר",

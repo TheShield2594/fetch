@@ -250,6 +250,7 @@
   "Open in %@": "Megnyitás itt: %@",
   "Open this profile with its PIN first, then try again.": "Először nyissa meg ezt a profilt a PIN-kódjával, majd próbálja újra.",
   "Open-source licenses": "Nyílt forráskódú licencek",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "A Fetch a TMDB API-t használja a filmek és tévéműsorok metaadataihoz, borítóképekhez, előzetesekhez, stáblistákhoz, gyártási adatokhoz, gyűjteményekhez és ajánlásokhoz. Ez a termék a TMDB API-t használja, de a TMDB nem támogatja és nem hagyta jóvá.",
   "Opens outside Fetch": "A Fetchen kívül nyílik meg",
   "Original": "Eredeti",
   "Outline": "Körvonal",

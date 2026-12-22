@@ -215,7 +215,9 @@ fun EssentialAboutPage(state: AppState) {
         }
     }
     SettingsSection("Legal") {
+        var licenses by remember { mutableStateOf(false) }
         SettingsRow("Privacy policy", "No telemetry, no required account.", onClick = { uri.openUri(AppInfo.PRIVACY_URL) })
-        SettingsRow("Licenses & attribution", null, onClick = { uri.openUri(AppInfo.LICENSE_URL) })
+        SettingsRow("Licenses & attribution", null, onClick = { licenses = true })
+        if (licenses) LicensesDialog(onDismiss = { licenses = false })
     }
 }

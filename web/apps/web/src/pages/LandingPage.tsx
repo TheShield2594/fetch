@@ -628,7 +628,7 @@ const whoSeesWhat = () => [
   { who: "Your addons and TMDB", sees: "Which titles you open." },
   {
     who: "Trakt, Simkl or an AI provider",
-    sees: "What you watched, only if you connect them. Kids profiles are never sent to AI.",
+    sees: "What you watched, only if you connect them. What a kids profile watches never goes to AI.",
   },
   {
     who: "The people who make Fetch",

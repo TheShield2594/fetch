@@ -57,7 +57,7 @@
     <string name="live_tv_error_not_responding">Diese Quelle antwortet nicht.</string>
     <string name="live_tv_error_no_connection">Fetch konnte diese Quelle nicht erreichen.</string>
     <string name="live_tv_error_generic">Bei dieser Quelle ist etwas schiefgelaufen.</string>
-    <string name="live_tv_error_advice_sign_in">Melde dich unter Einstellungen › Medienserver erneut an.</string>
+    <string name="live_tv_error_advice_sign_in">Melde dich unter Einstellungen › Media servers erneut an.</string>
     <string name="live_tv_error_advice_setup">Prüfe, ob sie bei deinem Anbieter noch eingerichtet ist, oder wähle eine andere Quelle.</string>
     <string name="live_tv_error_advice_wait">Warte einen Moment und versuche es erneut.</string>
     <string name="live_tv_error_advice_connection">Prüfe die Internetverbindung dieses Fernsehers und versuche es erneut.</string>
@@ -87,4 +87,11 @@
     <string name="home_row_live_now_all">Alle</string>
     <string name="home_row_live_now_today">Heute %1$s</string>
     <string name="home_row_live_next">Kommende Spiele</string>
+    <!-- Recording a programme on its media server (#1690). -->
+    <string name="live_tv_record">Aufnehmen</string>
+    <string name="live_tv_record_cancel">Aufnahme abbrechen</string>
+    <string name="live_tv_record_series">Serie aufnehmen</string>
+    <string name="live_tv_record_series_cancel">Serienaufnahme abbrechen</string>
+    <string name="live_tv_record_failed">Der Server hat das nicht angenommen. Versuche es gleich noch einmal.</string>
+    <string name="live_tv_record_forbidden">Dieses Konto darf auf dem Server keine Aufnahmen planen.</string>
 </resources>

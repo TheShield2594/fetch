@@ -57,7 +57,7 @@
     <string name="live_tv_error_not_responding">Ta vir se ne odziva.</string>
     <string name="live_tv_error_no_connection">Fetch ne more doseči tega vira.</string>
     <string name="live_tv_error_generic">Pri tem viru je šlo nekaj narobe.</string>
-    <string name="live_tv_error_advice_sign_in">Znova se prijavite v razdelku Nastavitve › Medijski strežniki.</string>
+    <string name="live_tv_error_advice_sign_in">Znova se prijavite v razdelku Nastavitve › Media servers.</string>
     <string name="live_tv_error_advice_setup">Preverite, ali je pri vašem ponudniku še nastavljen, ali izberite drug vir.</string>
     <string name="live_tv_error_advice_wait">Počakajte trenutek in poskusite znova.</string>
     <string name="live_tv_error_advice_connection">Preverite internetno povezavo tega televizorja in poskusite znova.</string>
@@ -87,4 +87,11 @@
     <string name="home_row_live_now_all">Vse</string>
     <string name="home_row_live_now_today">Danes %1$s</string>
     <string name="home_row_live_next">Prihajajoče tekme</string>
+    <!-- Recording a programme on its media server (#1690). -->
+    <string name="live_tv_record">Posnemi</string>
+    <string name="live_tv_record_cancel">Prekliči snemanje</string>
+    <string name="live_tv_record_series">Posnemi serijo</string>
+    <string name="live_tv_record_series_cancel">Prekliči snemanje serije</string>
+    <string name="live_tv_record_failed">Strežnik tega ni sprejel. Poskusi znova čez trenutek.</string>
+    <string name="live_tv_record_forbidden">Ta račun na strežniku ne sme načrtovati snemanj.</string>
 </resources>

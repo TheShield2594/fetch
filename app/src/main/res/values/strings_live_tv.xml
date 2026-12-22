@@ -82,4 +82,11 @@
     <string name="home_row_live_now_all">All</string>
     <string name="home_row_live_now_today">Today %1$s</string>
     <string name="home_row_live_next">Upcoming games</string>
+    <!-- Recording a programme on its media server (#1690). -->
+    <string name="live_tv_record">Record</string>
+    <string name="live_tv_record_cancel">Cancel recording</string>
+    <string name="live_tv_record_series">Record the series</string>
+    <string name="live_tv_record_series_cancel">Cancel the series recording</string>
+    <string name="live_tv_record_failed">The server didn’t take that. Try again in a moment.</string>
+    <string name="live_tv_record_forbidden">This account isn’t allowed to schedule recordings on the server.</string>
 </resources>

@@ -3,6 +3,7 @@ package com.fetch.tv.core.livetv
 import android.util.Log
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.data.mediaserver.ServerItemRef
+import com.fetch.tv.data.mediaserver.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.ServerRepository
 import com.fetch.tv.domain.livetv.LiveChannel
 import com.fetch.tv.domain.livetv.LiveProgramme
@@ -207,7 +208,9 @@ class LiveTvRepository @Inject constructor(
                 description = program.overview,
                 categories = program.genres,
                 previouslyShown = program.isRepeat,
-                image = program.image
+                image = program.image,
+                recordId = program.recordId,
+                inSeries = program.inSeries
             )
         }
     }
@@ -227,6 +230,27 @@ class LiveTvRepository @Inject constructor(
     }
 
     enum class GuideKind { WHOLE, PER_CHANNEL, NONE }
+
+    /** What [channel]'s server will record of [program] (#1690); null when it can't be recorded there. */
+    suspend fun schedule(channel: LiveTvChannel, program: LiveTvProgram): ServerLiveSchedule? {
+        val recordId = program.recordId ?: return null
+        val connectionId = ServerItemRef.parse(channel.videoId)?.connectionId ?: return null
+        return serverRepository.call(connectionId) { provider, session -> provider.liveTvSchedule(session, recordId) }
+    }
+
+    /** Records [program] once, or its whole [series]; a recording that is already set is taken back. */
+    suspend fun toggleRecording(channel: LiveTvChannel, program: LiveTvProgram, schedule: ServerLiveSchedule, series: Boolean) {
+        val recordId = program.recordId ?: return
+        val connectionId = ServerItemRef.parse(channel.videoId)?.connectionId ?: return
+        val existing = if (series) schedule.seriesId else schedule.recordingId
+        serverRepository.call(connectionId) { provider, session ->
+            if (existing != null) {
+                provider.cancelLiveTvRecording(session, existing, series)
+            } else {
+                provider.recordLiveTv(session, recordId, series)
+            }
+        }
+    }
 
     /** Recordings from every server with Live TV, newest first per server. */
     suspend fun recordings(): List<LiveTvRecording> = coroutineScope {

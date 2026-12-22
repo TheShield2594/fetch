@@ -1,7 +1,12 @@
 package com.fetch.tv.ui.screens.livetv
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fetch.tv.R
+import com.fetch.tv.data.mediaserver.ServerFailure
+import com.fetch.tv.data.mediaserver.ServerLiveSchedule
+import com.fetch.tv.data.mediaserver.serverFailure
 import com.fetch.tv.domain.livetv.LiveGuideWindow
 import com.fetch.tv.core.livetv.LiveTvChannel
 import com.fetch.tv.core.livetv.LiveTvChannels
@@ -23,6 +28,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * Recording the programme whose details are open (#1690). [schedule] is null until the server has
+ * answered, and stays so when it can't record; [error] says why the last press did nothing.
+ */
+data class LiveTvRecordState(
+    val channel: LiveTvChannel,
+    val program: LiveTvProgram,
+    val schedule: ServerLiveSchedule? = null,
+    val busy: Boolean = true,
+    @StringRes val error: Int? = null
+)
+
 /** What the guide shows for the source picked at the top. */
 data class LiveTvUiState(
     val sources: List<LiveTvSource> = emptyList(),
@@ -33,6 +50,10 @@ data class LiveTvUiState(
     /** By [LiveTvChannel.key], sorted by start. */
     val programs: Map<String, List<LiveTvProgram>> = emptyMap(),
     val recordings: List<LiveTvRecording> = emptyList(),
+    /** The Recordings chip is picked, so they show in place of a source's guide (#1690). */
+    val showRecordings: Boolean = false,
+    /** What the server will record of the programme whose details are open (#1690). */
+    val record: LiveTvRecordState? = null,
     /** Why the channels couldn't be loaded, in plain words (#1692). */
     val error: LiveTvError? = null,
     /** The source has a guide, but its programmes couldn't be loaded for this window (#748). */
@@ -266,13 +287,68 @@ class LiveTvViewModel @Inject constructor(
     }
 
     private fun LiveTvUiState.isInUse(): Boolean =
-        sourcePicked || query.isNotEmpty() || favouritesOnly || windowStartMs > nowSlotMs
+        sourcePicked || showRecordings || query.isNotEmpty() || favouritesOnly || windowStartMs > nowSlotMs
 
     /** The viewer picks a source: the guide opens on it next time too. */
     fun pickSource(sourceKey: String) {
         sourcePicked = true
         viewModelScope.launch { runSuspendCatching { settings.setLastSource(sourceKey) } }
-        select(sourceKey)
+        // Back from the recordings to the guide as it was left.
+        val returning = _state.value.showRecordings && _state.value.selectedKey == sourceKey
+        _state.update { it.copy(showRecordings = false) }
+        if (!returning) select(sourceKey)
+    }
+
+    /** Shows the servers' recordings, asked for again as one may have finished since (#1690). */
+    fun showRecordings() {
+        _state.update { it.copy(showRecordings = true) }
+        loadRecordings()
+    }
+
+    private var recordJob: Job? = null
+
+    /** A programme's details opened: asks its server what is set to record. */
+    fun onProgramOpened(channel: LiveTvChannel, program: LiveTvProgram) {
+        recordJob?.cancel()
+        if (program.recordId == null) {
+            _state.update { it.copy(record = null) }
+            return
+        }
+        _state.update { it.copy(record = LiveTvRecordState(channel, program)) }
+        recordJob = viewModelScope.launch {
+            val schedule = runSuspendCatching { repository.schedule(channel, program) }.getOrNull()
+            _state.update { it.copy(record = it.record?.copy(schedule = schedule, busy = false)) }
+        }
+    }
+
+    /** Records the open programme, or its [series], or takes that back when it is set. */
+    fun toggleRecording(series: Boolean) {
+        val record = _state.value.record ?: return
+        val schedule = record.schedule ?: return
+        if (record.busy) return
+        _state.update { it.copy(record = record.copy(busy = true, error = null)) }
+        // Runs to its end even if the details are closed: the server may already have it.
+        viewModelScope.launch {
+            val failure = runSuspendCatching { repository.toggleRecording(record.channel, record.program, schedule, series) }
+                .exceptionOrNull()
+            // Read back rather than assumed: a series rule sets this airing too.
+            val now = runSuspendCatching { repository.schedule(record.channel, record.program) }.getOrNull() ?: schedule
+            _state.update { state ->
+                val open = state.record?.takeIf { it.program == record.program && it.channel.key == record.channel.key }
+                    ?: return@update state
+                state.copy(
+                    record = open.copy(
+                        schedule = now,
+                        busy = false,
+                        error = when {
+                            failure == null -> null
+                            failure.serverFailure() == ServerFailure.FORBIDDEN -> R.string.live_tv_record_forbidden
+                            else -> R.string.live_tv_record_failed
+                        }
+                    )
+                )
+            }
+        }
     }
 
     /**
@@ -543,7 +619,7 @@ class LiveTvViewModel @Inject constructor(
     private fun loadRecordings() {
         viewModelScope.launch {
             val recordings = runSuspendCatching { repository.recordings() }.getOrDefault(emptyList())
-            _state.update { it.copy(recordings = recordings) }
+            _state.update { it.copy(recordings = recordings, showRecordings = it.showRecordings && recordings.isNotEmpty()) }
         }
     }
 }

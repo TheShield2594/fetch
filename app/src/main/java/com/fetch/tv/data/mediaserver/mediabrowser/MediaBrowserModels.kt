@@ -51,6 +51,22 @@ internal data class ItemsResult(
     @SerialName("TotalRecordCount") val totalRecordCount: Int? = null
 )
 
+/** A scheduled recording (#1690); one a series rule made carries its [seriesTimerId]. */
+@Serializable
+internal data class LiveTvTimer(
+    @SerialName("Id") val id: String? = null,
+    @SerialName("ProgramId") val programId: String? = null,
+    @SerialName("SeriesTimerId") val seriesTimerId: String? = null,
+    @SerialName("Status") val status: String? = null
+) {
+    /** Still to come or under way: "New", "InProgress" or a conflict. */
+    val isPending: Boolean
+        get() = status?.lowercase() !in setOf("completed", "cancelled", "error")
+}
+
+@Serializable
+internal data class LiveTvTimers(@SerialName("Items") val items: List<LiveTvTimer> = emptyList())
+
 @Serializable
 internal data class BaseItem(
     @SerialName("Id") val id: String,
@@ -69,6 +85,7 @@ internal data class BaseItem(
     /** Live TV programmes: the guide's sports and repeat flags (Live Now). */
     @SerialName("IsSports") val isSports: Boolean? = null,
     @SerialName("IsRepeat") val isRepeat: Boolean? = null,
+    @SerialName("IsSeries") val isSeries: Boolean? = null,
     @SerialName("Studios") val studios: List<NamedItem> = emptyList(),
     @SerialName("People") val people: List<PersonInfo> = emptyList(),
     @SerialName("ProviderIds") val providerIds: Map<String, String?> = emptyMap(),

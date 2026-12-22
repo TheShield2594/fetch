@@ -13,6 +13,7 @@ import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.ServerLinkCode
 import com.fetch.tv.data.mediaserver.ServerLiveChannel
 import com.fetch.tv.data.mediaserver.ServerLiveProgram
+import com.fetch.tv.data.mediaserver.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
@@ -384,6 +385,22 @@ internal class PlexProvider(
                 )
             )
         }
+    }
+
+    override suspend fun liveTvSchedule(session: ServerSession, recordId: String): ServerLiveSchedule? = try {
+        PlexLiveTv.schedule(liveTv(session, "/media/subscriptions", mapOf("includeGrabs" to "1")).subscriptions, recordId)
+    } catch (error: ServerException) {
+        if (error.failure.meansNoLiveTv()) null else throw error
+    }
+
+    override suspend fun recordLiveTv(session: ServerSession, recordId: String, series: Boolean) {
+        val templates = liveTv(session, "/media/subscriptions/template", mapOf("guid" to recordId)).templates
+        val query = PlexLiveTv.subscriptionQuery(templates, series) ?: throw ServerException(ServerFailure.NOT_FOUND)
+        client.execute("POST", session.connection.address, "/media/subscriptions", session.token, query)
+    }
+
+    override suspend fun cancelLiveTvRecording(session: ServerSession, id: String, series: Boolean) {
+        client.execute("DELETE", session.connection.address, "/media/subscriptions/${pathSegment(id)}", session.token)
     }
 
     /** The server's DVRs; none (not an error) on a server without Live TV or that won't share it. */

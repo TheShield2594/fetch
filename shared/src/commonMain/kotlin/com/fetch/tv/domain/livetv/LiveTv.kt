@@ -39,7 +39,11 @@ data class LiveProgramme(
     /** The guide marks it as a repeat (XMLTV `<previously-shown>`). */
     val previouslyShown: Boolean = false,
     /** A picture of it, when the guide has one (#1676); an http(s) address. */
-    val image: String? = null
+    val image: String? = null,
+    /** The media server's id for it, to record it by (#1690); null when it can't be recorded. */
+    val recordId: String? = null,
+    /** It's an episode, so its whole series can be recorded too. */
+    val inSeries: Boolean = false
 )
 
 /** [url] as a picture's address: trimmed, and only when it is an http(s) one, as guides also hold file names. */

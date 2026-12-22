@@ -5,6 +5,9 @@ import com.fetch.tv.core.livetv.LiveTvChannel
 import com.fetch.tv.core.livetv.LiveTvProgram
 import com.fetch.tv.core.livetv.LiveTvRepository
 import com.fetch.tv.core.livetv.LiveTvSource
+import com.fetch.tv.data.mediaserver.ServerException
+import com.fetch.tv.data.mediaserver.ServerFailure
+import com.fetch.tv.data.mediaserver.ServerLiveSchedule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -227,6 +230,54 @@ class LiveTvViewModelTest {
             coEvery { repository.source(source.key) } returns null
             assertEquals(null, start())
             com.fetch.tv.core.livetv.LiveTvZapSession.clearForTest()
+        }
+    }
+
+    @Test
+    fun `recording a programme reads the server's answer back, and a refusal says why`() = runTest {
+        val repository = repository()
+        val program = LiveTvProgram(channel.key, "News", 0L, 1L, recordId = "p1", inSeries = true)
+        val none = ServerLiveSchedule()
+        val set = ServerLiveSchedule(recordingId = "t1", seriesId = "s1")
+        coEvery { repository.schedule(channel, program) } returns none
+        withViewModel(repository) { viewModel ->
+            viewModel.onProgramOpened(channel, program)
+            assertEquals(null, viewModel.state.value.record?.schedule)
+            runCurrent()
+            assertEquals(none, viewModel.state.value.record?.schedule)
+
+            coEvery { repository.schedule(channel, program) } returns set
+            viewModel.toggleRecording(series = true)
+            // A second press while the first is on its way does nothing.
+            viewModel.toggleRecording(series = true)
+            runCurrent()
+            coVerify(exactly = 1) { repository.toggleRecording(channel, program, none, true) }
+            assertEquals(set, viewModel.state.value.record?.schedule)
+
+            coEvery { repository.toggleRecording(channel, program, set, false) } throws ServerException(ServerFailure.FORBIDDEN)
+            viewModel.toggleRecording(series = false)
+            runCurrent()
+            assertEquals(com.fetch.tv.R.string.live_tv_record_forbidden, viewModel.state.value.record?.error)
+
+            // One the server can't record offers nothing.
+            viewModel.onProgramOpened(channel, program.copy(recordId = null))
+            assertEquals(null, viewModel.state.value.record)
+        }
+    }
+
+    @Test
+    fun `the recordings stand in for the guide, and the same source brings it back as it was`() = runTest {
+        val repository = repository()
+        coEvery { repository.recordings() } returns
+            listOf(com.fetch.tv.core.livetv.LiveTvRecording("jf:r1", "Film", null, null, "Jellyfin"))
+        withViewModel(repository) { viewModel ->
+            viewModel.showRecordings()
+            runCurrent()
+            assertTrue(viewModel.state.value.showRecordings)
+            viewModel.pickSource(source.key)
+            runCurrent()
+            assertFalse(viewModel.state.value.showRecordings)
+            coVerify(exactly = 1) { repository.channels(source) }
         }
     }
 }

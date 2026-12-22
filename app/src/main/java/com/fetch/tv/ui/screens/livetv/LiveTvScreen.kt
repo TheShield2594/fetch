@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -156,16 +159,30 @@ fun LiveTvScreen(
                 action = StateAction(stringResource(R.string.live_tv_open_settings), onOpenSettings)
             )
             else -> {
-                if (state.sources.size > 1) {
+                if (state.sources.size > 1 || state.recordings.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
                         items(state.sources, key = { it.key }) { source ->
                             FetchChip(
                                 label = source.label,
-                                selected = source.key == state.selectedKey,
+                                selected = !state.showRecordings && source.key == state.selectedKey,
                                 onClick = { viewModel.pickSource(source.key) }
                             )
                         }
+                        // Recordings from every server, after the sources (#1690).
+                        if (state.recordings.isNotEmpty()) {
+                            item(key = "recordings") {
+                                FetchChip(
+                                    label = stringResource(R.string.live_tv_recordings),
+                                    selected = state.showRecordings,
+                                    onClick = viewModel::showRecordings
+                                )
+                            }
+                        }
                     }
+                }
+                if (state.showRecordings) {
+                    RecordingsGrid(state.recordings, onPlayRecording, Modifier.weight(1f))
+                    return@Column
                 }
                 GuideFilters(
                     state = state,
@@ -185,7 +202,8 @@ fun LiveTvScreen(
                     },
                     onRetry = { state.selectedKey?.let(viewModel::select) },
                     onRetryGuide = viewModel::retryGuide,
-                    onPlayRecording = onPlayRecording,
+                    onProgramOpened = viewModel::onProgramOpened,
+                    onToggleRecording = viewModel::toggleRecording,
                     onGuideEdge = { left, first, last -> viewModel.onGuideEdge(left, first, last) },
                     onGuidePage = { back -> viewModel.onGuidePage(back) },
                     onClearSearch = { viewModel.search("") },
@@ -310,7 +328,8 @@ private fun LiveTvGuide(
     onPlayChannel: (LiveTvChannel) -> Unit,
     onRetry: () -> Unit,
     onRetryGuide: () -> Unit,
-    onPlayRecording: (LiveTvRecording) -> Unit,
+    onProgramOpened: (LiveTvChannel, LiveTvProgram) -> Unit,
+    onToggleRecording: (series: Boolean) -> Unit,
     onGuideEdge: (left: Boolean, firstBlock: Boolean, lastBlock: Boolean) -> Boolean,
     onGuidePage: (back: Boolean) -> Boolean,
     onClearSearch: () -> Unit,
@@ -321,6 +340,7 @@ private fun LiveTvGuide(
 ) {
     // A programme opened for its details: one that hasn't started (#751), or any held (#1692).
     var detail by remember { mutableStateOf<Pair<LiveTvChannel, LiveTvProgram>?>(null) }
+    LaunchedEffect(detail) { detail?.let { (channel, program) -> onProgramOpened(channel, program) } }
     detail?.let { (channel, program) ->
         ProgramDetailDialog(
             channel = channel,
@@ -329,6 +349,8 @@ private fun LiveTvGuide(
             upcoming = program.startMs > nowMs,
             reminderSet = LiveTvReminder.keyOf(channel.key, program.startMs) in state.reminders,
             onToggleReminder = { onToggleReminder(channel, program) },
+            record = state.record?.takeIf { it.program == program && it.channel.key == channel.key && program.endMs > nowMs },
+            onToggleRecording = onToggleRecording,
             onWatch = {
                 detail = null
                 onPlayChannel(channel)
@@ -423,11 +445,6 @@ private fun LiveTvGuide(
                         onEdge = onGuideEdge,
                         onPage = onGuidePage
                     )
-                }
-                if (state.recordings.isNotEmpty()) {
-                    item(key = "recordings") {
-                        RecordingsRow(state.recordings, onPlayRecording)
-                    }
                 }
             }
         }
@@ -717,6 +734,9 @@ private fun ProgramDetailDialog(
     upcoming: Boolean,
     reminderSet: Boolean,
     onToggleReminder: () -> Unit,
+    /** What the server will record of it (#1690); null when it can't be recorded. */
+    record: LiveTvRecordState?,
+    onToggleRecording: (series: Boolean) -> Unit,
     onWatch: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -762,10 +782,28 @@ private fun ProgramDetailDialog(
         DetailButton(onClick = onWatch, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.live_tv_watch_channel, channel.name))
         }
+        // Last, as they come in once the server has answered.
+        record?.schedule?.let { schedule ->
+            DetailButton(onClick = { onToggleRecording(false) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (schedule.recordingId != null) R.string.live_tv_record_cancel else R.string.live_tv_record))
+            }
+            if (program.inSeries) {
+                DetailButton(onClick = { onToggleRecording(true) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(
+                            if (schedule.seriesId != null) R.string.live_tv_record_series_cancel else R.string.live_tv_record_series
+                        )
+                    )
+                }
+            }
+            record.error?.let {
+                Text(text = stringResource(it), style = MaterialTheme.typography.bodySmall, color = FetchTheme.colors.Error)
+            }
+        }
     }
 }
 
-/** LazyColumn keys of channel rows, told apart from the ruler, the notices and recordings. */
+/** LazyColumn keys of channel rows, told apart from the ruler and the notices. */
 private const val CHANNEL_ITEM_PREFIX = "channel:"
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -800,48 +838,50 @@ private fun GuideCell(
     }
 }
 
+/** Every server's recordings, newest first, in place of the guide (#1690). */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun RecordingsRow(recordings: List<LiveTvRecording>, onPlay: (LiveTvRecording) -> Unit) {
-    Column(
-        modifier = Modifier.padding(top = FetchTheme.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
+private fun RecordingsGrid(
+    recordings: List<LiveTvRecording>,
+    onPlay: (LiveTvRecording) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(LiveTvGuideTokens.recordingWidth),
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
+        // Room for the focused card to grow.
+        contentPadding = PaddingValues(FetchTheme.spacing.sm)
     ) {
-        Text(
-            text = stringResource(R.string.live_tv_recordings),
-            style = MaterialTheme.typography.titleMedium,
-            color = FetchTheme.colors.TextPrimary
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)) {
-            items(recordings, key = { it.videoId }) { recording ->
-                GuideCell(
-                    onClick = { onPlay(recording) },
-                    modifier = Modifier.width(LiveTvGuideTokens.recordingWidth).height(LiveTvGuideTokens.recordingHeight)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)) {
-                        if (recording.image != null) {
-                            AsyncImage(
-                                model = recording.image,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxWidth().height(LiveTvGuideTokens.recordingImageHeight)
-                            )
-                        }
-                        Text(
-                            text = recording.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = FetchTheme.colors.TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = recording.sourceLabel,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = FetchTheme.colors.TextTertiary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+        items(recordings, key = { it.videoId }) { recording ->
+            GuideCell(
+                onClick = { onPlay(recording) },
+                modifier = Modifier.fillMaxWidth().height(LiveTvGuideTokens.recordingHeight)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)) {
+                    if (recording.image != null) {
+                        AsyncImage(
+                            model = recording.image,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(LiveTvGuideTokens.recordingImageHeight)
                         )
                     }
+                    Text(
+                        text = recording.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = FetchTheme.colors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = recording.sourceLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FetchTheme.colors.TextTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

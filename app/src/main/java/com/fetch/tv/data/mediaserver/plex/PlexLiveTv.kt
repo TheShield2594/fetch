@@ -2,6 +2,8 @@ package com.fetch.tv.data.mediaserver.plex
 
 import com.fetch.tv.data.mediaserver.ServerLiveChannel
 import com.fetch.tv.data.mediaserver.ServerLiveProgram
+import com.fetch.tv.data.mediaserver.ServerLiveSchedule
+import java.net.URLDecoder
 
 /**
  * A Plex Live TV channel as a server item id (#683): `livetv:<dvr key>:<channel identifier>`.
@@ -79,6 +81,8 @@ internal object PlexLiveTv {
         // Wide art first, as it fills a card and the hero; a poster is better than nothing (#1676).
         val picture = listOf(item.art, item.grandparentArt, item.thumb, item.grandparentThumb)
             .firstOrNull { !it.isNullOrBlank() }?.let(image)
+        // The guide's own id for it, which the DVR records by (#1690).
+        val guid = listOf(item.guid, item.ratingKey).firstOrNull { it?.startsWith(GUID_PREFIX) == true }
         val genres = item.genres.mapNotNull { it.tag?.trim()?.takeIf(String::isNotEmpty) }.distinct()
         item.media.mapNotNull { airing ->
             val channel = airing.channelIdentifier?.takeIf { it in channels } ?: return@mapNotNull null
@@ -93,7 +97,9 @@ internal object PlexLiveTv {
                 overview = item.summary,
                 episodeTitle = item.title?.takeIf { series != null && it.isNotBlank() && it != series },
                 genres = genres,
-                image = picture
+                image = picture,
+                recordId = guid,
+                inSeries = series != null
             )
         }
     }.distinctBy { Triple(it.channelItemId, it.startMs, it.title) }.sortedBy { it.startMs }
@@ -107,6 +113,38 @@ internal object PlexLiveTv {
             .distinctBy { it.ratingKey }
             .sortedByDescending { it.addedAt ?: 0L }
             .toList()
+
+    /**
+     * What [subscriptions] will record of the programme [guid]. Watching a channel makes a
+     * subscription too, but one that saves to no library, so those are passed over.
+     */
+    fun schedule(subscriptions: List<PlexMediaSubscription>, guid: String): ServerLiveSchedule {
+        val matching = subscriptions.filter { subscription ->
+            (subscription.targetLibrarySectionID ?: 0L) > 0L &&
+                subscription.grabs.any { it.status?.lowercase() in PENDING && it.item?.guid == guid }
+        }
+        fun idOf(series: Boolean) = matching.firstOrNull { (it.type == TYPE_SHOW) == series }
+            ?.key?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+        return ServerLiveSchedule(recordingId = idOf(series = false), seriesId = idOf(series = true))
+    }
+
+    /** The request that records one programme, or its [series], from the DVR's template; null when it has none. */
+    fun subscriptionQuery(templates: List<PlexSubscriptionTemplate>, series: Boolean): Map<String, String>? {
+        val options = templates.flatMap { it.options }.filter {
+            !it.parameters.isNullOrBlank() && if (series) it.type == TYPE_SHOW else it.type == TYPE_EPISODE || it.type == TYPE_MOVIE
+        }
+        val option = options.firstOrNull { it.selected == true } ?: options.firstOrNull() ?: return null
+        return buildMap {
+            option.parameters.orEmpty().split('&').filter { '=' in it }.forEach { pair ->
+                put(decode(pair.substringBefore('=')), decode(pair.substringAfter('=')))
+            }
+            option.type?.let { put("type", it.toString()) }
+            option.targetLibrarySectionID?.let { put("targetLibrarySectionID", it.toString()) }
+            option.targetSectionLocationID?.let { put("targetSectionLocationID", it.toString()) }
+        }
+    }
+
+    private fun decode(value: String): String = runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
 
     /**
      * The path of the live session a tune started, for the universal transcoder: from the
@@ -128,5 +166,10 @@ internal object PlexLiveTv {
     }
 
     private const val SESSIONS = "/livetv/sessions/"
+    private const val GUID_PREFIX = "plex://"
+    private const val TYPE_MOVIE = 1
+    private const val TYPE_SHOW = 2
+    private const val TYPE_EPISODE = 4
     private val COMPLETE = setOf("complete", "completed")
+    private val PENDING = setOf("scheduled", "inprogress", "paused", "postprocessing")
 }

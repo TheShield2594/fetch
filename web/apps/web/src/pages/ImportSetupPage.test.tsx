@@ -76,6 +76,8 @@ const shared = (changes: Partial<OpenedSetupShare> = {}): OpenedSetupShare => ({
 const addon = (id: string, name: string, manifestUrl: string, enabled = true): TvAddon => ({
   id,
   manifestUrl,
+  host: new URL(manifestUrl).host,
+  ownAddon: false,
   position: 0,
   enabled,
   addonId: id,

@@ -13,6 +13,8 @@ const getTvAddons = vi.mocked(api.getTvAddons);
 const addon = (name: string, enabled = true, position = 0) => ({
   id: name,
   manifestUrl: `https://addons.example/${name}/manifest.json`,
+  host: "addons.example",
+  ownAddon: false,
   position,
   enabled,
   addonId: name,

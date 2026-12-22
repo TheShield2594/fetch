@@ -660,7 +660,9 @@ as `https://`.
 | `POST` | `/profiles/:id/addons/:addonId/refresh` | Fetches the manifest again. `502 manifest_unreachable` with a reason when it can't. |
 | `DELETE` | `/profiles/:id/addons/:addonId` | Also drops the addon's rows from the stored Home layout. |
 | `PUT` | `/profiles/:id/addons/order` | `{ ids }`: every installed addon's id, once each, in the new order. |
-| `PUT` | `/profiles/:id/addons` | `{ addons: [{ manifestUrl, enabled?, name?, manifest? }] }`, the whole list in order — the TV's sync. Installed addons keep their cached manifest; new ones are fetched, and one that can't be read is still kept, named by `name` or its host, so a TV's list survives the round trip. Addons not in the list are removed. |
+| `PUT` | `/profiles/:id/addons` | `{ addons: [{ manifestUrl, enabled?, name?, manifest? }] }`, the whole list in order — the TV's sync. An installed addon can be named by `id` instead of `manifestUrl`. Installed addons keep their cached manifest; new ones are fetched, and one that can't be read is still kept, named by `name` or its host, so a TV's list survives the round trip. Addons not in the list are removed. |
+
+To a helper (Ask a helper) every answer here has `manifestUrl`, `configureUrl` and `logo` as `null`, since an addon's address can hold a key that outlives the session; `host` and `ownAddon` (Fetch's own addon for that profile) say what it is. An address a helper sends is fetched from the private network only if both accounts may reach it. `/profiles/:id/collections` answers a helper `403 help_session`.
 
 **Versioned documents.** TV settings and the Home layout are each one JSON
 document per profile, read with a `version` (also the `ETag`) and replaced whole

@@ -354,7 +354,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
     let live = true;
     api.getTvAddons(addonsProfileId).then(
       ({ addons }: { addons: TvAddon[] }) => {
-        if (live) setInstalledFor({ id: addonsProfileId, urls: new Set(addons.map((a) => a.manifestUrl)), error: null });
+        if (live) setInstalledFor({ id: addonsProfileId, urls: new Set(addons.flatMap((a) => a.manifestUrl ?? [])), error: null });
       },
       (err: unknown) => {
         const error = userMessage(err, "Couldn't check which addons this profile already has.");

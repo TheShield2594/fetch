@@ -24,6 +24,11 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Room for titles in History on a phone.** Edit date, note and delete are now in one menu on each row.
 - **The installed app can be pinch-zoomed.** It used to block zoom, which left no way to reach 200% text (WCAG 1.4.4).
 
+### Security
+
+- **Ask a helper no longer shows the helper addon addresses.** They can hold a debrid key, which kept working after the session ended; the helper now sees only each addon's host, and can't read the profile's Home folders. If someone you don't fully trust has helped you before, make a new debrid key.
+- **A helper can't make the server reach your home network.** Addon addresses they add to an admin's profile are now held to what their own account may reach.
+
 ### Fixed
 
 - **Crowded and cut-off controls on phones.** A title's main button, the Shelf's buttons and Library filters, the search on a list, the Calendar's controls, episode dates and Discover's reasons now fit, down to a 320px screen.

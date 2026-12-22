@@ -37,6 +37,8 @@ const suggestTvSettings = vi.mocked(api.suggestTvSettings);
 const tvAddon = (id: string, name: string, enabled = true, position = 0) => ({
   id,
   manifestUrl: `https://addons.example/${id}/manifest.json`,
+  host: "addons.example",
+  ownAddon: false,
   position,
   enabled,
   addonId: id,

@@ -42,6 +42,8 @@ const getAddonConfig = vi.mocked(api.getAddonConfig);
 const addon = (over: Partial<TvAddon> = {}): TvAddon => ({
   id: "a1",
   manifestUrl: "https://torrentio.example/debrid=SECRET/manifest.json",
+  host: "torrentio.example",
+  ownAddon: false,
   position: 0,
   enabled: true,
   addonId: "com.torrentio",
@@ -321,10 +323,8 @@ describe("TvAddonsSettings", () => {
     expect(addTvAddon.mock.calls[0]?.[1]).toMatch(new RegExp(`/u/${PROFILE.id}/${"k".repeat(64)}/manifest\\.json$`));
   });
 
-  it("counts an addon installed by the older unsigned URL as this server's", async () => {
-    const { runtimeConfig } = await import("../../api");
-    const unsigned = `${runtimeConfig.getAddonBase()}/p/${PROFILE.id}/manifest.json`;
-    getTvAddons.mockResolvedValue({ addons: [addon({ manifestUrl: unsigned })], updatedAt: null });
+  it("doesn't offer this server's addon once the profile has it", async () => {
+    getTvAddons.mockResolvedValue({ addons: [addon({ ownAddon: true })], updatedAt: null });
     await renderAddons();
     expect(screen.queryByRole("button", { name: /Add this server's addon/ })).not.toBeInTheDocument();
   });

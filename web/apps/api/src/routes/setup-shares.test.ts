@@ -27,10 +27,12 @@ const prismaMock = {
 prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => Promise<unknown>) => run(prismaMock));
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 
+let helpGrantOnly = false;
 const ownedProfile = vi.fn<() => Promise<{ id: string } | null>>(async () => ({ id: PROFILE_ID }));
 vi.mock("../lib/profile.js", () => ({
-  resolveProfileParam: async (request: { profileId?: string }) => {
+  resolveProfileParam: async (request: { profileId?: string; viaHelpGrantOnly?: boolean }) => {
     request.profileId = PROFILE_ID;
+    request.viaHelpGrantOnly = helpGrantOnly;
   },
   findOwnedProfile: () => ownedProfile(),
   canUnlockProfile: (_request: unknown, profileId: string) => canUnlock(profileId),
@@ -272,6 +274,18 @@ describe("setup shares: the sharer", () => {
     });
     expect(response.statusCode).toBe(403);
     expect(prismaMock.setupShare.create).not.toHaveBeenCalled();
+  });
+
+  it("won't show or share this account's locked profile when only a help session opened it", async () => {
+    helpGrantOnly = true;
+    try {
+      const app = await buildApp({ kind: "session", sessionId: "s", accountId: "a", isAdmin: false });
+      const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/setup-shares/candidates` });
+      expect(response.statusCode).toBe(404);
+      expect(prismaMock.profileAddon.findMany).not.toHaveBeenCalled();
+    } finally {
+      helpGrantOnly = false;
+    }
   });
 
   it("refuses an empty link, and a TV or access token", async () => {

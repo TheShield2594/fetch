@@ -58,7 +58,11 @@ export type TvAddonCatalog = { type: string; id: string; name: string };
 
 export type TvAddon = {
   id: string;
-  manifestUrl: string;
+  /** Null when only a help session (Ask a helper) lets this browser see the addon: an address can hold a key. */
+  manifestUrl: string | null;
+  host: string;
+  /** Fetch's own addon for this profile: its lists, and nobody else's. */
+  ownAddon: boolean;
   position: number;
   enabled: boolean;
   /** The manifest's own id; null when the manifest has never been readable. */
@@ -203,9 +207,10 @@ export const tvApi = {
   /**
    * Replaces the profile's whole addon list with these, in this order. Ask a
    * helper's "Copy my setup" is the one caller: the helper's own addons onto
-   * the TV's profile.
+   * the TV's profile. One already installed there is named by its id, as its
+   * address isn't shown to a helper.
    */
-  replaceTvAddons(profileId: string, addons: { manifestUrl: string; enabled: boolean; name: string }[]) {
+  replaceTvAddons(profileId: string, addons: (({ id: string } | { manifestUrl: string }) & { enabled: boolean; name: string })[]) {
     return request<{ addons: TvAddon[] }>(profilePath(profileId, "addons"), {
       method: "PUT",
       body: JSON.stringify({ addons }),

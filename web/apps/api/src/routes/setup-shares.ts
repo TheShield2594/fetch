@@ -64,10 +64,10 @@ const requireSignedIn = async (request: FastifyRequest, reply: FastifyReply) => 
   }
 };
 
-/** The profile's own, never one a helper was let into (Ask a helper): only its owner shares it. */
+/** The profile's own, never one only a help session opened (Ask a helper), its PIN not given: only its owner shares it. */
 const requireOwnProfile = async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
   const profile = await findOwnedProfile(request, request.params.id);
-  if (!profile) return reply.code(404).send({ error: "Profile not found" });
+  if (!profile || request.viaHelpGrantOnly) return reply.code(404).send({ error: "Profile not found" });
 };
 
 /**

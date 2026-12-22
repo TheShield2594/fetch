@@ -10,6 +10,7 @@ import { first } from "./test-fixtures/present.js";
 // route tests exercise the endpoints; none of them reach this.
 
 const prismaMock = {
+  profile: { findUnique: vi.fn() },
   watchEvent: { findMany: vi.fn() },
   metadata: { findMany: vi.fn() },
   rating: { findMany: vi.fn() },
@@ -50,8 +51,16 @@ vi.mock("./rpdb.js", () => ({
 const upsertMetadata = vi.fn();
 vi.mock("./metadata.js", () => ({ upsertMetadata: (...args: unknown[]) => upsertMetadata(...args) }));
 
-const { AI_CONFIG_KEY, getAiConfig, getAiRecommendations, isAiConfigured, redactAiConfig, shouldRefreshAiRecs } =
-  await import("./ai.js");
+const {
+  AI_CONFIG_KEY,
+  getAiConfig,
+  getAiRecommendations,
+  isAiConfigured,
+  isAiConfiguredForProfile,
+  redactAiConfig,
+  shouldRefreshAiRecs,
+  shouldRefreshAiRecsForProfile,
+} = await import("./ai.js");
 const { aiRecsCacheClear, watchedImdbIdsCache } = await import("./cache.js");
 
 const CONFIG = {
@@ -89,6 +98,7 @@ beforeEach(() => {
   accountOwnerForProfile.mockResolvedValue("owner-1");
   outboundScopeForOwner.mockResolvedValue({ allowPrivateNetwork: true });
 
+  prismaMock.profile.findUnique.mockResolvedValue({ isKidsProfile: false });
   prismaMock.watchEvent.findMany.mockResolvedValue([]);
   prismaMock.metadata.findMany.mockResolvedValue([]);
   prismaMock.rating.findMany.mockResolvedValue([]);
@@ -243,6 +253,24 @@ describe("the outbound request", () => {
 
     expect(await getAiRecommendations("movie", 1, "gone", logger)).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing for a kids profile, and refreshes nothing", async () => {
+    expect(await isAiConfiguredForProfile("profile-1")).toBe(true);
+    expect(await shouldRefreshAiRecsForProfile("profile-1")).toBe(true);
+
+    prismaMock.profile.findUnique.mockResolvedValue({ isKidsProfile: true });
+
+    expect(await getAiRecommendations("movie", 1, "profile-1", logger)).toBeNull();
+    expect(await isAiConfiguredForProfile("profile-1")).toBe(false);
+    expect(await shouldRefreshAiRecsForProfile("profile-1")).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("doesn't show picks cached before the profile became a kids profile", async () => {
+    expect((await getAiRecommendations("movie", 1, "profile-1", logger))?.metas).toHaveLength(1);
+    prismaMock.profile.findUnique.mockResolvedValue({ isKidsProfile: true });
+    expect(await getAiRecommendations("movie", 1, "profile-1", logger)).toBeNull();
   });
 
   it("sends nothing at all when the URL resolves to a blocked target", async () => {

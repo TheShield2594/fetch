@@ -383,7 +383,9 @@ export function AiSettings() {
       >
         Connect an OpenAI-compatible LLM to generate personalised
         recommendations based on your watch history. It is yours: it is used
-        for your profiles only, with your own API key.
+        for your profiles only, with your own API key. The provider is sent a
+        profile's recently watched titles, highest ratings and favourite
+        genres. A kids profile's are never sent, so it gets no AI picks.
         {!isAdmin && " It has to be a public service; only the server's admin can use one on the home network."}
       </p>
 

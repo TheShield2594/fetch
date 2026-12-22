@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { buildTasteProfile, callAiProvider } from "./ai.js";
+import { buildTasteProfile, callAiProvider, isKidsProfile } from "./ai.js";
 import {
   AiAnswerError,
   GENRE_NAMES,
@@ -599,13 +599,20 @@ export const resolveFolder = async (
   };
 };
 
+/** What a profile watches and rates, for the prompt; null for a kids profile. */
+const readTaste = async (profileId: string): Promise<TasteSummary | null> => {
+  if (await isKidsProfile(profileId)) return null;
+  const { topGenres, topRated, recentTitles } = await buildTasteProfile(profileId);
+  return { topGenres, topRated, recentTitles };
+};
+
 /**
  * Folder rows from a request in plain words, for the rows the page has
  * (`rows`, unsaved edits included): new rows, new folders for its rows, and
  * renames, merges and removals in them. Uses the profile's own account's AI
  * provider; its region and streaming services tell the model what "my
  * services" means, and the profile's watching and ratings what "more like
- * what I watch" does. TMDB is asked only for what needs it: keywords, studios
+ * what I watch" does, except a kids profile's, which is never sent. TMDB is asked only for what needs it: keywords, studios
  * and the region's full list of services (the few the website knows by heart
  * stand in without a key).
  */
@@ -620,10 +627,7 @@ export const suggestHomeFolders = async (
     getRegionSetting(owner ?? undefined),
     getStreamingProvidersSetting(owner ?? undefined),
     // A request goes ahead without it: it only helps requests about what they watch.
-    buildTasteProfile(profileId).then(
-      ({ topGenres, topRated, recentTitles }): TasteSummary => ({ topGenres, topRated, recentTitles }),
-      () => null
-    ),
+    readTaste(profileId).catch(() => null),
   ]);
   const services = serviceKeys.flatMap((key) => (Object.hasOwn(STREAMING_PROVIDERS, key) ? [STREAMING_PROVIDERS[key]!.name] : []));
   const content = await callAiProvider(

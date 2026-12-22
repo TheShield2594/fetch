@@ -6,6 +6,7 @@ const accountOwnerForProfile = vi.fn();
 const searchEntities = vi.fn();
 const regionWatchProviders = vi.fn();
 const buildTasteProfile = vi.fn();
+const isKidsProfile = vi.fn();
 let tmdbConfigured = true;
 let region = "US";
 let services: string[] = [];
@@ -14,6 +15,7 @@ vi.mock("./ai.js", () => ({
   callAiProvider: (...a: unknown[]) => callAiProvider(...a),
   getAiConfig: (...a: unknown[]) => getAiConfig(...a),
   buildTasteProfile: (...a: unknown[]) => buildTasteProfile(...a),
+  isKidsProfile: (...a: unknown[]) => isKidsProfile(...a),
 }));
 vi.mock("./integration-owner.js", () => ({
   accountOwnerForProfile: (...a: unknown[]) => accountOwnerForProfile(...a),
@@ -84,6 +86,7 @@ beforeEach(() => {
   accountOwnerForProfile.mockResolvedValue("owner-1");
   getAiConfig.mockResolvedValue({ url: "https://ai.example/v1", headers: {}, payload: { model: "m" } });
   regionWatchProviders.mockResolvedValue(PROVIDERS);
+  isKidsProfile.mockResolvedValue(false);
   buildTasteProfile.mockResolvedValue({ topGenres: [], topRated: [], recentTitles: [], watchedImdbIds: new Set(), avgRating: null });
 });
 
@@ -326,6 +329,18 @@ describe("suggestHomeFolders", () => {
     expect(result.edits).toEqual([{ op: "mergeFolders", rowId: "genres", into: "fc", from: ["fc2"] }]);
     expect(result.summary).toBe("Merged the duplicates. One change to your folders didn't match them and was left out.");
     expect(callAiProvider.mock.calls[0]![2]).toContain("There's no watch history or ratings yet.");
+  });
+
+  it.each([
+    ["is a kids profile", () => isKidsProfile.mockResolvedValue(true)],
+    ["can't be checked", () => isKidsProfile.mockRejectedValue(new Error("db down"))],
+  ])("sends no watch history when the profile %s", async (_name, arrange) => {
+    arrange();
+    buildTasteProfile.mockResolvedValue({ topGenres: ["Animation"], topRated: ["Bluey (10/10)"], recentTitles: ["Bluey"], watchedImdbIds: new Set(), avgRating: 10 });
+    answer({ summary: "Done.", rows: [] });
+    await suggestHomeFolders("p1", ROWS, "more like what I watch");
+    expect(callAiProvider.mock.calls[0]![2]).not.toContain("Bluey");
+    expect(buildTasteProfile).not.toHaveBeenCalled();
   });
 
   it("says so when nothing could be made, and needs the account's provider", async () => {

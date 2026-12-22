@@ -66,8 +66,18 @@ export const isAiConfigured = async (owner: IntegrationOwner): Promise<boolean> 
   return !!(config?.url && config?.headers && config?.payload?.model);
 };
 
-/** Whether the account a profile is in has an AI provider set up. */
+/**
+ * Whether a profile is a kids profile. What a child watches and rates is never
+ * sent to an AI provider: everything that would send it asks this first.
+ */
+export const isKidsProfile = async (profileId: string): Promise<boolean> => {
+  const profile = await prisma.profile.findUnique({ where: { id: profileId }, select: { isKidsProfile: true } });
+  return profile?.isKidsProfile === true;
+};
+
+/** Whether a profile gets AI recommendations: its account has a provider, and it isn't a kids profile. */
 export const isAiConfiguredForProfile = async (profileId: string): Promise<boolean> => {
+  if (await isKidsProfile(profileId)) return false;
   const owner = await accountOwnerForProfile(profileId);
   return owner ? isAiConfigured(owner) : false;
 };
@@ -162,8 +172,9 @@ export const shouldRefreshAiRecs = async (owner: IntegrationOwner): Promise<bool
   return daysSinceLastGen >= 7;
 };
 
-/** `shouldRefreshAiRecs` for the account a profile is in. */
+/** `shouldRefreshAiRecs` for the account a profile is in; never for a kids profile. */
 export const shouldRefreshAiRecsForProfile = async (profileId: string): Promise<boolean> => {
+  if (await isKidsProfile(profileId)) return false;
   const owner = await accountOwnerForProfile(profileId);
   return owner ? shouldRefreshAiRecs(owner) : false;
 };
@@ -405,6 +416,10 @@ export const getAiRecommendations = async (
   profileId: string,
   logger?: FastifyBaseLogger
 ): Promise<{ metas: StremioMetaPreview[]; reasons: Record<string, string> } | null> => {
+  // Checked here as well as by the callers, and before the cache: picks made
+  // before a profile became a kids profile aren't shown to it either.
+  if (await isKidsProfile(profileId)) return null;
+
   const cacheKey = `ai-recs:${type}:${limit}:${profileId}`;
   const cached = aiRecsCache.get(cacheKey);
   if (cached) {

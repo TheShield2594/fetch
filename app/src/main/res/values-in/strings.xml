@@ -2525,4 +2525,7 @@
     <string name="sources_only_unplayable_series">Acara ini hanya memiliki file yang tidak dapat diputar TV Anda.</string>
     <string name="sources_action_show_other_options">Tampilkan opsi lain</string>
     <string name="player_link_refreshed_note">Tautan sudah kedaluwarsa, jadi Fetch mengambil yang baru.</string>
+    <string name="layout_sidebar_discover">Tampilkan Penemuan di bilah sisi</string>
+    <string name="layout_sidebar_library">Tampilkan Pustaka di bilah sisi</string>
+    <string name="layout_sidebar_entry_sub">Nonaktifkan agar bilah sisi lebih ringkas.</string>
 </resources>

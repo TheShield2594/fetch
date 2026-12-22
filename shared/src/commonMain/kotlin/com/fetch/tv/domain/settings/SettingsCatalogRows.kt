@@ -375,6 +375,8 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     both(LAYOUT, "layout_hide_unreleased", "upcoming", "not out", section = "home", essential = ON_BOTH),
     both(LAYOUT, "layout_overall_ratings", "ratings", "imdb", "tmdb", section = "hero"),
     tv(LAYOUT, "layout_collapse_sidebar"),
+    tv(LAYOUT, "layout_sidebar_discover", "hide", "sidebar", "menu"),
+    tv(LAYOUT, "layout_sidebar_library", "hide", "sidebar", "menu"),
     tv(LAYOUT, "layout_section_home"),
     tv(LAYOUT, "layout_section_content"),
     tv(LAYOUT, "layout_section_sidebar"),

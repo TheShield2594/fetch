@@ -255,6 +255,8 @@ internal val tvSettingsTitles: Map<String, Int> = mapOf(
     "layout_hide_unreleased" to R.string.layout_hide_unreleased,
     "layout_overall_ratings" to R.string.layout_overall_ratings,
     "layout_collapse_sidebar" to R.string.layout_collapse_sidebar,
+    "layout_sidebar_discover" to R.string.layout_sidebar_discover,
+    "layout_sidebar_library" to R.string.layout_sidebar_library,
     "layout_live_tv" to R.string.layout_live_tv,
     "live_tv_title" to R.string.live_tv_title,
     "live_tv_xmltv_title" to R.string.live_tv_xmltv_title,

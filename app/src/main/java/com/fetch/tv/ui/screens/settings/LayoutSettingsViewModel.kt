@@ -37,6 +37,8 @@ import javax.inject.Inject
 
 data class LayoutSettingsUiState(
     val sidebarCollapsedByDefault: Boolean = false,
+    val sidebarDiscoverShown: Boolean = true,
+    val sidebarLibraryShown: Boolean = true,
     val modernLandscapePostersEnabled: Boolean = true,
     val heroSectionEnabled: Boolean = true,
     val modernHeroFullScreenBackdropEnabled: Boolean = true,
@@ -86,6 +88,8 @@ data class LayoutSettingsUiState(
 
 sealed class LayoutSettingsEvent {
     data class SetSidebarCollapsed(val collapsed: Boolean) : LayoutSettingsEvent()
+    data class SetSidebarDiscoverShown(val shown: Boolean) : LayoutSettingsEvent()
+    data class SetSidebarLibraryShown(val shown: Boolean) : LayoutSettingsEvent()
     data class SetModernLandscapePostersEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetHeroSectionEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetModernHeroFullScreenBackdropEnabled(val enabled: Boolean) : LayoutSettingsEvent()
@@ -177,6 +181,16 @@ class LayoutSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             layoutPreferenceDataStore.sidebarCollapsedByDefault.distinctUntilChanged().collectLatest { collapsed ->
                 updateUiStateIfChanged { it.copy(sidebarCollapsedByDefault = collapsed) }
+            }
+        }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.sidebarDiscoverShown.distinctUntilChanged().collectLatest { shown ->
+                updateUiStateIfChanged { it.copy(sidebarDiscoverShown = shown) }
+            }
+        }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.sidebarLibraryShown.distinctUntilChanged().collectLatest { shown ->
+                updateUiStateIfChanged { it.copy(sidebarLibraryShown = shown) }
             }
         }
         viewModelScope.launch {
@@ -396,6 +410,10 @@ class LayoutSettingsViewModel @Inject constructor(
     fun onEvent(event: LayoutSettingsEvent) {
         when (event) {
             is LayoutSettingsEvent.SetSidebarCollapsed -> setSidebarCollapsed(event.collapsed)
+            is LayoutSettingsEvent.SetSidebarDiscoverShown ->
+                viewModelScope.launch { layoutPreferenceDataStore.setSidebarDiscoverShown(event.shown) }
+            is LayoutSettingsEvent.SetSidebarLibraryShown ->
+                viewModelScope.launch { layoutPreferenceDataStore.setSidebarLibraryShown(event.shown) }
             is LayoutSettingsEvent.SetModernLandscapePostersEnabled -> setModernLandscapePostersEnabled(event.enabled)
             is LayoutSettingsEvent.SetModernHeroFullScreenBackdropEnabled -> setModernHeroFullScreenBackdropEnabled(event.enabled)
             is LayoutSettingsEvent.SetHeroSectionEnabled -> setHeroSectionEnabled(event.enabled)

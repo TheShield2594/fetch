@@ -2484,4 +2484,7 @@
     <string name="stream_badge_qr_use_this_tv">Натомість використати сторінку цього телевізора</string>
     <string name="phone_web_card_on_website_sub">На вашому сайті Fetch, для профілю, який ви там відкриєте</string>
     <string name="phone_web_on_this_tv_instead">Сайт недоступний? Скористайтеся сторінками цього телевізора:</string>
+    <string name="layout_sidebar_discover">Показувати «Навігатор» на бічній панелі</string>
+    <string name="layout_sidebar_library">Показувати «Бібліотеку» на бічній панелі</string>
+    <string name="layout_sidebar_entry_sub">Вимкніть, щоб бічна панель була коротшою.</string>
 </resources>

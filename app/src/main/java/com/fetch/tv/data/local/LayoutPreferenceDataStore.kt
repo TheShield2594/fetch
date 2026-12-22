@@ -80,6 +80,8 @@ class LayoutPreferenceDataStore @Inject constructor(
     /** Catalog rows shown as a Top 10 chart (#815). Kept on this device; the layout sync doesn't carry it. */
     private val chartHomeCatalogKeysKey = stringPreferencesKey("chart_home_catalog_keys")
     private val sidebarCollapsedKey = booleanPreferencesKey("sidebar_collapsed_by_default")
+    private val sidebarDiscoverKey = booleanPreferencesKey("sidebar_discover_shown")
+    private val sidebarLibraryKey = booleanPreferencesKey("sidebar_library_shown")
     private val modernLandscapePostersEnabledKey = booleanPreferencesKey("modern_landscape_posters_enabled")
     private val heroSectionEnabledKey = booleanPreferencesKey("hero_section_enabled")
     private val posterOptionsHintSeenKey = booleanPreferencesKey("poster_options_hint_seen")
@@ -254,6 +256,15 @@ class LayoutPreferenceDataStore @Inject constructor(
         prefs[sidebarCollapsedKey] ?: false
     }
 
+    /** Whether Discover, and the Library, have their entry in the sidebar; off makes it shorter. */
+    val sidebarDiscoverShown: Flow<Boolean> = profileFlow { prefs ->
+        prefs[sidebarDiscoverKey] ?: true
+    }
+
+    val sidebarLibraryShown: Flow<Boolean> = profileFlow { prefs ->
+        prefs[sidebarLibraryKey] ?: true
+    }
+
     val modernLandscapePostersEnabled: Flow<Boolean> = profileFlow { prefs ->
         prefs[modernLandscapePostersEnabledKey] ?: true
     }
@@ -281,8 +292,8 @@ class LayoutPreferenceDataStore @Inject constructor(
         prefs[homeContentFilterKey]
     }
 
-    // Discover is always its own item in the TV sidebar, so the stored `discover_location` is
-    // not read here. The key is still kept and synced for the phone and desktop apps.
+    // Discover is its own item in the TV sidebar, or hidden with `sidebar_discover_shown`, so the
+    // stored `discover_location` is not read here. The key is still kept and synced for the phone and desktop apps.
 
     val posterLabelsEnabled: Flow<Boolean> = profileFlow { prefs ->
         prefs[posterLabelsEnabledKey] ?: true
@@ -599,6 +610,14 @@ class LayoutPreferenceDataStore @Inject constructor(
         }
     }
 
+    suspend fun setSidebarDiscoverShown(shown: Boolean) {
+        store(profileManager.currentProfileId()).edit { prefs -> prefs[sidebarDiscoverKey] = shown }
+    }
+
+    suspend fun setSidebarLibraryShown(shown: Boolean) {
+        store(profileManager.currentProfileId()).edit { prefs -> prefs[sidebarLibraryKey] = shown }
+    }
+
     suspend fun setModernLandscapePostersEnabled(enabled: Boolean) {
         store(profileManager.currentProfileId()).edit { prefs ->
             prefs[modernLandscapePostersEnabledKey] = enabled
@@ -639,7 +658,7 @@ class LayoutPreferenceDataStore @Inject constructor(
                 posterLabelsEnabledKey, browseHeroEnabledKey, catalogAddonNameEnabledKey, catalogTypeSuffixEnabledKey,
                 searchSystemKeyboardKey, hideUnreleasedContentKey, homeImdbRatingsVisibilityKey
             )
-            LayoutResetGroup.SIDEBAR -> listOf(sidebarCollapsedKey)
+            LayoutResetGroup.SIDEBAR -> listOf(sidebarCollapsedKey, sidebarDiscoverKey, sidebarLibraryKey)
             LayoutResetGroup.CONTINUE_WATCHING -> listOf(
                 continueWatchingEnabledKey, continueWatchingCardStyleKey, useEpisodeThumbnailsInCwKey,
                 showUnairedNextUpKey, nextUpFromFurthestEpisodeKey, blurContinueWatchingNextUpKey

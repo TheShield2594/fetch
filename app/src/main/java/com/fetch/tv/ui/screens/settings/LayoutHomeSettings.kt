@@ -154,4 +154,16 @@ internal fun LayoutSidebarSection(
         checked = uiState.sidebarCollapsedByDefault,
         onToggle = { onEvent(LayoutSettingsEvent.SetSidebarCollapsed(!uiState.sidebarCollapsedByDefault)) }
     )
+    SettingsToggleRow(
+        title = stringResource(R.string.layout_sidebar_discover),
+        subtitle = stringResource(R.string.layout_sidebar_entry_sub),
+        checked = uiState.sidebarDiscoverShown,
+        onToggle = { onEvent(LayoutSettingsEvent.SetSidebarDiscoverShown(!uiState.sidebarDiscoverShown)) }
+    )
+    SettingsToggleRow(
+        title = stringResource(R.string.layout_sidebar_library),
+        subtitle = stringResource(R.string.layout_sidebar_entry_sub),
+        checked = uiState.sidebarLibraryShown,
+        onToggle = { onEvent(LayoutSettingsEvent.SetSidebarLibraryShown(!uiState.sidebarLibraryShown)) }
+    )
 }

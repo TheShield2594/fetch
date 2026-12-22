@@ -102,7 +102,12 @@ convert room.png -resize 1600x900^ -gravity center -extent 1600x900 -quality 80 
 - `home`: 1280×720, all of `home.png`.
 - `detail`: 1080×315, the episode row of `detail.png`. It is cropped to leave
   out the button that counts sources, which the public page must not show.
-- `pick`: 440×248, a slice of `home.png`'s backdrop. The Press Play row draws
-  it as a dot mosaic for its four copies and resolves the winner into it.
+- `pick`: 880×496, shown at 440×248. The still used for S2 E5, from
+  `app/src/test/resources/sample-stills/the-long-field-5.jpg`. The Press Play
+  row draws it as a dot mosaic for its four copies and resolves the winner
+  into it, so it has to be a picture with detail in it.
 - `/og.png` (in `public/`): 1200×630, the share card. Built from `home.png`
-  and the wordmark. The script that built it is not in the repo.
+  and the wordmark by `scripts/make-og-image.mjs`.
+
+The pictures in these are stills from Blender's open films, which ask for a
+credit: the page's footer links to `docs/third-party/film-stills.md`.

@@ -79,7 +79,8 @@ internal object Samples {
                 duration = 58 * 60_000L,
                 lastWatched = 1_760_000_000_000L - i * 3_600_000L
             ),
-            episodeThumbnail = SampleArtwork.thumb(t.name, t.hue),
+            // The show with a detail page has a still for each episode; the rest use the title's.
+            episodeThumbnail = SampleArtwork.thumb(if (idx == 0) "${t.name} 5" else t.name, t.hue),
             genres = t.genres,
             releaseInfo = t.year
         )
@@ -94,10 +95,10 @@ internal object Samples {
             posterShape = PosterShape.POSTER,
             background = SampleArtwork.backdrop(t.name, t.hue),
             logo = SampleArtwork.logo(t.name),
-            description = "Two sisters inherit a failing farm on the edge of the plains, and a neighbour who wants it more than they do.",
+            description = "A girl raised on the rooftops of a mountain town sets out across the snow to find the friend taken from her.",
             releaseInfo = "2024–",
             imdbRating = 8.1f,
-            genres = listOf("Drama", "Western"),
+            genres = listOf("Drama", "Fantasy"),
             runtime = "52 min",
             director = emptyList(),
             cast = emptyList(),
@@ -106,7 +107,7 @@ internal object Samples {
                     id = "sample-long-field:2:$ep",
                     title = "Episode $ep",
                     released = "2024-0${(ep % 9) + 1}-01",
-                    thumbnail = SampleArtwork.thumb(t.name, t.hue + ep * 6),
+                    thumbnail = SampleArtwork.thumb("${t.name} $ep", t.hue + ep * 6),
                     season = 2,
                     episode = ep,
                     overview = null

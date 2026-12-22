@@ -51,6 +51,8 @@ import {
 
 /** The README's section on running the website, Docker Compose and all. */
 export const RUN_YOUR_OWN_URL = `${GITHUB_URL}#the-fetch-website`;
+/** Whose films the stills in the TV screenshots are from: CC BY asks for the credit. */
+const STILLS_URL = `${GITHUB_URL}/blob/main/docs/third-party/film-stills.md`;
 const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`;
 
 /*
@@ -844,6 +846,9 @@ export function LandingPage({
         </a>
         <a href={LICENSE_URL} rel="noreferrer">
           GPL-3.0 licence
+        </a>
+        <a href={STILLS_URL} rel="noreferrer">
+          Film stills: Blender Foundation, CC BY
         </a>
       </footer>
     </div>

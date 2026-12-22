@@ -182,6 +182,15 @@ describe("the signed-out front page", () => {
     expect(screen.getByText(/reports its own errors to whoever runs it/)).toBeInTheDocument();
   });
 
+  // The stills are CC BY: the credit is a condition of using them.
+  it("credits the film stills", () => {
+    renderPage();
+    expect(screen.getByRole("link", { name: "Film stills: Blender Foundation, CC BY" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("docs/third-party/film-stills.md"),
+    );
+  });
+
   // WCAG 2.2.2: the one thing that loops can be stopped.
   it("has a pause button on the looping remote", async () => {
     const user = userEvent.setup();

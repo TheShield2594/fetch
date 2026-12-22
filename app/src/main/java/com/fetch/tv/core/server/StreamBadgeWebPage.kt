@@ -58,7 +58,7 @@ object StreamBadgeWebPage {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${escapeHtml(appName)} - ${escapeHtml(title)}</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -66,21 +66,22 @@ object StreamBadgeWebPage {
   .page { max-width: 600px; margin: 0 auto; padding: 0 1.5rem 6rem; }
   .header { text-align: center; padding: 3rem 0 2.5rem; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 2.5rem; }
   .header-logo { height: 40px; width: auto; margin-bottom: 0.5rem; filter: brightness(0) invert(1); opacity: 0.9; }
-  .header p { font-size: 0.875rem; font-weight: 300; color: rgba(255,255,255,0.42); letter-spacing: 0.02em; }
+  .header p { font-size: 0.875rem; font-weight: 300; color: rgba(255,255,255,0.7); letter-spacing: 0.02em; }
   .intro { margin-bottom: 2rem; }
   .intro-title { font-size: 1rem; font-weight: 700; margin-bottom: 0.35rem; }
-  .intro-copy { color: rgba(255,255,255,0.44); font-size: 0.875rem; font-weight: 300; }
+  .intro-copy { color: rgba(255,255,255,0.7); font-size: 0.875rem; font-weight: 300; }
   .field { margin-bottom: 1rem; }
-  .field label { display: block; font-size: 0.75rem; font-weight: 500; color: rgba(255,255,255,0.35); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.75rem; }
-  textarea { width: 100%; min-height: 90px; resize: vertical; background: transparent; border: 1px solid rgba(255,255,255,0.14); border-radius: 16px; padding: 0.9rem 1rem; color: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; line-height: 1.5; }
-  textarea:focus { outline: none; border-color: rgba(255,255,255,0.42); }
+  .field label { display: block; font-size: 0.75rem; font-weight: 500; color: rgba(255,255,255,0.7); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.75rem; }
+  textarea { width: 100%; min-height: 90px; resize: vertical; background: transparent; border: 1px solid rgba(255,255,255,0.4); border-radius: 16px; padding: 0.9rem 1rem; color: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; line-height: 1.5; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  textarea:focus { border-color: rgba(255,255,255,0.8); }
   .actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; flex: 1; background: transparent; border: 1px solid rgba(255,255,255,0.2); border-radius: 100px; padding: 0.875rem 1.3rem; color: #fff; font-family: inherit; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: all 0.25s ease; white-space: nowrap; }
   .btn:hover { background: #fff; color: #000; border-color: #fff; }
   .mini-btn { flex: 0 0 auto; padding: 0.5rem 0.8rem; font-size: 0.78rem; }
   .option-card { border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 1rem; background: rgba(255,255,255,0.025); margin: 1.25rem 0; }
   .option-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.35rem; }
-  .option-copy { color: rgba(255,255,255,0.44); font-size: 0.82rem; font-weight: 300; }
+  .option-copy { color: rgba(255,255,255,0.7); font-size: 0.82rem; font-weight: 300; }
   .segmented { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
   .segment { flex: 1; background: transparent; border: 1px solid rgba(255,255,255,0.16); border-radius: 100px; padding: 0.72rem 1rem; color: rgba(255,255,255,0.72); font-family: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
   .segment.active { background: #fff; color: #000; border-color: #fff; }
@@ -88,7 +89,7 @@ object StreamBadgeWebPage {
   .list { display: grid; gap: 0.75rem; margin-top: 1rem; }
   .row { border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 0.9rem; background: rgba(255,255,255,0.02); }
   .source { color: rgba(255,255,255,0.88); font-size: 0.875rem; overflow-wrap: anywhere; margin-bottom: 0.45rem; }
-  .meta { color: rgba(255,255,255,0.48); font-size: 0.78rem; margin-bottom: 0.75rem; }
+  .meta { color: rgba(255,255,255,0.7); font-size: 0.78rem; margin-bottom: 0.75rem; }
   .row-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
   .preview { display: none; margin-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1.25rem; }
   .preview.active { display: block; }
@@ -99,7 +100,7 @@ object StreamBadgeWebPage {
   .badge-chip { display: inline-flex; align-items: center; justify-content: center; height: 24px; min-width: 38px; max-width: 112px; padding: 3px 4px; border-radius: 6px; overflow: hidden; }
   .badge-chip img { max-height: 18px; max-width: 104px; object-fit: contain; display: block; }
   .status { color: rgba(135,239,172,0.95); font-size: 0.875rem; font-weight: 300; min-height: 24px; margin-top: 1rem; text-align: center; }
-  .status.error { color: rgba(207,102,121,0.9); }
+  .status.error { color: #DC7F90; }
   @media (max-width: 480px) { .page { padding: 0 1rem 5rem; } .header { padding: 2rem 0; } .header-logo { height: 32px; } .actions { flex-direction: column; } }
 </style>
 </head>
@@ -131,7 +132,7 @@ object StreamBadgeWebPage {
   <div class="summary" id="badgeSummary">${escapeHtml(closeEmpty)}</div>
   <div class="list" id="badgeImports"></div>
   <div class="preview" id="badgePreview"></div>
-  <div class="status" id="status"></div>
+  <div class="status" id="status" role="status"></div>
 </div>
 <script>
 const badgeSource = document.getElementById('badgeSource');
@@ -194,6 +195,7 @@ function normalizeBadgePlacement(value){
 function renderBadgePlacement(){
   Object.keys(badgePlacementButtons).forEach(placement=>{
     badgePlacementButtons[placement].classList.toggle('active', placement===badgePlacement);
+    badgePlacementButtons[placement].setAttribute('aria-pressed', String(placement===badgePlacement));
   });
 }
 function badgeRulesPreviewText(rules){
@@ -227,8 +229,8 @@ function renderBadgeImports(){
     const activeState=isImportActive(importItem);
     const status=activeState?labels.active:labels.inactive;
     const enabled=(importItem.filters||[]).filter(filter=>filter.isEnabled!==false).length;
-    const activateButton=imports.length>1&&!activeState?'<button class="btn mini-btn" type="button" data-badge-active="'+index+'">'+labels.select+'</button>':'';
-    return '<div class="row"><div class="source">'+escapeHtml(importItem.sourceUrl)+'</div><div class="meta">'+fmt(labels.statusSummary,status,enabled,(importItem.groups||[]).length)+'</div><div class="row-actions">'+activateButton+'<button class="btn mini-btn" type="button" data-badge-preview="'+index+'">'+labels.preview+'</button><button class="btn mini-btn" type="button" data-badge-delete="'+index+'">'+labels.delete+'</button></div></div>';
+    const activateButton=imports.length>1&&!activeState?'<button class="btn mini-btn" type="button" data-badge-active="'+index+'" aria-label="'+escapeHtml(labels.select+': '+importItem.sourceUrl)+'">'+labels.select+'</button>':'';
+    return '<div class="row"><div class="source">'+escapeHtml(importItem.sourceUrl)+'</div><div class="meta">'+fmt(labels.statusSummary,status,enabled,(importItem.groups||[]).length)+'</div><div class="row-actions">'+activateButton+'<button class="btn mini-btn" type="button" data-badge-preview="'+index+'" aria-label="'+escapeHtml(labels.preview+': '+importItem.sourceUrl)+'">'+labels.preview+'</button><button class="btn mini-btn" type="button" data-badge-delete="'+index+'" aria-label="'+escapeHtml(labels.delete+': '+importItem.sourceUrl)+'">'+labels.delete+'</button></div></div>';
   }).join('');
   document.querySelectorAll('[data-badge-active]').forEach(button=>button.addEventListener('click',()=>setActiveBadge(imports[Number(button.dataset.badgeActive)].sourceUrl)));
   document.querySelectorAll('[data-badge-delete]').forEach(button=>button.addEventListener('click',()=>deleteBadge(imports[Number(button.dataset.badgeDelete)].sourceUrl)));

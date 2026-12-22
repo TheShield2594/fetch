@@ -18,6 +18,8 @@ val desktopSettingsTitles: Map<String, String> = mapOf(
     "hidden_titles_not_interested" to "Not interested",
     "profile_title" to "Profiles",
     "profile_remember_last_profile" to "Remember last profile",
+    "save_a_backup" to "Save a backup",
+    "restore_a_backup" to "Restore a backup",
     "parental_lock_profiles_title" to "Lock profiles without limits",
     "essential_stream_selection" to "Stream selection",
     "essential_autoplay_next_episode" to "Auto-play next episode",
@@ -256,6 +258,7 @@ val desktopSettingsTitles: Map<String, String> = mapOf(
 val desktopSettingsSectionTitles: Map<String, String> = mapOf(
     "profile_section_startup" to "At start-up",
     "locks" to "Locks",
+    "backup" to "Backup",
     "essential_playback_basics" to "Playback basics",
     "essential_subtitles_and_audio" to "Subtitles and audio",
     "playback_section_interface" to "Player interface",

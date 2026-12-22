@@ -17,6 +17,10 @@ import androidx.compose.runtime.setValue
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.desktop.data.AddonStore
+import com.fetch.desktop.data.DesktopBackup
+import com.fetch.desktop.data.RestoreReport
+import com.fetch.tv.data.backup.BackupProfile
+import com.fetch.tv.data.backup.TvBackupFormat
 import com.fetch.desktop.data.DesktopProfile
 import com.fetch.desktop.data.DesktopSettings
 import com.fetch.desktop.data.addonsDir
@@ -1461,6 +1465,141 @@ class AppState(
             } catch (e: Exception) {
                 message = "Settings copied on this computer, but the Fetch website didn't take them: ${e.message}"
             }
+        }
+    }
+
+    // --- Backup and restore (the TV's file; DesktopBackup) ---
+
+    /** Every profile's backup as the file's text, and the names of those left out for want of a PIN. */
+    fun exportBackup(includeAddons: Boolean): Pair<String, List<String>> {
+        val (included, left) = profiles.profiles.partition { DesktopBackup.mayUse(it, profile, profiles.primary) }
+        val document = TvBackupFormat.write(
+            included.map { DesktopBackup.toBackup(it, backupDataOf(it)) }, includeAddons, left.map { it.name }, System.currentTimeMillis()
+        )
+        return document.toString() to left.map { it.name }
+    }
+
+    private fun backupDataOf(target: DesktopProfile): DesktopBackup.ProfileData {
+        val open = target.id == profile.id
+        val dir = profileDir(target)
+        val addonStore = AddonStore(File(addonsDir(target), "addons.json"))
+        return DesktopBackup.ProfileData(
+            settings = if (open) settings else settingsFile(dir).load().migrated(),
+            badges = if (open) badges.settings else StreamBadgesState(scope, File(dir, "stream-badges.json")).settings,
+            progress = if (open) progress else progressFile(dir).load(),
+            library = if (open) library.toList() else libraryFile(dir).load().items,
+            addons = addonStore.load(),
+            disabledAddons = addonStore.loadDisabled(),
+            titleLists = profiles.titleLists.listsFor(target.id)
+        )
+    }
+
+    /**
+     * Restores a backup's [text], from a TV or a computer: the main profile into the main one, the
+     * others into the profile of the same name, or a new one while there's room. Settings (and
+     * addons, when it has them) become the backup's; the library, watch progress and watched marks
+     * are added to what's here ([TvBackupFormat.mergeProgress]). Throws with the message to show
+     * when it isn't a backup.
+     */
+    suspend fun restoreBackup(text: String): RestoreReport {
+        val document = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+            ?: throw IllegalArgumentException(TvBackupFormat.NOT_A_BACKUP)
+        val contents = TvBackupFormat.read(document)
+        var report = RestoreReport(unreadable = contents.unreadable)
+        val used = mutableSetOf<Int>()
+        for (backedUp in contents.profiles) {
+            val name = backedUp.name.ifBlank { if (backedUp.isPrimary) profiles.primary.name else "Profile" }
+            val free = profiles.profiles.filter { it.id !in used }
+            val existing = if (backedUp.isPrimary) free.firstOrNull { it.isPrimary }
+            else free.firstOrNull { backedUp.name.isNotBlank() && it.name.trim().equals(backedUp.name, ignoreCase = true) }
+            if (existing != null) used += existing.id
+            if (existing != null && !DesktopBackup.mayUse(existing, profile, profiles.primary)) {
+                report = report.copy(skipped = report.skipped + name)
+                continue
+            }
+            val target = existing ?: profiles.add(
+                name, colorHex = backedUp.avatarColorHex ?: profiles.file.nextColor(),
+                usesPrimaryAddons = backedUp.usesPrimaryAddons != false, avatarId = backedUp.avatarId
+            )
+            if (target == null) {
+                report = report.copy(skipped = report.skipped + name)
+                continue
+            }
+            used += target.id
+            val settingsSaved = restoreInto(target, backedUp)
+            report = report.copy(
+                restored = if (existing != null) report.restored + name else report.restored,
+                added = if (existing == null) report.added + name else report.added,
+                needPin = if (backedUp.hadPin && !target.isLocked) report.needPin + name else report.needPin,
+                settingsNotSaved = if (settingsSaved) report.settingsNotSaved else report.settingsNotSaved + name
+            )
+        }
+        return report
+    }
+
+    /** False when [target]'s settings couldn't go to the Fetch website this computer is paired with. */
+    private suspend fun restoreInto(target: DesktopProfile, backedUp: BackupProfile): Boolean {
+        val open = target.id == profile.id
+        val dir = profileDir(target)
+        // Limits first: a kids profile never comes back without them.
+        if (!target.isPrimary) {
+            val limited = DesktopBackup.withParental(target, backedUp.parental)
+            if (limited.kidsRules != target.kidsRules) profiles.update(target.copy(kidsRules = limited.kidsRules))
+            if (limited.limits != target.limits) profiles.setLimits(limited, limited.limits)
+            profiles.titleLists.setLists(
+                target.id,
+                DesktopBackup.withTitleLists(profiles.titleLists.listsFor(target.id), backedUp.parental, withAllowed = target.kidsRules == null)
+            )
+        }
+        if (open) {
+            saveProgress(TvBackupFormat.mergeProgress(progress, backedUp.progress))
+            val items = DesktopBackup.mergeLibrary(library.toList(), backedUp.library)
+            library.addAll(items.drop(library.size))
+            profileWrites.run { libraryStore.save(LibraryFile(library.toList())) }
+        } else {
+            progressFile(dir).let { it.save(TvBackupFormat.mergeProgress(it.load(), backedUp.progress)) }
+            libraryFile(dir).let { it.save(LibraryFile(DesktopBackup.mergeLibrary(it.load().items, backedUp.library))) }
+        }
+        // A profile on the main profile's addons has none of its own to restore.
+        val addonList = backedUp.addons
+        if (addonList != null && (target.isPrimary || !target.usesPrimaryAddons)) {
+            val (urls, disabled) = DesktopBackup.addonList(addonList)
+            val file = File(addonsDir(target), "addons.json")
+            if (addonsDir(target) == addonsDir(profile)) {
+                val removed = store.load().toSet() - urls.toSet()
+                profileWrites.run { store.save(urls, disabled) }
+                pushAddonsToServer(removed)
+                reloadAddons()
+            } else {
+                AddonStore(file).save(urls, disabled)
+            }
+        }
+        val features = backedUp.settings?.takeIf { it.isNotEmpty() } ?: return true
+        val shared = com.fetch.desktop.sync.SyncSettingsBlob.sharedSettings(JsonObject(mapOf("features" to features)))
+        if (open) {
+            // Sent to the website like any change made here.
+            val badgesBefore = badges.settings
+            updateSettings { shared.applyTo(it) }
+            shared.streamBadges?.let(badges::applyRemote)
+            if (badges.settings != badgesBefore) queueBadgesPush(badgesBefore)
+            return true
+        }
+        settingsFile(dir).let { file -> file.save(shared.applyTo(file.load().migrated())) }
+        shared.streamBadges?.let(StreamBadgesState(scope, File(dir, "stream-badges.json"))::applyRemote)
+        val web = websiteSync ?: return true
+        // Written whole, or the website's older settings would come back when that profile opens.
+        return try {
+            settingsBaseMutex.withLock {
+                val result = web.pushSharedSettings(target.id, shared) ?: return@withLock false
+                settingsBaseScope(result.profileId)?.let {
+                    saveSettingsBase(com.fetch.desktop.sync.SharedSettingsBaseStore(File(dir, SETTINGS_BASE_FILE)), it, result.base)
+                }
+                true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
         }
     }
 

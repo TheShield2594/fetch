@@ -42,7 +42,9 @@ data class BackupProfile(
     val progress: ProgressFile = ProgressFile(),
     val addons: List<DeviceAddon>? = null,
     /** Age limits and kids rules, as the Android TV writes them; carried, never applied here. */
-    val parental: JsonObject? = null
+    val parental: JsonObject? = null,
+    /** The library as the Android TV writes it. The desktop keeps one too; the Apple TV's is its website's, so it writes none. */
+    val library: JsonArray = JsonArray(emptyList())
 )
 
 /** What [TvBackupFormat.read] found in a backup. */
@@ -55,7 +57,7 @@ data class BackupContents(
 
 /**
  * The Android TV's whole-TV backup file (`fetch-backup`, its `TvBackup` and `ProfileTransfer`),
- * for the Apple TV, so a backup made on one restores on the other (#1631).
+ * for the Apple TV and the desktop, so a backup made on one restores on the others (#1631).
  *
  * The file is the Android TV's version 2: one `fetch-profile` document per profile, with
  * `primary`, `hadPin`, `usesPrimaryAddons` and (when asked for) `addons` beside it. What each
@@ -107,7 +109,7 @@ object TvBackupFormat {
             profile.avatarId?.let { put("avatarId", it) }
         })
         put("settings", profile.settings ?: JsonObject(emptyMap()))
-        put("library", JsonArray(emptyList()))
+        put("library", profile.library)
         put("watched", toTvWatched(profile.progress, now))
         put("progress", toTvProgress(profile.progress))
         profile.parental?.let { put("parental", it) }
@@ -213,7 +215,8 @@ object TvBackupFormat {
             settings = document["settings"] as? JsonObject,
             progress = fromTv(document["progress"] as? JsonObject, document["watched"] as? JsonArray),
             addons = (document["addons"] as? JsonObject)?.let(::decodeAddons),
-            parental = document["parental"] as? JsonObject
+            parental = document["parental"] as? JsonObject,
+            library = document["library"] as? JsonArray ?: JsonArray(emptyList())
         )
     }
 

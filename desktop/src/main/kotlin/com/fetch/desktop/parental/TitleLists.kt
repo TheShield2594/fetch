@@ -180,6 +180,12 @@ class TitleListsState(private val store: JsonFile<Map<String, ProfileTitleLists>
 
     fun cycle(profileId: Int, title: ParentalTitle) = setState(profileId, title, stateFor(profileId, title).next)
 
+    /** Replaces a profile's lists: a backup's added to its own. */
+    fun setLists(profileId: Int, lists: ProfileTitleLists) {
+        if (profileId == DesktopProfile.PRIMARY_ID || lists == listsFor(profileId)) return
+        save(if (lists.isEmpty) all - profileId else all + (profileId to lists))
+    }
+
     /** A deleted profile's lists go with it. */
     fun deleteProfile(profileId: Int) {
         if (profileId in all) save(all - profileId)

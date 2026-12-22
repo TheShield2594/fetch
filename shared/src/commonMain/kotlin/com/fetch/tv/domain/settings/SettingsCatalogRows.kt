@@ -20,6 +20,8 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(PROFILES, "profile_section_startup"),
     both(PROFILES, "profile_remember_last_profile", "start-up", "profile picker", "who's watching", section = "profile_section_startup"),
     both(PROFILES, "parental_lock_profiles_title", "pin", "lock", "parental", "limits", section = "locks"),
+    desktop(PROFILES, "save_a_backup", "backup", "export", "file", section = "backup"),
+    desktop(PROFILES, "restore_a_backup", "backup", "import", "file", section = "backup"),
 
     // PLAYBACK_BASICS
     tv(PLAYBACK_BASICS, "essential_playback_header_title"),

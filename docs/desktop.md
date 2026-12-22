@@ -1,14 +1,13 @@
 # Fetch for desktop (Linux first)
 
-Fetch for desktop is a personal tool for the owner and friends, not a product that tracks the TV
-app feature for feature. It is a Compose Multiplatform (JVM) app in [`desktop/`](../desktop) that
+Fetch for desktop is a personal tool for the owner and friends, kept close to the TV apps. It is a Compose Multiplatform (JVM) app in [`desktop/`](../desktop) that
 shares the Stremio addon protocol, the domain models and stream parsing and ranking with the TV
 app through [`shared/`](../shared), plays in mpv's own window by default, and syncs with the Fetch
 website. Desktop work never gates a TV release.
 
 Linux is the first target. Windows and macOS use the same code once their packaging and players
-are set up. There is no parity list to keep up: a feature lands on desktop when someone wants it
-there. Desktop clients that duplicate the TV's (media servers, Trakt and Simkl, the website) move
+are set up. Parity with the Android TV and Apple TV apps is checked in a pass now and then; what
+is still missing here is under [Next steps](#next-steps). Desktop clients that duplicate the TV's (media servers, Trakt and Simkl, the website) move
 into `shared/` when they are next touched, and new work doesn't add more duplication.
 
 ## Install
@@ -83,6 +82,8 @@ Everything is kept in `$XDG_CONFIG_HOME/fetch` (normally `~/.config/fetch`):
 | `parental-titles.json` | Titles hidden from or always allowed on each profile |
 | `website.json` | The Fetch website sign-in (owner-readable only), for the whole app |
 | `synced-keys.json` | Per profile: a fingerprint of each API key as the last sync with the Fetch website left it (no key itself) |
+| `live-tv.json` | Per profile: what Live TV keeps on this computer only (the last channel and source, reminders, genres) |
+| `synced-settings.json` | Per profile: the settings the last sync with the Fetch website agreed on |
 | `addon-health.json` | Each addon's recent response times and failures (Addons › Addon health) |
 
 These are the main profile's. Every other profile keeps its own copies in `profiles/<id>/`
@@ -485,6 +486,19 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   the folder's tile is pointed at. Renaming a local list renames the collection sources showing it.
 - A scrollbar on every long page and list, to grab and drag.
 - Escape goes back (and closes the sources panel first).
+- **Live TV**: channels from addons and media servers with now and next, a guide with search,
+  favourites, recordings, reminders, typed channel numbers, and a Live now row of sports on Home.
+  Its choices sync with the profile. A profile with limits has no Live TV.
+- **Home rows of your own**: Watchlist, New episodes and any catalog as a Top 10. Pinned rows sync.
+- **Not interested** on a card's right-click menu hides the title from Home, See all, Search and
+  More like this; Layout › Hidden titles brings it back, and can hide watched titles too.
+- **Hidden from Up Next**: a show removed from Continue Watching stays off Next Up on every device
+  of the profile until it is watched again, or restored in Layout › Continue Watching.
+- **Calendar and Watch statistics**, from the Library: the Fetch website's when paired, else worked
+  out from this computer's history (needs a TMDB key).
+- **Backup**, in Settings › Profiles on the main profile: every profile's settings, library, history
+  and limits (and addons, if asked) in one file, the same as the TVs'. A profile with a PIN is
+  left out unless the main profile has one too. API keys, sign-ins and PINs are never in it.
 
 ## How the code is split
 
@@ -503,7 +517,12 @@ Two Kotlin rules now apply across the module boundary:
 
 ## Next steps
 
-Whatever the owner and friends need next. Two standing rules:
+Whatever the owner and friends need next. On the TV and not here yet: people and media servers in
+Search, AniList and MyAnimeList, importing from other apps, Spotlight, remembering
+a show's audio and subtitle tracks, matching Trakt's episode numbering, Check everything, the speed
+test, and scheduling recordings on a media server.
+
+Two standing rules:
 
 1. **Move duplicated clients into `shared`** when they are next touched (media servers,
    Trakt/Simkl, the Fetch website), putting their Android dependencies behind interfaces first,

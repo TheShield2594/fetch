@@ -255,13 +255,7 @@ private fun PlaybackNavHost(
                 },
                 onNavigateToAddons = { navController.navigate(Screen.AddonManager.route) },
                 onCustomiseHome = { rowKey -> navController.navigate(Screen.CatalogOrder.createRoute(rowKey)) },
-                onOpenLiveTvSettings = {
-                    navController.navigate(Screen.Settings.route) { launchSingleTop = true }
-                    runCatching {
-                        navController.getBackStackEntry(Screen.Settings.route)
-                            .savedStateHandle[SETTINGS_OPEN_PAGE_KEY] = com.fetch.tv.ui.screens.settings.SettingsCategory.LAYOUT.name
-                    }
-                },
+                onOpenLiveTvSettings = { navController.openLiveTvSettings() },
                 onOpenYouTube = { navController.navigate(Screen.YouTube.route) { launchSingleTop = true } },
                 onPlayLiveChannel = { channel ->
                     navController.navigate(Screen.Stream.liveChannelRoute(channel))
@@ -1444,7 +1438,7 @@ private fun PlaybackNavHost(
                             )
                         )
                     },
-                    onOpenSettings = { navController.navigate(Screen.Settings.route) { launchSingleTop = true } }
+                    onOpenSettings = { navController.openLiveTvSettings() }
                 )
             }
         }
@@ -1702,6 +1696,15 @@ private fun PlaybackNavHost(
 
 /** Saved-state key on the Settings entry naming the [com.fetch.tv.ui.screens.settings.SettingsCategory] to open. */
 private const val SETTINGS_OPEN_PAGE_KEY = "settings_open_page"
+
+/** Settings, on its Live TV page (#1692). */
+private fun NavHostController.openLiveTvSettings() {
+    navigate(Screen.Settings.route) { launchSingleTop = true }
+    runCatching {
+        getBackStackEntry(Screen.Settings.route)
+            .savedStateHandle[SETTINGS_OPEN_PAGE_KEY] = com.fetch.tv.ui.screens.settings.SettingsCategory.LIVE_TV.name
+    }
+}
 
 /*
  * Where playback leaves the episode the detail page should focus on return, as Ints in the detail

@@ -104,6 +104,60 @@ class LiveTvSettingsDataStore @Inject constructor(
         }
     }
 
+    private val lastChannelKey = stringPreferencesKey(LAST_CHANNEL_KEY)
+
+    /** The channel this profile last watched on this TV (#1688); null when there is none yet. */
+    val lastChannel: Flow<LiveTvChannel?> = preferences.map { LiveTvLastChannel.decode(it[lastChannelKey])?.channel }
+
+    suspend fun setLastChannel(channel: LiveTvChannel) {
+        factory.get(profileManager.activeProfileId.value, FEATURE).edit {
+            it[lastChannelKey] = LiveTvLastChannel.encode(LiveTvLastChannel.of(channel))
+        }
+    }
+
+    private val startOnLastChannelKey = booleanPreferencesKey("live_tv_start_on_last_channel")
+
+    /** Whether Live TV opens on the last channel, playing, rather than on the guide (#1695). */
+    val startOnLastChannel: Flow<Boolean> = preferences.map { it[startOnLastChannelKey] ?: DEFAULT_START_ON_LAST_CHANNEL }
+
+    suspend fun setStartOnLastChannel(on: Boolean) {
+        factory.get(profileManager.activeProfileId.value, FEATURE).edit { it[startOnLastChannelKey] = on }
+    }
+
+    private val lastSourceKey = stringPreferencesKey(LAST_SOURCE_KEY)
+
+    /** The source last picked in the guide on this TV (#1691); null when there is none yet. */
+    suspend fun lastSource(): String? = preferences.first()[lastSourceKey]
+
+    suspend fun setLastSource(sourceKey: String) {
+        factory.get(profileManager.activeProfileId.value, FEATURE).edit { it[lastSourceKey] = sourceKey }
+    }
+
+    private val teamsKey = stringPreferencesKey("live_tv_favourite_teams")
+
+    /** This profile's favourite teams (#1677), as typed and in that order. */
+    val favouriteTeams: Flow<List<String>> = preferences.map { LiveSports.teamsOf(it[teamsKey].orEmpty()) }
+
+    /** Sets the favourite teams from [text], separated by commas or lines; blank removes them. */
+    suspend fun setFavouriteTeams(text: String) {
+        factory.get(profileManager.activeProfileId.value, FEATURE).edit { prefs ->
+            val teams = LiveSports.teamsOf(text)
+            if (teams.isEmpty()) prefs.remove(teamsKey) else prefs[teamsKey] = teams.joinToString(", ")
+        }
+    }
+
+    private val leagueKey = stringPreferencesKey("live_tv_league")
+
+    /** The league Home's Live Now is narrowed to (#1678); null is all of them. */
+    val league: Flow<SportsLeague?> =
+        preferences.map { prefs -> prefs[leagueKey]?.let { name -> SportsLeague.entries.firstOrNull { it.name == name } } }
+
+    suspend fun setLeague(league: SportsLeague?) {
+        factory.get(profileManager.activeProfileId.value, FEATURE).edit { prefs ->
+            if (league == null) prefs.remove(leagueKey) else prefs[leagueKey] = league.name
+        }
+    }
+
     private fun genreKey(sourceKey: String) = stringPreferencesKey("live_tv_genre:$sourceKey")
 
     /** The genre filter last picked for [sourceKey] (#751); null for All, or none picked yet. */
@@ -118,6 +172,11 @@ class LiveTvSettingsDataStore @Inject constructor(
     companion object {
         const val FEATURE = "live_tv_settings"
         const val DEFAULT_ENABLED = false
+        const val DEFAULT_START_ON_LAST_CHANNEL = false
+
+        /** What this TV last watched: about this device, so it stays on it. */
+        const val LAST_CHANNEL_KEY = "live_tv_last_channel"
+        const val LAST_SOURCE_KEY = "live_tv_last_source"
 
         private val json = Json { ignoreUnknownKeys = true }
         private val urlsSerializer = MapSerializer(String.serializer(), String.serializer())

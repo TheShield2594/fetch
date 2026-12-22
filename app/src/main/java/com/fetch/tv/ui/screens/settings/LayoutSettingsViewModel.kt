@@ -37,11 +37,6 @@ import javax.inject.Inject
 
 data class LayoutSettingsUiState(
     val sidebarCollapsedByDefault: Boolean = false,
-    /** Live TV in the sidebar (#660), and whether there is a source for it to show. */
-    val liveTvEnabled: Boolean = com.fetch.tv.core.livetv.LiveTvSettingsDataStore.DEFAULT_ENABLED,
-    val liveTvAvailable: Boolean = false,
-    /** Live-TV addons, each with the XMLTV guide set for it, if any (#684). */
-    val liveTvGuideAddons: List<LiveTvGuideAddon> = emptyList(),
     val modernLandscapePostersEnabled: Boolean = true,
     val heroSectionEnabled: Boolean = true,
     val modernHeroFullScreenBackdropEnabled: Boolean = true,
@@ -89,14 +84,8 @@ data class LayoutSettingsUiState(
     val trailerCropToFill: Boolean = true,
 )
 
-/** A live-TV addon in settings and the XMLTV guide address set for it (#684); null when none is. */
-data class LiveTvGuideAddon(val baseUrl: String, val name: String, val xmltvUrl: String?)
-
 sealed class LayoutSettingsEvent {
     data class SetSidebarCollapsed(val collapsed: Boolean) : LayoutSettingsEvent()
-    data class SetLiveTvEnabled(val enabled: Boolean) : LayoutSettingsEvent()
-    /** A blank [url] removes the addon's guide. */
-    data class SetLiveTvXmltvUrl(val addonBaseUrl: String, val url: String) : LayoutSettingsEvent()
     data class SetModernLandscapePostersEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetHeroSectionEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetModernHeroFullScreenBackdropEnabled(val enabled: Boolean) : LayoutSettingsEvent()
@@ -158,10 +147,7 @@ class LayoutSettingsViewModel @Inject constructor(
     private val trailerSettingsDataStore: TrailerSettingsDataStore,
     private val metaRepository: com.fetch.tv.domain.repository.MetaRepository,
     private val profileManager: com.fetch.tv.core.profile.ProfileManager,
-    private val liveTvSettings: com.fetch.tv.core.livetv.LiveTvSettingsDataStore,
-    private val liveTvRepository: com.fetch.tv.core.livetv.LiveTvRepository,
-    private val websiteStore: com.fetch.tv.data.website.FetchWebsiteStore,
-    private val addonGuide: com.fetch.tv.core.livetv.AddonGuideSource
+    private val websiteStore: com.fetch.tv.data.website.FetchWebsiteStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LayoutSettingsUiState())
@@ -191,27 +177,6 @@ class LayoutSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             layoutPreferenceDataStore.sidebarCollapsedByDefault.distinctUntilChanged().collectLatest { collapsed ->
                 updateUiStateIfChanged { it.copy(sidebarCollapsedByDefault = collapsed) }
-            }
-        }
-        viewModelScope.launch {
-            liveTvSettings.enabled.distinctUntilChanged().collectLatest { enabled ->
-                updateUiStateIfChanged { it.copy(liveTvEnabled = enabled) }
-            }
-        }
-        viewModelScope.launch {
-            liveTvRepository.probeServers()
-            liveTvRepository.hasSources.collectLatest { available ->
-                updateUiStateIfChanged { it.copy(liveTvAvailable = available) }
-            }
-        }
-        viewModelScope.launch {
-            kotlinx.coroutines.flow.combine(liveTvRepository.addonSources, liveTvSettings.xmltvUrls) { sources, urls ->
-                // One guide per addon: an addon with several channel catalogs shares it.
-                sources.distinctBy { it.addon.baseUrl }.map { source ->
-                    LiveTvGuideAddon(source.addon.baseUrl, source.addon.displayName, urls[source.addon.baseUrl])
-                }
-            }.distinctUntilChanged().collectLatest { addons ->
-                updateUiStateIfChanged { it.copy(liveTvGuideAddons = addons) }
             }
         }
         viewModelScope.launch {
@@ -431,12 +396,6 @@ class LayoutSettingsViewModel @Inject constructor(
     fun onEvent(event: LayoutSettingsEvent) {
         when (event) {
             is LayoutSettingsEvent.SetSidebarCollapsed -> setSidebarCollapsed(event.collapsed)
-            is LayoutSettingsEvent.SetLiveTvEnabled -> viewModelScope.launch { liveTvSettings.setEnabled(event.enabled) }
-            is LayoutSettingsEvent.SetLiveTvXmltvUrl -> viewModelScope.launch {
-                liveTvSettings.setXmltvUrl(event.addonBaseUrl, event.url)
-                // Read the file again even when the address is the same, so Save also refreshes it.
-                addonGuide.clearGuides()
-            }
             is LayoutSettingsEvent.SetModernLandscapePostersEnabled -> setModernLandscapePostersEnabled(event.enabled)
             is LayoutSettingsEvent.SetModernHeroFullScreenBackdropEnabled -> setModernHeroFullScreenBackdropEnabled(event.enabled)
             is LayoutSettingsEvent.SetHeroSectionEnabled -> setHeroSectionEnabled(event.enabled)
@@ -488,7 +447,6 @@ class LayoutSettingsViewModel @Inject constructor(
                 layoutPreferenceDataStore.resetToDefaults(event.group)
                 // The rows on these pages kept in other stores.
                 when (event.group) {
-                    LayoutResetGroup.SIDEBAR -> liveTvSettings.setEnabled(com.fetch.tv.core.livetv.LiveTvSettingsDataStore.DEFAULT_ENABLED)
                     LayoutResetGroup.DETAIL_PAGE -> trailerSettingsDataStore.resetToDefaults()
                     else -> Unit
                 }

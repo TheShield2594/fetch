@@ -19,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -233,7 +234,11 @@ class LiveTvViewModel @Inject constructor(
                 if (!known.containsAll(servers)) {
                     val sources = runSuspendCatching { repository.sources() }.getOrDefault(emptyList())
                     _state.update { it.copy(sources = sources) }
-                    if (_state.value.selectedKey == null) sources.firstOrNull()?.let { select(it.key) }
+                    val selected = _state.value.selectedKey
+                    val remembered = rememberedSource(sources)
+                    if (selected == null) (remembered ?: sources.firstOrNull()?.key)?.let(::select)
+                    // The server last watched was only now found: go to it, unless the guide is in use.
+                    else if (remembered != null && remembered != selected && !_state.value.isInUse()) select(remembered)
                     loadRecordings()
                 }
             }
@@ -245,11 +250,43 @@ class LiveTvViewModel @Inject constructor(
             val sources = runSuspendCatching { repository.sources() }.getOrDefault(emptyList())
             val keep = _state.value.selectedKey?.takeIf { key -> sources.any { it.key == key } }
             _state.update { it.copy(sources = sources, loadingSources = false) }
-            val selected = keep ?: sources.firstOrNull()?.key
+            val selected = keep ?: rememberedSource(sources) ?: sources.firstOrNull()?.key
             if (selected != null) select(selected)
             loadRecordings()
         }
     }
+
+    private var sourcePicked = false
+
+    /** The source last picked on this TV (#1691), while it is among [sources] and none was picked since. */
+    private suspend fun rememberedSource(sources: List<LiveTvSource>): String? {
+        if (sourcePicked) return null
+        val key = runSuspendCatching { settings.lastSource() }.getOrNull() ?: return null
+        return key.takeIf { sources.any { source -> source.key == it } }
+    }
+
+    private fun LiveTvUiState.isInUse(): Boolean =
+        sourcePicked || query.isNotEmpty() || favouritesOnly || windowStartMs > nowSlotMs
+
+    /** The viewer picks a source: the guide opens on it next time too. */
+    fun pickSource(sourceKey: String) {
+        sourcePicked = true
+        viewModelScope.launch { runSuspendCatching { settings.setLastSource(sourceKey) } }
+        select(sourceKey)
+    }
+
+    /**
+     * The channel to play as Live TV opens (#1695): the last one, when the profile starts on it and
+     * its source is still there. The player then lists the channels around it itself.
+     */
+    suspend fun channelToStartOn(): LiveTvChannel? = runSuspendCatching {
+        if (!settings.startOnLastChannel.first()) return@runSuspendCatching null
+        val last = settings.lastChannel.first() ?: return@runSuspendCatching null
+        repository.source(last.sourceKey) ?: return@runSuspendCatching null
+        LiveTvChannels.markLive(last.videoId)
+        LiveTvZapSession.start(listOf(last), last, emptyMap())
+        last
+    }.getOrNull()
 
     fun select(sourceKey: String) {
         val source = _state.value.sources.firstOrNull { it.key == sourceKey } ?: return

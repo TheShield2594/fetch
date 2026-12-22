@@ -258,6 +258,14 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     desktop(MEDIA_SERVERS, "libraries", "jellyfin", "emby", "plex", "refresh libraries", "remove server"),
     desktop(MEDIA_SERVERS, "media_server_quality", "transcode", "bitrate", "mbps", section = "playback"),
 
+    // LIVE_TV (#1692)
+    tv(LIVE_TV, "live_tv_title", "iptv", "channels"),
+    tv(LIVE_TV, "layout_live_tv", "sidebar"),
+    tv(LIVE_TV, "live_tv_start_last_title", "last channel", "start", "resume"),
+    tv(LIVE_TV, "live_tv_teams_title", "teams", "sports", "games", "live now"),
+    // An addon's XMLTV guide (#684); one row per addon, found as one.
+    tv(LIVE_TV, "live_tv_xmltv_title", "xmltv", "epg", "guide", "iptv", "live tv"),
+
     // TMDB
     tv(TMDB, "tmdb_title", essential = ON_TV),
     both(TMDB, "tmdb_enable_title", "enrichment", "themoviedb", "metadata", "artwork", section = "enrichment", essential = ON_BOTH),
@@ -367,9 +375,6 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     both(LAYOUT, "layout_hide_unreleased", "upcoming", "not out", section = "home", essential = ON_BOTH),
     both(LAYOUT, "layout_overall_ratings", "ratings", "imdb", "tmdb", section = "hero"),
     tv(LAYOUT, "layout_collapse_sidebar"),
-    tv(LAYOUT, "layout_live_tv"),
-    // A Live TV addon's XMLTV guide (#684); one row per addon, found as one.
-    tv(LAYOUT, "live_tv_xmltv_title", "xmltv", "epg", "guide", "iptv", "live tv"),
     tv(LAYOUT, "layout_section_home"),
     tv(LAYOUT, "layout_section_content"),
     tv(LAYOUT, "layout_section_sidebar"),

@@ -40,6 +40,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +105,14 @@ fun LiveTvScreen(
     viewModel: LiveTvViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Once per visit, so Back from the channel stays on the guide (#1695).
+    var startChecked by rememberSaveable { mutableStateOf(false) }
+    val startChannel by rememberUpdatedState(onPlayChannel)
+    LaunchedEffect(Unit) {
+        if (startChecked) return@LaunchedEffect
+        startChecked = true
+        viewModel.channelToStartOn()?.let { startChannel(it) }
+    }
     // The "now" marker moves on its own, and the guide moves on to the next half hour once the
     // one it starts on has passed (#748), on resume (back from the player, say) or while showing.
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -152,7 +162,7 @@ fun LiveTvScreen(
                             FetchChip(
                                 label = source.label,
                                 selected = source.key == state.selectedKey,
-                                onClick = { viewModel.select(source.key) }
+                                onClick = { viewModel.pickSource(source.key) }
                             )
                         }
                     }

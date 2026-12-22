@@ -27,6 +27,7 @@ internal enum class SettingsCategory(
     ANIME_SKIP(SettingsPageId.ANIME_SKIP),
     ADDONS(SettingsPageId.ADDONS),
     MEDIA_SERVERS(SettingsPageId.MEDIA_SERVERS),
+    LIVE_TV(SettingsPageId.LIVE_TV),
     TMDB(SettingsPageId.TMDB),
     MDBLIST(SettingsPageId.MDBLIST),
     CUSTOMISE_HOME(SettingsPageId.HOME),

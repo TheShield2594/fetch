@@ -57,6 +57,7 @@ enum class SettingsPageId(
     ANIME_SKIP(SettingsGroup.PLAYBACK, "Anime Skip", parent = SKIP_SEGMENTS, platforms = TV_ONLY),
     ADDONS(SettingsGroup.SOURCES, "Addons"),
     MEDIA_SERVERS(SettingsGroup.SOURCES, "Media servers"),
+    LIVE_TV(SettingsGroup.SOURCES, "Live TV", platforms = TV_ONLY),
     METADATA(SettingsGroup.SOURCES, "Metadata", isHub = true),
     TMDB(SettingsGroup.SOURCES, "TMDB", parent = METADATA, essentialReducedOn = BOTH),
     MDBLIST(SettingsGroup.SOURCES, "MDBList", parent = METADATA, essentialReducedOn = BOTH),

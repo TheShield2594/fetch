@@ -12,6 +12,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -184,6 +185,48 @@ class LiveTvViewModelTest {
             val next = start + LiveTvGuideWindow.WIDTH_MS
             assertEquals(next, viewModel.state.value.windowStartMs)
             coVerify { repository.programs(source, any(), next, next + LiveTvGuideWindow.WIDTH_MS) }
+        }
+    }
+
+    @Test
+    fun `the guide opens on the source last picked, and a pick is remembered`() = runTest {
+        val plex = LiveTvSource.MediaServer("plex", "Plex")
+        val repository = repository()
+        coEvery { repository.sources() } returns listOf(source, plex)
+        val settings = settings()
+        coEvery { settings.lastSource() } returns plex.key
+        withViewModel(repository, settings) { viewModel ->
+            assertEquals(plex.key, viewModel.state.value.selectedKey)
+            coVerify(exactly = 0) { settings.setLastSource(any()) }
+            viewModel.pickSource(source.key)
+            runCurrent()
+            assertEquals(source.key, viewModel.state.value.selectedKey)
+            coVerify(exactly = 1) { settings.setLastSource(source.key) }
+        }
+    }
+
+    @Test
+    fun `the last channel is started on only when set, and while its source is there`() = runTest {
+        val repository = repository()
+        val settings = settings()
+        val on = MutableStateFlow(false)
+        every { settings.startOnLastChannel } returns on
+        every { settings.lastChannel } returns MutableStateFlow(channel)
+        coEvery { repository.source(source.key) } returns source
+        withViewModel(repository, settings) { viewModel ->
+            fun start(): LiveTvChannel? {
+                var started: LiveTvChannel? = null
+                backgroundScope.launch { started = viewModel.channelToStartOn() }
+                runCurrent()
+                return started
+            }
+            assertEquals(null, start())
+            on.value = true
+            assertEquals(channel, start())
+            assertEquals(channel, com.fetch.tv.core.livetv.LiveTvZapSession.lineupFor(channel.videoId)?.current)
+            coEvery { repository.source(source.key) } returns null
+            assertEquals(null, start())
+            com.fetch.tv.core.livetv.LiveTvZapSession.clearForTest()
         }
     }
 }

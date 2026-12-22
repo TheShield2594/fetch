@@ -71,4 +71,20 @@
     <string name="live_tv_earlier">‹ 3 ure</string>
     <string name="live_tv_now">Zdaj</string>
     <string name="live_tv_later">3 ure ›</string>
+    <!-- The Channels panel in the player (#1685, #1695). -->
+    <string name="live_tv_panel_loading">Nalaganje kanalov …</string>
+    <string name="live_tv_panel_guide">V vodniku</string>
+    <!-- Settings, Live TV (#1692, #1677, #1695). -->
+    <string name="live_tv_settings_subtitle">Vaši kanali, njihov spored in tekme, ki jih spremljate.</string>
+    <string name="live_tv_start_last_title">Začni z zadnjim kanalom</string>
+    <string name="live_tv_start_last_sub">TV v živo se odpre z nazadnje gledanim kanalom. Tipka Nazaj odpre spored.</string>
+    <string name="live_tv_teams_title">Priljubljene ekipe</string>
+    <string name="live_tv_teams_sub">Njihove tekme so na začetnem zaslonu prve.</string>
+    <string name="live_tv_teams_none">Brez</string>
+    <string name="live_tv_teams_dialog">Ekipe ločite z vejicami in jih zapišite tako kot v sporedu.</string>
+    <string name="live_tv_teams_placeholder">Olimpija, Arsenal</string>
+    <!-- Live now on Home: league chips and games coming up (#1678, #1679). -->
+    <string name="home_row_live_now_all">Vse</string>
+    <string name="home_row_live_now_today">Danes %1$s</string>
+    <string name="home_row_live_next">Prihajajoče tekme</string>
 </resources>

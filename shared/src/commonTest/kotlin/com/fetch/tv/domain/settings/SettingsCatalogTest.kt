@@ -17,10 +17,11 @@ class SettingsCatalogTest {
             ),
             SettingsCatalog.railPages(SettingsPlatform.DESKTOP).map { it.englishName }
         )
-        // The TV has two pages more under System: Check everything and Configure from phone.
+        // The TV has three pages more: Live TV, and under System Check everything and Configure from phone.
         assertEquals(
             SettingsCatalog.railPages(SettingsPlatform.DESKTOP),
-            SettingsCatalog.railPages(SettingsPlatform.TV) - SettingsPageId.CHECK_EVERYTHING - SettingsPageId.PHONE
+            SettingsCatalog.railPages(SettingsPlatform.TV) -
+                setOf(SettingsPageId.LIVE_TV, SettingsPageId.CHECK_EVERYTHING, SettingsPageId.PHONE)
         )
     }
 

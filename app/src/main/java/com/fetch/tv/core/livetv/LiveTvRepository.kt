@@ -32,6 +32,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val SERVER_KEY_PREFIX = "server:"
+
 /** Where Live TV channels come from (#660): an addon's `tv` catalog, or a media server. */
 sealed interface LiveTvSource {
     val key: String
@@ -53,7 +55,7 @@ sealed interface LiveTvSource {
     }
 
     data class MediaServer(val connectionId: String, override val label: String) : LiveTvSource {
-        override val key: String get() = "server:$connectionId"
+        override val key: String get() = "$SERVER_KEY_PREFIX$connectionId"
     }
 }
 
@@ -137,6 +139,17 @@ class LiveTvRepository @Inject constructor(
             .filter { it.id in serversWithChannels.value }
             .map { LiveTvSource.MediaServer(it.id, serverRepository.sourceLabel(it)) }
         return addons + servers
+    }
+
+    /**
+     * The source with [key], without waiting for [probeServers]: a channel that plays came from a
+     * server that has Live TV (#1688). Null when its addon is gone.
+     */
+    suspend fun source(key: String): LiveTvSource? {
+        val connectionId = key.removePrefix(SERVER_KEY_PREFIX).takeIf { it != key }
+            ?: return addonSources.first().firstOrNull { it.key == key }
+        return serverRepository.enabledConnections().firstOrNull { it.id == connectionId }
+            ?.let { LiveTvSource.MediaServer(it.id, serverRepository.sourceLabel(it)) }
     }
 
     /**

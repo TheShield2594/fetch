@@ -71,4 +71,20 @@
     <string name="live_tv_earlier">‹ 3 Stunden</string>
     <string name="live_tv_now">Jetzt</string>
     <string name="live_tv_later">3 Stunden ›</string>
+    <!-- The Channels panel in the player (#1685, #1695). -->
+    <string name="live_tv_panel_loading">Kanäle werden geladen …</string>
+    <string name="live_tv_panel_guide">In der Übersicht</string>
+    <!-- Settings, Live TV (#1692, #1677, #1695). -->
+    <string name="live_tv_settings_subtitle">Deine Sender, ihre Programmübersicht und die Spiele, die du verfolgst.</string>
+    <string name="live_tv_start_last_title">Mit dem letzten Sender starten</string>
+    <string name="live_tv_start_last_sub">Live-TV startet mit dem zuletzt gesehenen Sender. Zurück führt zur Programmübersicht.</string>
+    <string name="live_tv_teams_title">Lieblingsteams</string>
+    <string name="live_tv_teams_sub">Ihre Spiele stehen auf der Startseite vorn.</string>
+    <string name="live_tv_teams_none">Keine</string>
+    <string name="live_tv_teams_dialog">Teams mit Kommas trennen, so geschrieben wie in deiner Programmübersicht.</string>
+    <string name="live_tv_teams_placeholder">Bayern, Arsenal</string>
+    <!-- Live now on Home: league chips and games coming up (#1678, #1679). -->
+    <string name="home_row_live_now_all">Alle</string>
+    <string name="home_row_live_now_today">Heute %1$s</string>
+    <string name="home_row_live_next">Kommende Spiele</string>
 </resources>

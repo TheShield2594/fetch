@@ -54,6 +54,7 @@ class SettingsSearchIndexTest {
             "settings/MediaServersSettingsScreen.kt",
             "settings/MediaServerSettingsScreen.kt"
         ),
+        SettingsCategory.LIVE_TV to listOf("settings/LiveTvSettingsScreen.kt"),
         SettingsCategory.TMDB to listOf("settings/TmdbSettingsScreen.kt"),
         SettingsCategory.MDBLIST to listOf("settings/MDBListSettingsScreen.kt"),
         SettingsCategory.APPEARANCE to listOf(

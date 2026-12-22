@@ -19,6 +19,7 @@ import { useOnTitleClose, useTitlePanel } from "../components/media-detail/title
 import { historyItemImdbId, watchEventTitle } from "../utils/watchEvents";
 import { timeUntil } from "../utils/timeAgo";
 import { loadErrorMessage } from "../utils/loadError";
+import { useIsKidsProfile } from "../hooks/useProfile";
 import { useAccount } from "../hooks/useAccount";
 import { useCachedState } from "../hooks/useCachedState";
 import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
@@ -187,7 +188,10 @@ export function DiscoverPage() {
     AI_CONFIG_CACHE_KEY,
     { configured: false, lastGeneratedAt: null }
   );
-  const aiActive = aiConfig.configured;
+  // The server never asks an AI provider about a kids profile, so the account
+  // having one doesn't make these AI picks there.
+  const isKids = useIsKidsProfile();
+  const aiActive = aiConfig.configured && !isKids;
   const aiLastGeneratedAt = aiConfig.lastGeneratedAt;
   const [movieReasons, setMovieReasons] = useCachedState<Record<string, string>>(cacheKeys.movieRecReasons, {});
   const [seriesReasons, setSeriesReasons] = useCachedState<Record<string, string>>(cacheKeys.seriesRecReasons, {});
@@ -509,7 +513,7 @@ export function DiscoverPage() {
       if (superseded()) return;
       setAiConfig({ configured: configRes.configured, lastGeneratedAt: configRes.lastGeneratedAt ?? null });
 
-      if (!configRes.configured) {
+      if (!configRes.configured || isKids) {
         setMovieRecsLoading(false);
         setSeriesRecsLoading(false);
         return;
@@ -537,6 +541,7 @@ export function DiscoverPage() {
     setMovieRecsFailed,
     setSeriesRecsFailed,
     setAiConfig,
+    isKids,
   ]);
 
   // The mount's version: nothing asked when the config — and, if AI is on,
@@ -1185,32 +1190,36 @@ export function DiscoverPage() {
         />
       )}
 
-      <DiscoverRail
-        title="Films picked for you"
-        reason={aiReason}
-        items={movieRecsRail}
-        loading={movieRecs.loading && aiActive}
-        failed={movieRecs.failed}
-        onRetry={() => void (aiActive ? loadMovieRecs() : loadAiSection())}
-        empty={allSeen(movieRecs.value)}
-        reasons={movieReasons}
-        marker={aiMarker}
-        onSelect={openMeta}
-        cardState={cardState}
-      />
-      <DiscoverRail
-        title="Shows picked for you"
-        reason={aiReason}
-        items={seriesRecsRail}
-        loading={seriesRecsSection.loading && aiActive}
-        failed={seriesRecsSection.failed}
-        onRetry={() => void (aiActive ? loadSeriesRecs() : loadAiSection())}
-        empty={allSeen(seriesRecsSection.value)}
-        reasons={seriesReasons}
-        marker={aiMarker}
-        onSelect={(i) => openMeta({ ...i, type: "series" })}
-        cardState={(i) => cardState({ ...i, type: "series" })}
-      />
+      {!isKids && (
+        <>
+          <DiscoverRail
+            title="Films picked for you"
+            reason={aiReason}
+            items={movieRecsRail}
+            loading={movieRecs.loading && aiActive}
+            failed={movieRecs.failed}
+            onRetry={() => void (aiActive ? loadMovieRecs() : loadAiSection())}
+            empty={allSeen(movieRecs.value)}
+            reasons={movieReasons}
+            marker={aiMarker}
+            onSelect={openMeta}
+            cardState={cardState}
+          />
+          <DiscoverRail
+            title="Shows picked for you"
+            reason={aiReason}
+            items={seriesRecsRail}
+            loading={seriesRecsSection.loading && aiActive}
+            failed={seriesRecsSection.failed}
+            onRetry={() => void (aiActive ? loadSeriesRecs() : loadAiSection())}
+            empty={allSeen(seriesRecsSection.value)}
+            reasons={seriesReasons}
+            marker={aiMarker}
+            onSelect={(i) => openMeta({ ...i, type: "series" })}
+            cardState={(i) => cardState({ ...i, type: "series" })}
+          />
+        </>
+      )}
     </PageFrame>
   );
 }

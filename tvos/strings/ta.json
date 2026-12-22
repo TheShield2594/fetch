@@ -250,6 +250,7 @@
   "Open in %@": "%@-இல் திற",
   "Open this profile with its PIN first, then try again.": "முதலில் இந்த சுயவிவரத்தை அதன் PIN மூலம் திறந்து, மீண்டும் முயலவும்.",
   "Open-source licenses": "திறந்த மூல உரிமங்கள்",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Fetch திரைப்படம் மற்றும் டிவி தகவல்கள், கலைப்படங்கள், முன்னோட்டங்கள், நடிகர்கள், தயாரிப்பு விவரங்கள், தொகுப்புகள் மற்றும் பரிந்துரைகளுக்காக TMDB API-ஐ பயன்படுத்துகிறது. இந்த தயாரிப்பு TMDB API-ஐ பயன்படுத்தினாலும் TMDB ஆதரவு அல்லது சான்றளிப்பு பெறவில்லை.",
   "Opens outside Fetch": "Fetch-க்கு வெளியே திறக்கும்",
   "Original": "அசல்",
   "Outline": "வெளிக்கோடு",

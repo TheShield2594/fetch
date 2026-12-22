@@ -1350,7 +1350,8 @@ class FolderDetailViewModel @Inject constructor(
                         tmdbMetadataService.fetchEnrichment(
                             tmdbId = tmdbId,
                             contentType = item.type,
-                            language = tmdbSettings.language
+                            language = tmdbSettings.language,
+                            includeTrailers = tmdbSettings.useTrailers
                         )
                     }.getOrNull()
                 }
@@ -1515,6 +1516,7 @@ class FolderDetailViewModel @Inject constructor(
             // Wait for focus to settle before hitting the network, as the home screen does.
             delay(TRAILER_PREVIEW_DEBOUNCE_MS)
             if (activeTrailerPreviewItemId != itemId) return@launch
+            if (!trailerService.automaticLookupsEnabled()) return@launch
 
             val tmdbId = runSuspendCatching { tmdbService.ensureTmdbId(itemId, apiType) }.getOrNull()
             val trailerSource = trailerService.getTrailerPlaybackSource(
@@ -1641,7 +1643,8 @@ class FolderDetailViewModel @Inject constructor(
                             tmdbMetadataService.fetchEnrichment(
                                 tmdbId = tmdbId,
                                 contentType = item.type,
-                                language = tmdbSettings.language
+                                language = tmdbSettings.language,
+                                includeTrailers = tmdbSettings.useTrailers
                             )
                         }.getOrNull()
                         if (enrichment != null) {

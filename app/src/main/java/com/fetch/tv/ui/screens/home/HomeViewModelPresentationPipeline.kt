@@ -536,6 +536,7 @@ internal fun HomeViewModel.requestTrailerPreviewPipeline(
         if (activeTrailerPreviewItemId != itemId) {
             return@launch
         }
+        if (!trailerService.automaticLookupsEnabled()) return@launch
 
         val tmdbId = try {
             tmdbService.ensureTmdbId(itemId, apiType)

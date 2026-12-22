@@ -264,6 +264,7 @@
   "Open in %@": "Odpri v aplikaciji %@",
   "Open this profile with its PIN first, then try again.": "Najprej odprite ta profil z njegovo kodo PIN, nato poskusite znova.",
   "Open-source licenses": "Odprtokodne licence",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Fetch uporablja API TMDB za metapodatke o filmih in TV serijah, naslovnice, napovednike, igralsko zasedbo, podrobnosti o produkciji, zbirke in priporočila. Ta izdelek uporablja API TMDB, vendar ni odobren ali certificiran s strani TMDB.",
   "Opens outside Fetch": "Odpre se zunaj aplikacije Fetch",
   "Original": "Izvirno",
   "Outline": "Obroba",

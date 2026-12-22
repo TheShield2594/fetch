@@ -250,6 +250,7 @@
   "Open in %@": "%@-এ খুলুন",
   "Open this profile with its PIN first, then try again.": "প্রথমে এই প্রোফাইলটি এর PIN দিয়ে খুলুন, তারপর আবার চেষ্টা করুন।",
   "Open-source licenses": "ওপেন-সোর্স লাইসেন্স",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Fetch মুভি এবং টিভি মেটাডেটা, আর্টওয়ার্ক, ট্রেলার, কাস্ট, প্রোডাকশন বিবরণ, কালেকশন এবং সুপারিশের জন্য TMDB API ব্যবহার করে। এই পণ্যটি TMDB API ব্যবহার করে কিন্তু TMDB দ্বারা অনুমোদিত বা প্রত্যয়িত নয়।",
   "Opens outside Fetch": "Fetch-এর বাইরে খোলে",
   "Original": "অরিজিনাল",
   "Outline": "আউটলাইন",

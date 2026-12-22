@@ -34,6 +34,10 @@ struct LicensesView: View {
                 Text(tr("Fetch is open source. Its source, with the build script that makes this app (tvos/build-ipa.sh), is at %@. To use a changed mpv or FFmpeg, point tvos/project.yml at your own build of MPVKit and run the script.", Self.fetchSource))
                     .focusable()
             }
+            Section("The Movie Database (TMDB)") {
+                Text("Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.")
+                    .focusable()
+            }
             Section("Built with") {
                 ForEach(Self.notices) { notice in
                     VStack(alignment: .leading, spacing: 6) {

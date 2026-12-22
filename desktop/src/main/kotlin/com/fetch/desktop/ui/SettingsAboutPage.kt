@@ -105,8 +105,10 @@ internal fun AboutPage(state: AppState) {
         }
     }
     SettingsSection("Legal") {
+        var licenses by remember { mutableStateOf(false) }
         SettingsRow("Privacy policy", "No telemetry, no required account.", onClick = { uri.openUri(AppInfo.PRIVACY_URL) }) { Chevron() }
-        SettingsRow("Licenses & attribution", null, onClick = { uri.openUri(AppInfo.LICENSE_URL) }) { Chevron() }
+        SettingsRow("Licenses & attribution", null, onClick = { licenses = true }) { Chevron() }
+        if (licenses) LicensesDialog(onDismiss = { licenses = false })
         SettingsRow("Source code", AppInfo.REPO_URL, onClick = { uri.openUri(AppInfo.REPO_URL) }) { Chevron() }
     }
 }

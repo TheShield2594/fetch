@@ -229,6 +229,7 @@
   "Open in %@": "Button; %@ is a player app (Infuse, VLC)",
   "Open this profile with its PIN first, then try again.": "Settings › Manage profiles: the website left an edit out because the profile's PIN wasn't entered on this TV",
   "Open-source licenses": "",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Open-source licenses: TMDB's required notice. TMDB is The Movie Database, not translated",
   "Opens outside Fetch": "A source that plays in another app",
   "Original": "App icon style name (the original red icon)",
   "Outline": "Subtitle background choice: outlined text",

@@ -250,6 +250,7 @@
   "Open in %@": "Abrir en %@",
   "Open this profile with its PIN first, then try again.": "Primero abre este perfil con su PIN y vuelve a intentarlo.",
   "Open-source licenses": "Licencias de código abierto",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Fetch usa la API de TMDB para metadatos de películas y series, ilustraciones, tráilers, elenco, detalles de producción, colecciones y recomendaciones. Este producto usa la API de TMDB pero no está respaldado ni certificado por TMDB.",
   "Opens outside Fetch": "Se abre fuera de Fetch",
   "Original": "Original",
   "Outline": "Contorno",

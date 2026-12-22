@@ -243,6 +243,7 @@
   "Open in %@": "%@で開く",
   "Open this profile with its PIN first, then try again.": "まずこのプロフィールをPINで開いてから、もう一度お試しください。",
   "Open-source licenses": "オープンソースライセンス",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Fetchは映画・TVのメタデータ、アートワーク、予告編、キャスト、制作詳細、コレクション、レコメンドにTMDB APIを使用しています。この製品はTMDB APIを使用していますが、TMDBによって承認または認定されていません。",
   "Opens outside Fetch": "Fetchの外で開きます",
   "Original": "オリジナル",
   "Outline": "アウトライン",

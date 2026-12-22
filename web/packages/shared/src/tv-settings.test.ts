@@ -337,6 +337,9 @@ describe("the wider settings catalogue", () => {
     expect(isFieldVisible(amoled, surfaces)).toBe(true);
     // A parent at its default counts, so the regex field waits for the regex mode.
     expect(isFieldVisible({}, settingsField("player_settings", "stream_auto_play_regex"))).toBe(false);
+    // The TV looks trailers up with TMDB metadata off too (#1730).
+    expect(isFieldVisible({}, settingsField("tmdb_settings", "tmdb_use_trailers"))).toBe(true);
+    expect(isFieldVisible({}, settingsField("tmdb_settings", "tmdb_use_episodes"))).toBe(false);
   });
 
   it("turns pure-black surfaces off with AMOLED, as the TV does", () => {

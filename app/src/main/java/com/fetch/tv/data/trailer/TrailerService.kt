@@ -82,6 +82,15 @@ class TrailerService(
     fun isRateLimited(): Boolean = inAppYouTubeExtractor.isRateLimited()
 
     /**
+     * Whether Fetch may look trailers up by itself: the "Trailers" switch, which counts whether
+     * or not TMDB metadata is on. Ask before any step of an automatic lookup, the TMDB ID and an
+     * addon's own YouTube trailer included, so that off means no request (#1730). A trailer the
+     * viewer picks from a title's list is theirs to play either way.
+     */
+    suspend fun automaticLookupsEnabled(): Boolean =
+        runSuspendCatching { tmdbSettingsDataStore.settings.first() }.getOrNull()?.useTrailers == true
+
+    /**
      * Search for a trailer by title, year, tmdbId, and type.
      * Returns the trailer playback source (video URL + optional separate audio URL) or null.
      */
@@ -89,8 +98,7 @@ class TrailerService(
         title: String,
         year: String? = null,
         tmdbId: String? = null,
-        type: String? = null,
-        ignoreUseTrailersGate: Boolean = false
+        type: String? = null
     ): TrailerPlaybackSource? = withContext(Dispatchers.IO) {
         // Read the TMDB settings once and reuse for both the "Disable Trailers"
         // gate and the trailer language lookup below. The gate respects the
@@ -98,10 +106,8 @@ class TrailerService(
         // below is the only trailer source surfaced through this function,
         // so when the toggle is off we return no trailer at all rather than
         // silently falling through to TMDB's /videos endpoint. See #1647.
-        // Post-play recommendations bypass this gate because they have no
-        // meta-addon trailer to fall back on.
         val tmdbSettings = runSuspendCatching { tmdbSettingsDataStore.settings.first() }.getOrNull()
-        if (!ignoreUseTrailersGate && tmdbSettings?.useTrailers != true) {
+        if (tmdbSettings?.useTrailers != true) {
             Log.d(TAG, "Trailers disabled in TMDB enrichment settings; skipping lookup")
             return@withContext null
         }

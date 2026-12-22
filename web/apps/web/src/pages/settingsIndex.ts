@@ -342,8 +342,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     id: "about",
     group: "about",
     title: "About",
-    keywords: "version build release fetch",
-    settings: [],
+    keywords: "version build release fetch policy data legal credits tmdb attribution licences",
+    settings: ["Privacy", "Open-source licenses"],
   },
 ];
 

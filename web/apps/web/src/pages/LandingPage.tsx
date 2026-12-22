@@ -1,4 +1,5 @@
 import { userMessage } from "../utils/userMessage";
+import { GITHUB_URL, PRIVACY_URL } from "../utils/projectLinks";
 import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -46,10 +47,8 @@ import {
  * and shows come from; it never shows a count, a quote or a price.
  */
 
-const GITHUB_URL = "https://github.com/TheShield2594/fetch";
 /** The README's section on running the website, Docker Compose and all. */
 export const RUN_YOUR_OWN_URL = `${GITHUB_URL}#the-fetch-website`;
-const PRIVACY_URL = `${GITHUB_URL}/blob/main/PRIVACY.md`;
 const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`;
 
 /*
@@ -619,7 +618,7 @@ const PROFILES = [
 const errorReportingOn = () => Boolean((window.__FETCH_SENTRY_DSN__ || import.meta.env.VITE_SENTRY_DSN || "").trim());
 const firstFact = () =>
   errorReportingOn()
-    ? { title: "No tracking.", body: "This server reports its own errors to whoever runs it. Nothing about what you watch." }
+    ? { title: "No tracking.", body: "This server reports its own errors to whoever runs it, with the titles you open taken out of the page addresses." }
     : { title: "No telemetry.", body: "No crash or diagnostic reports either." };
 
 const FACTS = [

@@ -52,11 +52,14 @@ vi.mock("../lib/profile.js", async (importOriginal) => ({
     request.headers["x-profile-token"] !== tokenFor(profileId),
 }));
 
-const { aiConfigured } = vi.hoisted(() => ({ aiConfigured: { value: false } }));
+const { aiConfigured, aiPicks } = vi.hoisted(() => ({
+  aiConfigured: { value: false },
+  aiPicks: vi.fn(async (): Promise<{ metas: Array<{ id: string }> } | null> => null),
+}));
 
 vi.mock("../lib/ai.js", () => ({
   isAiConfiguredForProfile: async () => aiConfigured.value,
-  getAiRecommendations: async () => null,
+  getAiRecommendations: aiPicks,
 }));
 
 vi.mock("../lib/tmdb-client.js", () => ({ getTmdb: async () => ({}) }));
@@ -579,6 +582,19 @@ describe("stremio routes — the addon URL is gated by a per-profile secret", ()
     });
     expect(rejected.statusCode).toBe(404);
     expect(rejected.json().metas).toEqual([]);
+  });
+
+  it("doesn't go on serving AI picks once the profile gets none", async () => {
+    const app = await buildApp();
+    const url = `/addon/stremio/${await secretFor(PROFILE_ID)}/catalog/movie/fetch-recommended-movie.json`;
+    aiConfigured.value = true;
+    aiPicks.mockResolvedValue({ metas: [{ id: "tt0113277" }] });
+    expect((await app.inject({ method: "GET", url })).json().metas).toEqual([{ id: "tt0113277" }]);
+
+    // It became a kids profile.
+    aiConfigured.value = false;
+    aiPicks.mockResolvedValue(null);
+    expect((await app.inject({ method: "GET", url })).json().metas).not.toContainEqual({ id: "tt0113277" });
   });
 
   it("only serves a custom list catalog to the profile that owns the list", async () => {

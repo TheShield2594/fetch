@@ -527,8 +527,7 @@ internal class PostPlayRecommendationController(
                             title = recommendation.title,
                             year = recommendation.releaseInfo,
                             tmdbId = recommendation.tmdbId,
-                            type = recommendation.contentType,
-                            ignoreUseTrailersGate = true
+                            type = recommendation.contentType
                         )
                     }
                 } catch (cancelled: CancellationException) {

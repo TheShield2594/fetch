@@ -81,6 +81,8 @@ data class HomeUiState(
     val continueWatchingEnabled: Boolean = true,
     val continueWatchingCardStyle: ContinueWatchingCardStyle = ContinueWatchingCardStyle.CARD,
     val heroEnrichmentEnabled: Boolean = false,
+    /** The Trailers switch in the TMDB settings, which can change while a card is focused. */
+    val trailersEnabled: Boolean = true,
     val startupAuthNotice: StartupAuthNotice? = null,
     val homeRows: List<HomeRow> = emptyList(),
     /**

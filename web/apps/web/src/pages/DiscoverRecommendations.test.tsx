@@ -1,11 +1,12 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { StrictMode } from "react";
+import { StrictMode, type ContextType } from "react";
 import { MemoryRouter } from "react-router";
 import type { TrendingMeta } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { resetDataCacheForTests } from "../utils/dataCache";
+import { ProfileContext } from "../hooks/useProfile";
 import { DiscoverPage } from "./DiscoverPage";
 
 /*
@@ -129,6 +130,16 @@ beforeEach(() => {
 });
 
 describe("Discover AI rails", () => {
+  it("asks for no picks and shows no AI rails on a kids profile", async () => {
+    const context = { profile: { parental: { isKidsProfile: true } } } as unknown as ContextType<typeof ProfileContext>;
+    render(<ProfileContext.Provider value={context}>{discover()}</ProfileContext.Provider>);
+
+    await waitFor(() => expect(api.getAiConfig).toHaveBeenCalled());
+    await act(async () => {});
+    expect(getAiRecommendations).not.toHaveBeenCalled();
+    expect(screen.queryByText("Films picked for you")).not.toBeInTheDocument();
+  });
+
   it("loads both rails from one AI config check", async () => {
     getAiRecommendations.mockImplementation(async (kind) =>
       kind === "movie" ? recs("Arrival") : recs("Severance")

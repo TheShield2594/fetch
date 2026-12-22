@@ -250,6 +250,7 @@
   "Open in %@": "Åpne i %@",
   "Open this profile with its PIN first, then try again.": "Åpne denne profilen med PIN-koden først, og prøv igjen.",
   "Open-source licenses": "Lisenser for åpen kildekode",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Fetch bruker TMDB-API-et til metadata for filmer og serier, bilder, trailere, skuespillere, produksjonsdetaljer, samlinger og anbefalinger. Dette produktet bruker TMDB-API-et, men er ikke godkjent eller sertifisert av TMDB.",
   "Opens outside Fetch": "Åpnes utenfor Fetch",
   "Original": "Original",
   "Outline": "Kontur",

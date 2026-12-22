@@ -440,7 +440,7 @@ dependencies {
 
     // libass-android for ASS/SSA subtitle support (from Maven Central)
     implementation(libs.ass.media)
-    // Local nextlib-mediainfo fork (static FFmpeg; no libav*.so in final AAR)
+    // nextlib-mediainfo with FFmpeg linked in, so no libav*.so clashes with mpv's (app/libs/README.md)
     implementation(files("libs/nextlib-mediainfo-local.aar"))
     implementation(libs.mpv.android.lib)
 

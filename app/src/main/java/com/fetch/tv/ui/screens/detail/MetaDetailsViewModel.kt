@@ -890,7 +890,8 @@ class MetaDetailsViewModel @Inject constructor(
         val enrichment = tmdbMetadataService.fetchEnrichment(
             tmdbId = tmdbId.toString(),
             contentType = type,
-            language = settings.language
+            language = settings.language,
+            includeTrailers = settings.useTrailers
         ) ?: return false
         val meta = Meta(
             id = itemId,
@@ -1656,7 +1657,8 @@ class MetaDetailsViewModel @Inject constructor(
                 tmdbMetadataService.fetchEnrichment(
                     tmdbId = tmdbId,
                     contentType = tmdbContentType,
-                    language = settings.language
+                    language = settings.language,
+                    includeTrailers = settings.useTrailers
                 )
             }
             val episodes = if (needsEpisodes) {
@@ -3074,6 +3076,10 @@ class MetaDetailsViewModel @Inject constructor(
                 )
                 if (!allowed) return@launch
                 _uiState.update { state -> if (state.trailersBlocked) state.copy(trailersBlocked = false) else state }
+            }
+            if (!trailerService.automaticLookupsEnabled()) {
+                _uiState.update { it.copy(trailerUrl = null, trailerAudioUrl = null, isTrailerLoading = false) }
+                return@launch
             }
             _uiState.update { state ->
                 if (state.isTrailerLoading) state else state.copy(isTrailerLoading = true)

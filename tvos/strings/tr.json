@@ -250,6 +250,7 @@
   "Open in %@": "%@ ile aç",
   "Open this profile with its PIN first, then try again.": "Önce bu profili PIN’iyle açın, sonra tekrar deneyin.",
   "Open-source licenses": "Açık kaynak lisansları",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Fetch, film ve dizi meta verileri, görseller, fragmanlar, oyuncular, yapım detayları, koleksiyonlar ve öneriler için TMDB API'sini kullanır. Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmamıştır veya sertifikalandırılmamıştır.",
   "Opens outside Fetch": "Fetch dışında açılır",
   "Original": "Orijinal",
   "Outline": "Kontur",

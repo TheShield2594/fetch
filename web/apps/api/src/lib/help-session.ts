@@ -20,6 +20,9 @@ import { decryptSecret, SECRET_CONTEXT } from "./secret-box.js";
 /** How long a session lasts from the moment the TV asks. */
 export const HELP_SESSION_TTL_MS = 60 * 60 * 1000;
 
+/** How long a session, and the TV's report in it, is kept once its hour is up. */
+export const HELP_SESSION_RETENTION_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Six characters a person reads aloud: no 0/O, 1/I/L or U. About 7 × 10⁸
  * codes, against a join route that needs a signed-in account, allows a few
@@ -225,6 +228,14 @@ export const findAddonsProfileId = async (profileId: string): Promise<string> =>
     select: { id: true },
   });
   return primary?.id ?? profileId;
+};
+
+/** Deletes sessions a day past their hour, reports and all. Run with the other auth clean-up. */
+export const sweepOldHelpSessions = async (now: Date = new Date()): Promise<number> => {
+  const { count } = await prisma.helpSession.deleteMany({
+    where: { expiresAt: { lte: new Date(now.getTime() - HELP_SESSION_RETENTION_MS) } },
+  });
+  return count;
 };
 
 /** The helper changed something: the TV, which asks every few seconds while helped, pulls at once. */

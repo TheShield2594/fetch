@@ -243,6 +243,7 @@
   "Open in %@": "在 %@ 中打开",
   "Open this profile with its PIN first, then try again.": "请先用此个人资料的 PIN 打开它，然后重试。",
   "Open-source licenses": "开源许可",
+  "Fetch uses the TMDB API for movie and TV metadata, artwork, trailers, cast, production details, collections, and recommendations. This product uses the TMDB API but is not endorsed or certified by TMDB.": "Fetch 使用 TMDB API 获取电影和电视节目的元数据、美术图、预告片、演员、制作细节、收藏和推荐内容。本产品使用 TMDB API，但未经 TMDB 认可或认证。",
   "Opens outside Fetch": "在 Fetch 之外打开",
   "Original": "原始",
   "Outline": "外框",

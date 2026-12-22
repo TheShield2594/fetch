@@ -10,10 +10,11 @@ import { first } from "./test-fixtures/present.js";
 // route tests exercise the endpoints; none of them reach this.
 
 const prismaMock = {
+  profile: { findUnique: vi.fn(), findFirst: vi.fn() },
   watchEvent: { findMany: vi.fn() },
   metadata: { findMany: vi.fn() },
   rating: { findMany: vi.fn() },
-  kV: { findUnique: vi.fn(), upsert: vi.fn() },
+  kV: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
 };
 vi.mock("./prisma.js", () => ({ prisma: prismaMock }));
 
@@ -50,8 +51,17 @@ vi.mock("./rpdb.js", () => ({
 const upsertMetadata = vi.fn();
 vi.mock("./metadata.js", () => ({ upsertMetadata: (...args: unknown[]) => upsertMetadata(...args) }));
 
-const { AI_CONFIG_KEY, getAiConfig, getAiRecommendations, isAiConfigured, redactAiConfig, shouldRefreshAiRecs } =
-  await import("./ai.js");
+const {
+  AI_CONFIG_KEY,
+  getAiConfig,
+  getAiRecommendations,
+  isAiConfigured,
+  isAiConfiguredForProfile,
+  redactAiConfig,
+  refreshDueAiRecommendations,
+  shouldRefreshAiRecs,
+  shouldRefreshAiRecsForProfile,
+} = await import("./ai.js");
 const { aiRecsCacheClear, watchedImdbIdsCache } = await import("./cache.js");
 
 const CONFIG = {
@@ -89,6 +99,7 @@ beforeEach(() => {
   accountOwnerForProfile.mockResolvedValue("owner-1");
   outboundScopeForOwner.mockResolvedValue({ allowPrivateNetwork: true });
 
+  prismaMock.profile.findUnique.mockResolvedValue({ isKidsProfile: false });
   prismaMock.watchEvent.findMany.mockResolvedValue([]);
   prismaMock.metadata.findMany.mockResolvedValue([]);
   prismaMock.rating.findMany.mockResolvedValue([]);
@@ -245,6 +256,32 @@ describe("the outbound request", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("sends nothing for a kids profile, and refreshes nothing", async () => {
+    expect(await isAiConfiguredForProfile("profile-1")).toBe(true);
+    expect(await shouldRefreshAiRecsForProfile("profile-1")).toBe(true);
+
+    prismaMock.profile.findUnique.mockResolvedValue({ isKidsProfile: true });
+
+    expect(await getAiRecommendations("movie", 1, "profile-1", logger)).toBeNull();
+    expect(await isAiConfiguredForProfile("profile-1")).toBe(false);
+    expect(await shouldRefreshAiRecsForProfile("profile-1")).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when the profile becomes a kids profile while its taste is being read", async () => {
+    prismaMock.profile.findUnique.mockResolvedValueOnce({ isKidsProfile: false }).mockResolvedValue({ isKidsProfile: true });
+
+    expect(await getAiRecommendations("movie", 1, "profile-1", logger)).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(loggerMocks.error).not.toHaveBeenCalled();
+  });
+
+  it("doesn't show picks cached before the profile became a kids profile", async () => {
+    expect((await getAiRecommendations("movie", 1, "profile-1", logger))?.metas).toHaveLength(1);
+    prismaMock.profile.findUnique.mockResolvedValue({ isKidsProfile: true });
+    expect(await getAiRecommendations("movie", 1, "profile-1", logger)).toBeNull();
+  });
+
   it("sends nothing at all when the URL resolves to a blocked target", async () => {
     resolveAiProviderUrl.mockResolvedValue(false);
 
@@ -386,5 +423,81 @@ describe("shouldRefreshAiRecs", () => {
     prismaMock.kV.findUnique.mockResolvedValue({ value: "whenever" });
 
     expect(await shouldRefreshAiRecs("owner-1")).toBe(true);
+  });
+});
+
+describe("refreshDueAiRecommendations", () => {
+  const daysAgo = (days: number) => ({ value: new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString() });
+
+  beforeEach(() => {
+    prismaMock.kV.findMany.mockResolvedValue([{ key: `${AI_CONFIG_KEY}:owner-1` }]);
+    prismaMock.profile.findFirst.mockResolvedValue({ id: "profile-1" });
+  });
+
+  it("sends nothing, and keeps the picks, until a week has passed", async () => {
+    await getAiRecommendations("movie", 20, "profile-1", logger);
+    fetchMock.mockClear();
+    prismaMock.kV.findUnique.mockResolvedValue(daysAgo(1));
+
+    await refreshDueAiRecommendations();
+    await getAiRecommendations("movie", 20, "profile-1", logger);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("makes the first profile's film and show picks again once a week", async () => {
+    await getAiRecommendations("movie", 20, "profile-1", logger);
+    fetchMock.mockClear();
+    prismaMock.kV.findUnique.mockResolvedValue(daysAgo(8));
+
+    await refreshDueAiRecommendations();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries only the list that failed again the next day, though the other one moved the clock", async () => {
+    prismaMock.kV.findUnique.mockResolvedValue(daysAgo(8));
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+      if ((init.body as string).includes("TV series")) throw new Error("provider down");
+      return aiResponse(ONE_REC);
+    });
+    await refreshDueAiRecommendations();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    prismaMock.kV.findUnique.mockResolvedValue(daysAgo(1));
+    fetchMock.mockReset().mockResolvedValue(aiResponse(ONE_REC));
+    await refreshDueAiRecommendations();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentBody().messages[0].content).toContain("TV series");
+
+    await refreshDueAiRecommendations();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("still tries the failed list after a profile lookup fails", async () => {
+    prismaMock.kV.findUnique.mockResolvedValue(daysAgo(8));
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+      if ((init.body as string).includes("TV series")) throw new Error("provider down");
+      return aiResponse(ONE_REC);
+    });
+    await refreshDueAiRecommendations();
+
+    prismaMock.kV.findUnique.mockResolvedValue(daysAgo(1));
+    fetchMock.mockReset().mockResolvedValue(aiResponse(ONE_REC));
+    prismaMock.profile.findFirst.mockRejectedValueOnce(new Error("database down"));
+    await expect(refreshDueAiRecommendations()).rejects.toThrow("database down");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await refreshDueAiRecommendations();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentBody().messages[0].content).toContain("TV series");
+  });
+
+  it("sends nothing when the first profile is a kids profile", async () => {
+    prismaMock.profile.findUnique.mockResolvedValue({ isKidsProfile: true });
+
+    await refreshDueAiRecommendations();
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

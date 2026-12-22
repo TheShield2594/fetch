@@ -18,6 +18,7 @@ internal const val MODERN_CARD_CONTENT_TYPE_PLACEHOLDER = "placeholder"
 internal const val MODERN_CARD_CONTENT_TYPE_COLLECTION_FOLDER = "modern_collection_folder_card"
 internal const val MODERN_CARD_CONTENT_TYPE_YOUTUBE = "modern_youtube_card"
 internal const val MODERN_CARD_CONTENT_TYPE_LIVE_NOW = "modern_live_now_card"
+internal const val MODERN_CARD_CONTENT_TYPE_LIVE_LEAGUE = "modern_live_now_card_league"
 
 /**
  * Continue Watching style rows (Continue Watching, Upcoming, Ready tonight) lay out landscape
@@ -40,4 +41,5 @@ internal fun modernCarouselItemContentType(item: ModernCarouselItem): String =
         is ModernPayload.CollectionFolder -> MODERN_CARD_CONTENT_TYPE_COLLECTION_FOLDER
         is ModernPayload.YouTubeVideo -> MODERN_CARD_CONTENT_TYPE_YOUTUBE
         is ModernPayload.LiveProgram -> MODERN_CARD_CONTENT_TYPE_LIVE_NOW
+        is ModernPayload.LiveLeague -> MODERN_CARD_CONTENT_TYPE_LIVE_LEAGUE
     }

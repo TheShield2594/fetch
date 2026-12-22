@@ -2,15 +2,18 @@ package com.fetch.tv.ui.screens.home
 
 import android.os.SystemClock
 import android.util.Log
+import androidx.compose.runtime.Immutable
 import com.fetch.tv.core.livetv.LiveSports
 import com.fetch.tv.core.livetv.LiveSportsProgram
 import com.fetch.tv.core.livetv.LiveTvChannel
 import com.fetch.tv.core.livetv.LiveTvChannels
 import com.fetch.tv.core.livetv.LiveTvProgram
+import com.fetch.tv.core.livetv.LiveTvReminder
 import com.fetch.tv.core.livetv.LiveTvRepository
 import com.fetch.tv.core.livetv.LiveTvSettingsDataStore
 import com.fetch.tv.core.livetv.LiveTvSource
 import com.fetch.tv.core.livetv.LiveTvZapSession
+import com.fetch.tv.core.livetv.SportsLeague
 import com.fetch.tv.core.parental.ParentalControls
 import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.core.util.runSuspendCatching
@@ -18,11 +21,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -63,6 +69,48 @@ internal const val LIVE_NOW_MAX_SPORTS_GENRES = 4
  * "next" line once a game is opened (a guide is read whole or per channel either way).
  */
 internal const val LIVE_NOW_GUIDE_WINDOW_MS = 3L * 60L * 60L * 1000L
+
+/** How far ahead games coming up are looked for (#1679): today, and tomorrow whatever the time. */
+internal const val LIVE_NEXT_WINDOW_MS = 36L * 60L * 60L * 1000L
+
+/** How long the games coming up are reused: a guide for tomorrow hardly changes. */
+internal const val LIVE_NEXT_CACHE_TTL_MS = 30L * 60L * 1000L
+
+/** What is on now is read first; the day ahead is a bigger read, so it starts after a moment. */
+private const val LIVE_NEXT_DELAY_MS = 5_000L
+
+/** What Home's Live Now row shows. */
+@Immutable
+data class LiveNowGames(
+    val onNow: List<LiveSportsProgram> = emptyList(),
+    /** Games coming up (#1679), after the ones on now. */
+    val upcoming: List<LiveSportsProgram> = emptyList(),
+    /** The leagues to narrow the row to (#1678); empty unless there are two or more. */
+    val leagues: List<SportsLeague> = emptyList(),
+    /** The league picked; null is all, also when the one picked has no game now. */
+    val league: SportsLeague? = null
+)
+
+/** What the profile set for the row: its favourite channels, its teams (#1677) and the league picked. */
+internal data class LiveNowPreferences(
+    val favourites: Set<String> = emptySet(),
+    val teams: List<String> = emptyList(),
+    val league: SportsLeague? = null
+)
+
+/** Picks the row's games from what the guides hold at [nowMs]. */
+internal fun liveNowGames(candidates: List<LiveSports.Candidate>, nowMs: Long, preferences: LiveNowPreferences): LiveNowGames {
+    val all = Int.MAX_VALUE
+    val onNow = LiveSports.onNow(candidates, nowMs, preferences.favourites, max = all, teams = preferences.teams)
+    val upcoming = LiveSports.upcoming(
+        candidates, nowMs, nowMs + LIVE_NEXT_WINDOW_MS, preferences.favourites, preferences.teams, max = all
+    )
+    val leagues = LiveSports.leaguesIn(onNow + upcoming).takeIf { it.size > 1 }.orEmpty()
+    val league = preferences.league?.takeIf { it in leagues }
+    fun List<LiveSportsProgram>.shown() =
+        (if (league == null) this else filter { it.league == league }).take(LiveSports.MAX_ITEMS)
+    return LiveNowGames(onNow.shown(), upcoming.shown(), leagues, league)
+}
 
 /**
  * What one look at the guides found: the [candidates] Live Now picks its games from, and each
@@ -180,12 +228,13 @@ internal suspend fun liveNowLook(
     sources: List<LiveTvSource>,
     nowMs: Long,
     timeoutMs: Long = LIVE_NOW_SOURCE_TIMEOUT_MS,
-    picks: LiveNowChannelPicks = LiveNowChannelPicks { 0L }
+    picks: LiveNowChannelPicks = LiveNowChannelPicks { 0L },
+    windowMs: Long = LIVE_NOW_GUIDE_WINDOW_MS
 ): LiveNowLook = coroutineScope {
     val looks = sources.map { source ->
         async {
             runSuspendCatching {
-                withTimeoutOrNull(timeoutMs) { sourceLook(repository, source, nowMs, picks) }
+                withTimeoutOrNull(timeoutMs) { sourceLook(repository, source, nowMs, picks, windowMs) }
             }.onFailure { Log.d(TAG, "Live Now skipped ${source.label}: ${it.message}") }.getOrNull()
         }
     }.awaitAll()
@@ -199,7 +248,8 @@ private suspend fun sourceLook(
     repository: LiveTvRepository,
     source: LiveTvSource,
     nowMs: Long,
-    picks: LiveNowChannelPicks
+    picks: LiveNowChannelPicks,
+    windowMs: Long
 ): Pair<LiveNowSourceLineup, List<LiveSports.Candidate>>? {
     val kind = repository.guideKind(source)
     if (kind == LiveTvRepository.GuideKind.NONE) return null
@@ -211,7 +261,7 @@ private suspend fun sourceLook(
         source = source,
         channels = channels,
         fromMs = nowMs,
-        toMs = nowMs + LIVE_NOW_GUIDE_WINDOW_MS,
+        toMs = nowMs + windowMs,
         metaLookups = kind == LiveTvRepository.GuideKind.PER_CHANNEL
     )
     // Every programme read is a candidate; LiveSports.onNow keeps only what is on now.
@@ -246,11 +296,19 @@ class HomeLiveNowRow @Inject constructor(
     private var cached: Cached? = null
     private val channelPicks = LiveNowChannelPicks()
 
+    private class CachedNext(val profileId: Int, val loadedAtMs: Long, val candidates: List<LiveSports.Candidate>)
+
+    private val nextMutex = Mutex()
+    private var cachedNext: CachedNext? = null
+
     // Bumped when Home comes back, so games older than the cache time are looked for again.
     private val homeVisits = MutableStateFlow(0)
 
+    private val preferences: Flow<LiveNowPreferences> =
+        combine(settings.favourites, settings.favouriteTeams, settings.league, ::LiveNowPreferences).distinctUntilChanged()
+
     /** The games for the row, empty when it shouldn't show. Starts empty so Home never waits on it. */
-    val programs: Flow<List<LiveSportsProgram>> = combine(
+    val games: Flow<LiveNowGames> = combine(
         settings.enabled,
         parentalControls.activeRestrictions.map { it.isRestricted }.distinctUntilChanged(),
         profileManager.activeProfileId
@@ -264,19 +322,24 @@ class HomeLiveNowRow @Inject constructor(
                     cached = null
                     channelPicks.clear()
                 }
-                flowOf(emptyList())
+                nextMutex.withLock { cachedNext = null }
+                flowOf(LiveNowGames())
             } else {
-                combine(homeVisits, readinessTicks(LIVE_NOW_TICK_MS), settings.favourites) { _, _, favourites ->
-                    val candidates = candidates(gate.profileId)
-                    LiveSports.onNow(candidates, System.currentTimeMillis(), favourites)
+                combine(
+                    homeVisits,
+                    readinessTicks(LIVE_NOW_TICK_MS),
+                    preferences,
+                    nextCandidates(gate.profileId)
+                ) { _, _, preferences, next ->
+                    liveNowGames(candidates(gate.profileId) + next, System.currentTimeMillis(), preferences)
                 }
             }
         }
-        .onStart { emit(emptyList()) }
+        .onStart { emit(LiveNowGames()) }
         // A broken guide ends the row, never Home, which combines this flow.
         .catch { error ->
             Log.w(TAG, "Live Now stopped: ${error.message}")
-            emit(emptyList())
+            emit(LiveNowGames())
         }
         .distinctUntilChanged()
 
@@ -296,6 +359,37 @@ class HomeLiveNowRow @Inject constructor(
         channels.forEach { LiveTvChannels.markLive(it.videoId) }
         LiveTvChannels.markLive(item.channel.videoId)
         LiveTvZapSession.start(channels, item.channel, programs)
+    }
+
+    /** Narrows the row to [league], or null for all of them; kept for the profile (#1678). */
+    suspend fun setLeague(league: SportsLeague?) = settings.setLeague(league)
+
+    /** Keys of the programmes with a reminder set, by [LiveTvReminder.keyOf]. */
+    val reminders: Flow<Set<String>> = settings.reminders.map { list -> list.mapTo(HashSet()) { it.key } }
+
+    /** Sets a reminder for [item], or takes it out (#1679). */
+    suspend fun toggleReminder(item: LiveSportsProgram) =
+        settings.toggleReminder(LiveTvReminder.of(item.channel, item.program))
+
+    /** The sports programmes of the day ahead: none at first, so what is on now never waits on them. */
+    private fun nextCandidates(profileId: Int): Flow<List<LiveSports.Candidate>> = flow {
+        emit(emptyList())
+        delay(LIVE_NEXT_DELAY_MS)
+        emitAll(combine(homeVisits, readinessTicks(LIVE_NOW_TICK_MS)) { _, _ -> loadNext(profileId) })
+    }.distinctUntilChanged()
+
+    private suspend fun loadNext(profileId: Int): List<LiveSports.Candidate> = nextMutex.withLock {
+        val now = SystemClock.elapsedRealtime()
+        cachedNext?.let { kept ->
+            // Nothing found may be a guide that failed: that is asked again sooner.
+            val ttl = if (kept.candidates.isEmpty()) LIVE_NOW_CACHE_TTL_MS else LIVE_NEXT_CACHE_TTL_MS
+            if (kept.profileId == profileId && now - kept.loadedAtMs in 0 until ttl) return@withLock kept.candidates
+        }
+        val sources = runSuspendCatching { repository.sources() }.getOrDefault(emptyList())
+        val look = liveNowLook(repository, sources, System.currentTimeMillis(), picks = channelPicks, windowMs = LIVE_NEXT_WINDOW_MS)
+        // Only the games are kept: a day and a half of every channel is a lot to hold on to.
+        look.candidates.filter { LiveSports.isLiveSports(it.program, it.channel, it.inSportsGenre) }
+            .also { cachedNext = CachedNext(profileId, now, it) }
     }
 
     private suspend fun candidates(profileId: Int): List<LiveSports.Candidate> = cacheMutex.withLock {

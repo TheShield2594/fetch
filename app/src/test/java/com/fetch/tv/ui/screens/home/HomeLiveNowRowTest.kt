@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.home
 
+import com.fetch.tv.core.livetv.LiveSports
 import com.fetch.tv.core.livetv.LiveSportsProgram
 import com.fetch.tv.core.livetv.LiveTvChannel
 import com.fetch.tv.core.livetv.LiveTvProgram
@@ -270,6 +271,47 @@ class HomeLiveNowRowTest {
             setOf(HomeBuiltInRow.LIVE_NOW),
             builtInRowsWithContent(emptyList(), emptyList(), listOf(game))
         )
+    }
+
+    @Test
+    fun `games of several leagues can be narrowed to one, and a league with none on shows all`() {
+        val source = LiveTvSource.MediaServer("jf", "Jellyfin")
+        val espn = channel(source, "ESPN")
+        val tnt = channel(source, "TNT Sports")
+        val hour = 60 * 60 * 1000L
+        fun later(title: String, inMs: Long) = onNow(tnt, title).copy(startMs = now + inMs, endMs = now + inMs + hour)
+        val candidates = listOf(
+            LiveSports.Candidate(espn, onNow(espn, "NFL: Bears at Packers")),
+            LiveSports.Candidate(tnt, later("NBA: Lakers vs. Celtics", 5 * hour)),
+            LiveSports.Candidate(tnt, later("NBA: Knicks vs. Heat", 3 * hour)),
+            LiveSports.Candidate(tnt, later("NHL: Leafs at Habs", 40 * hour))
+        )
+        val all = liveNowGames(candidates, now, LiveNowPreferences(teams = listOf("lakers")))
+        assertEquals(listOf("NFL: Bears at Packers"), all.onNow.map { it.program.title })
+        // The favourite team first, then by start; nothing past the day and a half.
+        assertEquals(listOf("NBA: Lakers vs. Celtics", "NBA: Knicks vs. Heat"), all.upcoming.map { it.program.title })
+        assertEquals(listOf(SportsLeague.NFL, SportsLeague.NBA), all.leagues)
+
+        val nba = liveNowGames(candidates, now, LiveNowPreferences(league = SportsLeague.NBA))
+        assertEquals(emptyList<LiveSportsProgram>(), nba.onNow)
+        assertEquals(2, nba.upcoming.size)
+        assertEquals(SportsLeague.NBA, nba.league)
+
+        val none = liveNowGames(candidates, now, LiveNowPreferences(league = SportsLeague.F1))
+        assertEquals(null, none.league)
+        assertEquals(1, none.onNow.size)
+        // One league: nothing to pick between.
+        assertEquals(emptyList<SportsLeague>(), liveNowGames(candidates.take(1), now, LiveNowPreferences()).leagues)
+    }
+
+    @Test
+    fun `focus lands on the first game, past the league chips`() {
+        val espn = channel(LiveTvSource.MediaServer("jf", "Jellyfin"), "ESPN")
+        val game = buildLiveNowItem(LiveSportsProgram(espn, onNow(espn, "NFL: Bears at Packers"), SportsLeague.NFL), "Ends 9", "Live")
+        val chip = buildLiveLeagueItem(SportsLeague.NFL, "NFL", selected = false, hero = game.heroPreview)
+        val row = HomeRowModel(key = "live", title = "Live now", globalRowIndex = 0, items = listOf(chip, chip, game).asStable())
+        assertEquals(2, row.firstCardIndex())
+        assertEquals(0, row.copy(items = listOf(game).asStable()).firstCardIndex())
     }
 
     @Test

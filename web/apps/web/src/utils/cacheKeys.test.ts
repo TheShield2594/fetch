@@ -108,6 +108,7 @@ describe("storageKeys", () => {
       contrast: "fetch:contrast",
       motion: "fetch:motion",
       textSize: "fetch:text-size",
+      singleKeyShortcuts: "fetch:single-key-shortcuts",
       uiLanguage: "fetch:ui-language",
       weekStart: "fetch_week_start",
       installBannerDismissed: "fetch:install-banner-dismissed",

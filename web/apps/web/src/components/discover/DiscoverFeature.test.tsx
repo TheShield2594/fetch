@@ -87,6 +87,19 @@ describe("DiscoverFeature rotation", () => {
     expect(shown()).toBe("Solaris");
   });
 
+  // WCAG 2.2.2: hover and focus only hold it; the button stops it.
+  it("stays stopped once paused, until resumed", () => {
+    renderFeature();
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause changing titles" }));
+    tick(FEATURE_ROTATE_MS * 3);
+    expect(shown()).toBe("Arrival");
+
+    fireEvent.click(screen.getByRole("button", { name: "Resume changing titles" }));
+    tick();
+    expect(shown()).toBe("Solaris");
+  });
+
   it("holds while the tab is hidden", () => {
     renderFeature();
 

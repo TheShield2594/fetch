@@ -7,6 +7,7 @@ import { CONTRAST_OPTIONS, type ContrastChoice, useContrast } from "../../hooks/
 import { MOTION_OPTIONS, type MotionChoice, useMotionPreference } from "../../hooks/useMotionPreference";
 import { TEXT_SIZE_OPTIONS, useTextSize } from "../../hooks/useTextSize";
 import { SegmentedControl } from "../SegmentedControl";
+import { SingleKeyShortcutsSwitch } from "../SingleKeyShortcutsSwitch";
 import {
   WEEK_START_OPTIONS,
   setWeekStartOverride,
@@ -141,6 +142,10 @@ export function AppearanceSettings() {
           On stills carousels, page transitions and animations; Off keeps them even if your device asks for less
           motion. Applies to this browser.
         </p>
+      </div>
+
+      <div className="border-t pt-6 border-line">
+        <SingleKeyShortcutsSwitch id="appearance_single_key" />
       </div>
 
       <div className="border-t pt-6 space-y-2 border-line">

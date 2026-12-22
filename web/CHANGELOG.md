@@ -15,15 +15,19 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 ### Added
 
 - **Pull down to refresh, in the installed app.** On Shelf, Discover, Calendar, History, Stats and Lists, a pull from the top of the page asks for its content again in place. A browser tab keeps its own reload.
+- **Generated covers are marked as made by AI.** Each new image carries the IPTC "trained algorithmic media" mark in its file, which resizing used to strip, and the page says AI made it. An AI pick in Discover's lead now says it is one.
+- **Single-key shortcuts can be turned off.** A switch in the shortcuts sheet and Settings › Appearance stops /, ? and G-then-a-letter, for people who use speech input.
 
 ### Changed
 
 - **Getting around on a phone.** Tapping the tab you are on goes back to the top, the header names the page once its title has scrolled away, a title's page keeps its name beside the close button, and a phone held sideways starts with the narrow menu.
 - **Room for titles in History on a phone.** Edit date, note and delete are now in one menu on each row.
+- **The installed app can be pinch-zoomed.** It used to block zoom, which left no way to reach 200% text (WCAG 1.4.4).
 
 ### Fixed
 
 - **Crowded and cut-off controls on phones.** A title's main button, the Shelf's buttons and Library filters, the search on a list, the Calendar's controls, episode dates and Discover's reasons now fit, down to a 320px screen.
+- **Accessibility gaps against WCAG 2.2 AA.** Discover's lead and the front page's looping video have pause buttons, the TV overview table scrolls from the keyboard, and the front page's sign-in fields have a visible edge.
 
 ## [2.0.0-beta.6] - 2026-12-22
 

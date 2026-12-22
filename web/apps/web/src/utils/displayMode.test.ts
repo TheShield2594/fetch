@@ -41,12 +41,6 @@ function setNavigatorStandalone(value: boolean | undefined) {
   Object.defineProperty(window.navigator, "standalone", { value, configurable: true });
 }
 
-function pinch() {
-  const event = new Event("gesturestart", { bubbles: true, cancelable: true });
-  document.dispatchEvent(event);
-  return event;
-}
-
 afterEach(() => {
   while (disposers.length) disposers.pop()?.();
   listeners.length = 0;
@@ -77,57 +71,37 @@ describe("isStandalone", () => {
 });
 
 describe("applyDisplayMode", () => {
-  it("locks zoom out of the installed app", () => {
+  // WCAG 1.4.4: the installed app used to pin the viewport.
+  it("marks the mode and leaves zoom alone, installed or not", () => {
+    const meta = viewportMeta();
+    const before = meta.getAttribute("content");
+
     mockDisplayModes("standalone");
-    const meta = viewportMeta();
-
     applyDisplayMode();
-
     expect(document.documentElement.dataset.displayMode).toBe("standalone");
-    expect(meta.getAttribute("content")).toContain("user-scalable=no");
-    expect(meta.getAttribute("content")).toContain("maximum-scale=1.0");
-    // The safe-area opt-in has to survive the rewrite, or the notch reclaims
-    // the top of every screen.
-    expect(meta.getAttribute("content")).toContain("viewport-fit=cover");
-  });
+    expect(meta.getAttribute("content")).toBe(before);
 
-  it("leaves a browser tab able to zoom", () => {
     mockDisplayModes("browser");
-    const meta = viewportMeta();
-
     applyDisplayMode();
-
     expect(document.documentElement.dataset.displayMode).toBe("browser");
-    expect(meta.getAttribute("content")).not.toContain("user-scalable");
-    expect(meta.getAttribute("content")).not.toContain("maximum-scale");
+    expect(meta.getAttribute("content")).toBe(before);
   });
 });
 
 describe("watchDisplayMode", () => {
-  it("blocks iOS pinch gestures while installed, and only while installed", () => {
+  it("follows installing from an open tab, and never blocks a pinch", () => {
     mockDisplayModes("browser");
-    viewportMeta();
     disposers.push(watchDisplayMode());
-    expect(pinch().defaultPrevented).toBe(false);
+    expect(document.documentElement.dataset.displayMode).toBe("browser");
 
     // Installing from an open tab moves the live document into the installed
     // window without a reload — the media-query change is the only signal.
     mockDisplayModes("standalone");
     for (const listener of [...listeners]) listener();
-    expect(pinch().defaultPrevented).toBe(true);
+    expect(document.documentElement.dataset.displayMode).toBe("standalone");
 
-    mockDisplayModes("browser");
-    for (const listener of [...listeners]) listener();
-    expect(pinch().defaultPrevented).toBe(false);
-  });
-
-  it("stops blocking once disposed", () => {
-    mockDisplayModes("standalone");
-    viewportMeta();
-    const dispose = watchDisplayMode();
-    expect(pinch().defaultPrevented).toBe(true);
-
-    dispose();
-    expect(pinch().defaultPrevented).toBe(false);
+    const pinch = new Event("gesturestart", { bubbles: true, cancelable: true });
+    document.dispatchEvent(pinch);
+    expect(pinch.defaultPrevented).toBe(false);
   });
 });

@@ -57,7 +57,7 @@ const coverImageRoutes: FastifyPluginAsync = async (app) => {
       const base64 = request.body.data.replace(/^data:[^,]*,/, "");
       const input = Buffer.from(base64, "base64");
       try {
-        const stored = await storeCover(profileId, await encodeCover(input, request.body.shape), "upload");
+        const stored = await storeCover(profileId, await encodeCover(input, request.body.shape, "upload"), "upload");
         return reply.code(201).send(stored);
       } catch (error) {
         if (error instanceof CoverImageError) return reply.code(400).send({ error: error.message, code: "invalid_image" });

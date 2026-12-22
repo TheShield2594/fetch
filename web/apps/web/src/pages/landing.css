@@ -175,9 +175,11 @@
 }
 
 @media (hover: hover) {
-  .landing-tile:is(a, button):hover,
-  .landing-field:hover {
+  .landing-tile:is(a, button):hover {
     border-color: var(--border-strong);
+  }
+  .landing-field:hover {
+    border-color: var(--text-mute);
   }
 }
 
@@ -201,6 +203,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  /* A field's edge needs 3:1 (SC 1.4.11), which a tile's hairline isn't. */
+  border-color: var(--border-field);
   cursor: text;
 }
 
@@ -672,6 +676,23 @@
   padding: 0;
   width: min(560px, 100%);
   aspect-ratio: 16 / 9;
+}
+
+button.landing-remote {
+  cursor: pointer;
+}
+
+.landing-remote-toggle {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
 }
 
 .landing-remote video {

@@ -34,7 +34,7 @@ beforeEach(() => {
 describe("encodeCover (#1647)", () => {
   it("crops any image to its tile's size as a JPEG", async () => {
     for (const shape of ["POSTER", "LANDSCAPE", "SQUARE"] as const) {
-      const cover = await encodeCover(await png(1200, 700, true), shape);
+      const cover = await encodeCover(await png(1200, 700, true), shape, "upload");
       const meta = await sharp(cover.data).metadata();
       expect(meta.format).toBe("jpeg");
       expect([meta.width, meta.height]).toEqual([COVER_SIZES[shape].width, COVER_SIZES[shape].height]);
@@ -42,17 +42,25 @@ describe("encodeCover (#1647)", () => {
     }
   });
 
+  // Re-encoding strips the provider's own mark, so a generated cover gets ours (EU AI Act, Art. 50(2)).
+  it("marks a generated cover as made by AI, and keeps no metadata on an upload", async () => {
+    const xmp = async (source: "upload" | "generated") =>
+      (await sharp((await encodeCover(await png(50, 50), "SQUARE", source)).data).metadata()).xmp?.toString("utf8");
+    expect(await xmp("generated")).toContain("http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia");
+    expect(await xmp("upload")).toBeUndefined();
+  });
+
   it("refuses what isn't an image, an empty file and one too large", async () => {
-    await expect(encodeCover(Buffer.from("<svg onload=alert(1)>"), "POSTER")).rejects.toBeInstanceOf(CoverImageError);
-    await expect(encodeCover(Buffer.alloc(0), "POSTER")).rejects.toBeInstanceOf(CoverImageError);
-    await expect(encodeCover(Buffer.alloc(10 * 1024 * 1024 + 1), "POSTER")).rejects.toThrow("larger than 10 MB");
+    await expect(encodeCover(Buffer.from("<svg onload=alert(1)>"), "POSTER", "upload")).rejects.toBeInstanceOf(CoverImageError);
+    await expect(encodeCover(Buffer.alloc(0), "POSTER", "upload")).rejects.toBeInstanceOf(CoverImageError);
+    await expect(encodeCover(Buffer.alloc(10 * 1024 * 1024 + 1), "POSTER", "upload")).rejects.toThrow("larger than 10 MB");
   });
 });
 
 describe("keeping covers", () => {
   it("stores a new one as a choice for a day, after clearing out expired ones", async () => {
     const now = new Date("2026-12-21T12:00:00Z");
-    const stored = await storeCover("p1", await encodeCover(await png(50, 50), "SQUARE"), "upload", now);
+    const stored = await storeCover("p1", await encodeCover(await png(50, 50), "SQUARE", "upload"), "upload", now);
     expect(stored).toEqual({ id: ID, path: `/images/covers/${ID}.jpg` });
     expect(deleteMany).toHaveBeenCalled();
     const data = create.mock.calls[0]![0].data;

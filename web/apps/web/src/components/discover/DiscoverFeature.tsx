@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { Bookmark, BookmarkCheck, Info } from "lucide-react";
+import { Bookmark, BookmarkCheck, Info, Pause, Play } from "lucide-react";
 import { DISPLAY_TITLE } from "../typography";
 import type { TrendingMeta, WatchProvider } from "../../api";
 import { Poster } from "../Poster";
@@ -24,6 +24,8 @@ import { HERO_BACKDROP_SIZES } from "./hero";
  * page hands it, with a dot for each. It holds still while a mouse is over it
  * or focus is inside it, while the tab is hidden, and — under
  * prefers-reduced-motion — altogether, leaving the dots and a swipe to move it.
+ * The pause button beside the dots stops it for good: hovering and focus only
+ * hold it, and a finger can do neither (WCAG 2.2.2).
  *
  * Each slide opens its title, from the art or its Details button, and its
  * other button puts it on the watchlist (#1084). The slide on show also says
@@ -111,12 +113,13 @@ export function DiscoverFeature<T extends TrendingMeta>({
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]));
   const [hovered, setHovered] = useState(false);
   const [focusedWithin, setFocusedWithin] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const hidden = useDocumentHidden();
   const reduceMotion = useReducedMotion();
 
   const index = Math.min(active, Math.max(count - 1, 0));
   const autoAdvance = count > 1 && !reduceMotion;
-  const paused = hovered || focusedWithin || hidden;
+  const paused = stopped || hovered || focusedWithin || hidden;
   const upNext = count > 1 ? (index + 1) % count : index;
 
   // Where each title streams, by id, once asked: a slide shown again names its
@@ -241,7 +244,7 @@ export function DiscoverFeature<T extends TrendingMeta>({
       aria-roledescription={count > 1 ? "carousel" : undefined}
       // Quiet while it turns by itself; a title picked by hand is announced.
       aria-live={autoAdvance && !paused ? "off" : "polite"}
-      className="relative isolate grid min-h-[26rem] touch-pan-y overflow-hidden rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)] [background:var(--art-placeholder)]"
+      className="relative isolate grid min-h-[26rem] touch-pan-y touch-pinch-zoom overflow-hidden rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)] [background:var(--art-placeholder)]"
     >
       {items.map((item, i) => (
         <FeatureSlide
@@ -266,6 +269,16 @@ export function DiscoverFeature<T extends TrendingMeta>({
           aria-label="Choose a featured title"
           className="absolute bottom-3 left-3 z-10 flex items-center sm:bottom-6 sm:left-auto sm:right-6"
         >
+          {!reduceMotion && (
+            <button
+              type="button"
+              onClick={() => setStopped((s) => !s)}
+              aria-label={stopped ? "Resume changing titles" : "Pause changing titles"}
+              className="grid h-8 w-8 place-items-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-[color:var(--on-art-text)]"
+            >
+              {stopped ? <Play aria-hidden="true" size={14} /> : <Pause aria-hidden="true" size={14} />}
+            </button>
+          )}
           {items.map((item, i) => {
             const current = i === index;
             return (

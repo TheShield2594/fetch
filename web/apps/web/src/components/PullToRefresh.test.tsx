@@ -114,4 +114,13 @@ describe("PullToRefresh", () => {
     await act(() => vi.advanceTimersByTimeAsync(700));
     expect(refresh).not.toHaveBeenCalled();
   });
+
+  it("leaves a drag alone while the page is pinched in, where it pans", async () => {
+    vi.stubGlobal("visualViewport", { scale: 2 });
+    const refresh = vi.fn();
+    show(refresh);
+    drag(0, 200);
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    expect(refresh).not.toHaveBeenCalled();
+  });
 });

@@ -1,7 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { ShortcutsSheet } from "./ShortcutsSheet";
+import { afterEach, describe, expect, it } from "vitest";
+import { openShortcutsSheet, ShortcutsSheet } from "./ShortcutsSheet";
+import { setSingleKeyShortcuts } from "../utils/shortcut";
+
+afterEach(() => setSingleKeyShortcuts(true));
 
 describe("ShortcutsSheet", () => {
   it("opens on ? and closes on Escape", async () => {
@@ -44,5 +47,19 @@ describe("ShortcutsSheet", () => {
     await user.type(screen.getByRole("textbox", { name: "Search" }), "?");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("textbox", { name: "Search" })).toHaveValue("?");
+  });
+
+  // WCAG 2.1.4: single-key shortcuts can be turned off, and back on.
+  it("stops answering ? when switched off, and still opens from the menu", async () => {
+    const user = userEvent.setup();
+    render(<ShortcutsSheet />);
+    await user.keyboard("?");
+    await user.click(await screen.findByRole("switch", { name: "Single-key shortcuts" }));
+    await user.keyboard("{Escape}");
+    await user.keyboard("?");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    act(() => openShortcutsSheet());
+    expect(await screen.findByRole("switch", { name: "Single-key shortcuts" })).not.toBeChecked();
   });
 });

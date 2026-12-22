@@ -192,7 +192,7 @@ export const generateFolderCovers = async (
 
   const prompt = buildCoverImagePrompt(title, shape, rowTitle);
   const results = await Promise.allSettled(
-    Array.from({ length: IMAGES_PER_REQUEST }, async () => storeCover(profileId, await encodeCover(await requestImage(config, scope, prompt, shape), shape), "generated"))
+    Array.from({ length: IMAGES_PER_REQUEST }, async () => storeCover(profileId, await encodeCover(await requestImage(config, scope, prompt, shape), shape, "generated"), "generated"))
   );
   const covers = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
   const failed = results.length - covers.length;

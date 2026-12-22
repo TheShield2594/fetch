@@ -58,7 +58,7 @@ import {
 } from "./utils/routePrefetch";
 import { isStandalone } from "./utils/displayMode";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
-import { paletteShortcutHint } from "./utils/shortcut";
+import { paletteShortcutHint, singleKeyShortcutsOn } from "./utils/shortcut";
 import { RESUME_SETUP_EVENT, shouldResumeSetup } from "./utils/setupProgress";
 
 /** Read once: the platform doesn't change under a running page. */
@@ -760,7 +760,7 @@ function AppShell({
                 // The name is "Search" and the shortcut its own property, so
                 // a screen reader doesn't read the glyph out as "command K".
                 aria-label={t("shell.app.search")}
-                aria-keyshortcuts="Meta+K Control+K /"
+                aria-keyshortcuts={singleKeyShortcutsOn() ? "Meta+K Control+K /" : "Meta+K Control+K"}
                 // 44px tall under a finger on a touch tablet, and a ring for
                 // the keyboard (#1099).
                 className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-footnote transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:flex [@media(pointer:coarse)]:min-h-11 border-[0.5px] border-line text-ink-mute bg-surface"

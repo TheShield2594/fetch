@@ -7,7 +7,7 @@ import { coverImageIdIn, coverImagePath } from "./cover-image-path.js";
  * account's image-generation provider. Each is resized to its tile and
  * re-encoded as a JPEG before it is stored, so what is served is always a small
  * plain image whatever came in (no metadata, no animation, no other format),
- * and the TV loads it from `/images/covers/<id>.jpg` like any artwork.
+ * except that a generated one says so in its XMP (AI_GENERATED_XMP), and the TV loads it from `/images/covers/<id>.jpg` like any artwork.
  *
  * Nothing is kept for long without a folder using it: a new image is a choice
  * (`pendingUntil`) until a save of the profile's folders uses it, and one no
@@ -43,25 +43,35 @@ export class CoverImageError extends Error {
   }
 }
 
+/**
+ * IPTC's machine-readable mark for media made by a trained model. Re-encoding
+ * drops whatever mark the provider put in the file, so generated covers get
+ * this one (EU AI Act, Art. 50(2)).
+ */
+export const AI_GENERATED_XMP = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"/></rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?>`;
+
 export type EncodedCover = { data: Buffer; width: number; height: number; contentType: "image/jpeg" };
 
 /**
  * `input` (any image sharp reads: JPEG, PNG, WebP, AVIF, GIF's first frame)
  * cropped to fill `shape`'s tile around its centre, as a JPEG. Throws a
- * `CoverImageError` for anything that isn't an image it can read.
+ * `CoverImageError` for anything that isn't an image it can read. A
+ * `generated` one is marked as made by AI; an upload keeps no metadata.
  */
-export const encodeCover = async (input: Buffer, shape: TileShape): Promise<EncodedCover> => {
+export const encodeCover = async (input: Buffer, shape: TileShape, source: "upload" | "generated"): Promise<EncodedCover> => {
   if (input.length === 0) throw new CoverImageError("The image is empty.");
   if (input.length > MAX_COVER_INPUT_BYTES) throw new CoverImageError("The image is larger than 10 MB.");
   const { width, height } = COVER_SIZES[shape];
   try {
-    const data = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
+    const image = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
       .rotate()
       .resize(width, height, { fit: "cover", position: "attention" })
       // Transparent parts on the TV's dark background, not black-on-unknown.
       .flatten({ background: "#111111" })
-      .jpeg({ quality: 82, mozjpeg: true })
-      .toBuffer();
+      .jpeg({ quality: 82, mozjpeg: true });
+    const data = await (source === "generated" ? image.withXmp(AI_GENERATED_XMP) : image).toBuffer();
     return { data, width, height, contentType: "image/jpeg" };
   } catch {
     throw new CoverImageError("That file isn't an image the website can use. Try a JPEG, PNG or WebP.");

@@ -170,10 +170,10 @@ describe("FolderCoverPicker: covers kept by the server (#1647)", () => {
     const onPick = vi.fn();
     render(<FolderCoverPicker folder={folder({ tileShape: "LANDSCAPE" })} rowTitle="Genres" onPick={onPick} />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Generate a cover (2 billed images)" }));
+    await user.click(await screen.findByRole("button", { name: "Generate a cover with AI (2 billed images)" }));
     expect(generateFolderCovers).toHaveBeenCalledWith(PROFILE.id, "Action", "LANDSCAPE", "Genres");
     expect(await screen.findByText(/18 images left today/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Use generated cover 1" }));
+    await user.click(screen.getByRole("button", { name: "Use AI-generated cover 1" }));
     expect(onPick).toHaveBeenCalledWith(absolute(COVER_PATH));
   });
 

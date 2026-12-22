@@ -65,6 +65,8 @@ export function PullToRefresh() {
       const touch = event.touches[0];
       if (!touch || event.touches.length > 1 || busyRef.current || window.scrollY > 0) return;
       if (isScrollLocked() || currentRefresh() === null) return;
+      // Pinched in, a drag pans the zoomed view, and scrollY stays 0 while it does.
+      if ((window.visualViewport?.scale ?? 1) > 1.01) return;
       // The page itself, not an overlay, the header or the tab bar over it.
       if (!(event.target instanceof Element) || !event.target.closest("#main-content")) return;
       start = { x: touch.clientX, y: touch.clientY };

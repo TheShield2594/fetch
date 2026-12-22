@@ -28,8 +28,9 @@ on:
         type: boolean
         default: false
 
+# Only the jobs that publish can write to the repository; the ones that run the build can't.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ inputs.tag }}
@@ -47,7 +48,7 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # release-metadata.sh walks app/build.gradle.kts's history to find the previous bump.
           fetch-depth: 0
@@ -122,14 +123,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Signs with the release key from the FETCH_RELEASE_* secrets. Without them the job stops,
       # unless "allow_debug_signing" is ticked: an install signed with the debug key can't later
@@ -208,7 +209,7 @@ jobs:
           done
           ls -l dist
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apks
           path: dist/*.apk
@@ -237,10 +238,12 @@ jobs:
     needs: [version, apk, web]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: apks
           path: dist
@@ -265,7 +268,7 @@ jobs:
           } > notes.md
           cat notes.md
 
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ inputs.tag }}
           target_commitish: ${{ github.sha }}
@@ -278,19 +281,19 @@ jobs:
 
   # Runs once the release is out, so nothing here can hold up or fail it.
   linux:
-    name: Build and attach Linux packages
+    name: Build Linux packages
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # jpackage needs rpmbuild for the .rpm; the .deb tools are already on the runner.
       - name: Install rpm
@@ -333,8 +336,28 @@ jobs:
           cp "$RUNNER_TEMP"/arch/*.pkg.tar.zst "dist/fetch-${{ inputs.tag }}-linux-x86_64.pkg.tar.zst"
           ls -l dist
 
-      # Adds the packages to the release the publish job created under the same tag.
-      - uses: softprops/action-gh-release@v3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-packages
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # Adds the packages to the release the publish job created under the same tag.
+  attach-linux:
+    name: Attach Linux packages
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-packages
+          path: dist
+
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ inputs.tag }}
           files: |
@@ -345,19 +368,19 @@ jobs:
           fail_on_unmatched_files: true
 
   tvos:
-    name: Build and attach the Apple TV IPA
+    name: Build the Apple TV IPA
     needs: publish
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Trakt, Simkl, MDBList, AniList and MyAnimeList read the same repository secrets as the TV and desktop builds; unset,
       # the IPA builds without that service in Settings.
@@ -392,9 +415,29 @@ jobs:
           brew install xcodegen
           tvos/build-ipa.sh
 
-      # Adds the IPA to the release the publish job created under the same tag.
-      - uses: softprops/action-gh-release@v3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tvos-ipa
+          path: tvos/build/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+
+  # Adds the IPA to the release the publish job created under the same tag.
+  attach-tvos:
+    name: Attach the Apple TV IPA
+    needs: tvos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tvos-ipa
+          path: dist
+
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ inputs.tag }}
-          files: tvos/build/*.ipa
+          files: dist/*.ipa
           fail_on_unmatched_files: true

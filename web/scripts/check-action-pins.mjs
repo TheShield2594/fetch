@@ -28,16 +28,15 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-// The website lives in web/ of the Fetch repository, and its workflows sit at
-// the repository root as .github/workflows/web-*.yml. Only those are checked:
-// the Android app's workflows follow their own pinning convention.
+// The website lives in web/ of the Fetch repository; every workflow at the
+// repository root is checked, the apps' as well as the website's. release.yml
+// holds the APK signing key, so an action it runs matters most of all.
 const REPO_ROOT = join(ROOT, "..");
 const WORKFLOW_ROOT = join(REPO_ROOT, ".github", "workflows");
-const OWNED = /^web-.*\.ya?ml$/;
 const VERIFY_TAGS = process.argv.includes("--verify-tags");
 
 // `uses: owner/repo@ref` or `uses: owner/repo/sub/path@ref`, with the version
@@ -59,7 +58,7 @@ const problems = [];
 /** @type {Map<string, { sha: string, version: string, sites: string[] }[]>} */
 const byAction = new Map();
 
-for (const file of yamlFiles(WORKFLOW_ROOT).filter((f) => OWNED.test(basename(f)))) {
+for (const file of yamlFiles(WORKFLOW_ROOT)) {
   const where = relative(REPO_ROOT, file);
   readFileSync(file, "utf8").split("\n").forEach((line, index) => {
     const match = USES.exec(line);

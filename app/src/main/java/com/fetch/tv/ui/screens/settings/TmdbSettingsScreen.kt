@@ -56,6 +56,20 @@ fun TmdbSettingsContent(
 
         // Essential mode offers only the switch; what TMDB fills in stays in Advanced.
         if (!essentialMode) {
+        // Above the note: trailers are looked up with TMDB metadata off too, so this always works (#1730).
+        item(key = "tmdb_trailers") {
+            SettingsToggleRow(
+                title = stringResource(R.string.tmdb_trailers_title),
+                subtitle = stringResource(R.string.tmdb_trailers_subtitle),
+                checked = uiState.useTrailers,
+                onToggle = {
+                    viewModel.onEvent(
+                        TmdbSettingsEvent.ToggleTrailers(!uiState.useTrailers)
+                    )
+                }
+            )
+        }
+
         // The rows below are off with the switch: say so, not only dim them (#888).
         if (!uiState.enabled) {
             item(key = "tmdb_disabled_note") {
@@ -171,20 +185,6 @@ fun TmdbSettingsContent(
                 checked = uiState.useEpisodes,
                 enabled = uiState.enabled,
                 onToggle = { viewModel.onEvent(TmdbSettingsEvent.ToggleEpisodes(!uiState.useEpisodes)) }
-            )
-        }
-
-        item(key = "tmdb_trailers") {
-            SettingsToggleRow(
-                title = stringResource(R.string.tmdb_trailers_title),
-                subtitle = stringResource(R.string.tmdb_trailers_subtitle),
-                checked = uiState.useTrailers,
-                enabled = uiState.enabled,
-                onToggle = {
-                    viewModel.onEvent(
-                        TmdbSettingsEvent.ToggleTrailers(!uiState.useTrailers)
-                    )
-                }
             )
         }
 

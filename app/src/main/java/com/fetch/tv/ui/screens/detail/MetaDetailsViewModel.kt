@@ -3075,6 +3075,10 @@ class MetaDetailsViewModel @Inject constructor(
                 if (!allowed) return@launch
                 _uiState.update { state -> if (state.trailersBlocked) state.copy(trailersBlocked = false) else state }
             }
+            if (!trailerService.automaticLookupsEnabled()) {
+                _uiState.update { it.copy(trailerUrl = null, trailerAudioUrl = null, isTrailerLoading = false) }
+                return@launch
+            }
             _uiState.update { state ->
                 if (state.isTrailerLoading) state else state.copy(isTrailerLoading = true)
             }

@@ -1111,7 +1111,8 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
           label,
           defaultValue: tvBoolean(TMDB_FEATURE, key),
           advanced: true,
-          visibleWhen: { key: "tmdb_enabled", oneOf: [true] },
+          // The TV looks trailers up with TMDB metadata off too, so this one always counts (#1730).
+          ...(key === "tmdb_use_trailers" ? {} : { visibleWhen: { key: "tmdb_enabled", oneOf: [true] } }),
         })
       ),
     ],

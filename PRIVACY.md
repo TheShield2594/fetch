@@ -19,9 +19,12 @@ These are used without you setting anything up:
   the titles you browse or play. Remove or turn them off under Addons.
 - **Skip markers** (IntroDB, AniSkip and, with your own key, Anime-Skip) receive the ID, season and
   episode of what you play. Turn off "Skip intro" in the playback settings to stop them.
+  If you play in another app, "Send intro and outro timestamps" asks them too, on its own switch.
 - **Trailers** on the TV: opening a title asks TMDB (`api.themoviedb.org`) for its trailer, even
-  with TMDB metadata off, and YouTube for the video, without signing you in. "Auto-play trailer"
-  stops trailers starting by themselves; it doesn't stop this lookup.
+  with TMDB metadata off, and YouTube for the video, without signing you in. Home and
+  collections do the same for the title in focus when trailers play there. To stop it, turn off
+  "Trailers" on the TMDB settings page, with advanced settings shown. Trailers an addon lists
+  still show, with pictures from YouTube, and can be played by hand.
 
 The update check and episode ratings, below, are also on in builds that have them.
 

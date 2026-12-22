@@ -170,7 +170,6 @@
   "Hide watched": "Skjul sete",
   "Higher resolution than this Apple TV shows": "Højere opløsning, end dette Apple TV viser",
   "Highest rated": "Højest bedømt",
-  "Hold Select on an addon’s catalog to move it up or down.": "Hold Vælg nede på en tilføjelses katalog for at flytte det op eller ned.",
   "Home rows": "Rækker på startsiden",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Rækkerne på Hjem gemmes på Fetch-websitet: par dette Apple TV for at vælge dem.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Hvor længe der ventes på hver tilføjelses streams, kataloger og detaljer, før den opgives",
@@ -491,5 +490,6 @@
   "Channel number": "Kanalnummer",
   "Next channel": "Næste kanal",
   "Previous channel": "Forrige kanal",
-  "No guide": "Ingen programoversigt"
+  "No guide": "Ingen programoversigt",
+  "Hold Select on a row to pin or move it.": "Hold Vælg nede på en række for at fastgøre eller flytte den."
 }

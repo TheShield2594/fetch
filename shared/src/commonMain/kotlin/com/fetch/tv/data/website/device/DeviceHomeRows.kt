@@ -59,38 +59,11 @@ object DeviceHomeRows {
      * it is now: every other row, its place, name and hiding as they are, the rows only the
      * website places (its lists, Continue Watching) included. [shownHere] are the keys of the
      * rows this device puts on Home, in its order: those the layout doesn't name yet are added
-     * after its rows in that order, where they show now, so naming them moves nothing. Rows are
-     * sent as the Android TV sends them: a name that is only the row's own is no name.
+     * after its rows in that order (a built-in row at the top), where they show now, so naming them
+     * moves nothing. Rows are sent as the Android TV sends them: a name that is only the row's own is no name.
      */
     fun withShown(layout: List<WebsiteHomeRow>, key: String, shown: Boolean, shownHere: List<String>): List<WebsiteHomeRow> {
-        val rows = layout.map { row ->
-            val title = row.title?.trim()?.takeIf { it.isNotEmpty() && it != row.defaultTitle }
-            row.copy(title = title, source = null, defaultTitle = null)
-        }
-        val named = rows.mapTo(HashSet()) { it.key }
-        val added = (shownHere + key).distinct().filter { it !in named }.map { WebsiteHomeRow(it) }
-        return (rows + added).map { if (it.key == key) it.copy(hidden = !shown) else it }
-    }
-
-    /**
-     * The layout to save with row [key] moved one place up ([by] -1) or down (+1) among
-     * [movable], over the website's [layout] as it is now, as the Android TV's catalog order
-     * moves a catalog: it swaps with the nearest row of [movable] that way, and every other row
-     * (the website's own lists, Continue Watching, folders) keeps its place. [shownHere] names
-     * the rows the layout doesn't yet, as [withShown] does. Unchanged at either end.
-     */
-    fun withMoved(layout: List<WebsiteHomeRow>, key: String, by: Int, shownHere: List<String>, movable: Set<String>): List<WebsiteHomeRow> {
-        val rows = withShown(layout, key, shown = !layout.any { it.key == key && it.hidden }, shownHere = shownHere).toMutableList()
-        val from = rows.indexOfFirst { it.key == key }
-        if (from < 0 || by == 0) return rows
-        val step = if (by < 0) -1 else 1
-        var to = from + step
-        while (to in rows.indices && rows[to].key !in movable) to += step
-        if (to !in rows.indices) return rows
-        val moved = rows[from]
-        rows[from] = rows[to]
-        rows[to] = moved
-        return rows
+        return HomeRowOrder.named(layout, shownHere + key).map { if (it.key == key) it.copy(hidden = !shown) else it }
     }
 
     /** `encodeURIComponent`, so a key built here is the same string the website builds. */

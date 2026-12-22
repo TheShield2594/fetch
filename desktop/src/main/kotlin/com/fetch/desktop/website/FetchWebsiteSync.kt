@@ -781,7 +781,7 @@ object FetchWebsiteMappings {
         remote.forEachIndexed { index, row ->
             val keep = !isAppRow(row.key) ||
                 (row.key !in sentKeys && addonIdOf(row.key)?.let { it in installedAddonIds } == true)
-            if (keep) result.add(index.coerceAtMost(result.size), row.copy(source = null, defaultTitle = null))
+            if (keep) result.add(index.coerceAtMost(result.size), row.copy(source = null, defaultTitle = null, placed = true))
         }
         return result
     }
@@ -817,7 +817,7 @@ object FetchWebsiteMappings {
      */
     fun normalizedRows(rows: List<WebsiteHomeRow>): List<WebsiteHomeRow> = rows.map { row ->
         val title = row.title?.trim()?.takeIf { it.isNotEmpty() && it != row.defaultTitle }
-        row.copy(title = title, source = null, defaultTitle = null)
+        row.copy(title = title, source = null, defaultTitle = null, placed = true)
     }
 
     /** The addon id an `addon:` row key names, decoded; null for any other row. */

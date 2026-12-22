@@ -1,5 +1,6 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.data.website.device.DeviceHomeRows
 import com.fetch.tv.core.sync.SyncedLayoutSettings
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.ContinueWatchingCardStyle
@@ -44,12 +45,37 @@ class HomeRowChoice(
     val key: String,
     /** The row's name as Home shows it: the name the profile gave it, else its own. */
     val name: String,
-    /** What it is, in English for the screen to translate: the catalog's type ("Movie"), or "Folder row" for a collection. */
+    /**
+     * What it is, in English for the screen to translate: the catalog's type ("Movie"), "Folder
+     * row" for a collection, or what a built-in row holds. A built-in row's [name] is English too.
+     */
     val kind: String,
-    /** The catalog's addon; null for a collection. */
+    /** The catalog's addon; null for a collection or a built-in row. */
     val addonName: String?,
     val shown: Boolean,
+    /** Live now, Watchlist or New episodes ([DeviceHomeRows]). */
+    val builtIn: Boolean = false,
+    /** Pinned to the top of Home. */
+    val pinned: Boolean = false,
+    /** Whether it can be pinned: a folder shown above the catalogs already is on top. */
+    val canPin: Boolean = true,
+    val canMoveUp: Boolean = false,
+    val canMoveDown: Boolean = false,
 )
+
+/**
+ * One place in Home, top to bottom ([FetchKit.homeSections]): a [row], a [collection], a built-in
+ * row ([key] is its [HomeSectionKeys] name), or [HomeSectionKeys.SUGGESTIONS], where the rows with
+ * no place in the layout (YouTube, "Because you watched") go.
+ */
+class HomeSection(val key: String, val row: CatalogRow? = null, val collection: CollectionSummary? = null)
+
+object HomeSectionKeys {
+    val LIVE_NOW = DeviceHomeRows.LIVE_NOW
+    val WATCHLIST = DeviceHomeRows.WATCHLIST
+    val NEW_EPISODES = DeviceHomeRows.NEW_EPISODES
+    val SUGGESTIONS = "suggestions"
+}
 
 /** [LayoutSummary.continueWatchingCardStyle]'s values, as the Android TV stores them. */
 object ContinueWatchingCardStyles {

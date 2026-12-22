@@ -67,13 +67,13 @@ Once signed in, as on the Android TV app:
   Addons tab offers **Enter <main profile>'s PIN** to sync it; the main profile still asks for its
   PIN on the profile picker after.
 - **Home** follows the profile's Home layout from the website: row order, names and hidden rows.
-  **Settings › Home rows** lists Home's rows (the addons' catalogs and the profile's Home
-  folders) with a switch for each, as the Android TV's Home rows list: a row turned off is hidden
-  on the profile's Home layout on the website, so it stays off Home on the Android TV and the
-  website too, and one hidden there shows as off here. Holding Select on an addon's catalog
-  moves it up or down among the catalogs, on the same layout (unless the profile follows its
-  addons' order); folders and the website's own rows keep their places. Pinning a catalog above
-  the others, which the Android TV keeps on the device, isn't here yet.
+  **Settings › Home rows** lists every row (the addons' catalogs, the profile's Home folders and
+  the built-in Live now, Watchlist and New episodes) with a switch for each, as the Android TV's
+  Customise Home: a row turned off stays off Home on the Android TV and the website too, and one
+  hidden there shows as off here. Hold Select on a row to move it up or down, or to pin it to the
+  top of Home on every device of the profile (also under Hold Select on a row's **View all** on
+  Home). While the profile follows its addons' order, folders and built-in rows move past a whole
+  addon's catalogs at a time and the catalogs stay.
   **View all** under an addon's row pages through the whole catalog, and its **Genre** menu
   narrows it to one of the genres the addon declares, as the Android TV's See all. **Year**,
   **Rating**, **Sort** and **Hide watched** narrow and reorder the titles loaded so far.
@@ -135,7 +135,8 @@ Once signed in, as on the Android TV app:
 - **Built-in rows:** Home shows the Android TV's **Watchlist** (your watchlist, newest first:
   Trakt's, else MDBList's, else the website's; left out while that Trakt or MDBList watchlist has
   its own row) and **New episodes** (shows you follow with an episode out in the last week that
-  you haven't watched, saying when it aired; Select plays it) ahead of the catalogs. Hold Select on
+  you haven't watched, saying when it aired; Select plays it) ahead of the catalogs until you
+  move them in **Settings › Home rows**. Hold Select on
   a catalog row's View all and choose **Show as a Top 10 chart** to show its first ten titles with
   their places; the button under the chart turns it back. Kept per profile on this Apple TV, as the
   Android TV keeps them (the website's Home layout doesn't carry them); a kids profile has them only
@@ -495,9 +496,8 @@ Live TV; one plays from its server like any of its titles, with a resume point.
 
 Home's **Live now** row shows the games on now on your channels, found from their guides by the
 Android TV's rules (`core/livetv/LiveSports.kt`), favourite channels first, while Live TV is on.
-Hiding Live now, Watchlist or New episodes in the website's Home rows hides it here too. Not yet:
-moving them, as this app keeps those rows in a fixed place above the catalogs, and programme
-reminders (Android TV only).
+Live now, Watchlist and New episodes are turned off, moved and pinned in **Settings › Home rows**
+like any other row, or in the website's Home rows. Not yet: programme reminders (Android TV only).
 
 ## Playing sources
 

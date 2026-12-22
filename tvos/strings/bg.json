@@ -170,7 +170,6 @@
   "Hide watched": "Скриване на гледаните",
   "Higher resolution than this Apple TV shows": "По-висока резолюция, отколкото този Apple TV показва",
   "Highest rated": "Най-високо оценени",
-  "Hold Select on an addon’s catalog to move it up or down.": "Задръжте Select върху каталог на добавка, за да го преместите нагоре или надолу.",
   "Home rows": "Редове на началния екран",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Редовете на Начало се пазят в сайта на Fetch: сдвои този Apple TV, за да ги избереш.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Колко да се чакат източниците, каталозите и подробностите на всяка добавка, преди да се откаже",
@@ -491,5 +490,6 @@
   "Channel number": "Номер на канал",
   "Next channel": "Следващ канал",
   "Previous channel": "Предишен канал",
-  "No guide": "Няма програма"
+  "No guide": "Няма програма",
+  "Hold Select on a row to pin or move it.": "Задръжте Select върху ред, за да го закачите или преместите."
 }

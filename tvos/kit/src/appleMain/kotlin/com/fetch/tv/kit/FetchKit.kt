@@ -172,6 +172,8 @@ import com.fetch.tv.core.sync.CustomPosterScreens
 import com.fetch.tv.core.sync.SyncedLayoutSettings
 import com.fetch.tv.core.sync.PendingNextUpDismissals
 import com.fetch.tv.core.sync.SyncedNextUpDismissals
+import com.fetch.tv.core.sync.SyncedHomeRowPins
+import com.fetch.tv.data.website.device.HomeRowOrder
 import com.fetch.tv.data.local.NextUpDismissal
 import com.fetch.tv.data.local.NextUpDismissals
 import com.fetch.tv.data.local.removedProgressDismissal
@@ -1401,6 +1403,9 @@ class FetchKit internal constructor(
             }
             asking = profile.websiteId
             val homeChanged = account.pullLayoutAndSettings(slot)
+            if (generation != profileGeneration) return@run overtaken(before != after)
+            // The pins of a profile using the main one's addons are the main profile's ([pinSlot]).
+            if (pinSlot(slot) != slot) quietly { account.pullLayoutAndSettings(pinSlot(slot)) }
             if (generation != profileGeneration) return@run overtaken(before != after)
             // The API keys other devices typed (MDBList's): a website without them, or one that
             // fails here, doesn't fail the sync.
@@ -4554,7 +4559,7 @@ class FetchKit internal constructor(
      * Changes whenever the profile's layout settings do, the ones the kit applies included (row
      * names and order, hidden unreleased titles, custom posters): Home loads its rows again then.
      */
-    fun layoutKey(): String = layout().hashCode().toString()
+    fun layoutKey(): String = "${layout().hashCode()}-${homeRowPins().hashCode()}"
 
     /** Changes whenever the profile's TMDB settings do: Home's hero is read again then. */
     fun tmdbKey(): String = tmdbSettings().hashCode().toString()
@@ -6330,14 +6335,16 @@ class FetchKit internal constructor(
 
     /**
      * The rows Home can show, in Home's order, each with whether the profile's Home layout shows
-     * it (as the Android TV's catalog list): pinned collections, the addons' catalogs, then the
-     * other collections. Needs a paired profile, as the layout is kept on the website.
+     * it, as the Android TV's Customise Home: folders shown above the catalogs, the pinned rows,
+     * then the built-in rows, the addons' catalogs and the other folders as the layout has them.
+     * Needs a paired profile, as the layout is kept on the website.
      */
     fun homeRows(completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
         val slot = currentSlot
         val profileId = account.knownProfileId(slot) ?: error(HOME_ROWS_NOT_PAIRED)
         // Read afresh, so a row hidden on another device since shows as it is.
         account.pullLayoutAndSettings(slot)
+        if (pinSlot(slot) != slot) quietly { account.pullLayoutAndSettings(pinSlot(slot)) }
         val collections = orderCollections(CollectionsCodec.parse(account.client.collections(profileId, account.profileToken(profileId)).collections))
         if (slot != currentSlot) error("The profile changed. Open Home rows again.")
         collectionsBySlot[slot] = collections
@@ -6346,24 +6353,118 @@ class FetchKit internal constructor(
 
     private fun homeRowChoices(slot: Int, collections: List<FetchCollection>): List<HomeRowChoice> {
         val layout = account.homeLayout(slot)
-        val settings = layout()
-        val catalogs = DeviceHomeRows.placed(browsable(), ::homeRowKey, layout, settings.followAddonsOrder).map { placed ->
-            val (addon, descriptor) = placed.row
-            HomeRowChoice(
-                key = homeRowKey(placed.row),
-                name = placed.title ?: descriptor.name.replaceFirstChar { it.uppercase() },
-                kind = catalogTypeLabel(descriptor.apiType) ?: "Catalog",
-                addonName = addon.displayName,
-                shown = !placed.hidden,
-            )
+        val follow = layout().followAddonsOrder
+        val catalogs = DeviceHomeRows.placed(browsable(), ::homeRowKey, layout, follow).associateBy { homeRowKey(it.row) }
+        val folders = collections.associateBy { DeviceHomeRows.collectionRowKey(it.id) }
+        val arranged = arrangedHomeRows(slot, collections)
+        val pins = homeRowPins()
+        val pinned = arranged.filter { it.pinKey in pins }.mapTo(HashSet()) { it.key }
+        val rows = HomeRowOrder.withPins(arranged, pins)
+        fun choice(row: HomeRowOrder.Row): HomeRowChoice? {
+            val shown = !DeviceHomeRows.isHidden(layout, row.key)
+            val at = rows.indexOf(row)
+            val isPinned = row.key in pinned
+            fun canMove(by: Int): Boolean = if (isPinned) rows.getOrNull(at + by)?.key in pinned
+            else HomeRowOrder.moved(arranged, row.key, by, pinned, follow) != null
+            catalogs[row.key]?.let { placed ->
+                val (addon, descriptor) = placed.row
+                return HomeRowChoice(
+                    row.key, placed.title ?: descriptor.name.replaceFirstChar { it.uppercase() }, catalogTypeLabel(descriptor.apiType) ?: "Catalog",
+                    addon.displayName, shown, pinned = isPinned, canMoveUp = canMove(-1), canMoveDown = canMove(1),
+                )
+            }
+            folders[row.key]?.let {
+                return HomeRowChoice(row.key, it.title, "Folder row", null, shown, pinned = isPinned, canMoveUp = canMove(-1), canMoveDown = canMove(1))
+            }
+            val (name, kind) = BUILT_IN_ROW_NAMES[row.key] ?: return null
+            return HomeRowChoice(row.key, name, kind, null, shown, builtIn = true, pinned = isPinned, canMoveUp = canMove(-1), canMoveDown = canMove(1))
         }
-        fun collectionChoice(collection: FetchCollection): HomeRowChoice {
-            val key = DeviceHomeRows.collectionRowKey(collection.id)
-            return HomeRowChoice(key, collection.title, "Folder row", null, !DeviceHomeRows.isHidden(layout, key))
+        val onTop = collections.filter { it.pinToTop }.map {
+            val key = DeviceHomeRows.collectionRowKey(it.id)
+            HomeRowChoice(key, it.title, "Folder row", null, !DeviceHomeRows.isHidden(layout, key), canPin = false)
         }
-        val (pinned, others) = collections.partition { it.pinToTop }
-        return pinned.map(::collectionChoice) + catalogs + others.map(::collectionChoice)
+        return onTop + rows.mapNotNull(::choice)
     }
+
+    /** Home's rows as the layout arranges them ([HomeRowOrder]), without the folders shown above the catalogs or the pins. */
+    private fun arrangedHomeRows(slot: Int, collections: List<FetchCollection>): List<HomeRowOrder.Row> = HomeRowOrder.arranged(
+        browsable().map { (addon, descriptor) -> HomeRowOrder.Row.catalog(addon.id, descriptor.apiType, descriptor.id) },
+        collections.filterNot { it.pinToTop }.map { HomeRowOrder.Row.collection(it.id) },
+        account.homeLayout(slot).rows,
+        layout().followAddonsOrder,
+    )
+
+    /** The profile whose pins [slot] uses: the main one's while it uses that profile's addons, as on the Android TV. */
+    private fun pinSlot(slot: Int): Int = if (account.isPaired) account.addonsSlot(slot) else slot
+
+    private fun homeRowPins(): List<String> {
+        val slot = pinSlot(currentSlot)
+        return SyncedHomeRowPins.from(if (account.isPaired) account.settings(slot).settings else deviceSettings.read(slot))
+    }
+
+    /**
+     * What Home shows, top to bottom: [rows] (each row Home loaded), [collections] and the built-in
+     * rows by the profile's layout and pins. A row the layout has no place for (a filter row, a
+     * tracker's list, a media server's library) stays after the one it follows in [rows]; those
+     * with none before them go, after [HomeSectionKeys.SUGGESTIONS], ahead of the first catalog
+     * or folder that isn't pinned.
+     */
+    fun homeSections(rows: List<CatalogRow>, collections: List<CollectionSummary>): List<HomeSection> {
+        val slot = currentSlot
+        val arranged = arrangedHomeRows(slot, collectionsBySlot[slot].orEmpty())
+        val pins = homeRowPins()
+        val byCatalog = arranged.filter { it.addonId != null }.mapTo(HashSet()) { it.key }
+        val leading = ArrayList<HomeSection>()
+        val groups = LinkedHashMap<String, MutableList<HomeSection>>()
+        var group: MutableList<HomeSection> = leading
+        for (row in rows) {
+            val key = chartKey(row.catalog)
+            if (key in byCatalog) group = groups.getOrPut(key) { ArrayList() }
+            group += HomeSection("$key#${row.title}", row = row)
+        }
+        val shownFolders = collections.associateBy { DeviceHomeRows.collectionRowKey(it.id) }
+        val out = ArrayList<HomeSection>()
+        collections.filter { it.pinned }.forEach { out += HomeSection(DeviceHomeRows.collectionRowKey(it.id), collection = it) }
+        var suggested = false
+        fun suggestions() {
+            if (suggested) return
+            suggested = true
+            out += HomeSection(HomeSectionKeys.SUGGESTIONS)
+            out += leading
+        }
+        for (row in HomeRowOrder.withPins(arranged, pins)) {
+            val builtIn = row.key in HomeRowOrder.BUILT_IN
+            if (!builtIn && row.pinKey !in pins) suggestions()
+            when {
+                builtIn -> out += HomeSection(row.key)
+                row.key in groups -> out += groups.getValue(row.key)
+                else -> shownFolders[row.key]?.takeIf { !it.pinned }?.let { out += HomeSection(row.key, collection = it) }
+            }
+        }
+        suggestions()
+        return out
+    }
+
+    /** Pins Home's row [key] below the rows already pinned, or unpins it, for every device of the profile. */
+    fun toggleHomeRowPin(key: String, completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val collections = collectionsBySlot[slot].orEmpty()
+        val row = arrangedHomeRows(slot, collections).firstOrNull { it.key == key } ?: error("Unknown row")
+        if (!editPins(slot) { SyncedHomeRowPins.withToggled(it, row.pinKey) }) error("Couldn’t save. Try again.")
+        homeRowChoices(slot, collections)
+    }
+
+    /** Whether [catalog]'s row on Home can be pinned: an addon's catalog, not a list, a server's library or a filter row. */
+    fun canPinHomeRow(catalog: CatalogSummary): Boolean = homeRowKeyOf(catalog).let { key -> browsable().any { homeRowKey(it) == key } }
+
+    fun isHomeRowPinned(catalog: CatalogSummary): Boolean =
+        HomeRowOrder.Row.catalog(catalog.addonId, catalog.type, catalog.id).pinKey in homeRowPins()
+
+    /** [catalog]'s key for [toggleHomeRowPin]. */
+    fun homeRowKeyOf(catalog: CatalogSummary): String = chartKey(catalog)
+
+    private suspend fun editPins(slot: Int, edit: (JsonObject) -> JsonObject): Boolean =
+        if (account.isPaired) account.editSettings(pinSlot(slot), edit) else deviceSettings.edit(slot, edit)
 
     private fun homeRowKey(row: Pair<Addon, CatalogDescriptor>): String =
         DeviceHomeRows.addonRowKey(row.first.id, row.second.apiType, row.second.id)
@@ -6383,23 +6484,27 @@ class FetchKit internal constructor(
         homeRowChoices(slot, collections)
     }
 
-    /** Whether Home keeps the addons' own catalog order (`follow_addons_order`): rows can't be moved then. */
-    fun homeRowsFollowAddons(): Boolean = layout().followAddonsOrder
-
     /**
-     * Moves the addon catalog row [key] one place up ([by] -1) or down (+1) among the addons'
-     * catalogs on the profile's Home layout on the website, as the Android TV's catalog order:
-     * folders and the website's own rows keep their places. Answers the rows as they are now.
+     * Moves Home's row [key] one place up ([by] -1) or down (+1), as the Android TV's Customise
+     * Home: a pinned row among the pins (synced settings), any other on the profile's Home layout
+     * on the website, whose own rows keep their places. With Follow addons order a folder or
+     * built-in row passes a whole addon's catalogs, and catalogs stay. Answers the rows as they are now.
      */
     fun moveHomeRow(key: String, by: Int, completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
         val slot = currentSlot
         if (account.knownProfileId(slot) == null) error(HOME_ROWS_NOT_PAIRED)
         val collections = collectionsBySlot[slot].orEmpty()
-        val choices = homeRowChoices(slot, collections)
-        val movable = choices.filter { it.addonName != null }.mapTo(HashSet()) { it.key }
-        if (key in movable && !layout().followAddonsOrder) {
-            val placedHere = choices.map { it.key }
-            if (!account.editHomeLayout(slot) { rows -> DeviceHomeRows.withMoved(rows, key, by, placedHere, movable) }) error(HOME_ROWS_NOT_PAIRED)
+        val arranged = arrangedHomeRows(slot, collections)
+        val pins = homeRowPins()
+        val row = arranged.firstOrNull { it.key == key }
+        if (row != null && row.pinKey in pins) {
+            val visible = pins.filter { pin -> arranged.any { it.pinKey == pin } }
+            if (!editPins(slot) { SyncedHomeRowPins.withMoved(it, row.pinKey, by, visible) }) error(HOME_ROWS_NOT_PAIRED)
+        } else if (row != null) {
+            val fixed = arranged.filter { it.pinKey in pins }.mapTo(HashSet()) { it.key }
+            HomeRowOrder.moved(arranged, key, by, fixed, layout().followAddonsOrder)?.let { moved ->
+                if (!account.editHomeLayout(slot) { rows -> HomeRowOrder.withOrder(rows, moved) }) error(HOME_ROWS_NOT_PAIRED)
+            }
         }
         homeRowChoices(slot, collections)
     }
@@ -8735,6 +8840,12 @@ class FetchKit internal constructor(
         const val COLLECTIONS_NOT_PAIRED = "Your collections live on the Fetch website: pair this Apple TV to edit them."
 
         /** Home rows' message for a profile the Fetch website doesn't have. */
+        /** Home's built-in rows: each one's name and what it holds, as the Android TV says them. */
+        val BUILT_IN_ROW_NAMES = mapOf(
+            DeviceHomeRows.LIVE_NOW to ("Live now" to "Built-in row: sports on now on your Live TV channels, from their guides. Shows only while a game is on"),
+            DeviceHomeRows.WATCHLIST to ("Watchlist" to "Built-in row: your watchlist, most recently added first"),
+            DeviceHomeRows.NEW_EPISODES to ("New episodes" to "Built-in row: episodes of shows you follow that came out in the last 7 days and you haven't watched"),
+        )
         const val HOME_ROWS_NOT_PAIRED = "Home's rows are kept on the Fetch website: pair this Apple TV to choose them."
 
         /** Saves of an edit tried when other devices keep saving the collections meanwhile. */

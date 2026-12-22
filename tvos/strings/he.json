@@ -184,7 +184,6 @@
   "Hide watched": "הסתרת מה שנצפה",
   "Higher resolution than this Apple TV shows": "רזולוציה גבוהה ממה שה-Apple TV הזה מציג",
   "Highest rated": "המדורגים ביותר",
-  "Hold Select on an addon’s catalog to move it up or down.": "החזיקו את Select על קטלוג של תוסף כדי להזיז אותו למעלה או למטה.",
   "Home rows": "שורות בדף הבית",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "השורות של מסך הבית נשמרות באתר Fetch: יש לצמד את ה-Apple TV הזה כדי לבחור אותן.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "כמה זמן לחכות לזרמים, לקטלוגים ולפרטים של כל תוסף לפני הוויתור עליו",
@@ -505,5 +504,6 @@
   "Channel number": "מספר ערוץ",
   "Next channel": "הערוץ הבא",
   "Previous channel": "הערוץ הקודם",
-  "No guide": "אין לוח שידורים"
+  "No guide": "אין לוח שידורים",
+  "Hold Select on a row to pin or move it.": "החזיקו את Select על שורה כדי להצמיד או להזיז אותה."
 }

@@ -990,8 +990,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   (`TraktClient.episodeComments`) and the Ratings section (shared `EpisodeRatingsClient`, the
   desktop's; its addresses from the build as `FetchImdbRatingsBaseUrl`/`FetchSeriesGraphBaseUrl`).
   Not applicable: Play manually (the Apple TV's sources list is always manual; it never auto-plays a
-  source outside a Simple profile). Not yet: turning the built-in rows off or moving them (the
-  Android TV's Customise Home; the Apple TV's Home rows settings list only the website's rows).
+  source outside a Simple profile). Settings › Home rows lists every row
+  (catalogs, folders, built-in rows) to turn off, move or pin, as the Android TV's Customise Home.
 - Play queue (done: the Android TV's `EpisodeQueueStore` rules as shared `EpisodeQueue`, synced
   as `episode_queue.items`; `FetchKit.queue` and its edits; the Queue column in mpv's Up panel
   and a Queue menu in Apple's player; Add to queue on Continue Watching; `Route.playVideo`).
@@ -1170,9 +1170,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `replaceAddon` (the new link in the old one's place, here and on the website);
   `AddonConfigureView.swift` runs the phone setup server with a `ConfigureTarget`, whose page then
   links the addon's `/configure` and whose proposals replace rather than install.
-- Catalog order: shared `DeviceHomeRows.withMoved` and the kit's `moveHomeRow` move an addon's
-  catalog among the catalogs on the website Home layout (not while `follow_addons_order`).
-  Android's catalog pins are device-local there and not ported.
+- Home's order: shared `HomeRowOrder` (the Android TV's `rebuildCatalogOrder` and Customise Home
+  moves, over the website's Home layout) arranges catalogs, folders and built-in rows together;
+  `FetchKit.homeSections` gives Home its rows in that order, `moveHomeRow` and `toggleHomeRowPin`
+  change it. Pins are the synced `pinned_home_catalog_keys` (shared `SyncedHomeRowPins`), the main
+  profile's for a profile that uses its addons.
 - Settings › Advanced (`AdvancedSettingsView.swift`): shared `AddonTimeout` (the Android TV's
   `AddonTimeoutPreferences`), kept in `addon-timeout.json` by the kit and used for stream
   requests; `clearContinueWatchingCache`. First run: `FirstRunSourcesView` in `PairingView.swift`.

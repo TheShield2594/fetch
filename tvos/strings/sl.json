@@ -184,7 +184,6 @@
   "Hide watched": "Skrij ogledano",
   "Higher resolution than this Apple TV shows": "Višja ločljivost, kot jo prikaže ta Apple TV",
   "Highest rated": "Najbolje ocenjeno",
-  "Hold Select on an addon’s catalog to move it up or down.": "Pridržite Select na katalogu dodatka, da ga premaknete gor ali dol.",
   "Home rows": "Vrstice začetnega zaslona",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Vrstice začetnega zaslona so shranjene na spletnem mestu Fetch: za izbiro seznanite ta Apple TV.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Kako dolgo čakati na pretoke, kataloge in podrobnosti vsakega dodatka, preden se mu odpove",
@@ -505,5 +504,6 @@
   "Channel number": "Številka kanala",
   "Next channel": "Naslednji kanal",
   "Previous channel": "Prejšnji kanal",
-  "No guide": "Ni sporeda"
+  "No guide": "Ni sporeda",
+  "Hold Select on a row to pin or move it.": "Pridržite Select na vrstici, da jo pripnete ali premaknete."
 }

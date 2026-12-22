@@ -170,7 +170,6 @@
   "Hide watched": "Bekeken verbergen",
   "Higher resolution than this Apple TV shows": "Hogere resolutie dan deze Apple TV toont",
   "Highest rated": "Hoogst beoordeeld",
-  "Hold Select on an addon’s catalog to move it up or down.": "Houd Selecteer ingedrukt op de catalogus van een add-on om die omhoog of omlaag te verplaatsen.",
   "Home rows": "Rijen op Start",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "De rijen op Start staan op de Fetch-website: koppel deze Apple TV om ze te kiezen.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Hoe lang er op streams, catalogi en details van elke add-on wordt gewacht voordat die wordt opgegeven",
@@ -491,5 +490,6 @@
   "Channel number": "Zendernummer",
   "Next channel": "Volgende zender",
   "Previous channel": "Vorige zender",
-  "No guide": "Geen gids"
+  "No guide": "Geen gids",
+  "Hold Select on a row to pin or move it.": "Houd Selecteer ingedrukt op een rij om die vast te zetten of te verplaatsen."
 }

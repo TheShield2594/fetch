@@ -26,7 +26,7 @@ class TrackingStateTest {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private fun tracking(fake: FakeHttp, signedOut: MutableList<TrackingService> = mutableListOf()): TrackingState {
+    private fun tracking(fake: FakeHttp, signedOut: MutableList<TrackingService> = mutableListOf(), messages: MutableList<String> = mutableListOf()): TrackingState {
         val store = TrackingStore(tmp.root.resolve("tracking.json")).apply {
             save(TrackingAccounts(trakt = TrackingAccount(testTokens, "me")))
         }
@@ -34,6 +34,7 @@ class TrackingStateTest {
             scope, store, testCredentials,
             trakt = TraktClient(OkHttpTransport(fake.client), testCredentials.trakt, appVersion = "test"),
             simkl = SimklClient(com.fetch.tv.data.remote.http.OkHttpTransport(fake.client), testCredentials.simkl, appVersion = "test"),
+            onMessage = { messages += it },
             onSignedOut = { signedOut += it }
         )
     }
@@ -107,5 +108,35 @@ class TrackingStateTest {
         assertNull(tracking.withTrakt { userName(it) })
         assertEquals(other, tracking.account(TrackingService.TRAKT))
         assertEquals(listOf(TrackingService.TRAKT), signedOut)
+    }
+
+    /** Leaves tracking.json where it is, but makes every later save of it fail. */
+    private fun breakSaves() {
+        val file = tmp.root.resolve("tracking.json")
+        file.delete()
+        file.mkdirs()
+        file.resolve("in-the-way").writeText("x")
+    }
+
+    @Test
+    fun `a refreshed sign-in that can't be saved is said`() = runBlocking {
+        val messages = mutableListOf<String>()
+        val tracking = tracking(routes { 200 to newTokens }, messages = messages)
+        breakSaves()
+
+        assertEquals("me", tracking.withTrakt { userName(it) })
+
+        assertTrue(messages.toString(), messages.single().startsWith("Couldn't save your Trakt sign-in"))
+    }
+
+    @Test
+    fun `disconnecting says when it couldn't be saved`() {
+        val messages = mutableListOf<String>()
+        val tracking = tracking(FakeHttp { 200 to "{}" }, messages = messages)
+        breakSaves()
+
+        tracking.signOut(TrackingService.TRAKT)
+
+        assertTrue(messages.toString(), messages.single().startsWith("Disconnected Trakt, but couldn't save that"))
     }
 }

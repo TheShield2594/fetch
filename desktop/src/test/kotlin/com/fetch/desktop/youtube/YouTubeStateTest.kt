@@ -167,4 +167,21 @@ class YouTubeStateTest {
         settle()
         assertEquals(listOf("YouTube isn't available on this profile"), host.messages)
     }
+
+    @Test
+    fun `data that can't be saved is said once, not on every save`() = runBlocking {
+        val host = FakeHost()
+        val yt = state(this, http(), host)
+        youTubeDataFile(dir).let { it.save(it.load()) }
+        dir.listFiles()!!.single { it.isFile }.let { file ->
+            file.delete()
+            file.mkdirs()
+            file.resolve("in-the-way").writeText("x")
+        }
+
+        yt.clearRecentSearches()
+        yt.clearRecentSearches()
+
+        assertTrue(host.messages.toString(), host.messages.single().startsWith("Couldn't save your YouTube data"))
+    }
 }

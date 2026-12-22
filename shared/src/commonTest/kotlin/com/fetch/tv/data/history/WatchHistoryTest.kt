@@ -75,7 +75,7 @@ class WatchHistoryTest {
     }
 
     @Test
-    fun `undoing a removal puts the title back as it was, unless it was played since`() {
+    fun `undoing a removal puts the title back as it was unless it was played since`() {
         val file = WatchHistory.record(ProgressFile(), movie, 1_800_000, 6_000_000, now = 1)
         val hidden = WatchHistory.hide(file, "tt9", now = 2)
         assertEquals(file.entries, WatchHistory.unhide(hidden, "tt9", file.entries).entries)

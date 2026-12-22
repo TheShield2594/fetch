@@ -260,11 +260,11 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
 
     // LIVE_TV (#1692)
     tv(LIVE_TV, "live_tv_title", "iptv", "channels"),
-    tv(LIVE_TV, "layout_live_tv", "sidebar"),
-    tv(LIVE_TV, "live_tv_start_last_title", "last channel", "start", "resume"),
-    tv(LIVE_TV, "live_tv_teams_title", "teams", "sports", "games", "live now"),
+    both(LIVE_TV, "layout_live_tv", "sidebar"),
+    both(LIVE_TV, "live_tv_start_last_title", "last channel", "start", "resume"),
+    both(LIVE_TV, "live_tv_teams_title", "teams", "sports", "games", "live now"),
     // An addon's XMLTV guide (#684); one row per addon, found as one.
-    tv(LIVE_TV, "live_tv_xmltv_title", "xmltv", "epg", "guide", "iptv", "live tv"),
+    both(LIVE_TV, "live_tv_xmltv_title", "xmltv", "epg", "guide", "iptv", "live tv"),
 
     // TMDB
     tv(TMDB, "tmdb_title", essential = ON_TV),

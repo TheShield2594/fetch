@@ -17,7 +17,9 @@ enum class PlayerPanel(val label: String) {
     AUDIO("Audio"),
     SUBTITLES("Subtitles"),
     SOURCES("Sources"),
-    EPISODES("Episodes")
+    EPISODES("Episodes"),
+    /** The live channels to step through, while one plays. */
+    CHANNELS("Channels")
 }
 
 /** What the player's buttons and keys do: straight to mpv ([MpvControls]). */
@@ -50,6 +52,10 @@ class PlayerSession(val mpv: EmbeddedMpv) {
 
     /** What's playing, its stream and the other sources for it (for switching mid-playback). */
     var target: PlaybackTarget? by mutableStateOf(null)
+    /** The live channel playing; null for a title. */
+    var channel: com.fetch.tv.domain.livetv.LiveChannel? by mutableStateOf(null)
+    /** A channel is being tuned or picked up again: a stream failing meanwhile isn't an error to show yet. */
+    var tuning by mutableStateOf(false)
     var stream: Stream? by mutableStateOf(null)
     var sources by mutableStateOf<List<RankedStream>>(emptyList())
     var sourcesLoading by mutableStateOf(false)

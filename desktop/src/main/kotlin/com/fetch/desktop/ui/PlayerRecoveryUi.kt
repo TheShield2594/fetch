@@ -84,8 +84,9 @@ internal fun PlayerErrorOverlay(state: AppState, session: PlayerSession, failure
 @Composable
 internal fun PlayerLoadingOverlay(session: PlayerSession) {
     val mpv = session.mpv
-    val opening = mpv.failure == null && !mpv.playbackStarted
-    val buffering = mpv.failure == null && mpv.playbackStarted && mpv.buffering
+    // A channel between two streams: another is on its way, whatever the last one ended with.
+    val opening = session.tuning || (mpv.failure == null && !mpv.playbackStarted)
+    val buffering = !session.tuning && mpv.failure == null && mpv.playbackStarted && mpv.buffering
     AnimatedVisibility(opening, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
         val target = session.target
         Box(Modifier.fillMaxSize().background(Color.Black)) {

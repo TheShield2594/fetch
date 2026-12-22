@@ -196,6 +196,7 @@ private fun SettingsPageContent(state: AppState, page: SettingsPage, essential: 
         SettingsPage.MDBLIST -> if (essential) EssentialMdbListPage(state) else MdbListPage(state)
         SettingsPage.ACCOUNT -> AccountPage(state)
         SettingsPage.MEDIA_SERVERS -> MediaServersPage(state)
+        SettingsPage.LIVE_TV -> LiveTvSettingsPage(state)
         SettingsPage.STREAM_BADGES -> StreamBadgesSettingsPage(state.badges, onBack = state::back)
         SettingsPage.PLAYBACK_BASICS -> PlaybackBasicsPage(state)
         SettingsPage.ADVANCED -> AdvancedSettingsPage(state)

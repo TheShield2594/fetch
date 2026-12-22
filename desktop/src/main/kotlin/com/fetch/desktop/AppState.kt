@@ -70,6 +70,7 @@ import com.fetch.desktop.player.embedded.LibMpv
 import com.fetch.desktop.skip.SkipPlanner
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.transformWhile
 import com.fetch.desktop.playback.DesktopAutoPlaySelection
 import com.fetch.desktop.playback.NextEpisodeRules
@@ -131,6 +132,7 @@ enum class SettingsPage(val id: SettingsPageId) {
     SKIP_SEGMENTS(SettingsPageId.SKIP_SEGMENTS),
     ADDONS(SettingsPageId.ADDONS),
     MEDIA_SERVERS(SettingsPageId.MEDIA_SERVERS),
+    LIVE_TV(SettingsPageId.LIVE_TV),
     /** Sources › Metadata: TMDB and MDBList, each a page of its own. */
     METADATA(SettingsPageId.METADATA),
     TMDB(SettingsPageId.TMDB),
@@ -171,6 +173,8 @@ sealed interface Screen {
     data object Home : Screen
     data object Search : Screen
     data object Discover : Screen
+    /** The channels of live-TV addons and media servers, with a guide. */
+    data object LiveTv : Screen
     data object Library : Screen
     data class Settings(val page: SettingsPage = SettingsPage.PLAYER) : Screen
     /**
@@ -334,6 +338,35 @@ class AppState(
     private var searchJob: Job? = null
 
     val discover = DiscoverState(scope, client) { key -> updateSettings { it.copy(discoverCatalog = key) } }
+
+    /** Whether this profile may have Live TV: channels carry no ratings, so not with limits. */
+    val liveTvAllowed: Boolean get() = !limits.isRestricted && kidsRules == null
+
+    private val guideHttp by lazy {
+        okhttp3.OkHttpClient.Builder().connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS).readTimeout(30, java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+
+    /** Live TV: its channels, guide, reminders and Home's Live now row. */
+    val liveTv by lazy {
+        com.fetch.desktop.livetv.LiveTvState(
+            scope,
+            com.fetch.desktop.livetv.LiveTvRepository(
+                scope, client, servers,
+                addons = { activeAddons },
+                xmltvUrls = { settings.layout.liveTv.xmltvUrls.orEmpty() },
+                openGuide = { url ->
+                    val response = guideHttp.newCall(okhttp3.Request.Builder().url(url).build()).execute()
+                    if (!response.isSuccessful) response.use { error("HTTP ${it.code}") }
+                    requireNotNull(response.body) { "Empty guide" }.byteStream()
+                }
+            ),
+            com.fetch.desktop.livetv.liveTvDeviceFile(profileDir(profile)),
+            prefs = { settings.layout.liveTv },
+            editPrefs = { edit -> updateSettings { it.copy(layout = it.layout.copy(liveTv = edit(it.layout.liveTv))) } },
+            allowed = { liveTvAllowed },
+            write = { profileWrites.run(it) }
+        )
+    }
 
     /** The catalog a row's "See all" is showing. */
     val seeAll = DiscoverState(scope, client) {}
@@ -1013,6 +1046,11 @@ class AppState(
                 if (settings.checkForUpdates) updates.check(beta = settings.betaUpdates, notify = true)
             }
         }
+        scope.launch { liveTv.watchReminders() }
+        // A media server added, removed or switched, or limits set: Live TV's sources with it.
+        scope.launch {
+            androidx.compose.runtime.snapshotFlow { servers.enabled.map { it.id } to liveTvAllowed }.collect { liveTv.refreshSources() }
+        }
         syncAccount()
         // Tracker writes that didn't get through last time.
         tracking.outbox?.drain()
@@ -1604,6 +1642,7 @@ class AppState(
         pushAddonsToServer(removed = setOf(addon.baseUrl))
         rows.removeAll { it.addon.baseUrl == addon.baseUrl }
         discover.setAddons(activeAddons, settings.discoverCatalog)
+        liveTv.refreshSources()
     }
 
     /** The addon's own settings page, for addons that say they're configurable. */
@@ -1654,6 +1693,7 @@ class AppState(
 
     private fun addonsChanged() {
         reloadRows()
+        liveTv.refreshSources()
         discover.setAddons(activeAddons, settings.discoverCatalog)
     }
 
@@ -2595,6 +2635,13 @@ class AppState(
         /** Set when [stream] is Reuse Last Link's cached link: when that was saved. */
         reusedSavedAtMs: Long? = null
     ): Boolean {
+        // A channel opened from a title page, or tried again: nothing to resume, track or finish.
+        if (target.video == null && liveTv.repository.isLiveChannel(target.contentType, target.videoId)) {
+            val channel = playerSession?.channel?.takeIf { it.videoId == target.videoId } ?: liveTv.lineup?.channels?.firstOrNull { it.videoId == target.videoId }
+                ?: com.fetch.tv.domain.livetv.LiveChannel("", target.videoId, target.contentType, target.name, logo = target.logo ?: target.poster)
+            playChannel(channel, picked = stream, builtIn = builtIn)
+            return true
+        }
         // False when a screen-time limit refuses it; true once it's on its way (or the player is asked).
         currentBlock()?.let {
             screenTimeBlock = it
@@ -2688,6 +2735,245 @@ class AppState(
             }
         }
         return true
+    }
+
+    // --- Live TV ---
+
+    private val liveStreams = com.fetch.tv.core.livetv.LiveStreamMemory()
+
+    /**
+     * Plays [channel]; Channel up and down step through [among]. [picked] is a source chosen by
+     * hand. Watching a channel isn't watching a title: nothing is resumed, scrobbled or kept in
+     * Continue Watching, and nothing follows it. Screen time counts.
+     */
+    fun playChannel(
+        channel: com.fetch.tv.domain.livetv.LiveChannel,
+        among: List<com.fetch.tv.domain.livetv.LiveChannel>? = null,
+        picked: Stream? = null,
+        builtIn: Boolean? = null
+    ) {
+        currentBlock()?.let {
+            screenTimeBlock = it
+            return
+        }
+        if (builtIn == null && settings.player.askPlayer && playerSession == null && LibMpv.available) {
+            playerChoice = { choice ->
+                playerChoice = null
+                if (choice != null) playChannel(channel, among, picked, choice)
+            }
+            return
+        }
+        liveTv.tuned(channel, among)
+        launchJob?.cancel()
+        launchJob = scope.launch {
+            val useBuiltIn = LibMpv.available && (builtIn ?: (settings.player.builtInPlayer || playerSession != null))
+            val session = if (useBuiltIn) obtainPlayerSession() else null
+            if (closing) return@launch
+            val opened = java.util.concurrent.ConcurrentHashMap.newKeySet<ServerStream>()
+            try {
+                if (session != null) tuneIn(session, channel, picked, opened) else openChannelWindow(channel, picked, opened)
+            } finally {
+                // A server keeps a tuner for each stream it opened, played or not, until told.
+                opened.forEach { stream -> servers.report(stream, positionMs = 0, finished = false)?.let { endingWork += it } }
+            }
+        }
+    }
+
+    /** The sidebar's Live TV: the guide, playing the last channel over it when that's chosen. */
+    fun openLiveTv() {
+        val opening = screen != Screen.LiveTv
+        openSection(Screen.LiveTv)
+        if (!opening || settings.layout.liveTv.startOnLastChannel != true || playerSession != null) return
+        val last = liveTv.device.lastChannel?.channel ?: return
+        if (liveTv.sources.any { it.key == last.sourceKey }) playChannel(last)
+    }
+
+    /** Plays a media server's recording, as any file of its own. */
+    fun playRecording(recording: com.fetch.desktop.livetv.LiveRecording) {
+        scope.launch {
+            val stream = servers.streamsForItem(recording.videoId).firstOrNull(ExternalPlayer::canPlay)
+            if (stream == null) {
+                message = tr("No source is playing %1\$s right now.", recording.recording.name)
+                return@launch
+            }
+            launchPlayback(
+                stream, recording.recording.name,
+                PlaybackTarget(
+                    contentId = recording.videoId, contentType = "movie", name = recording.recording.name,
+                    poster = recording.recording.image, backdrop = null, logo = null, video = null
+                )
+            )
+        }
+    }
+
+    /** The next or the previous channel of the ones [playChannel] was given. */
+    fun stepChannel(delta: Int) {
+        val lineup = liveTv.lineup ?: return
+        lineup.step(delta)?.takeIf { it.key != lineup.currentKey }?.let { playChannel(it, builtIn = true) }
+    }
+
+    /** Back to the channel watched before this one. */
+    fun lastChannel() {
+        liveTv.lineup?.previous?.let { playChannel(it, builtIn = true) }
+    }
+
+    /** [channel]'s streams as its sources answer: its own server, or the addons and servers. */
+    private fun channelStreams(channel: com.fetch.tv.domain.livetv.LiveChannel, opened: MutableSet<ServerStream>): kotlinx.coroutines.flow.Flow<List<Stream>> =
+        kotlinx.coroutines.flow.flow {
+            if (ServerItemRef.isServerId(channel.videoId)) {
+                emit(servers.streamsForItem(channel.videoId).onEach { stream -> servers.serverStream(stream)?.let { opened += it } })
+            } else {
+                client.streamsAsAnswered(activeAddons, channel.type, channel.videoId, timeoutMs = addonRequestTimeoutMs).collect { emit(it.streams) }
+            }
+        }
+
+    private fun rememberedStream(channel: com.fetch.tv.domain.livetv.LiveChannel): Stream? = linkCache.validLink(
+        com.fetch.tv.core.livetv.LiveStreamMemory.cacheKey(channel.type, channel.videoId),
+        (com.fetch.tv.core.livetv.LiveStreamMemory.MAX_AGE_MS / 3_600_000).toInt()
+    )?.toStream()
+
+    /** Remembers the stream that shows a picture on [channel], to try first next time. */
+    private fun rememberStream(channel: com.fetch.tv.domain.livetv.LiveChannel, stream: Stream) {
+        val url = stream.getStreamUrl() ?: return
+        if (stream.serverTarget != null || !com.fetch.tv.core.livetv.LiveStreamMemory.canRemember(url)) return
+        scope.launch(Dispatchers.IO) {
+            linkCache.saveLink(com.fetch.tv.core.livetv.LiveStreamMemory.cacheKey(channel.type, channel.videoId), stream)
+        }
+    }
+
+    /** Plays [channel] in the built-in player until it is left, or nothing is left to try. */
+    private suspend fun tuneIn(session: PlayerSession, channel: com.fetch.tv.domain.livetv.LiveChannel, picked: Stream?, opened: MutableSet<ServerStream>) {
+        val sameChannel = session.channel?.key == channel.key
+        session.title = channel.name
+        session.channel = channel
+        session.target = channelTarget(channel)
+        session.segments = emptyList()
+        if (!sameChannel) session.sources = emptyList()
+        session.addonSubtitles = emptyList()
+        session.nextEpisode = null
+        session.resumedFromSec = null
+        session.description = channel.description
+        session.cast = emptyList()
+        session.upNextAt = null
+        session.creditsOfLoad = null
+        session.tuning = true
+        val options = MpvArgs.build(settings.player, emptyList())
+        val tuner = com.fetch.desktop.livetv.LiveTuner(
+            memory = liveStreams,
+            play = { stream, timeout -> playLiveStream(session, channel, stream, options, timeout) },
+            urlOf = ExternalPlayer::playableUrl,
+            onRememberedFailed = { stream ->
+                val url = stream.getStreamUrl()
+                scope.launch(Dispatchers.IO) {
+                    linkCache.forgetLink(com.fetch.tv.core.livetv.LiveStreamMemory.cacheKey(channel.type, channel.videoId), url)
+                }
+            }
+        )
+        tuner.run(picked, rememberedStream(channel), channelStreams(channel, opened))
+        if (playerSession !== session || session.channel?.key != channel.key) return
+        session.tuning = false
+        if (session.mpv.failure == null) {
+            session.mpv.fail(com.fetch.desktop.player.PlaybackFailure.of(com.fetch.desktop.player.PlaybackErrorKind.NEVER_STARTED))
+        }
+    }
+
+    private fun channelTarget(channel: com.fetch.tv.domain.livetv.LiveChannel) =
+        PlaybackTarget(contentId = channel.videoId, contentType = channel.type, name = channel.name, poster = channel.logo, backdrop = null, logo = null, video = null)
+
+    /** One try at [stream] for [channel]: ends when the file does, never starts in time, or stops loading. */
+    private suspend fun playLiveStream(
+        session: PlayerSession,
+        channel: com.fetch.tv.domain.livetv.LiveChannel,
+        stream: Stream,
+        options: List<String>,
+        startTimeoutMs: Long
+    ): com.fetch.desktop.livetv.LiveTuner.Played = coroutineScope {
+        val url = ExternalPlayer.playableUrl(stream) ?: return@coroutineScope com.fetch.desktop.livetv.LiveTuner.Played(started = false, playedMs = 0)
+        val mpv = session.mpv
+        session.stream = stream
+        session.tuning = true
+        val load = ++session.loads
+        reportRefusedMpvOptions(mpv.load(url, channel.name, null, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty()))
+        val serverStream = servers.serverStream(stream)
+        val loadedAt = System.currentTimeMillis()
+        var startedAt = 0L
+        session.watchdog.reset(loadedAt)
+        val watcher = launch {
+            var ticks = 0
+            while (session.loads == load) {
+                delay(LIVE_POLL_MS)
+                val nowMs = System.currentTimeMillis()
+                if (mpv.playbackStarted && startedAt == 0L) {
+                    startedAt = nowMs
+                    session.tuning = false
+                    rememberStream(channel, stream)
+                    serverStream?.let { servers.reportPlaying(it, 0, com.fetch.tv.data.mediaserver.client.ServerPlayEvent.START) }
+                }
+                if (startedAt == 0L && nowMs - loadedAt >= startTimeoutMs) mpv.stop()
+                val verdict = session.watchdog.step(
+                    com.fetch.desktop.player.PlaybackWatchdog.Sample(
+                        nowMs, started = mpv.playbackStarted, pausedForCache = mpv.pausedForCache, userPaused = mpv.paused,
+                        cacheSec = mpv.property("demuxer-cache-time")?.toDoubleOrNull()
+                    )
+                )
+                if (verdict != com.fetch.desktop.player.PlaybackWatchdog.Verdict.OK) mpv.stop()
+                if (startedAt != 0L && !mpv.paused && !mpv.pausedForCache && ++ticks % LIVE_TICKS_PER_SAVE == 0) {
+                    countWatched(LIVE_POLL_MS * LIVE_TICKS_PER_SAVE)
+                    serverStream?.let { servers.reportPlaying(it, nowMs - startedAt, com.fetch.tv.data.mediaserver.client.ServerPlayEvent.PROGRESS) }
+                }
+            }
+        }
+        playbackFollowers++
+        try {
+            mpv.follow { }
+        } finally {
+            playbackFollowers--
+            watcher.cancel()
+        }
+        // It dropped: what follows is another try, not an error to show.
+        session.tuning = true
+        com.fetch.desktop.livetv.LiveTuner.Played(
+            started = startedAt != 0L || mpv.playbackStarted,
+            playedMs = if (startedAt == 0L) 0 else System.currentTimeMillis() - startedAt
+        )
+    }
+
+    /** Plays [channel] in mpv's own window: the last stream, or the first that can play. */
+    private suspend fun openChannelWindow(channel: com.fetch.tv.domain.livetv.LiveChannel, picked: Stream?, opened: MutableSet<ServerStream>) {
+        message = tr("Loading %1\$s…", channel.name)
+        val stream = (picked ?: rememberedStream(channel))?.takeIf(ExternalPlayer::canPlay) ?: channelStreams(channel, opened)
+            .transformWhile { streams ->
+                val playable = streams.firstOrNull(ExternalPlayer::canPlay)
+                if (playable != null) emit(playable)
+                playable == null
+            }.firstOrNull()
+        if (stream == null) {
+            message = tr("No source is playing %1\$s right now.", channel.name)
+            return
+        }
+        when (val result = ExternalPlayer.play(stream, channel.name, start = null, options = MpvArgs.build(settings.player, emptyList()))) {
+            is ExternalPlayer.Result.Failed -> result.link?.let(::reportMissingMpv) ?: run { message = result.message }
+            is ExternalPlayer.Result.Started -> {
+                message = "Opening in ${result.player}"
+                val process = result.process ?: return
+                externalPlayers += process
+                playbackFollowers++
+                val openedAt = System.currentTimeMillis()
+                var counted = 0L
+                try {
+                    while (process.isAlive) {
+                        delay(10_000)
+                        val played = System.currentTimeMillis() - openedAt
+                        if (counted == 0L && process.isAlive) rememberStream(channel, stream)
+                        countWatched(played - counted)
+                        counted = played
+                    }
+                } finally {
+                    externalPlayers -= process
+                    playbackFollowers--
+                }
+            }
+        }
     }
 
     /** The launch getting a stream ready to play; replaced by the next one (#754). */
@@ -2847,6 +3133,7 @@ class AppState(
             var scrobbled = false
             var linkSaved = false
             var lastPosition: Double? = null
+            var toldServerAt = 0L
             val ending = withContext(Dispatchers.IO) {
                 run(
                     { position -> skipper()?.at(position)?.let { MpvProgress.Seek(it.targetSec, "Skipped ${it.displayLabel}") } }
@@ -2858,6 +3145,14 @@ class AppState(
                             if (played in 0.0..30.0) countWatched((played * 1000).toLong())
                         }
                         lastPosition = sample.positionSec
+                        // The media server lists this computer as playing it, and keeps the position.
+                        val sampledAt = System.currentTimeMillis()
+                        if (serverStream != null && sampledAt - toldServerAt >= SERVER_REPORT_MS) {
+                            val event = if (toldServerAt == 0L) com.fetch.tv.data.mediaserver.client.ServerPlayEvent.START
+                            else com.fetch.tv.data.mediaserver.client.ServerPlayEvent.PROGRESS
+                            toldServerAt = sampledAt
+                            servers.reportPlaying(serverStream, (sample.positionSec * 1000).toLong(), event)
+                        }
                         // It plays: now it's the link Reuse Last Link replays.
                         if (!linkSaved) {
                             linkSaved = true
@@ -2984,6 +3279,10 @@ class AppState(
             updateSettings { it.copy(player = it.player.copy(volume = volume, muted = muted)) }
         }
         extras.playerClosed()
+        if (session.channel != null) {
+            launchJob?.cancel()
+            liveTv.stopped()
+        }
         session.mpv.stop()
         scope.launch {
             // The stop ends the file's follow, which hands the last position to Continue Watching;
@@ -3070,6 +3369,9 @@ class AppState(
         session.autoSkip = settings.player.autoSkip
         session.skipButton = settings.player.skipButton
         session.target = target
+        session.channel = null
+        session.tuning = false
+        liveTv.stopped()
         session.stream = original
         if (alternatives.isNotEmpty() || !sameTitle) session.sources = alternatives
         if (!sameTitle) session.addonSubtitles = null
@@ -3245,11 +3547,16 @@ class AppState(
         mpv.position.takeIf { mpv.playbackStarted && it > 5 }?.toLong()?.toString()
 
     /** Whether the error screen can retry: the player plays a title's source (not a trailer or YouTube). */
-    fun canRecoverPlayback(session: PlayerSession): Boolean = session.target != null && session.stream != null && session.youTube == null
+    fun canRecoverPlayback(session: PlayerSession): Boolean =
+        session.channel != null || (session.target != null && session.stream != null && session.youTube == null)
 
     /** The error screen's Retry: the same source again, from where it stopped. */
     fun retryPlayback() {
         val session = playerSession ?: return
+        session.channel?.let {
+            session.panel = null
+            return playChannel(it, picked = session.stream, builtIn = true)
+        }
         val target = session.target ?: return
         val stream = session.stream ?: return
         session.panel = null
@@ -3470,6 +3777,7 @@ class AppState(
      * when it's Instant; [complete] waits for every addon (the player's Sources panel).
      */
     private suspend fun streamsFor(type: String, videoId: String, name: String, complete: Boolean = false): List<Stream> = coroutineScope {
+        if (ServerItemRef.isServerId(videoId)) return@coroutineScope servers.streamsForItem(videoId)
         val own = async { servers.streams(type, videoId, name, null) }
         val wait = settings.addonTimeoutSeconds
         val collected = mutableListOf<Stream>()
@@ -3816,6 +4124,11 @@ class AppState(
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L
         /** How often Trakt and Simkl are synced while Fetch runs. */
         const val TRACKING_SYNC_INTERVAL_MS = 15 * 60 * 1000L
+        /** How often a playing channel is looked at, and how many looks between saves of its screen time. */
+        const val LIVE_POLL_MS = 500L
+        const val LIVE_TICKS_PER_SAVE = 20
+        /** At most this often a media server hears where playback is, as on the TV. */
+        const val SERVER_REPORT_MS = 10_000L
         const val UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000L
         /** In each profile's folder, beside `synced-keys.json`. */
         const val SETTINGS_BASE_FILE = "synced-settings.json"

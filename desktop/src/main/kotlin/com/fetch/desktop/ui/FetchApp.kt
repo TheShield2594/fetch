@@ -242,6 +242,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                         Screen.Search -> SearchScreen(state)
                         Screen.Discover -> DiscoverScreen(state)
                         Screen.Library -> LibraryScreen(state)
+                        Screen.LiveTv -> LiveTvScreen(state)
                         // Read the live page, since Settings pages share one transition key.
                         is Screen.Settings -> ParentGate(state) {
                             SettingsScreen(state, (state.screen as? Screen.Settings)?.page ?: screen.page)
@@ -275,6 +276,10 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                         add(SidebarItem(tr("Library"), FetchIcons.Library, state.screen == Screen.Library) {
                             state.openSection(Screen.Library)
                         })
+                        // Live TV, turned on and with channels to show (as on TV).
+                        if (state.liveTv.shown) {
+                            add(SidebarItem(tr("Live TV"), LiveTvIcon, state.screen == Screen.LiveTv, state::openLiveTv))
+                        }
                         // YouTube, while this profile is signed in to it and has no limits (as on TV).
                         if (state.youtube.available) {
                             add(SidebarItem("YouTube", YouTubeIcon, state.screen == Screen.YouTube || state.screen is Screen.YouTubeBrowse) {
@@ -299,6 +304,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
         state.playerSession?.let { session -> PlayerScreen(state, session) }
         // YouTube's end card, over the built-in player or (after mpv's window) the app.
         YouTubeUpNextOverlay(state)
+        LiveTvPrompts(state)
         // "Prefer this next time", and a movie's recommendation after mpv's window closed.
         AppExtrasLayer(state)
         state.screenTimeBlock?.let { block -> ScreenTimeDialog(state, block) }

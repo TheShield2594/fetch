@@ -68,7 +68,7 @@ class ServersState(
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
-) {
+) : com.fetch.desktop.livetv.LiveTvServers {
     val accounts = mutableStateListOf<ServerAccount>().apply { addAll(store.load()) }
     var signingIn by mutableStateOf(false)
         private set
@@ -95,7 +95,7 @@ class ServersState(
 
     val enabled: List<ServerAccount> get() = accounts.filter { it.enabled }
 
-    fun label(account: ServerAccount): String = "${account.kind.label} · ${account.name}"
+    override fun label(account: ServerAccount): String = "${account.kind.label} · ${account.name}"
 
     // --- Adding and removing ---
 
@@ -316,6 +316,24 @@ class ServersState(
             }
         }
     }
+
+    /** Tells the server [stream] is still playing at [positionMs], so it lists this computer and keeps its session. Best effort. */
+    fun reportPlaying(stream: ServerStream, positionMs: Long, event: com.fetch.tv.data.mediaserver.client.ServerPlayEvent) {
+        val account = accounts.firstOrNull { it.id == stream.accountId } ?: return
+        scope.launch(Dispatchers.IO) { runCatching { client(account.kind).reportPlaying(account, stream, positionMs, event) } }
+    }
+
+    // --- Live TV ---
+
+    override val liveAccounts: List<ServerAccount> get() = enabled
+
+    override suspend fun liveChannels(account: ServerAccount) = withContext(Dispatchers.IO) { client(account.kind).liveChannels(account) }
+
+    override suspend fun livePrograms(account: ServerAccount, itemIds: List<String>, fromMs: Long, toMs: Long) =
+        withContext(Dispatchers.IO) { client(account.kind).livePrograms(account, itemIds, fromMs, toMs) }
+
+    override suspend fun liveRecordings(account: ServerAccount, limit: Int) =
+        withContext(Dispatchers.IO) { client(account.kind).liveRecordings(account, limit) }
 
     // --- Watched marks ---
 

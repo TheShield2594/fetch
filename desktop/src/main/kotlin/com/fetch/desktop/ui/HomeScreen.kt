@@ -140,6 +140,12 @@ private fun HomeContent(state: AppState) {
     }
     // The YouTube row's subscriptions, fetched again when older than ten minutes.
     LaunchedEffect(settings.youtube.homeRowEnabled, state.youtube.signedIn) { state.youtube.onHomeVisible() }
+    LaunchedEffect(state.liveTv.shown, settings.layout.liveTv) {
+        while (true) {
+            state.liveTv.refreshLiveNow()
+            delay(60_000)
+        }
+    }
     val baseActions = remember(state) {
         ContinueWatchingActions(
             onPlay = { state.openContinueWatching(it, play = true) },
@@ -275,6 +281,10 @@ private fun HomeContent(state: AppState) {
                             )
                         }
                     }
+                }
+                // The games on live channels now, and coming up (not on a kids Home).
+                if (state.liveTv.shown && !kids && state.liveTv.liveNow.let { it.onNow.isNotEmpty() || it.upcoming.isNotEmpty() || it.league != null }) {
+                    item(key = "live-now") { LiveNowRow(state) }
                 }
                 // "YouTube subscriptions" (Settings › YouTube), after Continue Watching as on TV.
                 if (state.youtube.homeRowShown && !kids) {

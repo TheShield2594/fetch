@@ -10,6 +10,10 @@ import com.fetch.tv.data.youtube.SponsorBlockCategory
  * row has one, and that each is a title a page really shows.
  */
 val desktopSettingsTitles: Map<String, String> = mapOf(
+    "layout_live_tv" to "Live TV",
+    "live_tv_start_last_title" to "Start on the last channel",
+    "live_tv_teams_title" to "Favourite teams",
+    "live_tv_xmltv_title" to "XMLTV guide",
     "profile_title" to "Profiles",
     "profile_remember_last_profile" to "Remember last profile",
     "parental_lock_profiles_title" to "Lock profiles without limits",

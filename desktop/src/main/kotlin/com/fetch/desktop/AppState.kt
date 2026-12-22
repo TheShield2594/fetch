@@ -398,6 +398,10 @@ class AppState(
 
     val limits: ProfileLimits get() = profiles.profiles.firstOrNull { it.id == profile.id }?.limits ?: profile.limits
 
+    /** The website's rules for this profile when it is a kids profile there; they apply on top of [limits]. */
+    val kidsRules: com.fetch.tv.core.parental.KidsRules?
+        get() = profiles.profiles.firstOrNull { it.id == profile.id }.let { (it ?: profile).kidsRules }
+
     /**
      * Ratings from TMDB for titles whose addon gives none, as the TV app resolves them. Only
      * looked up while this profile has a rating limit.
@@ -422,47 +426,60 @@ class AppState(
 
     /**
      * Whether this profile may see [preview]: never when a parent hid it, always when they allowed
-     * it, otherwise by its rating (the addon's, else TMDB's).
+     * it, only then in "Approved titles only" mode, otherwise by its rating (the addon's, else TMDB's).
      */
-    fun allowed(preview: MetaPreview): Boolean {
-        val lists = titleLists
-        if (lists.isHidden(preview.id, preview.imdbId, preview.apiType)) return false
-        if (limits.maxRating == null || lists.isAllowed(preview.id, preview.imdbId, preview.apiType)) return true
-        val (rating, country) = ratingOf(preview.imdbId ?: preview.id, preview.apiType, preview.ageRating, preview.country)
-        return Parental.allows(limits, rating, country)
-    }
+    fun allowed(preview: MetaPreview): Boolean = allowed(null, preview)
 
     fun allowed(meta: Meta?, preview: MetaPreview): Boolean {
-        val lists = titleLists
         val imdb = meta?.imdbId ?: preview.imdbId
-        if (lists.isHidden(preview.id, imdb, preview.apiType)) return false
-        if (limits.maxRating == null || lists.isAllowed(preview.id, imdb, preview.apiType)) return true
-        val (rating, country) = ratingOf(
-            meta?.imdbId ?: preview.imdbId ?: preview.id,
-            preview.apiType,
-            meta?.ageRating ?: preview.ageRating,
-            meta?.country ?: preview.country
-        )
-        return Parental.allows(limits, rating, country)
+        return Parental.mayShow(limits, titleLists, kidsRules, preview.id, imdb, preview.apiType) {
+            val (rating, country) = ratingOf(
+                imdb ?: preview.id,
+                preview.apiType,
+                meta?.ageRating ?: preview.ageRating,
+                meta?.country ?: preview.country
+            )
+            Parental.allows(limits, rating, country)
+        }
     }
 
     private fun currentBlock(): ScreenTimeBlock? {
         screenTime = Parental.today(screenTime, LocalDate.now())
-        return Parental.block(limits, screenTime, LocalDateTime.now())
+        return Parental.block(limits, screenTime, LocalDateTime.now(), kidsRules)
     }
 
     /** "More time (parent)": extra minutes today, or no limit for the rest of it. */
     fun addScreenTime(minutes: Int?) {
-        val today = Parental.today(screenTime, LocalDate.now())
-        screenTime = if (minutes == null) today.copy(unlimited = true) else today.copy(extraMinutes = today.extraMinutes + minutes)
+        screenTime = Parental.withMoreTime(Parental.today(screenTime, LocalDate.now()), minutes, System.currentTimeMillis())
         profileWrites.run { runCatching { screenTimeStore.save(screenTime) } }
         screenTimeBlock = null
     }
+
+    /**
+     * The parent PIN in front of Settings on a limited profile, as on TV: asked while the main
+     * profile has one, then not again until Settings closes.
+     */
+    val parentGate = com.fetch.tv.core.parental.ParentPinGate(System::currentTimeMillis)
+
+    /** Whether Settings is behind the main profile's PIN here. */
+    val settingsGuarded: Boolean
+        get() = com.fetch.tv.core.parental.ParentPinGate.guarded(profile.id, limits.isRestricted, profiles.primary.isLocked)
 
     private fun countWatched(deltaMs: Long) {
         if (deltaMs <= 0) return
         screenTime = Parental.today(screenTime, LocalDate.now()).let { it.copy(watchedMs = it.watchedMs + deltaMs) }
         profileWrites.run { runCatching { screenTimeStore.save(screenTime) } }
+        // "Stop right away at the limit": what's playing ends now. Without it, it may finish.
+        if (kidsRules?.hardStop == true && screenTimeBlock == null) currentBlock()?.let {
+            screenTimeBlock = it
+            stopAllPlayback()
+        }
+    }
+
+    /** Closes the built-in player and mpv's windows; each saves its position as it ends. */
+    private fun stopAllPlayback() {
+        closePlayer()
+        externalPlayers.toList().forEach { runCatching { it.destroy() } }
     }
 
     /** The Movie Database: title page details, More like this, collections, people, studios. */
@@ -1652,8 +1669,10 @@ class AppState(
             } else com.fetch.desktop.addons.HomeCatalogOrder.ordered(visible, settings, { it.key }, { it.ordered.tvKey })
             // A rating limit hides what it rules out, as on TV, and so does "Hide unreleased".
             val hideUnreleased = settings.hideUnreleased
-            if (limits.maxRating == null && titleLists.hidden.isEmpty() && !hideUnreleased) return ordered
+            if (limits.maxRating == null && kidsRules?.approvedTitlesOnly != true && titleLists.hidden.isEmpty() && !hideUnreleased) return ordered
             return ordered.map { row -> row.copy(items = row.items.filter { allowed(it) && !(hideUnreleased && isUnreleased(it)) }) }
+                // "Approved titles only" empties most catalogs: the approved titles have rows of their own.
+                .filter { kidsRules?.approvedTitlesOnly != true || it.items.isNotEmpty() }
         }
 
     fun setCatalogPinned(key: String, pinned: Boolean) = updateSettings { s ->
@@ -3587,7 +3606,7 @@ class AppState(
 
     /** Starts [video]'s next episode as Up Next does: the autoplay cap, limits and "Are you still watching?" first. */
     private suspend fun continueToNext(target: PlaybackTarget, video: Video, countdown: Boolean): Boolean {
-        limits.autoplayCap?.let { cap ->
+        Parental.strictest(limits.autoplayCap, kidsRules?.autoplayEpisodeCap)?.let { cap ->
             if (autoplayRun >= cap) {
                 message = "Up Next stopped after $cap ${if (cap == 1) "episode" else "episodes"} in a row"
                 return false

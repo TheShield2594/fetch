@@ -620,7 +620,7 @@ object FetchWebsiteMappings {
         return merged.map { profile ->
             val theirs = bySlot[profile.id] ?: return@map profile
             val pinHash = if (theirs.hasPin) profile.pinHash else null
-            profile.copy(pinHash = pinHash, serverLocked = theirs.hasPin && pinHash == null, limits = limits(profile.limits, theirs.parental))
+            profile.copy(pinHash = pinHash, serverLocked = theirs.hasPin && pinHash == null, limits = limits(profile.limits, theirs.parental), kidsRules = kidsRules(theirs.parental))
         }
     }
 
@@ -633,6 +633,10 @@ object FetchWebsiteMappings {
         val level = parental.maxRating?.let { CertificationLevel.fromName(it) ?: CertificationLevel.ALL_AGES }
         return local.copy(maxRating = level?.name, allowUnrated = level == null || parental.allowUnrated, kidsProfile = parental.isKidsProfile)
     }
+
+    /** A kids profile's rules: the website's, or the TV's defaults until one is set. None on any other profile. */
+    fun kidsRules(parental: WebsiteParental): com.fetch.tv.core.parental.KidsRules? =
+        if (parental.isKidsProfile) parental.kidsRules ?: com.fetch.tv.core.parental.KidsRules.Default else null
 
     /** What is sent for a profile edited here (the TV's `toWebsiteBody`). Never a PIN: the website checks those. */
     fun toWebsiteBody(profile: RemoteProfile, limits: ProfileLimits): JsonObject = buildJsonObject {

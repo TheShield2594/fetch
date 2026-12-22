@@ -197,7 +197,10 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
             containerColor = MaterialTheme.colorScheme.background,
             modifier = Modifier.onPreviewKeyEvent { appShortcut(state, it) }
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
+            Box(
+                Modifier.fillMaxSize().underPlayer { state.playerSession != null }
+                    .padding(padding).background(MaterialTheme.colorScheme.background)
+            ) {
                 AnimatedContent(
                     targetState = state.screen,
                     // Detail pages share one key, so going from one title to another doesn't fade;

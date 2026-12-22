@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -251,8 +253,8 @@ fun YouTubePlayerButtons(session: PlayerSession) {
         session.panel = null
         extras.panel = if (extras.panel == panel) null else panel
     }
-    if (chapters.isNotEmpty()) SecondaryButton("Chapters", onClick = { toggle(YouTubePlayerPanel.CHAPTERS) })
-    SecondaryButton("Captions", onClick = { toggle(YouTubePlayerPanel.CAPTIONS) })
+    if (chapters.isNotEmpty()) SecondaryButton("Chapters", modifier = Modifier.playerPanelButton(), onClick = { toggle(YouTubePlayerPanel.CHAPTERS) })
+    SecondaryButton("Captions", modifier = Modifier.playerPanelButton(), onClick = { toggle(YouTubePlayerPanel.CAPTIONS) })
 }
 
 /**
@@ -466,6 +468,7 @@ private fun ActionPill(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(background)
+            .fetchFocusRing(interaction, RoundedCornerShape(50))
             .hoverable(interaction)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
@@ -490,7 +493,7 @@ private fun YouTubeSidePanel(state: AppState, session: PlayerSession, extras: Yo
             .width(440.dp)
             .fillMaxHeight()
             .background(FetchPalette.Background.copy(alpha = 0.96f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .playerPanel()
             .padding(top = 24.dp, start = 24.dp, end = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp, bottom = 12.dp)) {
@@ -564,16 +567,18 @@ private fun YouTubeSidePanel(state: AppState, session: PlayerSession, extras: Yo
 private fun NewPlaylistRow(onCreate: (String, YouTubePlaylistPrivacy) -> Unit) {
     var name by remember { mutableStateOf("") }
     var privacy by remember { mutableStateOf(YouTubePlaylistPrivacy.PRIVATE) }
+    var focused by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 14.dp, start = 4.dp)) {
         Text(tr("NEW PLAYLIST"), style = OverlineStyle, color = FetchPalette.TextMuted)
         BasicTextField(
             value = name,
             onValueChange = { name = it },
             singleLine = true,
+            modifier = Modifier.playerTextField().onFocusChanged { focused = it.isFocused },
             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
             cursorBrush = SolidColor(FetchPalette.Accent),
             decorationBox = { inner ->
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(FetchPalette.SurfaceRaised).padding(12.dp)) {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(FetchPalette.SurfaceRaised).fetchFocusRing(focused).padding(12.dp)) {
                     if (name.isEmpty()) Text(tr("Name"), color = FetchPalette.TextMuted)
                     inner()
                 }
@@ -592,6 +597,7 @@ private fun NewPlaylistRow(onCreate: (String, YouTubePlaylistPrivacy) -> Unit) {
 
 @Composable
 private fun YtTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
     Text(
         label,
         fontWeight = FontWeight.SemiBold,
@@ -599,7 +605,8 @@ private fun YtTab(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(if (selected) Color.White else Color.White.copy(alpha = 0.1f))
-            .clickable(onClick = onClick)
+            .fetchFocusRing(interaction, RoundedCornerShape(50))
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     )
@@ -622,6 +629,7 @@ private fun YtRow(title: String, detail: String? = null, selected: Boolean, onCl
                     else -> Color.Transparent
                 }
             )
+            .fetchFocusRing(interaction)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)

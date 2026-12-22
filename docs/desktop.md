@@ -211,7 +211,10 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   of the length, Home/End, ↑/↓ volume, M mute, `[`/`]`/Backspace speed, hold S for 2×, C next
   subtitle, V subtitles on/off, A next audio track, Z/X subtitle delay, N next episode, F
   fullscreen, I stream info, Shift+S a screenshot to `~/Pictures/Fetch`, Esc closes a panel, then
-  fullscreen, then the player. A click on the picture closes an open panel before it pauses, and
+  fullscreen, then the player. Tab brings the controls back and goes round their buttons, which
+  wear the focus ring and stay while one has the keyboard; Enter presses one, and Esc goes back to
+  the picture so they can hide. A panel opened that way takes the keyboard and gives it back to
+  its button. After a mouse click the keys are the player's again. A click on the picture closes an open panel before it pauses, and
   the controls stay while the pointer rests on them. Also: Start over for the first minute after
   resuming, a mini player (a small window kept above the others), the audio output in the Audio
   panel, and subtitle files dropped on the player (#763). It draws

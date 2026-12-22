@@ -610,21 +610,28 @@ const PROFILES = [
   { name: "Kids", avatar: "cactus", kids: true },
 ] as const;
 
-/**
- * The first privacy fact. A server can turn on error reporting (SENTRY_DSN, written into
- * config.js), and then "no crash reports" would be untrue on that server, so it says what is.
- */
 // The same test sentry.ts uses to decide whether to start.
 const errorReportingOn = () => Boolean((window.__FETCH_SENTRY_DSN__ || import.meta.env.VITE_SENTRY_DSN || "").trim());
-const firstFact = () =>
-  errorReportingOn()
-    ? { title: "No tracking.", body: "This server reports its own errors to whoever runs it, with the titles you open taken out of the page addresses." }
-    : { title: "No telemetry.", body: "No crash or diagnostic reports either." };
 
-const FACTS = [
-  { title: "No analytics.", body: "Nothing counts what you watch." },
-  { title: "No account to make.", body: "Your household runs its own Fetch, on its own server." },
-] as const;
+/**
+ * Who learns what, as web/PRIVACY.md has it: a change there belongs here too. A server can turn on
+ * error reporting (SENTRY_DSN, written into config.js), and then "no crash reports" would be
+ * untrue on that server, so the last row says what is.
+ */
+const whoSeesWhat = () => [
+  { who: "Your server", sees: "What you watched, and where you stopped." },
+  { who: "Your addons and TMDB", sees: "Which titles you open." },
+  {
+    who: "Trakt, Simkl or an AI provider",
+    sees: "What you watched, only if you connect them. Kids profiles are never sent to AI.",
+  },
+  {
+    who: "The people who make Fetch",
+    sees: errorReportingOn()
+      ? "Nothing about what you watch. This server reports its own errors to whoever runs it, with the titles you open taken out of the page addresses."
+      : "Nothing about what you watch. No analytics, no crash reports.",
+  },
+];
 
 // ── The page ─────────────────────────────────────────────────────────────────
 
@@ -776,15 +783,18 @@ export function LandingPage({
           <RowLabel id="landing-midnight" time="12:00 AM">
             {""}
           </RowLabel>
-          <p className="landing-quiet-line landing-midnight-line">Nothing about tonight left the house.</p>
-          <ul className="landing-facts">
-            {[firstFact(), ...FACTS].map((f) => (
-              <li key={f.title} className="landing-fact landing-enter">
-                <p className="landing-fact-title">{f.title}</p>
-                <p className="landing-fact-body">{f.body}</p>
-              </li>
+          <p className="landing-quiet-line landing-midnight-line">Your history lives on your own server.</p>
+          <p id="landing-sees" className="landing-sees-title landing-enter">
+            Who sees what
+          </p>
+          <dl className="landing-sees" aria-labelledby="landing-sees">
+            {whoSeesWhat().map(({ who, sees }) => (
+              <div key={who} className="landing-sees-row landing-enter">
+                <dt>{who}</dt>
+                <dd>{sees}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
         </section>
 
         <Row label="Get Fetch">

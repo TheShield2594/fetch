@@ -79,7 +79,7 @@ ffmpeg -i remote.mov -frames:v 1 -vf scale=960:540 remote-poster.png
 
 - Files: `room-midnight.avif`, `room-midnight.webp`
 - Size: 1600×900. Under about 100 kB.
-- Where: behind the last row, "Nothing about tonight left the house". It fades
+- Where: behind the last row, "Your history lives on your own server". It fades
   into the page at the top and bottom, so keep the middle band readable.
 
 > The same living room at midnight, from the same angle as the evening shot.

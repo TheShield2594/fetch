@@ -163,13 +163,22 @@ describe("the signed-out front page", () => {
   it("reads the evening as listings, each row's time spoken with its title", () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 2, name: "8:00 PM. Press Play" })).toBeInTheDocument();
-    expect(screen.getByText("Nothing about tonight left the house.")).toBeInTheDocument();
+    expect(screen.getByText("Your history lives on your own server.")).toBeInTheDocument();
+  });
+
+  it("says who sees what, addons and TMDB included", () => {
+    renderPage();
+    const sees = screen.getByText("Your addons and TMDB").closest("div");
+    expect(sees).toHaveTextContent("Which titles you open.");
+    expect(screen.getByText("Trakt, Simkl or an AI provider").closest("div")).toHaveTextContent("only if you connect them");
+    expect(screen.getByText("Nothing about what you watch. No analytics, no crash reports.")).toBeInTheDocument();
+    expect(screen.queryByText("No account to make.")).not.toBeInTheDocument();
   });
 
   it("doesn't promise no crash reports on a server that sends them", () => {
     window.__FETCH_SENTRY_DSN__ = "https://key@errors.example.com/1";
     renderPage();
-    expect(screen.queryByText("No crash or diagnostic reports either.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/no crash reports/i)).not.toBeInTheDocument();
     expect(screen.getByText(/reports its own errors to whoever runs it/)).toBeInTheDocument();
   });
 

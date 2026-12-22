@@ -29,4 +29,4 @@ them. Times are where the frame is in the film.
 | `glasshouse`, `signal-lost`, `the-quiet-orbit`, `ember-season` | Elephants Dream | 0:33, 1:06, 6:03, 8:15 |
 
 They appear in `docs/screenshots/`, and from there in `web/apps/web/public/landing/` (`home`,
-`detail` and `pick`) and the share card, `web/apps/web/public/og.png`.
+`detail`, `pick` and the TV in `room-evening`) and the share card, `web/apps/web/public/og.png`.

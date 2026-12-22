@@ -24,6 +24,7 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 - **The TV's Trailers switch no longer needs TMDB metadata on.** The TV looks trailers up either way, so TV settings now always shows it. On a TV with this version, off stops every automatic trailer lookup.
 - **AI picks refresh weekly, as Discover says.** The server remade the first profile's picks, and dropped everyone else's, every day. `AI_REFRESH_INTERVAL_SEC` is now how often it checks whether they are due.
+- **The TV at the top of the front page shows Fetch.** Its screen has the TV app's Home on it instead of a stock sunset.
 - **The front page's TV shows real films.** Its sample titles now use stills from Blender's open films, credited in the footer, instead of one drawn sunset in different colours.
 - **Getting around on a phone.** Tapping the tab you are on goes back to the top, the header names the page once its title has scrolled away, a title's page keeps its name beside the close button, and a phone held sideways starts with the narrow menu.
 - **Room for titles in History on a phone.** Edit date, note and delete are now in one menu on each row.

@@ -23,7 +23,7 @@ high-density screens.
 
 ## room-evening (hero)
 
-- Files: `room-evening.avif`, `room-evening.webp`
+- Files: `room-evening.avif`, `room-evening.webp`, and the `-2x` pair
 - Size: 1600×900. Keep the AVIF under about 120 kB: it is the first thing on
   the page.
 - Where: behind the first row (the big FETCH and the sign-in tiles). Cropped
@@ -35,6 +35,11 @@ high-density screens.
 > across the sofa back, a rug and a low table. The rest of the room falls off
 > to near-black. A small spot of red light on the TV screen itself; nothing
 > else red. No faces, no logos, no readable text.
+
+The prompt gives a sunset on the screen. `scripts/make-hero-tv.py` then puts
+Fetch's Home (`docs/screenshots/home.png`) there and writes all four files, with
+the clock and finish time painted out because the page's evening hasn't reached
+them yet. Run it again whenever `home.png` changes.
 
 ## kids-corner
 

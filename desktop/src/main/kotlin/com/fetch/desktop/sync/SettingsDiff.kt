@@ -37,6 +37,10 @@ fun RemoteSharedSettings.changedFrom(before: RemoteSharedSettings): RemoteShared
             val then = before.hiddenTitles.orEmpty()
             now.filter { (k, v) -> then[k] != v } + (then.keys - now.keys).associateWith { null }
         }?.takeIf { it.isNotEmpty() },
+        nextUpDismissals = nextUpDismissals?.let { now ->
+            val then = before.nextUpDismissals.orEmpty()
+            now.filter { (k, v) -> then[k] != v } + (then.keys - now.keys).associateWith { null }
+        }?.takeIf { it.isNotEmpty() },
         streamBadges = streamBadges?.changedFrom(before.streamBadges),
         trackingStrings = trackingStrings?.filter { (k, v) -> before.trackingStrings?.get(k) != v }?.takeIf { it.isNotEmpty() },
         trackingInts = trackingInts?.filter { (k, v) -> before.trackingInts?.get(k) != v }?.takeIf { it.isNotEmpty() },

@@ -52,3 +52,34 @@ fun HiddenTitlesSection(state: AppState) {
         )
     }
 }
+
+/** "Hidden from Up Next": shows removed from Continue Watching, on any of the profile's devices. */
+@Composable
+fun HiddenNextUpRow(state: AppState) {
+    var open by remember { mutableStateOf(false) }
+    val shows = state.nextUpDismissals.all
+    SettingsRow(
+        "Hidden from Up Next",
+        "Shows you removed from Continue Watching. Ones removed from this version on come back on their own when you watch more or a new episode airs; ones removed before need Restore."
+    ) {
+        if (shows.isEmpty()) Text(tr("None"), color = FetchPalette.TextMuted)
+        else SecondaryButton(tr("Show %1\$d", shows.size), onClick = { open = true })
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            containerColor = FetchPalette.SurfaceRaised,
+            title = { Text(tr("Hidden from Up Next"), color = FetchPalette.TextPrimary) },
+            text = {
+                if (shows.isEmpty()) Text(tr("No shows are hidden from Up Next."), color = FetchPalette.TextSecondary)
+                else LazyColumn(Modifier.widthIn(min = 420.dp).heightIn(max = 480.dp)) {
+                    items(shows, key = { it.contentId }) { show ->
+                        val name = show.title ?: state.progress.entries.firstOrNull { it.contentId == show.contentId }?.name ?: show.contentId
+                        SettingsRow(name) { SecondaryButton("Restore", onClick = { state.restoreNextUp(show.contentId) }) }
+                    }
+                }
+            },
+            confirmButton = { PrimaryButton("Done", icon = null, onClick = { open = false }) }
+        )
+    }
+}

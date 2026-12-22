@@ -28,6 +28,7 @@ import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
 import com.fetch.desktop.data.ProfileWriteGate
+import com.fetch.tv.data.history.NextUpHiding
 import com.fetch.tv.data.history.WatchHistory
 import com.fetch.tv.data.history.episodeTag
 import com.fetch.desktop.data.libraryFile
@@ -1335,6 +1336,8 @@ class AppState(
             pushHomeCatalogs()
         }
         if (!applyingFromServer) queueSettingsPush(before)
+        // One restored or played on another device brings its card back here.
+        if (applyingFromServer && after.nextUpDismissals != before.nextUpDismissals) returnUndismissed()
         // A new watch progress source (here or synced from another device) refills Continue Watching.
         if (after.tracking.watchProgressSource != before.tracking.watchProgressSource) {
             dropUnusedRemoteProgress()
@@ -1440,7 +1443,14 @@ class AppState(
                 val from = if (source.id == profile.id) settings else settingsFile(profileDir(source)).load().migrated()
                 // Written whole: the copy replaces [target]'s settings there as it did here.
                 settingsBaseMutex.withLock {
-                    val result = web.pushSharedSettings(target.id, from.toRemoteSharedSettings()) ?: return@launch
+                    // What each profile hid and pinned is its own, as in the copy on this computer.
+                    val copied = from.toRemoteSharedSettings().let { all ->
+                        all.copy(
+                            hiddenTitles = null, nextUpDismissals = null,
+                            layoutValues = all.layoutValues?.minus("layout_settings/pinned_home_catalog_keys")
+                        )
+                    }
+                    val result = web.pushSharedSettings(target.id, copied) ?: return@launch
                     val store = if (target.id == profile.id) settingsBase else {
                         com.fetch.desktop.sync.SharedSettingsBaseStore(File(profileDir(target), SETTINGS_BASE_FILE))
                     }
@@ -1943,7 +1953,11 @@ class AppState(
             com.fetch.desktop.tracking.withinWindow(
                 com.fetch.desktop.parental.visibleProgress(progress, titleLists),
                 settings.tracking.continueWatchingDays, System.currentTimeMillis()
-            ),
+            ).let { file ->
+                val dismissals = nextUpDismissals
+                val today = LocalDate.now().toKotlinLocalDate()
+                file.copy(entries = file.entries.filterNot { NextUpHiding.hides(dismissals, it, today) })
+            },
             LocalDate.now().toKotlinLocalDate(), settings.showUnairedNextUp, settings.continueWatchingSort
         )
 
@@ -1990,6 +2004,7 @@ class AppState(
             )
             saveProgress(WatchHistory.refreshShow(progress, target, System.currentTimeMillis(), fromFurthest = settings.nextUpFromFurthest))
         }
+        returnUndismissed()
     }
 
     /** The saved position for this title, when it is in progress or has a next episode waiting. */
@@ -2004,7 +2019,41 @@ class AppState(
         navigate(Screen.Detail(entry.toPreview(), autoPlay = play && !isUpcoming(entry), videoId = entry.videoId))
     }
 
+    // --- Shows hidden from Next Up (synced; watch-sync.md) ---
+
+    /** Shows removed from Continue Watching whose Next Up stays hidden, on every device of this profile. */
+    val nextUpDismissals: com.fetch.tv.data.local.NextUpDismissals
+        get() = com.fetch.tv.data.local.NextUpDismissals.fromStored(settings.nextUpDismissals.values.toSet())
+
+    private fun clearNextUpDismissal(contentId: String) {
+        val id = contentId.trim()
+        if (id in settings.nextUpDismissals) updateSettings { it.copy(nextUpDismissals = it.nextUpDismissals - id, nextUpDismissedHere = it.nextUpDismissedHere - contentId) }
+    }
+
+    /** Settings › Layout › Hidden from Up Next: brings a show's Next Up back, here and on the profile's other devices. */
+    fun restoreNextUp(contentId: String) {
+        updateSettings { it.copy(nextUpDismissals = it.nextUpDismissals - contentId.trim()) }
+        returnUndismissed()
+    }
+
+    /** Next Up cards removed here come back once their dismissal is gone or no longer holds (the episode aired). */
+    private fun returnUndismissed() {
+        val back = NextUpHiding.returning(settings.nextUpDismissedHere, progress, nextUpDismissals, LocalDate.now().toKotlinLocalDate())
+        if (back.isEmpty()) return
+        saveProgress(back.fold(progress) { held, id -> WatchHistory.unhideNextUp(held, id) })
+        updateSettings { it.copy(nextUpDismissedHere = it.nextUpDismissedHere - back) }
+    }
+
     fun removeFromContinueWatching(entry: ProgressEntry) {
+        // The synced dismissal keeps the show's Next Up off the profile's other devices too.
+        NextUpHiding.dismissalOf(entry, LocalDate.now().toKotlinLocalDate(), System.currentTimeMillis())?.let { dismissal ->
+            updateSettings {
+                it.copy(
+                    nextUpDismissals = it.nextUpDismissals + (dismissal.contentId.trim() to dismissal.encode()),
+                    nextUpDismissedHere = it.nextUpDismissedHere + entry.contentId
+                )
+            }
+        }
         val before = progress.entries.filter { it.contentId == entry.contentId }
         saveProgress(WatchHistory.hide(progress, entry.contentId, System.currentTimeMillis()))
         // The website's and every connected tracker's resume points go too, as on TV, so the next
@@ -2015,6 +2064,7 @@ class AppState(
             // Too late once the trackers have been told: the title is gone there.
             if (System.currentTimeMillis() - removedAt >= CW_REMOVAL_UNDO_MS) return@messageWithAction
             tracking.keepPositions(removals)
+            clearNextUpDismissal(entry.contentId)
             saveProgress(WatchHistory.unhide(progress, entry.contentId, before))
         }
         // The button goes when its time is up.
@@ -2087,6 +2137,7 @@ class AppState(
         if (changed.isEmpty()) return
         val now = System.currentTimeMillis()
         saveProgress(WatchHistory.setWatched(progress, base, ids, watched, now))
+        if (watched) clearNextUpDismissal(preview.id)
         // Each one at its own time where that is its release date: an episode's own air date
         // (never the series' premiere — an undated episode falls back to now), or the film's,
         // from the open detail page or else the preview, as the menu that offered it read it.
@@ -3945,6 +3996,7 @@ class AppState(
     private fun recordProgress(target: PlaybackTarget, sample: MpvProgress.Sample, creditsStartMs: Long?, movedOn: Boolean) {
         val positionMs = (sample.positionSec * 1000).toLong()
         val durationMs = (sample.durationSec * 1000).toLong()
+        val before = progress
         saveProgress(
             WatchHistory.record(
                 progress,
@@ -3957,6 +4009,8 @@ class AppState(
                 movedOn = movedOn
             )
         )
+        // Playing a show brings its Next Up back, on every device.
+        if (progress != before) clearNextUpDismissal(target.contentId)
         // The website keeps the exact second when it is the watch progress source, as on TV.
         if (websiteKeepsProgress) tracking.savePosition(target, positionMs, durationMs)
     }

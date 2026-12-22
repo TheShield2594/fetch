@@ -85,6 +85,8 @@ fun copiedSettings(source: DesktopSettings, target: DesktopSettings, copyMissing
         chartCatalogs = target.chartCatalogs,
         // What each profile isn't interested in is its own.
         hiddenTitles = target.hiddenTitles,
+        nextUpDismissals = target.nextUpDismissals,
+        nextUpDismissedHere = target.nextUpDismissedHere,
         disabledCatalogs = target.disabledCatalogs,
         discoverCatalog = target.discoverCatalog,
         recentSearches = target.recentSearches,

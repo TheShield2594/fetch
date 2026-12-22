@@ -32,6 +32,7 @@ import com.fetch.tv.data.backup.TvBackupFormat
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
+import com.fetch.tv.data.history.NextUpHiding
 import com.fetch.tv.data.history.WatchHistory
 import com.fetch.tv.data.history.NextToWatch
 import com.fetch.tv.data.history.ShuffleContinueWatching
@@ -183,7 +184,6 @@ import com.fetch.tv.domain.livetv.LiveGuideWindow
 import com.fetch.tv.data.website.device.HomeRowOrder
 import com.fetch.tv.data.local.NextUpDismissal
 import com.fetch.tv.data.local.NextUpDismissals
-import com.fetch.tv.data.local.removedProgressDismissal
 import com.fetch.tv.core.util.isUnreleased
 import com.fetch.tv.core.player.EpisodeQueue
 import com.fetch.tv.core.player.EpisodeQueueItem
@@ -8558,22 +8558,11 @@ class FetchKit internal constructor(
 
     /** Whether [dismissals] hides [entry]: a Next Up only, never something part watched. */
     private fun hiddenByDismissal(entry: ProgressEntry, dismissals: NextUpDismissals, today: LocalDate): Boolean =
-        entry.upNext && dismissals.hides(
-            entry.contentId,
-            // The progress doesn't keep which episode the card came from: one not known never brings a show back.
-            seedSeason = null, seedEpisode = null, season = entry.season, episode = entry.episode,
-            hasAired = WatchHistory.airDateOf(entry)?.let { it <= today }
-        )
+        NextUpHiding.hides(dismissals, entry, today)
 
     /** What removing [entry]'s card dismisses; null for a movie. */
-    private fun dismissalOf(entry: ProgressEntry): NextUpDismissal? {
-        if (!entry.upNext) return removedProgressDismissal(entry.contentId, entry.contentType, entry.season, entry.episode, entry.name, now())
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        return NextUpDismissal(
-            contentId = entry.contentId, season = entry.season, episode = entry.episode,
-            hadAired = !WatchHistory.isUpcoming(entry, today), dismissedAtMs = now(), title = entry.name.takeIf { it.isNotBlank() }
-        )
-    }
+    private fun dismissalOf(entry: ProgressEntry): NextUpDismissal? =
+        NextUpHiding.dismissalOf(entry, Clock.System.todayIn(TimeZone.currentSystemDefault()), now())
 
     /**
      * Changes the open profile's dismissals for [contentId]: here at once, and in its synced
@@ -8615,14 +8604,10 @@ class FetchKit internal constructor(
         val file = dismissalFile()
         if (file.here.isEmpty()) return
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        val dismissals = nextUpDismissals()
-        val back = file.here.filter { id ->
-            val entry = progress.entries.firstOrNull { it.contentId == id }
-            if (entry != null && entry.upNext) !hiddenByDismissal(entry, dismissals, today) else id.trim() !in dismissals.byContentId
-        }
+        val back = NextUpHiding.returning(file.here, progress, nextUpDismissals(), today)
         if (back.isEmpty()) return
         update(back.fold(progress) { held, id -> WatchHistory.unhideNextUp(held, id) })
-        dismissalStore.write(currentSlot, file.copy(here = file.here - back.toSet()))
+        dismissalStore.write(currentSlot, file.copy(here = file.here - back))
     }
 
     /** The shows removed from Continue Watching whose Next Up stays hidden, newest first (Settings › Hidden from Up Next). */

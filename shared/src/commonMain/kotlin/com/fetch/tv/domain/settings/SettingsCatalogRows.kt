@@ -335,7 +335,7 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
         LAYOUT, "layout_cw_sort_mode", "continue watching", "upcoming row", "streaming style",
         section = "layout_section_continue_watching", essential = ON_BOTH
     ),
-    tv(LAYOUT, "layout_hidden_next_up"),
+    both(LAYOUT, "layout_hidden_next_up", "continue watching", "removed", "restore", section = "layout_section_continue_watching"),
     desktop(LAYOUT, "hidden_titles_hide_watched", "watched", "hide", "home rows"),
     desktop(LAYOUT, "hidden_titles_not_interested", "hidden titles", "hide", "restore", "suggestions"),
     both(LAYOUT, "layout_expand_focused_card", "focused poster", "hover", "expand", section = "layout_section_focused"),

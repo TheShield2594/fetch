@@ -74,6 +74,7 @@ fun RemoteSharedSettings.applyTo(settings: DesktopSettings): DesktopSettings {
         val others = s.hiddenTitles.filterKeys { !HiddenTitles.isKnownKey(it) }
         s = s.copy(hiddenTitles = HiddenTitles.trimmed(JsonObject(others + titles.mapNotNull { (k, v) -> v?.let { k to it } })))
     }
+    nextUpDismissals?.let { shows -> s = s.copy(nextUpDismissals = shows.mapNotNull { (id, entry) -> entry?.let { id to it } }.toMap()) }
     s = s.copy(player = player, tmdb = tmdb, mdblist = applyMdbList(s.mdblist), tracking = applyTracking(s.tracking))
     autoPlay?.let { s = AutoPlaySync.apply(it, s) }
     autoPlayAddons?.let { s = s.copy(autoPlay = s.autoPlay.copy(allowedAddons = it)) }
@@ -178,6 +179,7 @@ fun DesktopSettings.toRemoteSharedSettings(remote: RemoteSharedSettings? = null)
         episodeQueue = AutoPlaySync.queueOf(this),
         layoutValues = com.fetch.desktop.data.LayoutSync.encode(layout),
         hiddenTitles = hiddenTitles.mapNotNull { (key, entry) -> (entry as? JsonObject)?.takeIf { HiddenTitles.isKnownKey(key) }?.let { key to it } }.toMap(),
+        nextUpDismissals = nextUpDismissals,
         trackingStrings = mapOf(
             "library_source_mode" to tracking.librarySource,
             "watch_progress_source" to tracking.watchProgressSource,

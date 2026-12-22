@@ -165,6 +165,7 @@ val desktopSettingsTitles: Map<String, String> = mapOf(
     "layout_blur_cw_next_up" to "Blur unwatched in Continue Watching",
     "layout_next_up_furthest_episode" to "Up Next from furthest episode",
     "layout_show_unaired_next_up" to "Show unaired Next Up episodes",
+    "layout_hidden_next_up" to "Hidden from Up Next",
     "layout_cw_sort_mode" to "Sort order",
     "layout_expand_focused_card" to "Expand focused poster to backdrop",
     "layout_expand_delay" to "Backdrop expand delay",

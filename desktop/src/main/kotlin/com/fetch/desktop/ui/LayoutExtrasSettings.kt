@@ -50,6 +50,7 @@ fun LayoutExtrasSections(state: AppState) {
                 "Show the episode after the furthest one watched. Turn off for rewatches, to follow the most recent one instead.",
                 s.nextUpFromFurthest
             ) { v -> state.updateSettings { it.copy(nextUpFromFurthest = v) } }
+            HiddenNextUpRow(state)
             SettingsSegmented(
                 "Sort order",
                 when (s.continueWatchingSort) {

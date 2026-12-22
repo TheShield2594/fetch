@@ -232,7 +232,12 @@ airing, playing the show or marking it watched, or Settings › Layout › Hidde
 it back. The Apple TV's progress doesn't keep the episode a card came from, so its dismissals
 carry no seed and it never brings a show back for a moved seed alone (the later episode that
 follows from one does). A dismissal or restore the website doesn't have yet counts at once, is
-kept on disk and is sent again with each watch-state read. Importing either list on the Apple TV
+kept on disk and is sent again with each watch-state read.
+The desktop does the same (`AppState.removeFromContinueWatching`, by the shared `NextUpHiding` both
+use): removing a show's card, Next Up or part watched, writes the dismissal, a synced dismissal hides
+the show's Next Up there, and Undo, playing the show, marking it watched or Settings › Layout ›
+Hidden from Up Next takes it back. It goes up with the desktop's other settings, merged show by show
+(`SyncSettingsBlob.mergeSharedSettings`), so one made on a TV meanwhile stays. Importing either list on the Apple TV
 (`FetchKit.importAniList`, `importMal`), as the TV's import into its local marks does, only adds
 watched marks (`mal:<id>:<episode>`) to the profile on that Apple TV, never resume points, Next
 Up or anything on the website.
@@ -427,7 +432,8 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
   Apple TV's `tvos/kit/.../Shuffle.kt`)
 - Next Up dismissals: `shared/src/commonMain/kotlin/com/fetch/tv/data/local/NextUpDismissals.kt`
   (the TV's rules), and for the Apple TV `shared/.../core/sync/SyncedNextUpDismissals.kt` and
-  `tvos/kit/.../NextUpDismissing.kt` (`FetchKit.hideFromContinueWatching`, `hiddenNextUp`, `restoreNextUp`)
+  `tvos/kit/.../NextUpDismissing.kt` (`FetchKit.hideFromContinueWatching`, `hiddenNextUp`, `restoreNextUp`);
+  for the Apple TV and the desktop `shared/.../data/history/NextUpHiding.kt`, and the desktop's `AppState.restoreNextUp`
 - The Apple TV title page's Play pick: `shared/src/commonMain/kotlin/com/fetch/tv/data/history/NextToWatch.kt`
   (`FetchKit.nextToWatch`, read by `tvos/Fetch/DetailView.swift`)
 - Desktop and Apple TV: `shared/src/commonMain/kotlin/com/fetch/tv/data/website/api/WebsiteWatchTracker.kt`
@@ -455,7 +461,7 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 ```
 
 ```bash
-./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*' --tests '*WatchHistory*' --tests '*NextUpDismissals*' --tests '*ShuffleContinueWatching*' --tests '*NextToWatch*' --tests '*TrackingOutbox*' --tests '*TraktEpisodeMapping*' --tests '*TraktReadRemap*'
+./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*' --tests '*WatchHistory*' --tests '*NextUpDismissals*' --tests '*NextUpHiding*' --tests '*ShuffleContinueWatching*' --tests '*NextToWatch*' --tests '*TrackingOutbox*' --tests '*TraktEpisodeMapping*' --tests '*TraktReadRemap*'
 ```
 
 ```bash

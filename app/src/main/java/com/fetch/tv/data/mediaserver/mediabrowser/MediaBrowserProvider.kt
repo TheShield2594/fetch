@@ -568,7 +568,7 @@ internal abstract class MediaBrowserProvider(
             ?: throw ServerException(ServerFailure.NOT_FOUND)
         // The server is told the limit and offers a transcode for what is over it; one that still
         // says the file can play as it is is held to it here.
-        val overLimit = source.transcodingUrl != null && source.bitrate != null &&
+        val overLimit = source.transcodingUrl != null &&
             ServerQuality.isOver(source.bitrate, request.capabilities.maxBitrateKbps)
         val (url, method) = when {
             source.supportsDirectPlay && request.capabilities.allowDirectPlay && !overLimit -> buildUrl(

@@ -29,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlin.math.roundToInt
 
 /** Settings › Tracking › Import from another source (#1704). */
 class HistoryImportStateTest {
@@ -52,11 +53,18 @@ class HistoryImportStateTest {
     }
 
     private var websiteUp = true
+    private var websiteReads = true
+    private var refuseMarks = false
+    private var websitePlayback = "[]"
     private val website = FakeHttp { request ->
         when {
             request.method != "GET" && !websiteUp -> 500 to "{}"
+            request.method == "GET" && !websiteReads -> 500 to "{}"
+            refuseMarks && request.method == "POST" && request.url.encodedPath.startsWith("/watch") -> 422 to "{}"
+            // As the website answers when the title isn't playing.
+            request.url.encodedPath == "/scrobble/pause" -> 404 to """{"error":"No active scrobble session found"}"""
             request.url.encodedPath == "/devices/me/profiles" -> 200 to """{"profiles":[{"slot":1,"id":"p-main","name":"Me"}]}"""
-            request.url.encodedPath == "/playback" && request.method == "GET" -> 200 to """{"playback":[]}"""
+            request.url.encodedPath == "/playback" && request.method == "GET" -> 200 to """{"playback":$websitePlayback}"""
             request.url.encodedPath == "/watch/state" -> 200 to """{"movies":[],"episodes":[],"dropped":[]}"""
             request.url.encodedPath == "/lists" -> 200 to """{"lists":[]}"""
             else -> 200 to "{}"
@@ -144,9 +152,9 @@ class HistoryImportStateTest {
         import.start(ImportPlace.TRAKT)
         settle()
         assertEquals(HistoryImportResult(1, 0, 1, 0, 0), (import.status as ImportStatus.Done).result)
-        val writes = website.sent.filter { it.request.method == "POST" }
+        val writes = website.sent.filter { it.request.method != "GET" }
         assertTrue(writes.any { it.body.contains("tt0113277") && it.body.contains("2026-10-01") })
-        assertTrue(writes.any { it.request.url.encodedPath.contains("scrobble") && it.body.contains("tt1049413") })
+        assertTrue(writes.any { it.request.method == "PUT" && it.request.url.encodedPath == "/playback" && it.body.contains("tt1049413") && it.body.contains("40.0") })
 
         websiteUp = false
         import.start(ImportPlace.TRAKT)
@@ -195,5 +203,33 @@ class HistoryImportStateTest {
         assertEquals(ImportStatus.Idle, import.status)
         assertEquals(ProgressFile(), progress)
         assertEquals(0, synced)
+    }
+
+    @Test
+    fun `the website's resume points come over at their percentage`() = runBlocking {
+        available = setOf(WatchProgressSourceOption.FETCH_WEBSITE)
+        effective = WatchProgressSourceOption.TRAKT
+        websitePlayback = """[{"id":"a","type":"movie","imdbId":"tt0113277","progress":42.0,"pausedAt":"2026-10-02T00:00:00Z"},""" +
+            """{"id":"b","type":"movie","imdbId":"tt1049413","progress":30.0,"durationSeconds":6000,"pausedAt":"2026-10-02T00:00:00Z"}]"""
+        val import = state(this)
+        import.start(ImportPlace.WEBSITE)
+        settle()
+        assertEquals(HistoryImportResult(0, 0, 2, 0, 0), (import.status as ImportStatus.Done).result)
+        assertEquals(mapOf("tt0113277" to 42, "tt1049413" to 30), progress.entries.associate { it.contentId to it.remotePercent?.roundToInt() })
+    }
+
+    @Test
+    fun `a mark the website refuses for good counts as failed, and one that can't be read stops the import`() = runBlocking {
+        available = setOf(WatchProgressSourceOption.FETCH_WEBSITE, WatchProgressSourceOption.TRAKT)
+        refuseMarks = true
+        val import = state(this)
+        import.start(ImportPlace.TRAKT)
+        settle()
+        assertEquals(HistoryImportResult(0, 0, 1, 0, 1), (import.status as ImportStatus.Done).result)
+
+        websiteReads = false
+        import.start(ImportPlace.TRAKT)
+        settle()
+        assertTrue(import.status is ImportStatus.Failed)
     }
 }

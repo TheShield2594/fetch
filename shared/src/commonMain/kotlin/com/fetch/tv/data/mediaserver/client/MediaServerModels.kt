@@ -69,7 +69,9 @@ data class ServerStream(
     /** A Live TV channel's opened stream, closed when playback stops; null for anything else. */
     val liveStreamId: String? = null,
     /** The playback session the server opened [liveStreamId] in. */
-    val playSessionId: String? = null
+    val playSessionId: String? = null,
+    /** This version's place among the title's, as Plex asks for a transcode of it. */
+    val mediaIndex: Int = 0
 ) {
     override fun toString(): String = "ServerStream(accountId=$accountId, itemId=$itemId, mediaSourceId=$mediaSourceId)"
 }

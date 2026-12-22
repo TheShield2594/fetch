@@ -3,6 +3,7 @@ package com.fetch.desktop.tracking
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.fetch.desktop.TrackingService
 import com.fetch.desktop.TrackingState
 import com.fetch.desktop.WatchTime
 import com.fetch.desktop.mdblist.MdbListTracker
@@ -179,7 +180,9 @@ class HistoryImportState(
     private suspend fun read(place: ImportPlace): TrackingImportSnapshot = when (place) {
         ImportPlace.DEVICE -> TrackingImportSnapshots.fromProgress(progress())
         ImportPlace.WEBSITE -> {
-            website.refresh(force = true)
+            // One held from before may lack what another device has marked since. A write landing
+            // meanwhile turns the first read away.
+            check(website.refresh(force = true) || website.refresh(force = true)) { "The Fetch website couldn't be read" }
             val snapshot = website.snapshot ?: error("The Fetch website couldn't be read")
             check(!snapshot.locked) { "The profile is locked on the Fetch website" }
             TrackingImportSnapshots.fromWebsite(snapshot)
@@ -188,18 +191,33 @@ class HistoryImportState(
         ImportPlace.STREMIO -> error("Stremio is read with a link code")
     }
 
+    /**
+     * Whether [account]'s answer is still what it was here: an import doesn't go on into another
+     * account that is connected while it runs. What is left counts as not taken.
+     */
+    private fun <A> bound(account: () -> A): () -> Boolean {
+        val began = account()
+        return { account() == began }
+    }
+
+    private fun boundTo(service: TrackingService) = bound { tracking.account(service)?.let { it.userName ?: "" } }
+
     private fun writer(place: ImportPlace): HistoryImportTarget = when (place) {
         ImportPlace.TRAKT -> TrackerImportTarget(
             snapshot = { tracking.withTrakt { TrackingImportSnapshots.fromRemote(playback(it), watched(it), WatchProgressSourceOption.TRAKT.key) } },
+            sameAccount = boundTo(TrackingService.TRAKT),
             addToHistory = { marks -> tracking.withTrakt { addAllToHistory(it, marks) } },
             pause = { item, percent -> tracking.withTrakt { scrobble(it, ScrobbleAction.PAUSE, item, percent) } != null }
         )
         ImportPlace.SIMKL -> TrackerImportTarget(
             snapshot = { tracking.withSimkl { TrackingImportSnapshots.fromRemote(playback(it), watched(it), WatchProgressSourceOption.SIMKL.key) } },
+            sameAccount = boundTo(TrackingService.SIMKL),
             addToHistory = { marks -> tracking.withSimkl { addAllToHistory(it, marks) } },
             pause = { item, percent -> tracking.withSimkl { scrobble(it, ScrobbleAction.PAUSE, item, percent) } != null }
         )
-        ImportPlace.MDBLIST -> TrackerImportTarget(mdbList::importSnapshot, mdbList::addAllToHistory, mdbList::importResumePoint)
+        ImportPlace.MDBLIST -> TrackerImportTarget(
+            mdbList::importSnapshot, mdbList::addAllToHistory, mdbList::importResumePoint, sameAccount = bound { mdbList.accountId }
+        )
         ImportPlace.WEBSITE -> WebsiteTarget()
         ImportPlace.DEVICE -> DeviceTarget()
         ImportPlace.STREMIO -> error("Stremio is never imported into")
@@ -230,15 +248,13 @@ class HistoryImportState(
             target != null && quietly {
                 val known = item.watchedAt > 0
                 website.setWatched(target, true, WatchTime(if (known) item.watchedAt else System.currentTimeMillis(), dateUnknown = !known))
-                true
             }
         }
 
-        // A pause leaves a resume point at this percentage, as it does from the player. Counted
-        // only when the website took it: one that fails isn't kept to send again.
+        // Counted only when the website took it: one that fails isn't kept to send again.
         override suspend fun writeProgress(points: List<WatchProgress>): Int = points.count { point ->
             val target = importPlaybackTarget(point.contentId, point.contentType, point.name, point.poster, point.season, point.episode)
-            target != null && quietly { website.scrobble(target, ScrobbleAction.PAUSE, point.progressPercentage * 100f) }
+            target != null && quietly { website.importPosition(target, point) }
         }
     }
 

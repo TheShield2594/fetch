@@ -88,6 +88,7 @@
     <string name="live_tv_record_series">Record the series</string>
     <string name="live_tv_record_series_cancel">Cancel the series recording</string>
     <string name="live_tv_record_failed">The server didn’t take that. Try again in a moment.</string>
+    <string name="live_tv_record_unconfirmed">Fetch couldn’t check that with the server. Press again to check.</string>
     <string name="live_tv_record_forbidden">This account isn’t allowed to schedule recordings on the server.</string>
     <!-- Watching a programme again (#1695), and the number pad (#1719). -->
     <string name="live_tv_catch_up">Can be watched again</string>

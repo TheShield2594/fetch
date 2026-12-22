@@ -62,6 +62,8 @@ class CheckEverythingTest {
         assertEquals(CheckTone.GOOD, CheckEverythingState.sync(SyncProbe.NOT_SET_UP).tone)
         assertEquals(SettingsPage.MEDIA_SERVERS, CheckEverythingState.servers(listOf(ProbeAnswer("Den", false)))?.fix)
         assertEquals(CheckTone.ATTENTION, CheckEverythingState.storage(100_000_000).tone)
+        assertEquals(CheckTone.ATTENTION, CheckEverythingState.storage(0).tone)
+        assertEquals(CheckTone.ATTENTION, CheckEverythingState.storage(null).tone)
 
         val both = CheckEverythingState.trackers(listOf("Trakt" to TrackerProbe.SIGNED_OUT, "MDBList" to TrackerProbe.UNREACHABLE))
         assertEquals("Trakt signed this computer out. Connect it again. Fetch couldn’t reach MDBList.", both?.detail)

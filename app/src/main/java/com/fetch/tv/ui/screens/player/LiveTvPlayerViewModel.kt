@@ -58,6 +58,8 @@ class LiveTvPlayerViewModel @Inject constructor(
     private var playingJob: Job? = null
     private var groupJob: Job? = null
     private var recordJob: Job? = null
+    /** A press on Record on its way to the server, which closing the panel doesn't stop. */
+    private var toggleJob: Job? = null
 
     /** [videoId] plays: its lineup is made whole, and once it has stayed on a moment it is the last channel. */
     fun onPlaying(videoId: String?) {
@@ -75,6 +77,10 @@ class LiveTvPlayerViewModel @Inject constructor(
     /** [channels] are on screen: their now and next are read again where they have run out. */
     fun onShown(channels: List<LiveTvChannel>) {
         if (channels.isNotEmpty()) viewModelScope.launch { guide.refresh(channels) }
+        // Left open past the end of what it offers to record: what is on now takes its place.
+        val record = _panel.value.record?.takeIf { !it.busy && it.program.endMs <= System.currentTimeMillis() } ?: return
+        _panel.update { it.copy(record = null) }
+        readRecord(record.channel)
     }
 
     /** The panel opens on [channel]'s source, on the lineup the player zaps through. */
@@ -86,8 +92,16 @@ class LiveTvPlayerViewModel @Inject constructor(
             val groups = (source as? LiveTvSource.AddonCatalog)?.genreOptions.orEmpty()
             _panel.update { if (it.sourceKey == channel.sourceKey) it.copy(groups = groups) else it }
         }
+        readRecord(channel)
+    }
+
+    private fun readRecord(channel: LiveTvChannel) {
         recordJob?.cancel()
-        recordJob = viewModelScope.launch { loadRecord(channel) }
+        recordJob = viewModelScope.launch {
+            // A press still on its way comes first: what is read before it lands is out of date.
+            toggleJob?.join()
+            loadRecord(channel)
+        }
     }
 
     /** Asks [channel]'s server what it will record of the programme on now. */
@@ -105,8 +119,8 @@ class LiveTvPlayerViewModel @Inject constructor(
         val schedule = record.schedule ?: return
         _panel.update { it.copy(record = record.copy(busy = true, error = null)) }
         // Runs to its end even if the panel is closed: the server may already have it.
-        viewModelScope.launch {
-            val result = repository.toggleAndRead(record.channel, record.program, schedule, series = false)
+        toggleJob = viewModelScope.launch {
+            val result = repository.toggleAndRead(record, schedule, series = false)
             _panel.update { state ->
                 val shown = state.record?.takeIf { it.program == record.program && it.channel.key == record.channel.key }
                 if (shown == null) state else state.copy(record = shown.toggled(result))

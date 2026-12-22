@@ -7303,19 +7303,15 @@ class FetchKit internal constructor(
                     val target = importPlaybackTarget(item.contentId, item.contentType, item.title, item.poster, item.season, item.episode)
                     val sent = target != null && quietlyTrue {
                         active.setWatched(target, true, item.watchedAt.takeIf { it > 0 }, dateUnknown = item.watchedAt <= 0)
-                        true
                     }
                     if (sent) watchedDone++ else failed++
                 }
                 for (point in plan.progress) {
                     if (!still()) break
                     val target = importPlaybackTarget(point.contentId, point.contentType, point.name, point.poster, point.season, point.episode)
-                    // A pause leaves a resume point at this percentage, as it does from the player.
-                    // Counted only when the website took it: a pause that fails isn't kept to send
+                    // Counted only when the website took it: one that fails isn't kept to send
                     // again, so it is lost, and the summary says it failed.
-                    val sent = target != null && quietlyTrue {
-                        active.scrobble(target, WebsiteScrobbleAction.PAUSE, point.progressPercentage * 100f)
-                    }
+                    val sent = target != null && quietlyTrue { active.importPosition(target, point) }
                     if (sent) progressDone++ else failed++
                 }
                 quietlyTrue { active.refresh(force = true); true }
@@ -7403,7 +7399,9 @@ class FetchKit internal constructor(
     private suspend fun importSnapshot(slot: Int, place: String): TrackingImportSnapshot = when (place) {
         ImportPlaces.DEVICE -> TrackingImportSnapshots.fromProgress(progress)
         ImportPlaces.FETCH -> {
-            tracker.refresh(force = true)
+            // One held from before may lack what another device has marked since. A write landing
+            // meanwhile turns the first read away.
+            if (!tracker.refresh(force = true) && !tracker.refresh(force = true)) error("The Fetch website couldn't be read")
             val snapshot = tracker.snapshot ?: error("The Fetch website couldn't be read")
             if (snapshot.locked) error("Enter the profile's PIN to read its history on the Fetch website")
             TrackingImportSnapshots.fromWebsite(snapshot)

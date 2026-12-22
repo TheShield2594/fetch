@@ -99,7 +99,7 @@ object FetchWebsiteBodies {
     }
 
     /** A resume point for `PUT /playback`, in whole seconds (the TV's `fetchWebsitePlaybackBody`). */
-    fun playback(target: PlaybackTarget, positionMs: Long, durationMs: Long): JsonObject? {
+    fun playback(target: PlaybackTarget, positionMs: Long, durationMs: Long, percent: Float? = null): JsonObject? {
         val title = WebsiteTitle.of(target) ?: return null
         return fetchWebsitePlaybackBody(
             WatchProgress(
@@ -115,7 +115,8 @@ object FetchWebsiteBodies {
                 episodeTitle = null,
                 position = positionMs,
                 duration = durationMs,
-                lastWatched = 0L
+                lastWatched = 0L,
+                progressPercent = percent
             )
         )
     }
@@ -430,7 +431,7 @@ class WebsiteWatchTracker(
     /**
      * Tells the website what is playing; a pause or stop moves its resume point or records the watch.
      * True when the website took it, or when it is a finish kept to send again; false when it was
-     * lost (an import counts a resume point by this). The player's calls don't need the answer.
+     * lost. The player's calls don't need the answer.
      */
     suspend fun scrobble(target: PlaybackTarget, action: WebsiteScrobbleAction, percent: Float): Boolean {
         val title = WebsiteTitle.of(target) ?: return false
@@ -565,21 +566,24 @@ class WebsiteWatchTracker(
      * Marks [target] (a film or one episode) watched or unwatched on the website, watched at
      * [atMs] or now ([dateUnknown] when the viewer doesn't know when). Shown at once; one the
      * website doesn't take now is kept and sent again before each read, and shown meanwhile (#1523).
+     * True when the website took it or it is kept to send again; false when it is refused for good
+     * or the website can't key it (an import counts its marks by this).
      */
-    suspend fun setWatched(target: PlaybackTarget, watched: Boolean, atMs: Long? = null, dateUnknown: Boolean = false) {
-        val title = WebsiteTitle.of(target) ?: return
+    suspend fun setWatched(target: PlaybackTarget, watched: Boolean, atMs: Long? = null, dateUnknown: Boolean = false): Boolean {
+        val title = WebsiteTitle.of(target) ?: return false
         // The website unmarks episodes of numbered seasons only.
-        if (!watched && title.season == 0) return
+        if (!watched && title.season == 0) return false
         // A mark's own key (#1532): made here, kept across every retry of this write, so a
         // lost answer counts once. The write below (unmark) has none to send.
         val clientWriteId = if (watched) newClientWriteId() else null
         val write = UnsentWrite(websiteProfileId(), title, target, atMs ?: now(), unwatch = !watched, dateUnknown = dateUnknown, clientWriteId = clientWriteId)
         keep(write)
         mutate { it.with(write) }
-        val sent = deliverCurrent(write) ?: return
+        val sent = deliverCurrent(write) ?: return true
         // A read that started before this landed is thrown away; one refused for good is read
         // again, so what the website holds shows instead.
         if (sent) mutationGeneration.addAndFetch(1L) else invalidate()
+        return sent
     }
 
     /** The website profile in this slot now, as far as this device knows without asking. */
@@ -612,6 +616,22 @@ class WebsiteWatchTracker(
         }
         positionsOnTheirWay[target.videoId] = job
         job.start()
+    }
+
+    /**
+     * Saves [point], an import's resume point for [target], on the website: a point of its own, not
+     * a pause, which the website only takes for a title that is playing (and would pause it there).
+     * False when it didn't land; it isn't kept to send again. The caller reads the website again.
+     */
+    suspend fun importPosition(target: PlaybackTarget, point: WatchProgress): Boolean {
+        val placed = point.position > 0L && point.duration > 0L
+        val body = FetchWebsiteBodies.playback(
+            target,
+            positionMs = if (placed) point.position else 0L,
+            durationMs = if (placed) point.duration else 0L,
+            percent = point.progressPercentage * 100f
+        ) ?: return false
+        return quietly { asProfile { id, token -> putPlayback(id, token, body) } } != null
     }
 
     /** Each title's latest resume point still on its way, which its pause or stop waits for. */

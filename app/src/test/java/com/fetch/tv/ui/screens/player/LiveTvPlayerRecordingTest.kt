@@ -16,6 +16,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -98,6 +99,56 @@ class LiveTvPlayerRecordingTest {
             viewModel.toggleRecording()
             runCurrent()
             coVerify(exactly = 0) { repository.toggleRecording(any(), any(), any(), any()) }
+        }
+    }
+
+    @Test
+    fun `a press that can't be read back is checked before anything else is sent`() = runTest {
+        playing(program) { viewModel ->
+            coEvery { repository.schedule(channel, program) } throws ServerException(ServerFailure.UNREACHABLE)
+            viewModel.toggleRecording()
+            runCurrent()
+            assertEquals(R.string.live_tv_record_unconfirmed, viewModel.panel.value.record?.error)
+
+            coEvery { repository.schedule(channel, program) } returns set
+            viewModel.toggleRecording()
+            runCurrent()
+            coVerify(exactly = 1) { repository.toggleRecording(any(), any(), any(), any()) }
+            assertEquals(set, viewModel.panel.value.record?.schedule)
+            assertNull(viewModel.panel.value.record?.error)
+        }
+    }
+
+    @Test
+    fun `reopened while a press is on its way, the panel waits for it`() = runTest {
+        playing(program) { viewModel ->
+            val answer = CompletableDeferred<Unit>()
+            coEvery { repository.toggleRecording(channel, program, none, false) } coAnswers { answer.await() }
+            viewModel.toggleRecording()
+            runCurrent()
+            viewModel.onPanelOpened(channel)
+            runCurrent()
+            assertNull(viewModel.panel.value.record)
+
+            coEvery { repository.schedule(channel, program) } returns set
+            answer.complete(Unit)
+            runCurrent()
+            assertEquals(set, viewModel.panel.value.record?.schedule)
+        }
+    }
+
+    @Test
+    fun `left open past the programme's end, the next one is offered`() = runTest {
+        val over = program.copy(endMs = System.currentTimeMillis() + 300)
+        val next = LiveTvProgram(channel.key, "Film", over.endMs, over.endMs + 3_600_000L, recordId = "p2")
+        coEvery { repository.schedule(channel, any()) } returns none
+        playing(over) { viewModel ->
+            assertEquals("News", viewModel.panel.value.record?.program?.title)
+            LiveTvZapSession.start(listOf(channel), channel, mapOf(channel.key to listOf(over, next)))
+            Thread.sleep(400)
+            viewModel.onShown(listOf(channel))
+            runCurrent()
+            assertEquals("Film", viewModel.panel.value.record?.program?.title)
         }
     }
 }

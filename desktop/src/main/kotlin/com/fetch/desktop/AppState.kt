@@ -1288,8 +1288,8 @@ class AppState(
         }
 
         override suspend fun freeBytes(): Long? = withContext(Dispatchers.IO) {
-            // The folder is made on the first save; 0 is how a missing path reads.
-            generateSequence(com.fetch.desktop.data.AppDirs.config) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace?.takeIf { it > 0 }
+            // The folder is made on the first save, and a missing path reads as 0.
+            generateSequence(com.fetch.desktop.data.AppDirs.config) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace
         }
 
         override suspend fun clock() = clock.read()
@@ -3003,9 +3003,6 @@ class AppState(
             // Media server quality: a capped bitrate plays the server's transcode instead of the file.
             val played = serverStream?.let { servers.transcodeUrl(it, player.serverMaxBitrateKbps) }
                 ?.let { stream.copy(url = it) } ?: stream
-            ExternalPlayer.playableUrl(played)?.takeUnless(ExternalPlayer::isYouTubePage)?.let { url ->
-                speedTest.played(url, played.behaviorHints?.proxyHeaders?.request.orEmpty())
-            }
             // The window is closing: nothing new starts (an Up Next still looking up its source).
             if (closing) return@launch
             val useBuiltIn = builtIn ?: (player.builtInPlayer || playerSession != null)
@@ -3040,6 +3037,7 @@ class AppState(
             when (val result = ExternalPlayer.play(played, label, start = resume, options = options)) {
                 is ExternalPlayer.Result.Started -> {
                     message = if (resume != null) "Resuming in ${result.player}" else "Opening in ${result.player}"
+                    rememberForSpeedTest(played, target)
                     followProgress(result, target, serverStream, skipper, segments, link)
                 }
                 is ExternalPlayer.Result.Failed -> {
@@ -3663,6 +3661,12 @@ class AppState(
         return starting.await()
     }
 
+    /** [stream] went to a player: Settings › Advanced's speed test reads that link. */
+    private fun rememberForSpeedTest(stream: Stream, target: PlaybackTarget) {
+        val url = ExternalPlayer.playableUrl(stream)?.takeUnless(ExternalPlayer::isYouTubePage) ?: return
+        speedTest.played(url, stream.behaviorHints?.proxyHeaders?.request.orEmpty(), target.videoId)
+    }
+
     private suspend fun playEmbedded(
         original: Stream,
         stream: Stream,
@@ -3712,6 +3716,7 @@ class AppState(
         extras.startGuide(target)
         val load = ++session.loads
         val refused = session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty())
+        rememberForSpeedTest(stream, target)
         reportRefusedMpvOptions(refused)
         watchForStalls(session, load)
         if (session.loads == 1 && settings.player.videoFit != VideoFit.FIT) setFit(settings.player.videoFit)
@@ -4206,7 +4211,7 @@ class AppState(
     private fun recordProgress(target: PlaybackTarget, sample: MpvProgress.Sample, creditsStartMs: Long?, movedOn: Boolean) {
         val positionMs = (sample.positionSec * 1000).toLong()
         val durationMs = (sample.durationSec * 1000).toLong()
-        speedTest.playedLength(durationMs)
+        speedTest.playedLength(target.videoId, durationMs)
         val before = progress
         saveProgress(
             WatchHistory.record(

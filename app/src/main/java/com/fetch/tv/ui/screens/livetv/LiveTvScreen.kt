@@ -261,8 +261,14 @@ private fun GuideFilters(
     }
     var enteringNumber by remember { mutableStateOf(false) }
     if (enteringNumber) {
+        // Any channel by its own number; by place, in the list the player is given ([LiveTvViewModel.onPlay]).
+        val lineup = remember(state.channels, state.shownChannels) {
+            val numbered = state.channels.any { !it.number.isNullOrBlank() }
+            LiveTvLineup(if (numbered) state.channels else state.shownChannels, currentKey = "")
+        }
         LiveChannelNumberDialog(
-            find = remember(state.channels) { LiveTvLineup(state.channels, currentKey = "")::byNumber },
+            find = remember(lineup) { lineup::byNumber },
+            subchannels = remember(lineup) { lineup.hasSubchannels },
             onTune = {
                 enteringNumber = false
                 onPlayChannel(it)

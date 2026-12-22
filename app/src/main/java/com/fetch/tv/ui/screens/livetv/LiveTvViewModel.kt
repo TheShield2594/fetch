@@ -38,29 +38,31 @@ data class LiveTvRecordState(
     val program: LiveTvProgram,
     val schedule: ServerLiveSchedule? = null,
     val busy: Boolean = true,
-    @StringRes val error: Int? = null
+    @StringRes val error: Int? = null,
+    /** The last press may have changed [schedule], but it couldn't be read back: the next press only reads it. */
+    val unconfirmed: Boolean = false
 )
 
-/** What a press on Record came to: what the server has set [now], and why it did nothing, if it didn't. */
-internal class LiveTvRecordResult(val now: ServerLiveSchedule, val failure: Throwable?)
+/** What a press on Record came to: what the server has set [now] (null when it couldn't be read), and why it did nothing, if it didn't. */
+internal class LiveTvRecordResult(val now: ServerLiveSchedule?, val failure: Throwable?)
 
-/** Sets or takes back a recording, then reads back what is set: a series rule sets this airing too. */
-internal suspend fun LiveTvRepository.toggleAndRead(
-    channel: LiveTvChannel,
-    program: LiveTvProgram,
-    schedule: ServerLiveSchedule,
-    series: Boolean
-): LiveTvRecordResult {
-    val failure = runSuspendCatching { toggleRecording(channel, program, schedule, series) }.exceptionOrNull()
-    val now = runSuspendCatching { schedule(channel, program) }.getOrNull() ?: schedule
-    return LiveTvRecordResult(now, failure)
+/**
+ * Sets or takes back [record]'s recording, then reads back what is set: a series rule sets this
+ * airing too. While the last press is [LiveTvRecordState.unconfirmed] it only reads.
+ */
+internal suspend fun LiveTvRepository.toggleAndRead(record: LiveTvRecordState, schedule: ServerLiveSchedule, series: Boolean): LiveTvRecordResult {
+    val failure = if (record.unconfirmed) null else {
+        runSuspendCatching { toggleRecording(record.channel, record.program, schedule, series) }.exceptionOrNull()
+    }
+    return LiveTvRecordResult(runSuspendCatching { schedule(record.channel, record.program) }.getOrNull(), failure)
 }
 
 internal fun LiveTvRecordState.toggled(result: LiveTvRecordResult): LiveTvRecordState = copy(
-    schedule = result.now,
+    schedule = result.now ?: schedule,
     busy = false,
+    unconfirmed = result.now == null,
     error = when {
-        result.failure == null -> null
+        result.failure == null -> if (result.now == null) R.string.live_tv_record_unconfirmed else null
         result.failure.serverFailure() == ServerFailure.FORBIDDEN -> R.string.live_tv_record_forbidden
         else -> R.string.live_tv_record_failed
     }
@@ -323,7 +325,7 @@ class LiveTvViewModel @Inject constructor(
         _state.update { it.copy(record = record.copy(busy = true, error = null)) }
         // Runs to its end even if the details are closed: the server may already have it.
         viewModelScope.launch {
-            val result = repository.toggleAndRead(record.channel, record.program, schedule, series)
+            val result = repository.toggleAndRead(record, schedule, series)
             _state.update { state ->
                 val open = state.record?.takeIf { it.program == record.program && it.channel.key == record.channel.key }
                     ?: return@update state

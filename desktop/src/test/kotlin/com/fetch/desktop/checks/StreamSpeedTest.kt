@@ -68,8 +68,10 @@ class StreamSpeedTest {
     @Test
     fun `the last link is read with its headers and its speed and bitrate shown`() {
         val state = run(server(200_000_000)) {
-            played(url, mapOf("Referer" to "https://site"))
-            playedLength(100_000)
+            played(url, mapOf("Referer" to "https://site"), "tt1")
+            playedLength("tt1", 100_000)
+            // Another player still open says how long its own title is.
+            playedLength("tt2", 50_000)
         }
         val mbps = (state.result as SpeedResult.Measured).mbps
         assertEquals(800.0, mbps, 20.0)
@@ -81,23 +83,23 @@ class StreamSpeedTest {
 
     @Test
     fun `a link that is refused fails and a tiny file can't be measured`() {
-        assertEquals(SpeedResult.Failed, run(server(200_000_000, code = 403)) { played(url, emptyMap()) }.result)
-        assertEquals(SpeedResult.TooShort, run(server(2_000)) { played(url, emptyMap()) }.result)
-        assertEquals(SpeedResult.Failed, run(server(200_000_000, breakAt = 0)) { played(url, emptyMap()) }.result)
+        assertEquals(SpeedResult.Failed, run(server(200_000_000, code = 403)) { played(url, emptyMap(), "tt1") }.result)
+        assertEquals(SpeedResult.TooShort, run(server(2_000)) { played(url, emptyMap(), "tt1") }.result)
+        assertEquals(SpeedResult.Failed, run(server(200_000_000, breakAt = 0)) { played(url, emptyMap(), "tt1") }.result)
     }
 
     @Test
     fun `a connection that drops part way keeps what was measured`() {
-        val state = run(server(200_000_000, breakAt = 30_000_000)) { played(url, emptyMap()) }
+        val state = run(server(200_000_000, breakAt = 30_000_000)) { played(url, emptyMap(), "tt1") }
         assertEquals(800.0, (state.result as SpeedResult.Measured).mbps, 40.0)
     }
 
     @Test
     fun `another link forgets the last answer and the same one keeps it`() {
-        val state = run(server(200_000_000)) { played(url, emptyMap()) }
-        state.played(url, emptyMap())
+        val state = run(server(200_000_000)) { played(url, emptyMap(), "tt1") }
+        state.played(url, emptyMap(), "tt1")
         assertTrue(state.result is SpeedResult.Measured)
-        state.played("https://other.example/b.mkv", emptyMap())
+        state.played("https://other.example/b.mkv", emptyMap(), "tt2")
         assertNull(state.result)
         assertNull(state.bitrate)
     }
@@ -107,5 +109,23 @@ class StreamSpeedTest {
         val state = run(server(1)) {}
         assertNull(state.result)
         assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun `the same link with new headers is tested with those`() {
+        val state = run(server(200_000_000)) { played(url, mapOf("Cookie" to "old"), "tt1") }
+        state.played(url, mapOf("Cookie" to "new"), "tt1")
+        assertNull(state.result)
+        assertEquals("new", state.last?.headers?.get("Cookie"))
+    }
+
+    @Test
+    fun `a playlist's own size isn't the video's`() {
+        val state = run(server(2_000)) {
+            played("https://srv.example/video/start.m3u8?session=1", emptyMap(), "tt1")
+            playedLength("tt1", 100_000)
+        }
+        assertEquals(SpeedResult.TooShort, state.result)
+        assertNull(state.bitrate)
     }
 }

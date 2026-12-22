@@ -440,7 +440,7 @@ class MediaBrowserRequestTest {
 
     @Test
     fun mediaServerQualityIsAskedForAndHeldTo() = runTest {
-        var bitrate = 30_000_000
+        var bitrate: Int? = 30_000_000
         val http = TestHttp {
             """{"PlaySessionId": "ps1", "MediaSources": [{"Id": "ms1", "Bitrate": $bitrate, "SupportsDirectPlay": true, "TranscodingUrl": "/videos/i1/master.m3u8"}]}"""
         }
@@ -458,5 +458,9 @@ class MediaBrowserRequestTest {
         // Under the limit it plays as it is.
         bitrate = 7_000_000
         assertTrue(jellyfin.preparePlayback(session, request).url.contains("static=true"))
+
+        // One whose bitrate the server doesn't say is taken as over it.
+        bitrate = null
+        assertTrue(jellyfin.preparePlayback(session, request).url.contains("master.m3u8"))
     }
 }

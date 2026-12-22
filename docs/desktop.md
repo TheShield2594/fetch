@@ -358,7 +358,7 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   on the current value and typing jumps to the option that starts with it.
 - **Check everything** (Settings › System), as on TV: whether addons, the website, media servers
   and trackers answer, free disk space, updates and the computer's clock, green or amber, with
-  each amber row opening the page that fixes it.
+  each amber row opening the page that fixes it, or checking again when there is none.
 - **Stream speed test** (System › Advanced › Network tests): reads the last played link over one
   connection and shows its speed beside the video's average bitrate. The link is kept only while
   Fetch runs.

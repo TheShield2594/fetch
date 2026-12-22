@@ -174,4 +174,20 @@ class HistoryImportTest {
         assertEquals(1, again.progressSkipped)
         assertTrue(again.progress.isEmpty())
     }
+
+    @Test
+    fun `an import stops writing once another account is connected`() = runTest {
+        var account = "me"
+        var batches = 0
+        val target = TrackerImportTarget(
+            snapshot = { TrackingImportSnapshot(emptyList(), emptyList()) },
+            addToHistory = { batches++; account = "someone else"; 0 },
+            pause = { _, _ -> true },
+            sameAccount = { account == "me" }
+        )
+        val marks = (1..60).map { WatchedItem("tt$it", "movie", "", watchedAt = 1L) }
+        assertEquals(50, target.writeWatched(marks))
+        assertEquals(0, target.writeProgress(listOf(point("tt99", 40f))))
+        assertEquals(1, batches)
+    }
 }

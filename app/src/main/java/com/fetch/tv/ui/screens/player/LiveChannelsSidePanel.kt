@@ -97,6 +97,7 @@ internal fun LiveChannelsSidePanel(
         LiveChannelNumberDialog(
             // The numbers belong to the lineup; a group picked in the panel shows them too.
             find = remember(lineup.channels) { lineup::byNumber },
+            subchannels = remember(lineup.channels) { lineup.hasSubchannels },
             onTune = {
                 enteringNumber = false
                 actions.onTune(it)

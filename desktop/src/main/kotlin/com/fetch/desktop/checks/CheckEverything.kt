@@ -132,7 +132,7 @@ class CheckEverythingState(private val scope: CoroutineScope, private val probes
         }
 
         fun storage(freeBytes: Long?): CheckResult {
-            if (freeBytes == null) return good(tr("Fetch couldn’t read the free space."))
+            if (freeBytes == null) return attention(tr("Fetch couldn’t read the free space."))
             val gigabytes = freeBytes / 1_000_000_000.0
             val amount = if (gigabytes >= 1) "%.1f GB".format(gigabytes) else "${freeBytes / 1_000_000} MB"
             return if (DeviceChecks.isStorageLow(freeBytes)) {

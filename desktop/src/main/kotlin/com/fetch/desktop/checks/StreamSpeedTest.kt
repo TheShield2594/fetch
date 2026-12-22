@@ -51,24 +51,27 @@ class StreamSpeedState(
     /** How the test of [last] went; null before one. */
     var result: SpeedResult? by mutableStateOf(null)
         private set
+    /** The title [last] is of, so another player's length isn't taken for it. */
+    private var title: String? = null
     private var size: Long by mutableStateOf(0L)
     private var durationMs: Long by mutableStateOf(0L)
 
     /** [last]'s average bitrate in bits a second, once a test read its size and playback its length. */
     val bitrate: Long? get() = StreamThroughputMeter.averageBitrate(size, durationMs)
 
-    /** A player opens [url]. */
-    fun played(url: String, headers: Map<String, String>) {
-        if (last?.url == url) return
+    /** A player opened [url], a source of [title]. The same link with new headers is a new one: the old may be refused. */
+    fun played(url: String, headers: Map<String, String>, title: String) {
+        this.title = title
+        if (last?.url == url && last?.headers == headers) return
         last = PlayedStream(url, headers)
         result = null
         size = 0L
         durationMs = 0L
     }
 
-    /** What plays now is [durationMs] long. */
-    fun playedLength(durationMs: Long) {
-        if (durationMs > 0) this.durationMs = durationMs
+    /** [title] is [durationMs] long. */
+    fun playedLength(title: String, durationMs: Long) {
+        if (durationMs > 0 && title == this.title) this.durationMs = durationMs
     }
 
     fun run() {
@@ -90,7 +93,7 @@ class StreamSpeedState(
         }
     }
 
-    /** The speed over one connection to [stream], and its size in bytes (0 when the server doesn't say). */
+    /** The speed over one connection to [stream], and its size in bytes (0 when the server doesn't say, or sends a playlist). */
     internal suspend fun measure(stream: PlayedStream): Pair<SpeedResult, Long> = withContext(Dispatchers.IO) {
         var meter: StreamThroughputMeter? = null
         var length = 0L
@@ -99,7 +102,7 @@ class StreamSpeedState(
             http.newCall(request).execute().use { response ->
                 val body = response.body
                 if (!response.isSuccessful || body == null) return@withContext SpeedResult.Failed to 0L
-                length = body.contentLength().coerceAtLeast(0L)
+                length = if (isPlaylist(response.request.url.encodedPath, response.header("Content-Type"))) 0L else body.contentLength().coerceAtLeast(0L)
                 // The warm-up starts once the server answers: connecting isn't measured.
                 val reading = StreamThroughputMeter(clock()).also { meter = it }
                 val input = body.byteStream()
@@ -122,4 +125,9 @@ class StreamSpeedState(
         val mbps = meter?.mbps ?: 0.0
         (if (mbps > 0.0) SpeedResult.Measured(mbps) else SpeedResult.TooShort) to length
     }
+
+    /** An HLS or DASH list of pieces, whose own size says nothing about the video's. */
+    private fun isPlaylist(path: String, contentType: String?): Boolean =
+        path.endsWith(".m3u8", ignoreCase = true) || path.endsWith(".mpd", ignoreCase = true) ||
+            contentType.orEmpty().let { it.contains("mpegurl", ignoreCase = true) || it.contains("dash+xml", ignoreCase = true) }
 }

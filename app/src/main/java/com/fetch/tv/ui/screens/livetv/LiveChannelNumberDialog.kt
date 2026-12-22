@@ -34,11 +34,13 @@ import com.fetch.tv.ui.theme.LiveTvGuideTokens
 
 /**
  * A channel's number on a pad, for remotes without number keys (#1719); typed digits work too. The
- * channel it means shows as it is entered, and [onTune] plays it.
+ * channel it means shows as it is entered, and [onTune] plays it. [subchannels] adds a point, for
+ * numbers such as 7.1.
  */
 @Composable
 internal fun LiveChannelNumberDialog(
     find: (String) -> LiveTvChannel?,
+    subchannels: Boolean,
     onTune: (LiveTvChannel) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -48,7 +50,11 @@ internal fun LiveChannelNumberDialog(
     LaunchedEffect(Unit) { firstKey.requestFocusAfterFrames() }
 
     fun enter(digit: Int) {
-        if (digits.length < LiveChannelZapKeys.MAX_DIGITS) digits += digit
+        if (digits.length < if ('.' in digits) MAX_SUBCHANNEL_LENGTH else LiveChannelZapKeys.MAX_DIGITS) digits += digit
+    }
+
+    fun enterPoint() {
+        if (digits.isNotEmpty() && '.' !in digits) digits += '.'
     }
 
     FetchDialog(
@@ -60,9 +66,10 @@ internal fun LiveChannelNumberDialog(
         modifier = Modifier.onPreviewKeyEvent { event ->
             val native = event.nativeKeyEvent
             val digit = LiveChannelZapKeys.digitFor(native.keyCode)
-            if (digit == null && native.keyCode != KeyEvent.KEYCODE_DEL) return@onPreviewKeyEvent false
+            val point = subchannels && (native.keyCode == KeyEvent.KEYCODE_PERIOD || native.keyCode == KeyEvent.KEYCODE_NUMPAD_DOT)
+            if (digit == null && !point && native.keyCode != KeyEvent.KEYCODE_DEL) return@onPreviewKeyEvent false
             if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
-                if (digit != null) enter(digit) else digits = digits.dropLast(1)
+                if (digit != null) enter(digit) else if (point) enterPoint() else digits = digits.dropLast(1)
             }
             true
         }
@@ -94,7 +101,12 @@ internal fun LiveChannelNumberDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
                 PadKey(stringResource(R.string.custom_theme_hex_delete), { digits = digits.dropLast(1) }, Modifier.weight(1f))
                 PadKey("0", { enter(0) }, Modifier.weight(1f))
-                PadKey(stringResource(R.string.custom_theme_hex_clear), { digits = "" }, Modifier.weight(1f))
+                // A fourth key would leave no room for the words: Delete clears it too.
+                if (subchannels) {
+                    PadKey(".", ::enterPoint, Modifier.weight(1f))
+                } else {
+                    PadKey(stringResource(R.string.custom_theme_hex_clear), { digits = "" }, Modifier.weight(1f))
+                }
             }
         }
         // Always there, so the pad doesn't move under the remote as numbers match and stop matching.
@@ -103,6 +115,9 @@ internal fun LiveChannelNumberDialog(
         }
     }
 }
+
+/** Four digits, the point and two more. */
+private const val MAX_SUBCHANNEL_LENGTH = 7
 
 @Composable
 private fun PadKey(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {

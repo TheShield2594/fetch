@@ -16,6 +16,7 @@ import com.fetch.tv.data.website.api.WebsiteScrobbleAction
 import com.fetch.tv.data.website.api.WebsiteWatchTracker
 import com.fetch.tv.data.website.fetchWebsiteListKey
 import com.fetch.tv.domain.model.MetaPreview
+import com.fetch.tv.domain.model.WatchProgress
 import kotlinx.coroutines.CoroutineScope
 
 // The Fetch website as a tracking provider, next to Trakt, Simkl and MDBList, as the TV's
@@ -104,6 +105,9 @@ class FetchWebsiteTracker(
     /** Marks [target] watched or unwatched on the website, at [time] or now; see [WebsiteWatchTracker.setWatched]. */
     suspend fun setWatched(target: PlaybackTarget, watched: Boolean, time: WatchTime? = null) =
         shared.setWatched(target, watched, time?.atMs, time?.dateUnknown == true)
+
+    /** Saves an import's resume point; whether it landed. See [WebsiteWatchTracker.importPosition]. */
+    suspend fun importPosition(target: PlaybackTarget, point: WatchProgress): Boolean = shared.importPosition(target, point)
 
     fun savePosition(target: PlaybackTarget, positionMs: Long, durationMs: Long) = shared.savePosition(target, positionMs, durationMs)
 

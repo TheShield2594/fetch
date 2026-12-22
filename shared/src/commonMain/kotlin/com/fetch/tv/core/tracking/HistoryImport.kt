@@ -59,11 +59,13 @@ suspend fun importHistory(source: TrackingImportSnapshot, target: HistoryImportT
  *
  * [snapshot] reads the service, null when it isn't connected. [addToHistory] answers how many of
  * the marks it doesn't know, null when the service signed the profile out. [pause] is false then.
+ * Nothing more is written once [sameAccount] is false: the plan was made for the account it began with.
  */
 class TrackerImportTarget(
     private val snapshot: suspend () -> TrackingImportSnapshot?,
     private val addToHistory: suspend (List<HistoryMark>) -> Int?,
-    private val pause: suspend (TrackedItem, Float) -> Boolean
+    private val pause: suspend (TrackedItem, Float) -> Boolean,
+    private val sameAccount: () -> Boolean = { true }
 ) : HistoryImportTarget {
     override suspend fun read(): TrackingImportSnapshot = snapshot() ?: error("That service isn't connected")
 
@@ -87,6 +89,7 @@ class TrackerImportTarget(
     /** [block]'s answer, or null when it fails; one refused for coming too soon is tried again. */
     private suspend fun <T> attempt(block: suspend () -> T): T? {
         for (wait in RETRY_DELAYS_MS + 0L) {
+            if (!sameAccount()) return null
             try {
                 return block()
             } catch (e: CancellationException) {

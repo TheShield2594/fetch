@@ -8,6 +8,11 @@
     <string name="settings_media_servers_subtitle">Connect Jellyfin, Emby or Plex to browse and play your own library.</string>
     <string name="servers_section_connected">Servers</string>
     <string name="servers_section_add">Add server</string>
+    <string name="servers_section_playback">Playback</string>
+    <string name="media_server_quality">Media server quality</string>
+    <string name="media_server_quality_subtitle">Original plays the file as it is. A limit makes the server transcode, for slow connections.</string>
+    <string name="media_server_quality_original">Original</string>
+    <string name="media_server_quality_mbps">%1$d Mbps</string>
     <string name="servers_empty">No servers connected yet.</string>
     <string name="servers_add_description">Sign in with your server address and %1$s user.</string>
     <string name="servers_add_link_description">Sign in with your %1$s account from your phone. No typing on the TV.</string>

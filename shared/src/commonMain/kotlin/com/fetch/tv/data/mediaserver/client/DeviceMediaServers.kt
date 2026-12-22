@@ -1,6 +1,7 @@
 package com.fetch.tv.data.mediaserver.client
 
 import com.fetch.tv.data.mediaserver.ServerItemRef
+import com.fetch.tv.data.mediaserver.ServerQuality
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.website.device.DeviceFiles
 import com.fetch.tv.data.website.device.DeviceSecrets
@@ -92,10 +93,15 @@ class DeviceMediaServers(
     private val info: ServerClientInfo,
     private val store: ServerAccountStore,
     private val now: () -> Long,
+    /** "Media server quality" on this device, in kbps; null for Original ([ServerQuality]). */
+    private val maxBitrateKbps: () -> Int? = { null },
     private val clients: (ServerKind) -> MediaServerClient = { clientFor(it, http, info) }
 ) {
-    /** Streams handed out, by URL, so playback can report back to their server. */
+    /** Streams handed out, by the URL each was handed out with, so playback can report back to their server. */
     private val issued = HashMap<String, ServerStream>()
+
+    /** The transcode made of each file at each limit, so a title's sources keep their addresses when asked again. */
+    private val transcodes = HashMap<Pair<String, Int>, String>()
 
     /** One client per kind, kept so its caches (a library's IMDb index) last between requests. */
     private val made = HashMap<ServerKind, MediaServerClient>()
@@ -228,8 +234,21 @@ class DeviceMediaServers(
     }
 
     private fun issue(account: ServerAccount, stream: ServerStream): Stream {
-        issued[stream.url] = stream
-        return stream.toStream(label(account))
+        val url = playedUrl(account, stream)
+        issued[url] = stream
+        return stream.toStream(label(account)).copy(url = url)
+    }
+
+    /**
+     * The address that plays [stream]: the file's own, or the server's transcode of it when it is
+     * over [maxBitrateKbps]. A Live TV channel's stream is already opened, and plays as it is.
+     */
+    private fun playedUrl(account: ServerAccount, stream: ServerStream): String {
+        val limit = ServerQuality.normalized(maxBitrateKbps())
+        if (limit == null || stream.liveStreamId != null || !ServerQuality.isOver(stream.bitrate, limit)) return stream.url
+        return transcodes[stream.url to limit]
+            ?: client(account.kind).transcodeUrl(account, stream, limit)?.also { transcodes[stream.url to limit] = it }
+            ?: stream.url
     }
 
     /** The enabled account [ref] is on: a server turned off opens and plays nothing. */

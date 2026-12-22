@@ -437,4 +437,26 @@ class MediaBrowserRequestTest {
         assertTrue(report.text.contains("\"EventName\":\"TimeUpdate\""))
         assertTrue(report.text.contains("\"PlaySessionId\":\"ps1\""))
     }
+
+    @Test
+    fun mediaServerQualityIsAskedForAndHeldTo() = runTest {
+        var bitrate = 30_000_000
+        val http = TestHttp {
+            """{"PlaySessionId": "ps1", "MediaSources": [{"Id": "ms1", "Bitrate": $bitrate, "SupportsDirectPlay": true, "TranscodingUrl": "/videos/i1/master.m3u8"}]}"""
+        }
+        val jellyfin = JellyfinProvider(http.client, testIdentity)
+        val session = session("jellyfin", "https://media.example.com/jellyfin")
+        val request = ServerPlaybackRequest(
+            ServerPlaybackTarget(ServerItemRef("cabc", "i1"), mediaSourceId = "ms1"),
+            ServerPlayerCapabilities(maxBitrateKbps = 8_000)
+        )
+
+        assertTrue(jellyfin.preparePlayback(session, request).url.contains("master.m3u8"))
+        assertEquals("8000000", http.requests.single().url.queryParameter("maxStreamingBitrate"))
+        assertTrue(http.requests.single().text.contains("\"MaxStreamingBitrate\":8000000"))
+
+        // Under the limit it plays as it is.
+        bitrate = 7_000_000
+        assertTrue(jellyfin.preparePlayback(session, request).url.contains("static=true"))
+    }
 }

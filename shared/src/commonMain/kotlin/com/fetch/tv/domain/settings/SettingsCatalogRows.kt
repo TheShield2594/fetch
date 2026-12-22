@@ -258,7 +258,7 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(MEDIA_SERVERS, "servers_sign_in_again"),
     tv(MEDIA_SERVERS, "servers_remove"),
     desktop(MEDIA_SERVERS, "libraries", "jellyfin", "emby", "plex", "refresh libraries", "remove server"),
-    desktop(MEDIA_SERVERS, "media_server_quality", "transcode", "bitrate", "mbps", section = "playback"),
+    both(MEDIA_SERVERS, "media_server_quality", "transcode", "bitrate", "mbps", section = "playback"),
 
     // LIVE_TV (#1692)
     tv(LIVE_TV, "live_tv_title", "iptv", "channels"),

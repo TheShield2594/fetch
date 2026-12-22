@@ -18,12 +18,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ServerPlayback internal constructor(
     private val repository: ServerRepository,
     private val scope: CoroutineScope,
+    /** "Media server quality", read as each playback is prepared. */
+    private val maxBitrateKbps: () -> Int? = { null },
     private val clock: () -> Long
 ) {
     @Inject
-    constructor(repository: ServerRepository) : this(
+    constructor(repository: ServerRepository, quality: ServerQualityPreferences) : this(
         repository = repository,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        maxBitrateKbps = { quality.maxBitrateKbps.value },
         clock = SystemClock::elapsedRealtime
     )
 
@@ -32,7 +35,8 @@ class ServerPlayback internal constructor(
 
     suspend fun prepare(target: ServerPlaybackTarget): ServerPlaybackSession {
         val (provider, session, playback) = repository.call(target.item.connectionId) { provider, session ->
-            Triple(provider, session, provider.preparePlayback(session, ServerPlaybackRequest(target, ServerPlayerCapabilities())))
+            val request = ServerPlaybackRequest(target, ServerPlayerCapabilities(maxBitrateKbps = maxBitrateKbps()))
+            Triple(provider, session, provider.preparePlayback(session, request))
         }
         val orphans = synchronized(lock) {
             val unstarted = active.filterValues { !it.started }.keys.toList()
@@ -120,7 +124,7 @@ class ServerPlayback internal constructor(
     ): ServerPlaybackSession? {
         val request = ServerPlaybackRequest(
             target = current.playback.target,
-            capabilities = ServerPlayerCapabilities(allowDirectPlay = false),
+            capabilities = ServerPlayerCapabilities(allowDirectPlay = false, maxBitrateKbps = maxBitrateKbps()),
             audioStreamIndex = audioStreamIndex,
             subtitleStreamIndex = subtitleStreamIndex
         )

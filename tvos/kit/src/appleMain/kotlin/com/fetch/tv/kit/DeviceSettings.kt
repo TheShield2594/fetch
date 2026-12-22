@@ -1,5 +1,6 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.data.mediaserver.ServerQuality
 import com.fetch.tv.data.website.FetchProviderKeys
 import com.fetch.tv.data.website.device.DeviceFiles
 import com.fetch.tv.data.website.device.DeviceProfile
@@ -96,5 +97,17 @@ internal class AddonTimeoutStore(private val files: DeviceFiles) {
 
     companion object {
         const val FILE = "addon-timeout.json"
+    }
+}
+
+/** "Media server quality" ([ServerQuality]), kept for the whole Apple TV as the Android TV keeps it. */
+internal class ServerQualityStore(private val files: DeviceFiles) {
+    /** The limit in kbps; null for Original. */
+    fun read(): Int? = ServerQuality.normalized(files.read(FILE)?.trim()?.toIntOrNull())
+
+    fun write(kbps: Int?) = files.write(FILE, ServerQuality.normalized(kbps)?.toString())
+
+    companion object {
+        const val FILE = "media-server-quality"
     }
 }

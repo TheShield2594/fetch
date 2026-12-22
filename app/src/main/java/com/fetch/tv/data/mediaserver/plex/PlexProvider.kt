@@ -15,6 +15,7 @@ import com.fetch.tv.data.mediaserver.ServerLiveChannel
 import com.fetch.tv.data.mediaserver.ServerLiveProgram
 import com.fetch.tv.data.mediaserver.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
+import com.fetch.tv.data.mediaserver.ServerQuality
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
@@ -455,7 +456,7 @@ internal class PlexProvider(
     ): ServerPlaybackSession {
         val sessionPath = tune(session, channel)
         val playSessionId = UUID.randomUUID().toString()
-        val params = transcodeParams(session, sessionPath, mediaIndex = 0, playSessionId = playSessionId, burnSubtitles = false)
+        val params = transcodeParams(session, sessionPath, mediaIndex = 0, playSessionId = playSessionId, burnSubtitles = false, maxBitrateKbps = request.capabilities.maxBitrateKbps)
         return ServerPlaybackSession(
             target = request.target,
             mediaSourceId = LIVE_MEDIA_SOURCE,
@@ -554,7 +555,9 @@ internal class PlexProvider(
         val mediaIndex = item.media.indexOfFirst { it.id.toString() == request.target.mediaSourceId }.coerceAtLeast(0)
         val media = item.media.getOrNull(mediaIndex) ?: throw ServerException(ServerFailure.NOT_FOUND)
         val part = media.parts.firstOrNull() ?: throw ServerException(ServerFailure.NOT_FOUND)
-        val directPlay = request.capabilities.allowDirectPlay && part.key != null
+        val limitKbps = request.capabilities.maxBitrateKbps
+        val directPlay = request.capabilities.allowDirectPlay && part.key != null &&
+            !ServerQuality.isOver(media.bitrate?.times(1_000L), limitKbps)
         if (!directPlay && (request.audioStreamIndex != null || request.subtitleStreamIndex != null)) {
             selectStreams(session, part.id, request.audioStreamIndex, request.subtitleStreamIndex)
         }
@@ -590,7 +593,8 @@ internal class PlexProvider(
             "/library/metadata/$itemId",
             mediaIndex,
             playSessionId,
-            burnSubtitles = request.subtitleStreamIndex != null
+            burnSubtitles = request.subtitleStreamIndex != null,
+            maxBitrateKbps = limitKbps
         )
         val decision = try {
             container(session, "/video/:/transcode/universal/decision", params)
@@ -700,7 +704,9 @@ internal class PlexProvider(
         path: String,
         mediaIndex: Int,
         playSessionId: String,
-        burnSubtitles: Boolean
+        burnSubtitles: Boolean,
+        /** "Media server quality"; null for as good as no limit. */
+        maxBitrateKbps: Int?
     ): Map<String, String?> = mapOf(
         "path" to path,
         "mediaIndex" to mediaIndex.toString(),
@@ -711,7 +717,7 @@ internal class PlexProvider(
         "directStream" to "1",
         "directStreamAudio" to "1",
         "videoQuality" to "100",
-        "maxVideoBitrate" to MAX_VIDEO_BITRATE_KBPS,
+        "maxVideoBitrate" to (maxBitrateKbps?.toString() ?: MAX_VIDEO_BITRATE_KBPS),
         "subtitles" to if (burnSubtitles) "burn" else "none",
         "session" to playSessionId,
         "X-Plex-Session-Identifier" to playSessionId,

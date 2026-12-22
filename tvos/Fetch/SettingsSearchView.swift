@@ -52,7 +52,7 @@ struct SettingsSearchView: View {
         (.website, "Fetch website", ["Sign in to your Fetch website", "Sync now", "Sign out"]),
         (.profile, "Profile", ["Switch profile", "Manage profiles", "Add profile", "Parental limits", "Set PIN"]),
         (.hiddenTitles, "Hidden titles", ["Hide watched titles"]),
-        (.mediaServers, "Media servers", ["Add Jellyfin server", "Add Emby server", "Connect Plex"]),
+        (.mediaServers, "Media servers", ["Add Jellyfin server", "Add Emby server", "Connect Plex", "Media server quality"]),
         (.liveTv, "Live TV", []),
         (.trakt, "Trakt", []),
         (.simkl, "Simkl", []),

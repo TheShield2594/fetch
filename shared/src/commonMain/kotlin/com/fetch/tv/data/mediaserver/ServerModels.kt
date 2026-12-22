@@ -160,7 +160,9 @@ data class ServerPlaybackRequest(
 )
 
 data class ServerPlayerCapabilities(
-    val allowDirectPlay: Boolean = true
+    val allowDirectPlay: Boolean = true,
+    /** The most the server may send ([ServerQuality]); null for the file as it is. */
+    val maxBitrateKbps: Int? = null
 )
 
 enum class ServerPlayMethod(val wireName: String) {

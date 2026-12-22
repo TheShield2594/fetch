@@ -169,6 +169,7 @@ internal val tvSettingsTitles: Map<String, Int> = mapOf(
     "addon_title" to R.string.addon_title,
     "settings_addons_manage" to R.string.settings_addons_manage,
     "settings_media_servers" to R.string.settings_media_servers,
+    "media_server_quality" to R.string.media_server_quality,
     "servers_enabled" to R.string.servers_enabled,
     "servers_catalog_metadata" to R.string.servers_catalog_metadata,
     "servers_import_watch_state" to R.string.servers_import_watch_state,

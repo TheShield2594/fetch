@@ -144,6 +144,8 @@ internal data class PlexMedia(
     val audioCodec: String? = null,
     val audioChannels: Int? = null,
     val container: String? = null,
+    /** The whole file's bitrate, in kbps. */
+    val bitrate: Long? = null,
     @SerialName("Part") val parts: List<PlexPart> = emptyList()
 )
 

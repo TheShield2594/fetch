@@ -316,4 +316,28 @@ class DeviceMediaServersTest {
         assertEquals(id, DeviceMediaServers.deviceId(files))
         assertNotEquals(id, DeviceMediaServers.deviceId(Files()))
     }
+
+    @Test
+    fun `a file over Media server quality is played as the server's transcode and still reported`() = runBlocking {
+        val setup = Setup(jellyfin())
+        var limit: Int? = null
+        val servers = DeviceMediaServers(setup.fake.transport, testClient("dev-1"), setup.store, now = { 0L }, maxBitrateKbps = { limit })
+        servers.signIn(0, ServerKind.JELLYFIN, "den", "bob", "pw")
+        suspend fun url(): String {
+            val found = mutableListOf<Stream>()
+            servers.streams(0, "movie", "tt0133093", "The Matrix", 1999) { _, streams, _ -> found += streams }
+            return found.single().url!!
+        }
+        val original = url()
+        assertFalse(original.contains("master.m3u8"))
+        // The server doesn't say this file's bitrate, so any limit has it transcoded.
+        limit = 4_000
+        val transcoded = url()
+        assertNotEquals(original, transcoded)
+        assertTrue(transcoded, transcoded.contains("/master.m3u8") && transcoded.contains("MaxStreamingBitrate=4000000"))
+        // Asked again, the same address: playback started from the first list still matches.
+        assertEquals(transcoded, url())
+        limit = null
+        assertEquals(original, url())
+    }
 }

@@ -234,6 +234,26 @@ class PlexProviderTest {
     }
 
     @Test
+    fun mediaServerQualityTranscodesOnlyWhatIsOverIt() = runTest {
+        val details = MOVIE_DETAILS.replace("\"id\":5001,", "\"id\":5001,\"bitrate\":60000,")
+        val http = TestHttp { request ->
+            when (request.url.encodedPath) {
+                "/library/metadata/101" -> details
+                "/video/:/transcode/universal/decision" -> """{"MediaContainer":{"Metadata":[]}}"""
+                else -> error("Unexpected ${request.url}")
+            }
+        }
+        val provider = PlexProvider(http.client, testIdentity)
+
+        val over = provider.preparePlayback(session(), request(allowDirectPlay = true, maxBitrateKbps = 8_000)).url.toHttpUrl()
+        assertEquals("/video/:/transcode/universal/start.m3u8", over.encodedPath)
+        assertEquals("8000", over.queryParameter("maxVideoBitrate"))
+
+        val under = provider.preparePlayback(session(), request(allowDirectPlay = true, maxBitrateKbps = 60_000))
+        assertEquals(ServerPlayMethod.DIRECT_PLAY, under.playMethod)
+    }
+
+    @Test
     fun fallsBackToTheTranscoderAndReportsItsDecision() = runTest {
         val http = TestHttp { request ->
             when (request.url.encodedPath) {
@@ -345,9 +365,9 @@ class PlexProviderTest {
         token = "token-1"
     )
 
-    private fun request(allowDirectPlay: Boolean, audioStreamIndex: Int? = null) = ServerPlaybackRequest(
+    private fun request(allowDirectPlay: Boolean, audioStreamIndex: Int? = null, maxBitrateKbps: Int? = null) = ServerPlaybackRequest(
         target = ServerPlaybackTarget(ServerItemRef("c1", "101"), mediaSourceId = "5001"),
-        capabilities = ServerPlayerCapabilities(allowDirectPlay = allowDirectPlay),
+        capabilities = ServerPlayerCapabilities(allowDirectPlay = allowDirectPlay, maxBitrateKbps = maxBitrateKbps),
         audioStreamIndex = audioStreamIndex
     )
 

@@ -127,6 +127,7 @@ import com.fetch.tv.data.youtube.YouTubeTrailers
 import com.fetch.tv.data.mediaserver.ServerException
 import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerItemRef
+import com.fetch.tv.data.mediaserver.ServerQuality
 import com.fetch.tv.data.mediaserver.client.DeviceMediaServers
 import com.fetch.tv.data.mediaserver.client.ServerAccount
 import com.fetch.tv.data.mediaserver.client.ServerAccountStore
@@ -467,12 +468,15 @@ class FetchKit internal constructor(
         profileIdOf = { slot -> account.profile(slot)?.websiteId }
     )
 
+    private val serverQuality = ServerQualityStore(files)
+
     /** The open profile's Jellyfin, Emby and Plex servers. */
     private val servers = DeviceMediaServers(
         http,
         ServerClientInfo("Fetch for Apple TV", appVersion, DeviceMediaServers.deviceId(files), deviceName, "tvOS"),
         ServerAccountStore(secrets) { slot -> account.profile(slot)?.websiteId },
-        now
+        now,
+        maxBitrateKbps = serverQuality::read
     )
 
     /** Hides what the open profile may not see, with TMDB's ratings (the profile's TMDB key). */
@@ -1184,6 +1188,16 @@ class FetchKit internal constructor(
 
     /** Goes up each time an unlocked gate locks again: guarded screens on show ask again. */
     val parentGateLocks: Int get() = parentGate.locks
+
+    // --- Settings › Media servers › Media server quality ---
+
+    /** The limits offered, in kbps; 0 (Original) is last. */
+    val mediaServerQualityOptions: List<Int> get() = ServerQuality.LIMITS_KBPS + 0
+
+    /** The most a media server may send, in kbps; 0 for Original. Used by the sources listed from then on. */
+    val mediaServerQualityKbps: Int get() = serverQuality.read() ?: 0
+
+    fun chooseMediaServerQuality(kbps: Int) = serverQuality.write(kbps)
 
     // --- Settings › Advanced (the Android TV's Advanced page) ---
 

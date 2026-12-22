@@ -2555,10 +2555,13 @@ export function ListsPage() {
     },
     [setSharedLists]
   );
+  // The shared half of the newest `loadLists`, for a pull to wait on; the other
+  // callers only want the profile's own lists back.
+  const sharedLoadRef = useRef<Promise<void> | null>(null);
   const loadLists = useCallback(async (signal?: AbortSignal) => {
     const request = ++listsRequestRef.current;
     setError(null);
-    void loadShared(signal);
+    sharedLoadRef.current = loadShared(signal);
     try {
       const { lists: loaded } = await api.getLists(signal, { covers: true });
       // `setLists` writes through to the shared cache, so a response that
@@ -2591,7 +2594,7 @@ export function ListsPage() {
     return () => controller.abort();
   }, [loadLists, loadShared]);
   // The index's own; an open list offers its titles instead.
-  usePullToRefresh(() => loadLists(), selectedListId === null);
+  usePullToRefresh(() => Promise.all([loadLists(), sharedLoadRef.current]), selectedListId === null);
 
   // "Copy to my Fetch" from a shared list's page (#1258): the copy is made
   // once, then the address drops the request and the copy opens. The ref

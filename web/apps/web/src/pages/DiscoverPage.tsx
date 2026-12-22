@@ -651,10 +651,16 @@ export function DiscoverPage() {
     returnLoad.current?.abort();
     const controller = new AbortController();
     returnLoad.current = controller;
-    void loadAnimeIfStale();
-    void loadWatchlistIfStale();
-    void loadCalendarIfStale();
-    return Promise.all([load(controller.signal), loadTrendingMovies(), loadTrendingSeries()]);
+    return Promise.all([
+      load(controller.signal),
+      loadTrendingMovies(),
+      loadTrendingSeries(),
+      loadAnimeIfStale(),
+      loadWatchlistIfStale(),
+      loadAiSectionIfStale(),
+      loadCalendarIfStale(),
+      seedId && becauseSeedId === seedId ? loadBecauseIfStale() : null,
+    ]);
   });
 
   /*

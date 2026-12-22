@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, type ComponentType, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clearBootLanding } from "./utils/bootLanding";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Search } from "lucide-react";
@@ -71,7 +71,14 @@ const SHORTCUT_HINT = paletteShortcutHint();
 // The loaders come from routePrefetch so a nav link can warm the very same chunk
 // on hover, before the click that renders it.
 // Shows only until the app is installed or the offer dismissed: off the cold start.
-const PullToRefresh = lazyWithRetry(() => import("./components/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
+// An extra: with its chunk missing, the app goes on without the gesture
+// rather than hand the whole shell to the error page.
+const PullToRefresh = lazy((): Promise<{ default: ComponentType }> =>
+  import("./components/PullToRefresh").then(
+    (m) => ({ default: m.PullToRefresh }),
+    () => ({ default: () => null })
+  )
+);
 const InstallBanner = lazyWithRetry(() => import("./components/InstallBanner").then((m) => ({ default: m.InstallBanner })));
 const ProfileSwitcher = lazyWithRetry(() => loadProfileSwitcher().then((m) => ({ default: m.ProfileSwitcher })));
 const SetupWizard = lazyWithRetry(() => loadSetupWizard().then((m) => ({ default: m.SetupWizard })));

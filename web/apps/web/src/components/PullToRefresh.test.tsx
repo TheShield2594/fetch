@@ -52,11 +52,26 @@ describe("PullToRefresh", () => {
 
     // A second pull while the first is out is not a second request.
     drag(0, 200);
+    await act(() => vi.advanceTimersByTimeAsync(0));
     expect(refresh).toHaveBeenCalledTimes(1);
 
     answer();
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("puts the disc away when a second finger lands mid-pull", () => {
+    const refresh = vi.fn();
+    show(refresh);
+    const body = screen.getByText("Page body");
+    const finger = { clientX: 100, clientY: 100 };
+    fireEvent.touchStart(body, { touches: [finger] });
+    fireEvent.touchMove(body, { touches: [{ clientX: 100, clientY: 300 }] });
+    expect(screen.getByTestId("pull-to-refresh").style.opacity).toBe("1");
+    fireEvent.touchStart(body, { touches: [finger, finger] });
+    expect(screen.getByTestId("pull-to-refresh").style.opacity).toBe("0");
+    fireEvent.touchEnd(body, { touches: [] });
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("ends when the page's load fails", async () => {

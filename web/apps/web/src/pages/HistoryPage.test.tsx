@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react-router";
 import type { WatchEvent } from "../api";
+import { currentRefresh } from "../hooks/usePullToRefresh";
 import { ToastProvider } from "../hooks/useToast";
 import { readCache, resetDataCacheForTests } from "../utils/dataCache";
 import { HistoryPage } from "./HistoryPage";
@@ -1257,5 +1258,26 @@ describe("HistoryPage binges, days and finding things", () => {
     // The replace write handed the entry's state back: the panel's place in
     // the stack survives the filter change.
     await waitFor(() => expect(screen.getByTestId("entry-state")).toHaveTextContent("tt-alien"));
+  });
+});
+
+describe("HistoryPage pull to refresh", () => {
+  it("keeps a filtered list on screen, and settles once the answer is in", async () => {
+    renderPage("/history?q=alien");
+    await screen.findByText("Alien");
+
+    let land: (rows: WatchEvent[]) => void = () => {};
+    getWatchHistory.mockReturnValueOnce(new Promise((done) => (land = done)));
+    const settled = vi.fn();
+    act(() => {
+      void Promise.resolve(currentRefresh()?.()).then(settled);
+    });
+    await act(() => Promise.resolve());
+    expect(screen.getByText("Alien")).toBeInTheDocument();
+    expect(settled).not.toHaveBeenCalled();
+
+    await act(async () => land([SOLARIS]));
+    expect(screen.getByText("Solaris")).toBeInTheDocument();
+    expect(settled).toHaveBeenCalled();
   });
 });

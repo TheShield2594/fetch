@@ -751,7 +751,12 @@ export function DetailPanel({
     };
     read();
     content.addEventListener("scroll", read, { passive: true });
-    return () => content.removeEventListener("scroll", read);
+    // The hero's height follows the window's: a turned phone moves the line.
+    window.addEventListener("resize", read);
+    return () => {
+      content.removeEventListener("scroll", read);
+      window.removeEventListener("resize", read);
+    };
   }, []);
 
   const backdrop = item.background ? heroBackdropSources(item.background) : null;
@@ -1053,7 +1058,7 @@ export function DetailPanel({
                 type="button"
                 onClick={openWatchModal}
                 disabled={!progressionReady}
-                className="btn-primary h-[3.125rem] flex-1 basis-full whitespace-nowrap rounded-2xl px-3 text-headline sm:max-lg:basis-0 lg:basis-auto"
+                className="btn-primary min-h-[3.125rem] min-w-0 flex-1 basis-full rounded-2xl px-3 text-headline sm:whitespace-nowrap sm:max-lg:basis-0 lg:basis-auto"
               >
                 <Check className="h-[1.125rem] w-[1.125rem]" strokeWidth={2.5} />
                 {/* One verb for one act, as on every card: the website marks

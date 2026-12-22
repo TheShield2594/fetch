@@ -400,11 +400,15 @@ export function ShelfPage() {
   const { showToast } = useToast();
   const { openTitle } = useTitlePanel();
 
+  // Counts the watch-state changes made here, so a full load that began before
+  // one doesn't put its older answer back over it.
+  const watchWrites = useRef(0);
   const load = useCallback(async () => {
     loadAbortRef.current?.abort();
     const controller = new AbortController();
     loadAbortRef.current = controller;
     const signal = controller.signal;
+    const writesBefore = watchWrites.current;
     setError(null);
 
     try {
@@ -441,16 +445,23 @@ export function ShelfPage() {
       // A list that failed is missing from what is shown; kept as a fresh
       // answer, a return within the window would never ask for it again.
       if (!library.complete) failed.push(SHELF_ITEMS_CACHE_KEY);
-      setProgress(progressRes ?? []);
-      setCheckin(checkinRes.checkin);
-      setLastEvent(historyRes[0] ?? null);
-      setPlayback(playbackRes.playback ?? []);
-      if (watchedRes) setWatchedTitles([...watchedRes.movies, ...watchedRes.series]);
+      // Marked or dismissed while this was out (a pull runs it under a page in
+      // use): its watch state predates that, so only the library is taken.
+      const watchStateHolds = watchWrites.current === writesBefore;
+      if (watchStateHolds) {
+        setProgress(progressRes ?? []);
+        setCheckin(checkinRes.checkin);
+        setLastEvent(historyRes[0] ?? null);
+        setPlayback(playbackRes.playback ?? []);
+        if (watchedRes) setWatchedTitles([...watchedRes.movies, ...watchedRes.series]);
+      }
       // The setters wrote the stand-ins through; drop those entries so the keys
       // read as missing. What is on screen stays — an empty read is ignored by
       // the subscribers (see useCachedState). Exact keys: none of these is a
       // prefix of another cached key.
-      for (const key of failed) invalidate(key);
+      for (const key of failed) {
+        if (watchStateHolds || key === SHELF_ITEMS_CACHE_KEY) invalidate(key);
+      }
       setLoaded(true);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
@@ -466,6 +477,9 @@ export function ShelfPage() {
     void load();
     return () => loadAbortRef.current?.abort();
   }, [load]);
+
+  // A return's or a pull's load ends with the page too, not only the mount's.
+  useEffect(() => () => loadAbortRef.current?.abort(), []);
 
   // Coming back to a Shelf left open (another tab, the installed app in the
   // background, the connection back): asked again once the answers are no
@@ -494,6 +508,7 @@ export function ShelfPage() {
     (force: boolean) => {
       if (!force && allFresh(WATCH_STATE_KEYS, WATCH_STATE_REFRESH_MS / 2)) return;
       if (!force && watchStateAbort.current && !watchStateAbort.current.signal.aborted) return;
+      if (force) ++watchWrites.current;
       watchStateAbort.current?.abort();
       const controller = new AbortController();
       watchStateAbort.current = controller;
@@ -530,6 +545,7 @@ export function ShelfPage() {
     watchStateAbort.current?.abort();
     watchStateAbort.current = null;
     ++refreshGeneration.current;
+    ++watchWrites.current;
   }, []);
   useRefreshWhileVisible(() => refreshWatchState(false));
   // A watch logged, unmarked or checked out from the title panel over this
@@ -551,6 +567,7 @@ export function ShelfPage() {
    */
   const refreshProgress = useCallback(async () => {
     watchStateAbort.current?.abort();
+    ++watchWrites.current;
     const generation = ++refreshGeneration.current;
     try {
       const progressRes = await api.getSeriesProgress();

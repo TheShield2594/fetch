@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 /** Asks a page's own loads again; the pull's spinner stays until it settles. */
 export type RefreshHandler = () => Promise<unknown> | void;
@@ -30,4 +30,21 @@ export function usePullToRefresh(refresh: RefreshHandler, enabled = true): void 
       handlers.splice(handlers.indexOf(latest), 1);
     };
   }, [enabled]);
+}
+
+/**
+ * A promise for "`busy` has been true and is false again", for a page whose
+ * loads run in effects and report a flag rather than return one. Ask for it in
+ * the same handler that starts the load. Leaving the page settles it too.
+ */
+export function useWhenIdle(busy: boolean): () => Promise<void> {
+  const waiting = useRef<(() => void)[]>([]);
+  const release = useCallback(() => {
+    for (const done of waiting.current.splice(0)) done();
+  }, []);
+  useEffect(() => {
+    if (!busy) release();
+  }, [busy, release]);
+  useEffect(() => release, [release]);
+  return useCallback(() => new Promise<void>((done) => waiting.current.push(done)), []);
 }

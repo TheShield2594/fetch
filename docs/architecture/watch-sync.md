@@ -153,6 +153,8 @@ or a resume point is never cleared by the watch that finishes it.
    the same loads by hand; it adds a trigger, and changes no timing or threshold above.
 3. **No stale read overwrites a fresh write.** Marks, dismissals and their Undo cancel any
    in-flight watch-state read (`cancelWatchStateRead`, generation counter) before applying.
+   The Shelf's full load, which a pull can start under a page in use, keeps only its lists and
+   library when one of those happened while it was out (`watchWrites`).
 4. Watch-domain invalidation clears `shelf:playback` along with progress and history.
 
 ### Desktop (desktop/) and Apple TV (tvos/)

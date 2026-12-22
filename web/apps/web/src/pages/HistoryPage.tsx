@@ -9,7 +9,7 @@ import { RewatchChip } from "../components/media-detail/RewatchChip";
 import { ActionSheet } from "../components/ActionSheet";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import { usePullToRefresh } from "../hooks/usePullToRefresh";
+import { usePullToRefresh, useWhenIdle } from "../hooks/usePullToRefresh";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
@@ -333,10 +333,16 @@ export function HistoryPage() {
     setMonthsReload((n) => n + 1);
   });
   // Pulled down in the installed app: the first page again, from the server.
+  const idle = useWhenIdle(refreshing);
   usePullToRefresh(() => {
+    // With the token, so the wait below can't end before the load begins.
+    setRefreshing(true);
     setReloadToken((n) => n + 1);
     setMonthsReload((n) => n + 1);
+    return idle();
   });
+  /** The rows a search, genre or month has on screen, and what asked for them. */
+  const narrowedShown = useRef<{ loadPage: typeof loadPage; count: number } | null>(null);
   const { isFresh: firstPageFresh } = firstPageMeta;
   /*
    * Whether the server had more past the cached first page, kept beside it.
@@ -370,7 +376,12 @@ export function HistoryPage() {
     generation.current++;
     // Every search and month shares one narrowed list. Left in place, a failed
     // fetch would show the previous filter's rows under the error.
-    if (narrowed) setNarrowedFirstPage([]);
+    // The same list asked again keeps its rows until the answer is in.
+    const askedAgain = reloadToken !== lastReloadTokenRef.current;
+    lastReloadTokenRef.current = reloadToken;
+    const keepsRows = askedAgain && narrowedShown.current?.loadPage === loadPage && narrowedShown.current.count > 0;
+    if (!keepsRows) narrowedShown.current = null;
+    if (narrowed && !keepsRows) setNarrowedFirstPage([]);
     // The pages scrolled to belong to the list being replaced, whichever kind
     // it was. Kept until the new first page landed, they sat under the new
     // list's rows — and stayed there if that request failed.
@@ -379,8 +390,6 @@ export function HistoryPage() {
     // The unfiltered first page, answered moments ago — by this page or by the
     // nav link's warm-up — is not asked again on arrival (#976). A Retry or an
     // Undo bumps `reloadToken` and always asks.
-    const askedAgain = reloadToken !== lastReloadTokenRef.current;
-    lastReloadTokenRef.current = reloadToken;
     if (!narrowed && !askedAgain && firstPageFresh() && isFresh(hasMoreKey)) {
       setHasMore(readCache<boolean>(hasMoreKey) ?? true);
       setLoading(false);
@@ -390,14 +399,15 @@ export function HistoryPage() {
     }
     // The cached first page stays on screen while it is asked again (a
     // revisit, a Retry, an Undo): the skeleton is for a list with nothing to
-    // show yet (#1088). A narrowed list was emptied above, so it always has one.
-    setLoading(narrowed || readCache<WatchEvent[]>(firstPageKey) === undefined);
+    // show yet (#1088). A narrowed list emptied above has one.
+    setLoading(narrowed ? !keepsRows : readCache<WatchEvent[]>(firstPageKey) === undefined);
     setRefreshing(true);
     (async () => {
       try {
         const page = await loadPage(0, controller.signal);
         if (!controller.signal.aborted) {
           setFirstPage(page);
+          if (narrowed) narrowedShown.current = { loadPage, count: page.length };
           setExtraPages([]);
           setHasMore(!isLastPage(page));
           if (!narrowed) writeCacheForScope(cacheScopeRef.current, hasMoreKey, !isLastPage(page));

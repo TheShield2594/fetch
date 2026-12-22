@@ -59,6 +59,8 @@ export function PullToRefresh() {
     };
 
     const onStart = (event: TouchEvent) => {
+      // A second finger ends a pull under way: put its disc away with it.
+      if (pulling) place(0, true);
       letGo();
       const touch = event.touches[0];
       if (!touch || event.touches.length > 1 || busyRef.current || window.scrollY > 0) return;

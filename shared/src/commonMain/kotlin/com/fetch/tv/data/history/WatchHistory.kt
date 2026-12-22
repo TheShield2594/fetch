@@ -229,6 +229,15 @@ object WatchHistory {
     fun hide(file: ProgressFile, contentId: String, now: Long): ProgressFile =
         file.copy(entries = file.entries.map { if (it.contentId == contentId) it.copy(hidden = true, lastWatched = maxOf(it.lastWatched, now)) else it })
 
+    /**
+     * Undo for [hide]: the title's entries as they were [before] it, unless something newer (it
+     * was played again meanwhile) has taken their place.
+     */
+    fun unhide(file: ProgressFile, contentId: String, before: List<ProgressEntry>): ProgressFile {
+        if (file.entries.any { it.contentId == contentId && !it.hidden }) return file
+        return file.copy(entries = before + file.entries.filter { it.contentId != contentId })
+    }
+
     /** Forgets where a title was stopped, so it plays from the start. */
     fun clearPosition(file: ProgressFile, contentId: String): ProgressFile =
         file.copy(entries = file.entries.filter { it.contentId != contentId })

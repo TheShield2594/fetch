@@ -522,7 +522,8 @@ class AppState(
         animeIdPreference = { settings.tracking.animeId },
         mdbList = { mdbListTracker },
         website = { websiteTracking },
-        onSignedOut = { dropUnusedRemoteProgress() }
+        onSignedOut = { dropUnusedRemoteProgress() },
+        outboxFile = com.fetch.desktop.tracking.trackerOutboxFile(profileDir(profile))
     )
 
     /** MDBList: the account's lists (Settings › MDBList) and ratings on title pages and the Home hero. */
@@ -1013,6 +1014,8 @@ class AppState(
             }
         }
         syncAccount()
+        // Tracker writes that didn't get through last time.
+        tracking.outbox?.drain()
         // Trakt and Simkl: now, then every few minutes while Fetch runs (the website polls on its own).
         scope.launch {
             syncTracking()
@@ -1922,12 +1925,27 @@ class AppState(
     }
 
     fun removeFromContinueWatching(entry: ProgressEntry) {
+        val before = progress.entries.filter { it.contentId == entry.contentId }
         saveProgress(WatchHistory.hide(progress, entry.contentId, System.currentTimeMillis()))
-        // MDBList's resume point goes too, as on TV, so the next sync doesn't bring it back.
-        if (entry.source == "mdblist") scope.launch { mdbListTracker.clear(entry) }
-        // As does the website's, while it keeps them.
-        if (websiteKeepsProgress) tracking.forgetPosition(entry.contentId, null, null)
-        message = "Removed ${entry.name} from Continue Watching"
+        // The website's and every connected tracker's resume points go too, as on TV, so the next
+        // sync doesn't bring the title back; they wait out the Undo first.
+        val removals = tracking.forgetPositions(entry.contentId, entry.contentType, CW_REMOVAL_UNDO_MS)
+        val removedAt = System.currentTimeMillis()
+        messageWithAction("Removed ${entry.name} from Continue Watching", "Undo") {
+            // Too late once the trackers have been told: the title is gone there.
+            if (System.currentTimeMillis() - removedAt >= CW_REMOVAL_UNDO_MS) return@messageWithAction
+            tracking.keepPositions(removals)
+            saveProgress(WatchHistory.unhide(progress, entry.contentId, before))
+        }
+        // The button goes when its time is up.
+        val action = messageAction
+        scope.launch {
+            delay(CW_REMOVAL_UNDO_MS)
+            if (messageAction === action && action != null) {
+                messageAction = null
+                message = null
+            }
+        }
     }
 
     fun startFromBeginning(entry: ProgressEntry) {
@@ -2004,10 +2022,23 @@ class AppState(
             }
             tracking.setWatched(target, watched, time)
         }
+        // Your media servers' copies say played too, as on TV.
+        servers.mirrorWatched(preview.apiType, targets.map { it.videoId }.filter { it in changed }, watched)
         message = when {
             videos.size > 1 -> "Marked ${videos.size} episodes ${if (watched) "watched" else "unwatched"}"
             videos.size == 1 -> "Marked ${episodeTag(videos[0].season, videos[0].episode) ?: "episode"} ${if (watched) "watched" else "unwatched"}"
             else -> "Marked ${preview.name} ${if (watched) "watched" else "unwatched"}"
+        }
+    }
+
+    /** A server title's played marks are its server's: opening it takes them here, without sending them back. */
+    private fun takeServerPlayedState(preview: MetaPreview) {
+        scope.launch {
+            val states = servers.playedStates(preview.id) ?: return@launch
+            val played = states.filterValues { it }.keys.filter { it !in watchedSet }
+            val unplayed = states.filterValues { !it }.keys.filter { it in watchedSet }
+            if (played.isEmpty() && unplayed.isEmpty()) return@launch
+            saveProgress(progress.copy(watched = progress.watched.filter { it !in unplayed } + played))
         }
     }
 
@@ -2205,6 +2236,7 @@ class AppState(
             if (current is Screen.Detail && current.preview.id == preview.id) {
                 detailMeta = meta
                 detailLoading = false
+                if (isServer) takeServerPlayedState(preview)
                 // Look up sources straight away so the Play button can name what it will start:
                 // the movie, or for a series the episode asked for, the one in Continue Watching,
                 // or the first.
@@ -3779,6 +3811,8 @@ class AppState(
         const val SEARCH_DEBOUNCE_MS = 350L
         const val MAX_RECENT_SEARCHES = 10
         const val FILTER_ROW_PAGE = 40
+        /** How long Undo shows after "Remove from Continue Watching", as on TV. */
+        const val CW_REMOVAL_UNDO_MS = 6_000L
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L
         /** How often Trakt and Simkl are synced while Fetch runs. */
         const val TRACKING_SYNC_INTERVAL_MS = 15 * 60 * 1000L

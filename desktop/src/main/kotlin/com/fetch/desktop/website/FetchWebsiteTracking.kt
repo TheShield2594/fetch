@@ -65,15 +65,18 @@ object FetchWebsiteLibrary {
  * whatever showed it when a read, a write or a mark changes what is held.
  */
 class FetchWebsiteTracker(
-    website: FetchWebsiteState?,
-    slot: Int,
+    private val access: FetchWebsiteState?,
+    private val slot: Int,
     scope: CoroutineScope,
     now: () -> Long = System::currentTimeMillis,
     conflictRetryMs: Long = CONFLICT_RETRY_MS
 ) {
     private var changes by mutableIntStateOf(0)
 
-    private val shared = WebsiteWatchTracker(website, slot, scope, now, conflictRetryMs) { changes++ }
+    /** The website profile this one is; null while unpaired. */
+    val websiteProfileId: String? get() = access?.takeIf { it.isPaired }?.knownProfileId(slot)
+
+    private val shared = WebsiteWatchTracker(access, slot, scope, now, conflictRetryMs) { changes++ }
 
     /** A read is running. */
     val refreshing: Boolean get() = changes.let { shared.refreshing }

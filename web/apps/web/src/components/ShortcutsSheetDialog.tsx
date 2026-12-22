@@ -3,6 +3,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { CARD_SHORTCUTS } from "../utils/cardKeys";
 import { GO_TO_SHORTCUTS } from "../utils/goToShortcuts";
+import { SingleKeyShortcutsSwitch } from "./SingleKeyShortcutsSwitch";
 import { SECTION_TITLE } from "./typography";
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -65,6 +66,9 @@ export function ShortcutsSheetDialog({ onClose }: { onClose: () => void }) {
               </dl>
             </section>
           ))}
+        </div>
+        <div className="mt-5 border-t pt-4 border-line">
+          <SingleKeyShortcutsSwitch id="shortcuts_single_key" />
         </div>
         {/* The palette has no button on a phone, by design (#1294). */}
         <p className="mt-5 text-xs text-ink-mute">

@@ -730,7 +730,7 @@ export function DiscoverPage() {
       const shows = seriesRecsValue.map((m) => ({ ...m, type: "series" as const }));
       for (const item of interleave(movieRecsValue, shows)) {
         const reason = (item.type === "series" ? seriesReasons : movieReasons)[item.id]?.trim();
-        picks.push({ item, reason: reason || "Picked for you" });
+        picks.push({ item, reason: `AI pick · ${reason || "Picked for you"}` });
       }
     }
     return picks;

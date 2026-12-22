@@ -40,7 +40,7 @@ const field = "w-full rounded-xl border px-4 py-2.5 text-sm field-control border
 const label = "mb-1 block text-xs font-medium text-ink-dim";
 
 /**
- * The account's image-generation provider (#1647): what "Generate a cover" on
+ * The account's image-generation provider (#1647): what "Generate a cover with AI" on
  * a Home folder uses. OpenAI's images/generations request, which many
  * services and self-hosted image servers also take. Every image is billed to
  * the account, so the page says how many a request makes and the daily cap.
@@ -147,10 +147,10 @@ export function ImageGenerationSettings() {
     <div className="space-y-4">
       <UnsavedChangesGuard when={dirty} />
       <p className="text-sm leading-relaxed text-ink-dim">
-        Makes original cover images for your Home folders, from a folder's name, with “Generate a cover” in the
+        Makes original cover images for your Home folders, from a folder's name, with “Generate a cover with AI” in the
         folder's Artwork. It needs a service that takes OpenAI's image request (OpenAI's own, and many others). Each
         request makes {limits.imagesPerRequest} images billed to your key, and your account makes at most{" "}
-        {limits.dailyLimit} a day.
+        {limits.dailyLimit} a day. Each image is marked inside the file as made by AI.
         {!isAdmin && " It has to be a public service; only the server's admin can use one on the home network."}
       </p>
       <StatusBadge ok={configured} label={configured ? "Configured" : "Not configured"} />

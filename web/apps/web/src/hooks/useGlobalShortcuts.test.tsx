@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { GO_TO_WINDOW_MS } from "../utils/globalShortcuts";
+import { setSingleKeyShortcuts } from "../utils/shortcut";
 import { useEscapeKey } from "./useEscapeKey";
 
 function LocationProbe() {
@@ -43,6 +44,7 @@ async function renderShortcuts({ path = "/", dialog = false } = {}) {
 const path = () => screen.getByTestId("path").textContent;
 
 afterEach(() => {
+  setSingleKeyShortcuts(true);
   vi.useRealTimers();
 });
 
@@ -141,6 +143,17 @@ describe("useGlobalShortcuts", () => {
 
     await user.keyboard("{Control>}/{/Control}");
     await user.keyboard("g{Alt>}d{/Alt}");
+
+    expect(openPalette).not.toHaveBeenCalled();
+    expect(path()).toBe("/");
+  });
+
+  // WCAG 2.1.4
+  it("does nothing once single-key shortcuts are turned off", async () => {
+    setSingleKeyShortcuts(false);
+    const { openPalette, user } = await renderShortcuts();
+
+    await user.keyboard("/gd");
 
     expect(openPalette).not.toHaveBeenCalled();
     expect(path()).toBe("/");

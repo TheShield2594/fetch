@@ -1,6 +1,6 @@
 import { hasOpenModalLayer } from "../hooks/useEscapeKey";
 import { GO_TO_SHORTCUTS } from "./goToShortcuts";
-import { isTyping } from "./shortcut";
+import { isTyping, singleKeyShortcutsOn } from "./shortcut";
 
 /** How long "g" waits for the letter that says where to go. */
 export const GO_TO_WINDOW_MS = 1500;
@@ -27,6 +27,7 @@ export function installGlobalShortcuts(targets: () => GlobalShortcutTargets): ()
     const armed = armedAt !== null && performance.now() - armedAt <= GO_TO_WINDOW_MS;
     armedAt = null;
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTyping(e.target) || hasOpenModalLayer()) return;
+    if (!singleKeyShortcutsOn()) return;
 
     if (armed) {
       const shortcut = GO_TO_SHORTCUTS.find((s) => s.key === e.key);

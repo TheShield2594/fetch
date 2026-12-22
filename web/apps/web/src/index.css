@@ -617,8 +617,8 @@ body {
  *
  * Everything under [data-display-mode="standalone"] applies only to the
  * installed PWA — utils/displayMode.ts sets the attribute, and the reasoning
- * for scoping it that way (a browser tab keeps pinch-zoom) lives there. Rules
- * outside that scope are ones a phone browser wants too.
+ * for what it leaves alone (pinch-zoom, in both) lives there. Rules outside
+ * that scope are ones a phone browser wants too.
  *
  * These are deliberately unlayered: Tailwind's utilities sit in @layer
  * utilities, and unlayered declarations beat any layered rule regardless of
@@ -668,9 +668,7 @@ html {
   /*
    * No pull-to-refresh, in a browser tab as much as in the installed app.
    *
-   * This used to live only under [data-display-mode="standalone"], alongside
-   * the pinch-zoom rules — but the reason those are scoped to the installed app
-   * is WCAG 1.4.4, and it has nothing to say about a refresh gesture. In a tab
+   * This used to live only under [data-display-mode="standalone"]. In a tab
    * the cost was real: Discover opens with horizontal carousels at
    * scrollTop 0, so a swipe along a poster row that drifts a few degrees
    * vertical reloaded the whole app.
@@ -714,11 +712,6 @@ html[data-text-size="larger"] {
 }
 
 html[data-display-mode="standalone"] {
-  /* Keeps vertical scrolling and the carousels' horizontal panning; drops
-     pinch-zoom and double-tap-zoom, which have no way back in an app with no
-     browser chrome. Pairs with `user-scalable=no` on the viewport meta — the
-     part iOS honours for home-screen apps. */
-  touch-action: pan-x pan-y;
   /* Pull-to-refresh is already off everywhere (see the base `html` rule); this
      takes the rubber-band with it. Overscrolling past the ends of the page
      drags the whole app — fixed header and tab bar included — off its position,
@@ -737,8 +730,8 @@ html[data-display-mode="standalone"] :is(a, button, [role="button"], img) {
 
 @media (pointer: coarse) {
   /* iOS zooms the viewport in when a focused field's text is under 16px, and
-     leaves it zoomed after the field blurs. Raising the floor is the only fix
-     that also works in a browser tab, where `user-scalable=no` is ignored. */
+     leaves it zoomed after the field blurs. Raising the floor stops that
+     without taking zoom away. */
   input,
   select,
   textarea {

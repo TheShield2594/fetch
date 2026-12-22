@@ -52,7 +52,7 @@ export const withFoundCovers = (
  * artwork. Picking one fills the folder's cover image, as an unsaved edit.
  *
  * Also (#1647) "Upload a cover", an image from this device, and, with an
- * image-generation provider set up, "Generate a cover": original images for
+ * image-generation provider set up, "Generate a cover with AI": original images for
  * the folder's name, billed to the account. Both are kept by the API, cropped
  * to the tile, and go into the folder by address; one nobody saves is removed
  * after a day.
@@ -176,7 +176,7 @@ export function FolderCoverPicker({
             disabled={making !== null || !title}
             onClick={() => void generate()}
           >
-            {making === "generate" ? <DotSpinner size={14} /> : <ImagePlus size={14} />} Generate a cover (
+            {making === "generate" ? <DotSpinner size={14} /> : <ImagePlus size={14} />} Generate a cover with AI (
             {imageProvider.imagesPerRequest} billed images)
           </button>
         )}
@@ -188,7 +188,7 @@ export function FolderCoverPicker({
       )}
       {made && made.urls.length > 0 && (
         <div className="space-y-1">
-          <ul className="flex flex-wrap gap-2" aria-label={`Generated covers for ${title}`}>
+          <ul className="flex flex-wrap gap-2" aria-label={`AI-generated covers for ${title}`}>
             {made.urls.map((url, index) => {
               const chosen = folder.coverImageUrl === url;
               return (
@@ -197,7 +197,7 @@ export function FolderCoverPicker({
                     type="button"
                     onClick={() => onPick(url)}
                     aria-pressed={chosen}
-                    aria-label={`Use generated cover ${index + 1}`}
+                    aria-label={`Use AI-generated cover ${index + 1}`}
                     className={`block w-24 overflow-hidden rounded-md bg-surface-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${chosen ? "[box-shadow:0_0_0_2px_var(--accent)]" : ""}`}
                     style={{ aspectRatio: TILE_ASPECT[shape] }}
                   >
@@ -208,7 +208,7 @@ export function FolderCoverPicker({
             })}
           </ul>
           <p className="text-xs text-ink-dim">
-            Pick one and save to keep it; the others are removed after a day. {made.remainingToday} image
+            Made by AI. Pick one and save to keep it; the others are removed after a day. {made.remainingToday} image
             {made.remainingToday === 1 ? "" : "s"} left today.
           </p>
         </div>

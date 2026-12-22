@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { hasOpenModalLayer } from "../hooks/useEscapeKey";
-import { isTyping } from "../utils/shortcut";
+import { isTyping, singleKeyShortcutsOn } from "../utils/shortcut";
 
 const Sheet = lazy(() => import("./ShortcutsSheetDialog").then((m) => ({ default: m.ShortcutsSheetDialog })));
 
@@ -21,6 +21,7 @@ export function ShortcutsSheet() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      if (!singleKeyShortcutsOn()) return;
       if (!open && hasOpenModalLayer()) return;
       e.preventDefault();
       setOpen((v) => !v);

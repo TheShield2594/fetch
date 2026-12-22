@@ -172,4 +172,12 @@ describe("the signed-out front page", () => {
     expect(screen.queryByText("No crash or diagnostic reports either.")).not.toBeInTheDocument();
     expect(screen.getByText(/reports its own errors to whoever runs it/)).toBeInTheDocument();
   });
+
+  // WCAG 2.2.2: the one thing that loops can be stopped.
+  it("has a pause button on the looping remote", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Pause the remote animation" }));
+    expect(screen.getByRole("button", { name: "Play the remote animation" })).toBeInTheDocument();
+  });
 });

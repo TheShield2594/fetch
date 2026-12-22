@@ -18,8 +18,8 @@ import "./index.css";
 // page's first screen from these classes before any JavaScript (bootLanding.ts).
 import "./pages/landing.css";
 
-// Before the first paint, so an installed app never renders a frame in which
-// pinch-zoom and double-tap-zoom are still live.
+// Before the first paint, so an installed app never renders a frame without its own
+// overscroll and long-press rules (index.css).
 watchDisplayMode();
 
 // Ahead of the first render, so the handshake with a remote API host overlaps

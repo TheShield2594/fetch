@@ -100,7 +100,14 @@ export function TvOverview() {
         .
       </p>
 
-      <div className="overflow-x-auto">
+      {/* Focusable so a keyboard can scroll it sideways on a narrow screen (WCAG 2.1.1). */}
+      <div
+        role="region"
+        aria-label="What each profile has"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the scroller itself
+        tabIndex={0}
+        className="overflow-x-auto rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="text-xs text-ink-mute">

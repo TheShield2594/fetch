@@ -79,4 +79,13 @@ describe("TvOverview", () => {
     expect(screen.getByText("2/3")).toBeInTheDocument();
     expect(screen.getByText("120")).toBeInTheDocument();
   });
+
+  it("lets a keyboard reach the table's sideways scroll", async () => {
+    render(
+      <MemoryRouter>
+        <TvOverview />
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole("region", { name: "What each profile has" })).toHaveAttribute("tabindex", "0");
+  });
 });

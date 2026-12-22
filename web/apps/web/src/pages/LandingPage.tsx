@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Pause, Play } from "lucide-react";
 import { api, isTotpChallenge, runtimeConfig } from "../api";
 import { BrandMark } from "../components/BrandMark";
 import { DOT_RADIUS } from "../components/dotMatrix";
@@ -513,14 +514,16 @@ function PressPlayRow({ reduced }: { reduced: boolean }) {
 /**
  * The remote, pressed: the one thing on the page that loops. Muted, inline,
  * and paused while off screen; under reduced motion it is its poster frame.
+ * It loops for good, so the tile is a pause button (WCAG 2.2.2).
  */
 function RemoteLoop({ reduced }: { reduced: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const [paused, setPaused] = useState(false);
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
     // Reduced motion, from the start or switched on while it plays: the poster frame.
-    if (reduced || typeof IntersectionObserver === "undefined") {
+    if (reduced || paused || typeof IntersectionObserver === "undefined") {
       video.pause();
       return;
     }
@@ -533,26 +536,45 @@ function RemoteLoop({ reduced }: { reduced: boolean }) {
       observer.disconnect();
       video.pause();
     };
-  }, [reduced]);
+  }, [reduced, paused]);
+  // Decorative: the row's line says what it shows.
+  const video = (
+    <video
+      ref={ref}
+      muted
+      loop
+      playsInline
+      preload="none"
+      poster="/landing/remote-loop-poster.webp"
+      width={1280}
+      height={720}
+      aria-hidden="true"
+    >
+      <source src="/landing/remote-loop.webm" type="video/webm" />
+      <source src="/landing/remote-loop.mp4" type="video/mp4" />
+    </video>
+  );
+  if (reduced) {
+    return (
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
+      <figure className="landing-tile landing-remote" data-tile tabIndex={0}>
+        {video}
+      </figure>
+    );
+  }
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
-    <figure className="landing-tile landing-remote" data-tile tabIndex={0}>
-      {/* Decorative: the row's line says what it shows. */}
-      <video
-        ref={ref}
-        muted
-        loop
-        playsInline
-        preload="none"
-        poster="/landing/remote-loop-poster.webp"
-        width={1280}
-        height={720}
-        aria-hidden="true"
-      >
-        <source src="/landing/remote-loop.webm" type="video/webm" />
-        <source src="/landing/remote-loop.mp4" type="video/mp4" />
-      </video>
-    </figure>
+    <button
+      type="button"
+      className="landing-tile landing-remote"
+      data-tile
+      aria-label={paused ? "Play the remote animation" : "Pause the remote animation"}
+      onClick={() => setPaused((p) => !p)}
+    >
+      {video}
+      <span className="landing-remote-toggle" aria-hidden="true">
+        {paused ? <Play size={18} /> : <Pause size={18} />}
+      </span>
+    </button>
   );
 }
 

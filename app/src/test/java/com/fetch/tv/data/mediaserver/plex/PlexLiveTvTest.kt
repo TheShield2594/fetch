@@ -4,6 +4,7 @@ import com.fetch.tv.data.mediaserver.ServerConnection
 import com.fetch.tv.data.mediaserver.ServerException
 import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerItemRef
+import com.fetch.tv.data.mediaserver.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.ServerLibrary
 import com.fetch.tv.data.mediaserver.ServerMediaKind
 import com.fetch.tv.data.mediaserver.ServerPlayMethod
@@ -140,6 +141,9 @@ class PlexLiveTvTest {
         // Channel 009 wasn't asked for; the airing after the window and the broken ones are left out.
         assertEquals(2, programs.size)
         val news = programs[0]
+        // Live Now finds games by these (#1675); blank and missing tags are left out.
+        assertEquals(listOf("News", "Sports"), news.genres)
+        assertEquals(emptyList<String>(), programs[1].genres)
         assertEquals("livetv:12:002", news.channelItemId)
         assertEquals("Evening News", news.title)
         assertEquals("The Long Night", news.episodeTitle)
@@ -271,4 +275,52 @@ class PlexLiveTvTest {
         ),
         token = "token-1"
     )
+
+    private val template = """{"MediaContainer":{"SubscriptionTemplate":[{"MediaSubscription":[
+        {"type":2,"title":"All Episodes","targetLibrarySectionID":3,"parameters":"hints%5Btitle%5D=Evening%20News&params%5BlibraryType%5D=2"},
+        {"type":4,"title":"This Episode","selected":true,"targetLibrarySectionID":3,"parameters":"hints%5Btitle%5D=Long%20Night%20%26%20Day"}
+    ]}]}}"""
+
+    @Test
+    fun aProgrammeOrItsSeriesIsRecordedFromTheServersTemplate() = runTest {
+        val server = liveServer(
+            mapOf("/media/subscriptions/template" to Reply(200, template), "/media/subscriptions/14" to Reply(200, ""))
+        )
+        val provider = PlexProvider(server.client, testIdentity)
+
+        provider.recordLiveTv(session(), "plex://episode/6155a1", series = false)
+        assertEquals("plex://episode/6155a1", server.requests.first().url.queryParameter("guid"))
+        val once = server.requests.last()
+        assertEquals("POST /media/subscriptions", "${once.method} ${once.url.encodedPath}")
+        assertEquals("4", once.url.queryParameter("type"))
+        assertEquals("3", once.url.queryParameter("targetLibrarySectionID"))
+        assertEquals("Long Night & Day", once.url.queryParameter("hints[title]"))
+
+        provider.recordLiveTv(session(), "plex://episode/6155a1", series = true)
+        val series = server.requests.last()
+        assertEquals("2", series.url.queryParameter("type"))
+        assertEquals("Evening News", series.url.queryParameter("hints[title]"))
+
+        provider.cancelLiveTvRecording(session(), "14", series = true)
+        val cancel = server.requests.first { it.method == "DELETE" }
+        assertEquals("/media/subscriptions/14", cancel.url.encodedPath)
+    }
+
+    @Test
+    fun whatIsSetToRecordIsReadFromTheSubscriptionsLeavingOutWatchingLive() = runTest {
+        val subscriptions = """{"MediaContainer":{"MediaSubscription":[
+            {"key":"/media/subscriptions/9","type":4,"MediaGrabOperation":[{"status":"inprogress","Metadata":{"guid":"plex://episode/a"}}]},
+            {"key":"/media/subscriptions/14","type":2,"targetLibrarySectionID":3,"MediaGrabOperation":[
+                {"status":"complete","Metadata":{"guid":"plex://episode/old"}},{"status":"scheduled","Metadata":{"guid":"plex://episode/a"}}]},
+            {"key":"/media/subscriptions/15","type":4,"targetLibrarySectionID":3,"MediaGrabOperation":[{"status":"scheduled","Metadata":{"guid":"plex://episode/b"}}]}
+        ]}}"""
+        val provider = PlexProvider(liveServer(mapOf("/media/subscriptions" to Reply(200, subscriptions))).client, testIdentity)
+        assertEquals(ServerLiveSchedule(seriesId = "14"), provider.liveTvSchedule(session(), "plex://episode/a"))
+        assertEquals(ServerLiveSchedule(recordingId = "15"), provider.liveTvSchedule(session(), "plex://episode/b"))
+        assertEquals(ServerLiveSchedule(), provider.liveTvSchedule(session(), "plex://episode/old"))
+
+        // An account the owner gave no Live TV: nothing to offer.
+        val refused = PlexProvider(FakePlex(mapOf("/media/subscriptions" to Reply(403, ""))).client, testIdentity)
+        assertEquals(null, refused.liveTvSchedule(session(), "plex://episode/a"))
+    }
 }

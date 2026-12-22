@@ -135,6 +135,8 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "show_full_release_date": "boolean",
         "show_unaired_next_up": "boolean",
         "sidebar_collapsed_by_default": "boolean",
+        "sidebar_discover_shown": "boolean",
+        "sidebar_library_shown": "boolean",
         "smooth_bring_into_view_enabled": "boolean",
         "startup_splash_enabled": "boolean",
         "trailer_crop_to_fill": "boolean",
@@ -178,10 +180,33 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "show_full_release_date": true,
         "show_unaired_next_up": true,
         "sidebar_collapsed_by_default": false,
+        "sidebar_discover_shown": true,
+        "sidebar_library_shown": true,
         "smooth_bring_into_view_enabled": true,
         "startup_splash_enabled": true,
         "trailer_crop_to_fill": true,
         "use_episode_thumbnails_in_cw": true
+      }
+    },
+    "live_tv_settings": {
+      "dynamicKeys": true,
+      "keptOnDevice": [
+        "live_tv_last_channel",
+        "live_tv_last_source",
+        "live_tv_offered",
+        "live_tv_reminders"
+      ],
+      "keys": {
+        "live_tv_enabled": "boolean",
+        "live_tv_favourite_teams": "string",
+        "live_tv_favourites": "string_set",
+        "live_tv_league": "string",
+        "live_tv_start_on_last_channel": "boolean",
+        "xmltv_urls": "string"
+      },
+      "defaults": {
+        "live_tv_enabled": false,
+        "live_tv_start_on_last_channel": false
       }
     },
     "mdblist_settings": {

@@ -139,6 +139,51 @@ class LiveSportsTest {
     }
 
     @Test
+    fun `a favourite team's game comes before favourite channels and known leagues`() {
+        val espn = channel("ESPN")
+        val fav = channel("Local Sports")
+        val candidates = listOf(
+            LiveSports.Candidate(espn, program("NFL: Bears at Packers", espn)),
+            LiveSports.Candidate(fav, program("High School Football: North at South", fav)),
+            LiveSports.Candidate(espn, program("Soccer: Real Madrid vs. Getafe", espn))
+        )
+        val result = LiveSports.onNow(candidates, now, favourites = setOf(fav.key), teams = listOf("real madrid"))
+        assertEquals(
+            listOf("Soccer: Real Madrid vs. Getafe", "High School Football: North at South", "NFL: Bears at Packers"),
+            result.map { it.program.title }
+        )
+    }
+
+    @Test
+    fun `a team is found as whole words in either case`() {
+        assertTrue(LiveSports.namesTeam("MLB: REDS at Cubs", listOf("Reds")))
+        assertFalse(LiveSports.namesTeam("NFL: Redskins at Cowboys", listOf("Reds")))
+        assertFalse(LiveSports.namesTeam("Bears at Packers", emptyList()))
+        assertFalse(LiveSports.namesTeam("Bears at Packers", listOf(" ")))
+        assertEquals(listOf("Bears", "Real Madrid"), LiveSports.teamsOf(" Bears, Real Madrid\nbears,, "))
+    }
+
+    @Test
+    fun `games coming up are sports in the window - the team's first then by start - each once`() {
+        val espn = channel("ESPN")
+        val espn2 = channel("ESPN2")
+        fun later(title: String, channel: LiveChannel, inHours: Int) = LiveSports.Candidate(
+            channel, program(title, channel, start = now + inHours * hour, end = now + (inHours + 2) * hour)
+        )
+        val candidates = listOf(
+            LiveSports.Candidate(espn, program("NFL: Jets at Bills", espn)),
+            later("NBA: Lakers vs. Celtics", espn, 20),
+            later("NHL: Leafs at Habs", espn, 2),
+            later("NHL: Leafs at Habs", espn2, 2),
+            later("SportsCenter", espn, 3),
+            later("NBA: Knicks vs. Heat", espn, 40)
+        )
+        val games = LiveSports.upcoming(candidates, now, now + 36 * hour, teams = listOf("Lakers"))
+        assertEquals(listOf("NBA: Lakers vs. Celtics", "NHL: Leafs at Habs"), games.map { it.program.title })
+        assertEquals(listOf(SportsLeague.NBA, SportsLeague.NHL), LiveSports.leaguesIn(games + games).sortedBy { it.ordinal })
+    }
+
+    @Test
     fun `progress runs from the start of the slot to its end`() {
         val channel = channel("ESPN")
         val game = LiveSportsProgram(channel, program("NFL", channel, start = now - hour, end = now + hour), SportsLeague.NFL)

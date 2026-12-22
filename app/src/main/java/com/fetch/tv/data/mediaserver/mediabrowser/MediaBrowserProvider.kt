@@ -16,6 +16,7 @@ import com.fetch.tv.data.mediaserver.ServerLibrary
 import com.fetch.tv.data.mediaserver.ServerLinkCode
 import com.fetch.tv.data.mediaserver.ServerLiveChannel
 import com.fetch.tv.data.mediaserver.ServerLiveProgram
+import com.fetch.tv.data.mediaserver.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.ServerMediaKind
 import com.fetch.tv.data.mediaserver.ServerPage
 import com.fetch.tv.data.mediaserver.ServerPlayMethod
@@ -43,6 +44,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.json.JsonObject
 
 internal data class Endpoint(
     val path: String,
@@ -792,6 +794,44 @@ internal abstract class MediaBrowserProvider(
         val mapper = mapper(session)
         return result.items.map(mapper::recording)
     }
+
+    override suspend fun liveTvSchedule(session: ServerSession, recordId: String): ServerLiveSchedule? {
+        val timers = try {
+            get(session, Endpoint("/LiveTv/Timers"), LiveTvTimers.serializer())
+        } catch (error: ServerException) {
+            if (error.failure == ServerFailure.FORBIDDEN || error.failure == ServerFailure.NOT_FOUND) return null
+            throw error
+        }
+        val timer = timers.items.firstOrNull { it.isPending && sameId(it.programId, recordId) }
+        return ServerLiveSchedule(
+            recordingId = timer?.id?.takeIf { it.isNotBlank() },
+            seriesId = timer?.seriesTimerId?.takeIf { it.isNotBlank() }
+        )
+    }
+
+    /** The server fills in a timer for the programme (padding, priority), which is sent back as it is. */
+    override suspend fun recordLiveTv(session: ServerSession, recordId: String, series: Boolean) {
+        val defaults = get(session, Endpoint("/LiveTv/Timers/Defaults"), JsonObject.serializer(), mapOf("programId" to recordId))
+        client.execute(
+            method = "POST",
+            baseUrl = session.apiRoot,
+            path = if (series) "/LiveTv/SeriesTimers" else "/LiveTv/Timers",
+            token = session.token,
+            body = client.json.encodeToString(JsonObject.serializer(), defaults)
+        )
+    }
+
+    override suspend fun cancelLiveTvRecording(session: ServerSession, id: String, series: Boolean) {
+        client.execute(
+            method = "DELETE",
+            baseUrl = session.apiRoot,
+            path = (if (series) "/LiveTv/SeriesTimers/" else "/LiveTv/Timers/") + pathSegment(id),
+            token = session.token
+        )
+    }
+
+    /** Ids are GUIDs, written with or without dashes. */
+    private fun sameId(a: String?, b: String): Boolean = a?.replace("-", "").equals(b.replace("-", ""), ignoreCase = true)
 
     private suspend fun item(session: ServerSession, itemId: String, fields: String): BaseItem =
         get(session, itemEndpoint(session.userId, itemId), BaseItem.serializer(), mapOf("fields" to fields))

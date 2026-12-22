@@ -64,7 +64,8 @@ class ProfileSettingsSyncServiceTest {
         "animeskip_settings",
         "track_preference",
         "episode_queue",
-        "hidden_titles"
+        "hidden_titles",
+        "live_tv_settings"
     )
 
     /** One value of every supported type in every synced feature. */

@@ -2430,4 +2430,7 @@
     <string name="stream_badge_qr_use_this_tv">Stattdessen die Seite dieses Fernsehers verwenden</string>
     <string name="phone_web_card_on_website_sub">Auf deiner Fetch-Website, für das Profil, das du dort öffnest</string>
     <string name="phone_web_on_this_tv_instead">Website nicht erreichbar? Nutze die eigenen Seiten dieses Fernsehers:</string>
+    <string name="layout_sidebar_discover">Entdecken in der Seitenleiste anzeigen</string>
+    <string name="layout_sidebar_library">Bibliothek in der Seitenleiste anzeigen</string>
+    <string name="layout_sidebar_entry_sub">Ausschalten, um die Seitenleiste kürzer zu halten.</string>
 </resources>

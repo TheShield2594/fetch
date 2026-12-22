@@ -178,9 +178,9 @@ class SettingsStructureTest {
         assertEquals(LayoutSectionSummary.Screens(0), layoutSectionSummary(LayoutSection.CUSTOM_POSTERS, state, badges))
         val sidebar = layoutSectionSummary(
             LayoutSection.SIDEBAR,
-            state.copy(sidebarCollapsedByDefault = true, liveTvEnabled = false),
+            state.copy(sidebarCollapsedByDefault = true, sidebarLibraryShown = false),
             badges
         )
-        assertEquals(LayoutSectionSummary.Switches(on = 1, total = 2), sidebar)
+        assertEquals(LayoutSectionSummary.Switches(on = 2, total = 3), sidebar)
     }
 }

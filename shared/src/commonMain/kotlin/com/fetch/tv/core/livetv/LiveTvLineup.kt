@@ -65,6 +65,31 @@ data class LiveTvLineup(
         return now to next
     }
 
+    /**
+     * Whether [channel]'s now/next is known at [nowMs]: something is on, with something after it.
+     * A long session runs past the guide it started with (#1688).
+     */
+    fun hasNowAndNext(channel: LiveTvChannel, nowMs: Long): Boolean {
+        val (now, next) = nowAndNext(channel, nowMs)
+        return now != null && next != null
+    }
+
+    /**
+     * The lineup with [loaded] added to its guide: a programme read again replaces the one at the
+     * same start, and those over by [nowMs] are dropped.
+     */
+    fun withPrograms(loaded: List<LiveTvProgram>, nowMs: Long): LiveTvLineup {
+        if (loaded.isEmpty()) return this
+        val merged = programs.toMutableMap()
+        loaded.groupBy { it.channelKey }.forEach { (key, fresh) ->
+            val starts = fresh.mapTo(HashSet()) { it.startMs }
+            merged[key] = (programs[key].orEmpty().filter { it.startMs !in starts } + fresh)
+                .filter { it.endMs > nowMs }
+                .sortedBy { it.startMs }
+        }
+        return copy(programs = merged)
+    }
+
     fun tunedTo(channel: LiveTvChannel): LiveTvLineup =
         if (channel.key == currentKey) this else copy(currentKey = channel.key, previousKey = currentKey)
 }

@@ -55,8 +55,8 @@ internal val layoutSectionSearchTitles: Map<LayoutSection, List<Int>> = mapOf(
     ),
     LayoutSection.SIDEBAR to listOf(
         R.string.layout_collapse_sidebar,
-        R.string.layout_live_tv,
-        R.string.live_tv_xmltv_title
+        R.string.layout_sidebar_discover,
+        R.string.layout_sidebar_library
     ),
     LayoutSection.CONTINUE_WATCHING to listOf(
         R.string.layout_cw_enabled,
@@ -133,7 +133,11 @@ internal fun layoutSectionSummary(
             state.hideUnreleasedContent,
             state.homeImdbRatingsVisibility.showRatings
         )
-        LayoutSection.SIDEBAR -> switches(state.sidebarCollapsedByDefault, state.liveTvEnabled)
+        LayoutSection.SIDEBAR -> switches(
+            state.sidebarDiscoverShown,
+            state.sidebarLibraryShown,
+            state.sidebarCollapsedByDefault
+        )
         LayoutSection.CONTINUE_WATCHING -> LayoutSectionSummary.OnOff(state.continueWatchingEnabled)
         LayoutSection.FOCUSED_POSTER -> LayoutSectionSummary.OnOff(state.focusedPosterBackdropTrailerEnabled)
         LayoutSection.POSTER_CARD -> LayoutSectionSummary.CardSize(state.posterCardWidthDp, state.posterCardCornerRadiusDp)

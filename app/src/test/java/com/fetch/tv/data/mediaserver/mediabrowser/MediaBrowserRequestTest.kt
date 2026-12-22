@@ -7,6 +7,7 @@ import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerIndexEntry
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.ServerLibrary
+import com.fetch.tv.data.mediaserver.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.ServerMediaKind
 import com.fetch.tv.data.mediaserver.ServerPlaybackEvent
 import com.fetch.tv.data.mediaserver.ServerPlaybackEventType
@@ -109,6 +110,37 @@ class MediaBrowserRequestTest {
 
         assertEquals(listOf(ServerMediaKind.MOVIE, ServerMediaKind.MIXED), libraries.map { it.kind })
         assertEquals("Movie,Series", http.requests.last().url.queryParameter("includeItemTypes"))
+    }
+
+    /** Jellyfin's own client does the same: the server's defaults for the programme, sent back (#1690). */
+    @Test
+    fun aProgrammeIsRecordedWithTheServersDefaultsAndCancelledByItsTimer() = runTest {
+        val defaults = """{"ProgramId":"p-1","Name":"News","PrePaddingSeconds":60,"Days":["Monday"],"RecordNewOnly":true}"""
+        val http = TestHttp { request ->
+            when {
+                request.url.encodedPath.endsWith("/Timers/Defaults") -> defaults
+                request.method == "GET" -> """{"Items":[{"Id":"t0","ProgramId":"P1","Status":"Cancelled"},
+                    {"Id":"t1","ProgramId":"P1","SeriesTimerId":"s1","Status":"New"}]}"""
+                else -> ""
+            }
+        }
+        val jellyfin = JellyfinProvider(http.client, testIdentity)
+        val session = session("jellyfin", "https://media.example.com/jellyfin")
+
+        assertEquals(ServerLiveSchedule(recordingId = "t1", seriesId = "s1"), jellyfin.liveTvSchedule(session, "p-1"))
+        assertEquals(ServerLiveSchedule(), jellyfin.liveTvSchedule(session, "p-2"))
+
+        jellyfin.recordLiveTv(session, "p-1", series = false)
+        assertEquals("p-1", http.requests.first { it.url.encodedPath.endsWith("/Defaults") }.url.queryParameter("programId"))
+        assertEquals("/jellyfin/LiveTv/Timers", http.requests.last().url.encodedPath)
+        assertEquals(defaults, http.requests.last().text)
+        jellyfin.recordLiveTv(session, "p-1", series = true)
+        assertEquals("POST /jellyfin/LiveTv/SeriesTimers", http.requests.last().let { "${it.method} ${it.url.encodedPath}" })
+
+        jellyfin.cancelLiveTvRecording(session, "t1", series = false)
+        assertEquals("DELETE /jellyfin/LiveTv/Timers/t1", http.requests.last().let { "${it.method} ${it.url.encodedPath}" })
+        jellyfin.cancelLiveTvRecording(session, "s1", series = true)
+        assertEquals("DELETE /jellyfin/LiveTv/SeriesTimers/s1", http.requests.last().let { "${it.method} ${it.url.encodedPath}" })
     }
 
     @Test

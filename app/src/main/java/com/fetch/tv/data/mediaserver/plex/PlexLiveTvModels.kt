@@ -16,7 +16,24 @@ internal data class PlexLiveTvContainer(
     @SerialName("Dvr") val dvrs: List<PlexDvr> = emptyList(),
     @SerialName("Channel") val channels: List<PlexEpgChannel> = emptyList(),
     @SerialName("Metadata") val metadata: List<PlexGuideItem> = emptyList(),
-    @SerialName("MediaSubscription") val subscriptions: List<PlexMediaSubscription> = emptyList()
+    @SerialName("MediaSubscription") val subscriptions: List<PlexMediaSubscription> = emptyList(),
+    @SerialName("SubscriptionTemplate") val templates: List<PlexSubscriptionTemplate> = emptyList()
+)
+
+/** The ways a programme can be recorded (#1690): this episode, the whole series and so on. */
+@Serializable
+internal data class PlexSubscriptionTemplate(
+    @SerialName("MediaSubscription") val options: List<PlexSubscriptionOption> = emptyList()
+)
+
+/** One of them; [parameters] is the query string, already encoded, that creates it. */
+@Serializable
+internal data class PlexSubscriptionOption(
+    val type: Int? = null,
+    val parameters: String? = null,
+    val selected: Boolean? = null,
+    val targetLibrarySectionID: Long? = null,
+    val targetSectionLocationID: Long? = null
 )
 
 /** A DVR: its tuners ([devices], with their channel mappings) and the guide it reads ([epgIdentifier]). */
@@ -63,6 +80,7 @@ internal data class PlexEpgChannel(
 @Serializable
 internal data class PlexGuideItem(
     val ratingKey: String? = null,
+    val guid: String? = null,
     val type: String? = null,
     val title: String? = null,
     val grandparentTitle: String? = null,
@@ -71,8 +89,13 @@ internal data class PlexGuideItem(
     val thumb: String? = null,
     val grandparentArt: String? = null,
     val grandparentThumb: String? = null,
+    /** The guide's genres ("Sports", "Football"), which Live Now finds games by (#1675). */
+    @SerialName("Genre") val genres: List<PlexGuideTag> = emptyList(),
     @SerialName("Media") val media: List<PlexAiring> = emptyList()
 )
+
+@Serializable
+internal data class PlexGuideTag(val tag: String? = null)
 
 /** One airing: on [channelIdentifier], from [beginsAt] to [endsAt] in epoch seconds. */
 @Serializable
@@ -87,6 +110,8 @@ internal data class PlexAiring(
 @Serializable
 internal data class PlexMediaSubscription(
     val key: String? = null,
+    /** The metadata type it records: 1 a film, 2 a whole series, 4 an episode. */
+    val type: Int? = null,
     val targetLibrarySectionID: Long? = null,
     @SerialName("MediaGrabOperation") val grabs: List<PlexMediaGrab> = emptyList()
 )
@@ -107,6 +132,7 @@ internal data class PlexMediaGrab(
 @Serializable
 internal data class PlexGrabItem(
     val ratingKey: String? = null,
+    val guid: String? = null,
     val key: String? = null,
     val type: String? = null,
     val title: String? = null,

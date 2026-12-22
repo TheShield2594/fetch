@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.People
@@ -156,6 +157,7 @@ internal fun settingsPageIcon(category: SettingsCategory): SettingsPageIcon {
         SettingsCategory.LAYOUT -> SettingsPageIcon(Icons.Default.GridView)
         SettingsCategory.ADDONS -> SettingsPageIcon(Icons.Default.Extension)
         SettingsCategory.MEDIA_SERVERS -> SettingsPageIcon(Icons.Default.Explore)
+        SettingsCategory.LIVE_TV -> SettingsPageIcon(Icons.Default.LiveTv)
         SettingsCategory.CUSTOMISE_HOME -> SettingsPageIcon(Icons.Default.Dashboard)
         SettingsCategory.PLAYBACK -> SettingsPageIcon(Icons.Rounded.PlayArrow)
         SettingsCategory.TRACKING -> SettingsPageIcon(Icons.Default.Sync)
@@ -1042,6 +1044,7 @@ private fun SettingsPageContent(
         SettingsCategory.MEDIA_SERVERS -> ContentDiscoverySettingsContent(
             initialFocusRequester = pageFocusRequester
         )
+        SettingsCategory.LIVE_TV -> LiveTvSettingsContent(initialFocusRequester = pageFocusRequester)
         SettingsCategory.ACCOUNT -> AccountSettingsInline(
             initialFocusRequester = pageFocusRequester
         )

@@ -2523,4 +2523,7 @@
     <string name="stream_badge_qr_use_this_tv">Použít raději stránku této televize</string>
     <string name="phone_web_card_on_website_sub">Na vašem webu Fetch, pro profil, který tam otevřete</string>
     <string name="phone_web_on_this_tv_instead">Web není dostupný? Použijte vlastní stránky této televize:</string>
+    <string name="layout_sidebar_discover">Zobrazit Objevovat v postranním panelu</string>
+    <string name="layout_sidebar_library">Zobrazit Knihovnu v postranním panelu</string>
+    <string name="layout_sidebar_entry_sub">Vypněte pro kratší postranní panel.</string>
 </resources>

@@ -28,6 +28,22 @@ class LiveChannelZapTest {
     }
 
     @Test
+    fun `the Guide key opens the channel list, once per press`() {
+        var opened = 0
+        val state = LiveChannelZapState()
+        listOf(0, 1).forEach { repeat ->
+            assertTrue(handleLiveZapKey(KeyEvent.KEYCODE_GUIDE, repeat, lineup, state, onOpenGuide = { opened++ }, onZap = {}))
+        }
+        assertEquals(1, opened)
+        // OK opens it too, while the banner is about a channel and no number is being typed.
+        assertFalse(state.showsChannel)
+        state.show(one)
+        assertTrue(state.showsChannel)
+        state.digits = "1"
+        assertFalse(state.showsChannel)
+    }
+
+    @Test
     fun `digits build a number, other keys pass through`() {
         val zapped = mutableListOf<LiveTvChannel>()
         val state = LiveChannelZapState()

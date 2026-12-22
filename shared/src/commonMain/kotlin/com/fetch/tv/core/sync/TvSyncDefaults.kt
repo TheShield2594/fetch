@@ -58,10 +58,18 @@ object TvSyncDefaults {
         const val SHOW_FULL_RELEASE_DATE: Boolean = true
         const val SHOW_UNAIRED_NEXT_UP: Boolean = true
         const val SIDEBAR_COLLAPSED_BY_DEFAULT: Boolean = false
+        const val SIDEBAR_DISCOVER_SHOWN: Boolean = true
+        const val SIDEBAR_LIBRARY_SHOWN: Boolean = true
         const val SMOOTH_BRING_INTO_VIEW_ENABLED: Boolean = true
         const val STARTUP_SPLASH_ENABLED: Boolean = true
         const val TRAILER_CROP_TO_FILL: Boolean = true
         const val USE_EPISODE_THUMBNAILS_IN_CW: Boolean = true
+    }
+
+    /** `live_tv_settings` */
+    object LiveTvSettings {
+        const val LIVE_TV_ENABLED: Boolean = false
+        const val LIVE_TV_START_ON_LAST_CHANNEL: Boolean = false
     }
 
     /** `mdblist_settings` */

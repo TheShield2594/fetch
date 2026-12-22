@@ -2502,4 +2502,7 @@
     <string name="sources_only_unplayable_series">இந்த நிகழ்ச்சியில் உங்கள் டிவி இயக்க முடியாத கோப்புகள் மட்டுமே உள்ளன.</string>
     <string name="sources_action_show_other_options">பிற விருப்பங்களைக் காட்டு</string>
     <string name="player_link_refreshed_note">இணைப்பு காலாவதியானதால், Fetch புதியதைப் பெற்றது.</string>
+    <string name="layout_sidebar_discover">பக்கப்பட்டியில் கண்டறிதலைக் காட்டு</string>
+    <string name="layout_sidebar_library">பக்கப்பட்டியில் நூலகத்தைக் காட்டு</string>
+    <string name="layout_sidebar_entry_sub">பக்கப்பட்டியைச் சுருக்க இதை அணைக்கவும்.</string>
 </resources>

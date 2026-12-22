@@ -1109,7 +1109,7 @@
     <string name="layout_section_content">Home content</string>
     <string name="layout_section_content_desc">Control what appears on home and search.</string>
     <string name="layout_section_sidebar">Sidebar &amp; navigation</string>
-    <string name="layout_section_sidebar_desc">Sidebar style and where Discover appears.</string>
+    <string name="layout_section_sidebar_desc">What the sidebar shows, and whether it stays open.</string>
     <string name="layout_section_custom_poster_desc">Use artwork from an external poster service.</string>
     <string name="layout_collapse_sidebar">Collapse sidebar</string>
     <string name="layout_collapse_sidebar_sub">Hide sidebar by default; show when focused.</string>
@@ -3743,4 +3743,7 @@
     <string name="settings_phone_typing_title">Or type it on your phone</string>
     <string name="settings_phone_typing_keyboard">Scan the code, keep this field selected, and type on the phone\'s keyboard. Your phone must be on the same network.</string>
     <string name="playback_page_audio_subtitles">Audio &amp; subtitles</string>
+    <string name="layout_sidebar_discover">Show Discover in the sidebar</string>
+    <string name="layout_sidebar_library">Show Library in the sidebar</string>
+    <string name="layout_sidebar_entry_sub">Turn it off for a shorter sidebar.</string>
 </resources>

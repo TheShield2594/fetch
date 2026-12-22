@@ -3,6 +3,7 @@ package com.fetch.tv.core.livetv
 import android.util.Log
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.data.mediaserver.ServerItemRef
+import com.fetch.tv.data.mediaserver.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.ServerRepository
 import com.fetch.tv.domain.livetv.LiveChannel
 import com.fetch.tv.domain.livetv.LiveProgramme
@@ -32,6 +33,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val SERVER_KEY_PREFIX = "server:"
+
 /** Where Live TV channels come from (#660): an addon's `tv` catalog, or a media server. */
 sealed interface LiveTvSource {
     val key: String
@@ -53,9 +56,12 @@ sealed interface LiveTvSource {
     }
 
     data class MediaServer(val connectionId: String, override val label: String) : LiveTvSource {
-        override val key: String get() = "server:$connectionId"
+        override val key: String get() = "$SERVER_KEY_PREFIX$connectionId"
     }
 }
+
+/** An addon's channels couldn't be listed; [httpStatus] is its answer, when it gave one (#1692). */
+class LiveTvSourceException(message: String, val httpStatus: Int?) : Exception(message)
 
 /** A recording on a media server, played like a film. */
 data class LiveTvRecording(
@@ -137,6 +143,17 @@ class LiveTvRepository @Inject constructor(
     }
 
     /**
+     * The source with [key], without waiting for [probeServers]: a channel that plays came from a
+     * server that has Live TV (#1688). Null when its addon is gone.
+     */
+    suspend fun source(key: String): LiveTvSource? {
+        val connectionId = key.removePrefix(SERVER_KEY_PREFIX).takeIf { it != key }
+            ?: return addonSources.first().firstOrNull { it.key == key }
+        return serverRepository.enabledConnections().firstOrNull { it.id == connectionId }
+            ?.let { LiveTvSource.MediaServer(it.id, serverRepository.sourceLabel(it)) }
+    }
+
+    /**
      * The channels of [source]. [genre] narrows an addon catalog to one of its
      * [LiveTvSource.AddonCatalog.genreOptions] (#751); null lists it whole.
      */
@@ -191,7 +208,9 @@ class LiveTvRepository @Inject constructor(
                 description = program.overview,
                 categories = program.genres,
                 previouslyShown = program.isRepeat,
-                image = program.image
+                image = program.image,
+                recordId = program.recordId,
+                inSeries = program.inSeries
             )
         }
     }
@@ -211,6 +230,27 @@ class LiveTvRepository @Inject constructor(
     }
 
     enum class GuideKind { WHOLE, PER_CHANNEL, NONE }
+
+    /** What [channel]'s server will record of [program] (#1690); null when it can't be recorded there. */
+    suspend fun schedule(channel: LiveTvChannel, program: LiveTvProgram): ServerLiveSchedule? {
+        val recordId = program.recordId ?: return null
+        val connectionId = ServerItemRef.parse(channel.videoId)?.connectionId ?: return null
+        return serverRepository.call(connectionId) { provider, session -> provider.liveTvSchedule(session, recordId) }
+    }
+
+    /** Records [program] once, or its whole [series]; a recording that is already set is taken back. */
+    suspend fun toggleRecording(channel: LiveTvChannel, program: LiveTvProgram, schedule: ServerLiveSchedule, series: Boolean) {
+        val recordId = program.recordId ?: return
+        val connectionId = ServerItemRef.parse(channel.videoId)?.connectionId ?: return
+        val existing = if (series) schedule.seriesId else schedule.recordingId
+        serverRepository.call(connectionId) { provider, session ->
+            if (existing != null) {
+                provider.cancelLiveTvRecording(session, existing, series)
+            } else {
+                provider.recordLiveTv(session, recordId, series)
+            }
+        }
+    }
 
     /** Recordings from every server with Live TV, newest first per server. */
     suspend fun recordings(): List<LiveTvRecording> = coroutineScope {
@@ -264,7 +304,7 @@ class LiveTvRepository @Inject constructor(
             ).first { it !is NetworkResult.Loading }
             val row = when (result) {
                 is NetworkResult.Success -> result.data
-                is NetworkResult.Error -> if (firstPage) throw IllegalStateException(result.message) else return LiveTvChannelListing(channels, complete = false)
+                is NetworkResult.Error -> if (firstPage) throw LiveTvSourceException(result.message, result.code) else return LiveTvChannelListing(channels, complete = false)
                 NetworkResult.Loading -> break
             }
             firstPage = false

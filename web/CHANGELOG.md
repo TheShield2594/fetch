@@ -34,6 +34,7 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ### Fixed
 
+- **Discover no longer jumps while it loads.** Without a TMDB key, the rows under Trending moved up the page once it answered; each row now waits for those above it. The Watchlist row shows its first 24 titles, with a link to the full list, so a long watchlist no longer slows the page.
 - **"Ask a helper" reports are deleted.** The report a TV sends when someone presses Get help was kept until the TV or profile was removed. It now goes about a day after the session's hour is up.
 - **Error reports no longer say what you had open.** On a server with `SENTRY_DSN` set, title IDs, searches and share codes are taken out of addresses, and clicks and request contents aren't sent.
 - **What a kids profile watches is no longer sent to your AI provider.** Kids profiles get no AI picks, the Home folders assistant leaves out what they watched and rated, and Settings › AI recommendations now says what is sent for everyone else.

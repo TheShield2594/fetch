@@ -195,6 +195,19 @@ class TrackingState(
         TrackingService.SIMKL -> simkl.userName(tokens)
     }
 
+    /** Check everything: whether [service]'s sign-in still works, asked of the service itself; null when not connected. */
+    suspend fun check(service: TrackingService): com.fetch.desktop.checks.TrackerProbe? {
+        if (account(service) == null) return null
+        return try {
+            withTokens(service) { userName(service, it) }?.let { com.fetch.desktop.checks.TrackerProbe.OK }
+                ?: com.fetch.desktop.checks.TrackerProbe.SIGNED_OUT
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            com.fetch.desktop.checks.TrackerProbe.UNREACHABLE
+        }
+    }
+
     internal fun setAccount(service: TrackingService, account: TrackingAccount?) {
         accounts = when (service) {
             TrackingService.TRAKT -> accounts.copy(trakt = account)

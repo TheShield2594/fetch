@@ -249,7 +249,20 @@ val desktopSettingsTitles: Map<String, String> = mapOf(
     "check_now" to "Check now",
     "settings_folder" to "Settings folder",
     "fetch_links" to "fetch:// links",
-    "stremio_links" to "stremio:// links"
+    "stremio_links" to "stremio:// links",
+    "import_from_another_source" to "Import from another source",
+    "import" to "Import",
+    "import_stremio_account" to "Stremio account",
+    "check_everything_title" to "Check everything",
+    "check_sources_title" to "Sources",
+    "check_sync_title" to "Website sync",
+    "check_servers_title" to "Media servers",
+    "check_trackers_title" to "Trackers",
+    "check_storage_title" to "Storage",
+    "check_update_title" to "Updates",
+    "check_clock_title" to "Computer clock",
+    "advanced_section_network_tests" to "Network tests",
+    "stream_test_card_title" to "Run Last Played Stream Speed Test"
 ) + SponsorBlockCategory.entries.associate { category ->
     "sponsorblock_${category.apiName}" to category.label.replaceFirstChar { it.titlecase() }
 }
@@ -263,6 +276,7 @@ val desktopSettingsSectionTitles: Map<String, String> = mapOf(
     "essential_subtitles_and_audio" to "Subtitles and audio",
     "playback_section_interface" to "Player interface",
     "buffer" to "Buffer",
+    "advanced_section_network_tests" to "Network tests",
     "advanced" to "Advanced",
     "when_you_press_play" to "When you press Play",
     "quality" to "Quality",

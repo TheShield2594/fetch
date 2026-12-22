@@ -191,6 +191,8 @@ private fun SettingsPageContent(state: AppState, page: SettingsPage, essential: 
         SettingsPage.APPEARANCE -> AppearancePage(state)
         SettingsPage.LAYOUT -> if (essential) EssentialLayoutPage(state) else LayoutPage(state)
         SettingsPage.TRACKING -> TrackingPage(state)
+        SettingsPage.IMPORT -> ImportPage(state)
+        SettingsPage.CHECK_EVERYTHING -> CheckEverythingPage(state)
         SettingsPage.YOUTUBE -> YouTubeSettingsPage(state)
         SettingsPage.TMDB -> if (essential) EssentialTmdbPage(state) else TmdbPage(state)
         SettingsPage.MDBLIST -> if (essential) EssentialMdbListPage(state) else MdbListPage(state)

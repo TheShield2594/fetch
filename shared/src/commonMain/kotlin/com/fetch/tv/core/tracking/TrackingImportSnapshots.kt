@@ -107,7 +107,8 @@ object TrackingImportSnapshots {
         }
         val resume = progress.entries
             // Its own points only: those read from a tracker or the website are theirs.
-            .filter { !it.upNext && !it.hidden && it.positionMs > 0 && it.source == null }
+            // One imported earlier may be a percentage without a position.
+            .filter { !it.upNext && !it.hidden && (it.positionMs > 0 || (it.remotePercent ?: 0f) > 0f) && it.source == null }
             .map { it.toWatchProgress().copy(progressPercent = it.remotePercent) }
             .filter { it.isInProgress() }
         return TrackingImportSnapshot(watched = watched, inProgress = resume)

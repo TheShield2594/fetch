@@ -16,7 +16,11 @@ import com.fetch.tv.data.mdblist.mdbListImageUrl
 import com.fetch.tv.data.mdblist.number
 import com.fetch.tv.data.mdblist.obj
 import com.fetch.tv.data.mdblist.text
+import com.fetch.tv.data.tracking.HistoryMark
+import com.fetch.tv.data.tracking.RemotePlayback
+import com.fetch.tv.data.tracking.RemoteWatched
 import com.fetch.tv.data.tracking.ScrobbleAction
+import com.fetch.tv.data.tracking.TrackedItem
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -138,6 +142,12 @@ data class MdbListTarget(val ids: MdbListIds, val isMovie: Boolean, val season: 
                 .takeIf { it.isEpisode }
         }
     }
+}
+
+/** A movie or one episode, by its IMDb id; null for a whole show (MDBList's calls name episodes). */
+fun TrackedItem.toMdbListTarget(): MdbListTarget? {
+    if (!isMovie && !isEpisode) return null
+    return MdbListTarget(MdbListIds(imdb = imdbId), isMovie, season.takeIf { !isMovie }, episode.takeIf { !isMovie }, title)
 }
 
 /** A resume point on MDBList (`/sync/playback`). [progress] is 0–100. */
@@ -338,6 +348,51 @@ class MdbListSyncClient(private val http: MdbListHttp) {
         else http.post("/sync/watched/remove", body, auth)
     }
 
+    /**
+     * Resume points of titles with an IMDb id, as Trakt's and Simkl's are read: those at 80% or
+     * past, and those in a show (or season) dropped on MDBList, are left out.
+     */
+    suspend fun remotePlayback(auth: MdbListAuth): List<RemotePlayback> {
+        val points = playback(auth).filter { it.ids.imdb != null && it.progress < MDBLIST_COMPLETION_PERCENT }
+        // Dropped shows are only read when there is a show's resume point they could hide.
+        val dropped = if (points.any { !it.isMovie }) dropped(auth) else emptyList()
+        return points
+            .filterNot { point -> !point.isMovie && dropped.any { it.ids.matches(point.ids) && (it.season == null || it.season == point.season) } }
+            .mapNotNull { it.toRemote() }
+    }
+
+    /**
+     * Everything watched with an IMDb id, as Trakt's and Simkl's is read. MDBList's history
+     * doesn't say when each was watched: no Next Up from it.
+     */
+    suspend fun remoteWatched(auth: MdbListAuth): RemoteWatched {
+        val movies = linkedSetOf<String>()
+        val episodes = linkedMapOf<String, MutableSet<Pair<Int, Int>>>()
+        for (item in watched(auth).items) {
+            val imdb = item.ids.imdb ?: continue
+            val season = item.season
+            val episode = item.episode
+            if (item.isMovie) movies += imdb
+            else if (season != null && episode != null) episodes.getOrPut(imdb) { linkedSetOf() } += season to episode
+        }
+        return RemoteWatched(movies, episodes)
+    }
+
+    /**
+     * Adds every one of [marks] to the watched history (POST /sync/watched, in one request,
+     * each at the time it was watched), for an import. Answers how many MDBList doesn't know.
+     */
+    suspend fun addAllToHistory(auth: MdbListAuth, marks: List<HistoryMark>, nowMs: Long = currentTimeMillis()): Int {
+        val known = marks.mapNotNull { mark -> mark.item.toMdbListTarget()?.let { it to epochMillisToIsoInstant(mark.watchedAtMs ?: nowMs) } }
+        if (known.isEmpty()) return marks.size
+        val times = known.toMap()
+        val answer = http.post("/sync/watched", historyPayload(known.map { it.first }) { times.getValue(it) }, auth).json().obj()
+        val refused = (answer["not_found"] as? JsonObject)?.values.orEmpty().sumOf { value ->
+            if (value is JsonArray) value.size else value.toString().toIntOrNull()?.coerceAtLeast(0) ?: 0
+        }
+        return marks.size - known.size + refused.coerceAtMost(known.size)
+    }
+
     /** Drops a resume point (POST /scrobble/clear), when it leaves Continue Watching. */
     suspend fun clearPlayback(auth: MdbListAuth, target: MdbListTarget) {
         try {
@@ -351,13 +406,16 @@ class MdbListSyncClient(private val http: MdbListHttp) {
         private const val MAX_PAGES = 200
 
         /** The TV's `mdbListHistoryPayload`: movies, and shows with their season's episode. */
-        fun historyPayload(targets: List<MdbListTarget>, watchedAt: String?): JsonObject = buildJsonObject {
+        fun historyPayload(targets: List<MdbListTarget>, watchedAt: String?): JsonObject = historyPayload(targets) { watchedAt }
+
+        /** The same, each watched at its own time. */
+        fun historyPayload(targets: List<MdbListTarget>, watchedAt: (MdbListTarget) -> String?): JsonObject = buildJsonObject {
             val movies = targets.filter { it.isMovie }.distinctBy { it.ids }
             val episodes = targets.filter { it.isEpisode }
             if (movies.isNotEmpty()) put("movies", JsonArray(movies.map { m ->
                 buildJsonObject {
                     put("ids", m.ids.json())
-                    watchedAt?.let { put("watched_at", it) }
+                    watchedAt(m)?.let { put("watched_at", it) }
                 }
             }))
             if (episodes.isNotEmpty()) put("shows", JsonArray(episodes.groupBy { it.ids }.map { (ids, eps) ->
@@ -369,13 +427,25 @@ class MdbListSyncClient(private val http: MdbListHttp) {
                             put("episodes", JsonArray(inSeason.distinctBy { it.episode }.map { ep ->
                                 buildJsonObject {
                                     put("number", ep.episode!!)
-                                    watchedAt?.let { put("watched_at", it) }
+                                    watchedAt(ep)?.let { put("watched_at", it) }
                                 }
                             }))
                         }
                     }))
                 }
             }))
+        }
+
+        private fun MdbListPlayback.toRemote(): RemotePlayback? {
+            val imdb = ids.imdb ?: return null
+            if (!isMovie && (season == null || episode == null)) return null
+            return RemotePlayback(
+                item = TrackedItem(imdb, if (isMovie) TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES, season, episode, title),
+                progressPercent = progress,
+                pausedAtEpochMs = updatedAtMs,
+                showTitle = title.takeIf { !isMovie },
+                episodeTitle = episodeTitle
+            )
         }
 
         internal fun decodePlayback(row: JsonObject): MdbListPlayback? {

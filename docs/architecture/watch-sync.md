@@ -336,6 +336,11 @@ finish kept in the queue, false otherwise (a pause or a stop short of 80% that f
 The player ignores the answer; the Apple TV's import into the website (`FetchKit.writeImport`,
 used by every import source, Stremio's included) counts a resume point as imported only when it
 is true, and as failed otherwise, so the summary never claims a point the website doesn't have.
+The desktop's import (`HistoryImportState`, #1704) writes to the website the same way: marks through
+`setWatched` with their own time (`dateUnknown` when there is none), each point as a pause counted
+only when it landed. Into Trakt, Simkl or MDBList it sends marks up to 50 to a request
+(`TrackerImportTarget`), as those services limit how often they are written to. Every import plans
+by the shared `planTrackingImport`: it only adds, and keeps whichever resume point is newer.
 
 A mark or unmark made by hand (`FetchWebsiteTracker.setWatched`) shows at once and goes into the
 same queue when the website doesn't take it (#1523): a mark with its own time and `dateUnknown`,

@@ -150,12 +150,13 @@ import com.fetch.tv.data.repository.remapTraktReads
 import com.fetch.tv.data.repository.toEpisodeMappingEntries
 import com.fetch.tv.data.website.FETCH_WEBSITE_PROVIDER_STORAGE_ID
 import com.fetch.tv.core.tracking.TrackingExternalIds
-import com.fetch.tv.core.tracking.buildStremioSnapshot
+import com.fetch.tv.core.tracking.StremioImporter
+import com.fetch.tv.core.tracking.StremioLinkException
+import com.fetch.tv.core.tracking.importPlaybackTarget
 import com.fetch.tv.ui.screens.player.PlayerSubtitleCueParser
 import com.fetch.tv.data.stremio.StremioAccountClient
 import com.fetch.tv.core.tracking.TrackingImportSnapshot
 import com.fetch.tv.core.tracking.TrackingImportSnapshots
-import com.fetch.tv.core.tracking.parseTrackingExternalIds
 import com.fetch.tv.core.tracking.planTrackingImport
 import com.fetch.tv.core.tracking.TrackingMediaReference
 import com.fetch.tv.core.tracking.buildTrackingMediaReference
@@ -283,7 +284,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -7300,7 +7300,7 @@ class FetchKit internal constructor(
                 val active = tracker
                 for (item in plan.watched) {
                     if (!still()) break
-                    val target = importTarget(item.contentId, item.contentType, item.title, item.poster, item.season, item.episode)
+                    val target = importPlaybackTarget(item.contentId, item.contentType, item.title, item.poster, item.season, item.episode)
                     val sent = target != null && quietlyTrue {
                         active.setWatched(target, true, item.watchedAt.takeIf { it > 0 }, dateUnknown = item.watchedAt <= 0)
                         true
@@ -7309,7 +7309,7 @@ class FetchKit internal constructor(
                 }
                 for (point in plan.progress) {
                     if (!still()) break
-                    val target = importTarget(point.contentId, point.contentType, point.name, point.poster, point.season, point.episode)
+                    val target = importPlaybackTarget(point.contentId, point.contentType, point.name, point.poster, point.season, point.episode)
                     // A pause leaves a resume point at this percentage, as it does from the player.
                     // Counted only when the website took it: a pause that fails isn't kept to send
                     // again, so it is lost, and the summary says it failed.
@@ -7359,6 +7359,7 @@ class FetchKit internal constructor(
     }
 
     private val stremio = StremioAccountClient(http)
+    private val stremioImporter = StremioImporter(stremio, now)
 
     /**
      * A Stremio link code for [importFromStremio], and the page on stremio.com where a phone
@@ -7373,73 +7374,29 @@ class FetchKit internal constructor(
      * TV's `startStremioLink` does: waits for [code] to be approved (every
      * [StremioAccountClient.LINK_POLL_MS], for up to [StremioAccountClient.LINK_TIMEOUT_MS]),
      * reads the library once, fetches each series' episodes from the addons to place its watched
-     * episodes (shared [buildStremioSnapshot]), writes it as [importHistory] does, then signs the
+     * episodes (shared [StremioImporter]), writes it as [importHistory] does, then signs the
      * session out again. Fails with [STREMIO_EXPIRED], [STREMIO_NETWORK] or
      * [STREMIO_PROFILE_CHANGED] (the Android TV's three reasons) before anything is written.
      */
     fun importFromStremio(code: String, completion: (ImportSummary?, String?) -> Unit): FetchRequest = run(completion) {
         val slot = currentSlot
         val generation = profileGeneration
-        val authKey = awaitStremioApproval(code)
+        val authKey = try {
+            stremioImporter.awaitApproval(code)
+        } catch (e: StremioLinkException) {
+            error(if (e.reason == StremioLinkException.Reason.NETWORK) STREMIO_NETWORK else STREMIO_EXPIRED)
+        }
         var signedOut = false
         val summary = try {
             // The import lands in the profile that asked for it, not whichever is open at approval.
             if (generation != profileGeneration) error(STREMIO_PROFILE_CHANGED)
-            val items = stremio.library(authKey)
-            val lookups = Semaphore(StremioAccountClient.META_CONCURRENCY)
-            val videos = coroutineScope {
-                items.filter { it.isSeries && (!it.watched.isNullOrBlank() || it.timeOffset > 0L) }
-                    .map { item -> async { item.id to lookups.withPermit { stremioEpisodes(item.id) } } }
-                    .awaitAll()
-                    .toMap()
-            }
-            val snapshot = buildStremioSnapshot(items) { item -> videos[item.id] }
+            val snapshot = stremioImporter.read(authKey) { id -> addons.meta(installed.values.toList(), "series", id)?.videos }
             writeImport(slot, generation, ImportPlace(ImportPlaces.STREMIO, ImportPlaces.STREMIO_NAME), importChoices().target, snapshot)
         } finally {
-            withContext(NonCancellable) {
-                signedOut = try {
-                    stremio.logout(authKey)
-                    true
-                } catch (_: Exception) {
-                    // Refused or not reached: the import stands, and its summary says so. Not
-                    // retried: the key isn't kept, and Stremio ends the session in time itself.
-                    false
-                }
-            }
+            // Refused or not reached: the import stands, and its summary says so.
+            signedOut = stremioImporter.signOut(authKey)
         }
         if (signedOut) summary else summary.withSignOutUnconfirmed()
-    }
-
-    /** The auth key once [code] is approved; fails when it expires or Stremio can't be reached. */
-    private suspend fun awaitStremioApproval(code: String): String {
-        val expiresAt = now() + StremioAccountClient.LINK_TIMEOUT_MS
-        var failures = 0
-        // Counted too, so a clock that stands still (or is set back) can't keep it waiting.
-        var polls = StremioAccountClient.LINK_TIMEOUT_MS / StremioAccountClient.LINK_POLL_MS
-        while (now() < expiresAt && polls-- > 0) {
-            delay(StremioAccountClient.LINK_POLL_MS)
-            val key = try {
-                stremio.readLinkCode(code).also { failures = 0 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (++failures >= StremioAccountClient.LINK_MAX_FAILURES) error(STREMIO_NETWORK)
-                null
-            }
-            if (key != null) return key
-        }
-        error(STREMIO_EXPIRED)
-    }
-
-    /** A series' episodes from the profile's addons, for placing Stremio's watched bits; null when none answered. */
-    private suspend fun stremioEpisodes(id: String): List<com.fetch.tv.domain.model.Video>? = try {
-        withTimeoutOrNull(StremioAccountClient.META_TIMEOUT_MS) {
-            addons.meta(installed.values.toList(), "series", id)?.videos?.takeIf { it.isNotEmpty() }
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
     }
 
     /** What [place] holds for the profile in [slot] now, read fresh. */
@@ -7456,17 +7413,6 @@ class FetchKit internal constructor(
             link.withTokens(slot) { tokens -> TrackingImportSnapshots.fromRemote(link.playback(tokens), link.watched(tokens), place) }
                 ?: error("${importPlace(place).name} isn't connected")
         }
-    }
-
-    /** A title the import writes to the website, by its IMDb id; null without one. */
-    private fun importTarget(contentId: String, type: String, name: String, poster: String?, season: Int?, episode: Int?): PlaybackTarget? {
-        val imdb = parseTrackingExternalIds(contentId).imdb ?: contentId.substringBefore(':').takeIf { it.startsWith("tt") } ?: return null
-        val isMovie = type.lowercase().let { it == "movie" || it == "film" }
-        val video = if (!isMovie && season != null && episode != null) {
-            com.fetch.tv.domain.model.Video("$imdb:$season:$episode", "", null, null, season = season, episode = episode, overview = null)
-        } else null
-        if (!isMovie && video == null) return null
-        return PlaybackTarget(imdb, if (isMovie) "movie" else "series", name.ifBlank { imdb }, poster, null, null, video)
     }
 
     /** [block]'s answer, false for any failure but a cancellation. */

@@ -13,15 +13,14 @@ class SettingsCatalogTest {
             listOf(
                 "Profiles", "Playback basics", "Player", "Streams", "Up Next", "Audio", "Subtitles", "Video",
                 "Skip segments", "Addons", "Media servers", "Live TV", "Metadata", "Home", "Layout", "Appearance", "Account",
-                "Tracking", "YouTube", "Advanced", "About"
+                "Tracking", "YouTube", "Check everything", "Advanced", "About"
             ),
             SettingsCatalog.railPages(SettingsPlatform.DESKTOP).map { it.englishName }
         )
-        // The TV has two pages more, under System: Check everything and Configure from phone.
+        // The TV has one page more, under System: Configure from phone.
         assertEquals(
             SettingsCatalog.railPages(SettingsPlatform.DESKTOP),
-            SettingsCatalog.railPages(SettingsPlatform.TV) -
-                setOf(SettingsPageId.CHECK_EVERYTHING, SettingsPageId.PHONE)
+            SettingsCatalog.railPages(SettingsPlatform.TV) - SettingsPageId.PHONE
         )
     }
 

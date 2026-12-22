@@ -7,12 +7,9 @@ import com.fetch.tv.data.mdblist.MdbListException
 import com.fetch.tv.data.mdblist.MdbListItem
 import com.fetch.tv.data.mdblist.MdbListList
 import com.fetch.tv.data.mdblist.MdbListPoll
-import com.fetch.tv.data.mdblist.sync.MDBLIST_COMPLETION_PERCENT
-import com.fetch.tv.data.mdblist.sync.MdbListDropped
-import com.fetch.tv.data.mdblist.sync.MdbListIds
-import com.fetch.tv.data.mdblist.sync.MdbListPlayback
 import com.fetch.tv.data.mdblist.sync.MdbListSyncClient
 import com.fetch.tv.data.mdblist.sync.MdbListTarget
+import com.fetch.tv.data.mdblist.sync.toMdbListTarget
 import com.fetch.tv.data.tracking.RemotePlayback
 import com.fetch.tv.data.tracking.RemoteWatched
 import com.fetch.tv.data.tracking.ScrobbleAction
@@ -93,38 +90,21 @@ internal class MdbListLink(
     override suspend fun revoke(tokens: TrackingTokens) = client.revoke(MdbListAccount(0, refreshToken = tokens.refreshToken))
 
     override suspend fun scrobble(tokens: TrackingTokens, action: ScrobbleAction, item: TrackedItem, percent: Float) {
-        val target = item.toTarget() ?: return
+        val target = item.toMdbListTarget() ?: return
         call(tokens) { auth -> sync.scrobble(auth, action, target, percent.toDouble()) }
     }
 
-    override suspend fun playback(tokens: TrackingTokens): List<RemotePlayback> = call(tokens) { auth ->
-        val points = sync.playback(auth).filter { it.ids.imdb != null && it.progress < MDBLIST_COMPLETION_PERCENT }
-        // Dropped shows are only read when there is a show's resume point they could hide.
-        val dropped = if (points.any { !it.isMovie }) sync.dropped(auth) else emptyList()
-        points.filterNot { !it.isMovie && it.isDropped(dropped) }.mapNotNull { it.toRemote() }
-    }
+    override suspend fun playback(tokens: TrackingTokens): List<RemotePlayback> = call(tokens) { sync.remotePlayback(it) }
 
-    override suspend fun watched(tokens: TrackingTokens): RemoteWatched = call(tokens) { auth ->
-        val movies = linkedSetOf<String>()
-        val episodes = linkedMapOf<String, MutableSet<Pair<Int, Int>>>()
-        for (item in sync.watched(auth).items) {
-            val imdb = item.ids.imdb ?: continue
-            val season = item.season
-            val episode = item.episode
-            if (item.isMovie) movies += imdb
-            else if (season != null && episode != null) episodes.getOrPut(imdb) { linkedSetOf() } += season to episode
-        }
-        // MDBList's history doesn't say when each was watched: no Next Up from it, as on the desktop.
-        RemoteWatched(movies, episodes)
-    }
+    override suspend fun watched(tokens: TrackingTokens): RemoteWatched = call(tokens) { sync.remoteWatched(it) }
 
     override suspend fun setHistory(tokens: TrackingTokens, item: TrackedItem, watched: Boolean) {
-        val target = item.toTarget() ?: return
+        val target = item.toMdbListTarget() ?: return
         call(tokens) { auth -> sync.setWatched(auth, listOf(target), watched, clock()) }
     }
 
     override suspend fun recordPlay(tokens: TrackingTokens, item: TrackedItem, watchedAtMs: Long) {
-        val target = item.toTarget() ?: return
+        val target = item.toMdbListTarget() ?: return
         call(tokens) { auth -> sync.setWatched(auth, listOf(target), true, watchedAtMs) }
     }
 
@@ -143,27 +123,6 @@ internal class MdbListLink(
     } catch (e: MdbListException) {
         if (e.status == 401) throw TrackingAuthException("MDBList signed this profile out") else throw e
     }
-}
-
-/** A movie or one episode, by its IMDb id; null for a whole show (MDBList's calls name episodes). */
-internal fun TrackedItem.toTarget(): MdbListTarget? {
-    if (!isMovie && !isEpisode) return null
-    return MdbListTarget(MdbListIds(imdb = imdbId), isMovie, season.takeIf { !isMovie }, episode.takeIf { !isMovie }, title)
-}
-
-private fun MdbListPlayback.isDropped(dropped: List<MdbListDropped>): Boolean =
-    dropped.any { it.ids.matches(ids) && (it.season == null || it.season == season) }
-
-private fun MdbListPlayback.toRemote(): RemotePlayback? {
-    val imdb = ids.imdb ?: return null
-    if (!isMovie && (season == null || episode == null)) return null
-    return RemotePlayback(
-        item = TrackedItem(imdb, if (isMovie) TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES, season, episode, title),
-        progressPercent = progress,
-        pausedAtEpochMs = updatedAtMs,
-        showTitle = title.takeIf { !isMovie },
-        episodeTitle = episodeTitle
-    )
 }
 
 /**

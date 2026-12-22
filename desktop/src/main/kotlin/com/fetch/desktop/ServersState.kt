@@ -188,6 +188,11 @@ class ServersState(
     fun setLibrarySelected(account: ServerAccount, lib: ServerLib, on: Boolean) =
         update(account.copy(libraries = account.libraries.map { if (it.id == lib.id) it.copy(selected = on) else it }))
 
+    /** Check everything: asks [account] for its libraries; throws when it doesn't answer. */
+    suspend fun probe(account: ServerAccount) {
+        withContext(Dispatchers.IO) { client(account.kind).libraries(account) }
+    }
+
     /** Fetches the server's libraries again, keeping which ones were picked. */
     fun refreshLibraries(account: ServerAccount) {
         scope.launch {

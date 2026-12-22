@@ -54,7 +54,7 @@ fun AppState.setExperienceMode(mode: ExperienceMode) =
 fun AdvancedSettingsPage(state: AppState) {
     val essential = state.settings.experience.isEssential
     var confirming by remember { mutableStateOf<ExperienceMode?>(null) }
-    PageHeader("Advanced", subtitle = if (essential) "Switch to Advanced for the full settings surface." else "Experience mode and setup.")
+    PageHeader("Advanced", subtitle = if (essential) "Switch to Advanced for the full settings surface." else "Experience mode, setup and network tests.")
     SettingsSection("Experience mode") {
         SettingsRow(
             "Experience mode",
@@ -76,6 +76,7 @@ fun AdvancedSettingsPage(state: AppState) {
             onClick = { FirstRunState.reopen() }
         ) { Icon(FetchIcons.ChevronRight, contentDescription = null, tint = FetchPalette.TextMuted) }
     }
+    StreamSpeedSection(state.speedTest)
     confirming?.let { target ->
         ExperienceModeConfirmationDialog(target, onConfirm = { state.setExperienceMode(target) }, onDismiss = { confirming = null })
     }

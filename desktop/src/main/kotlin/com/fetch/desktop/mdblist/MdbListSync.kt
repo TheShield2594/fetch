@@ -1,10 +1,16 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.core.tracking.TrackingImportSnapshot
+import com.fetch.tv.core.tracking.TrackingImportSnapshots
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.mdblist.sync.toMdbListTarget
 import com.fetch.tv.data.mdblist.sync.toProgressEntry
+import com.fetch.tv.data.tracking.HistoryMark
 import com.fetch.tv.data.tracking.OutboxEntry
 import com.fetch.tv.data.tracking.ScrobbleAction
+import com.fetch.tv.data.tracking.TrackedItem
+import com.fetch.tv.data.tracking.WatchProgressSourceOption
 import kotlinx.coroutines.CancellationException
 
 // MDBList's sync client and its models live in :shared (com.fetch.tv.data.mdblist.sync), where
@@ -92,6 +98,20 @@ class MdbListTracker(
             cache?.save(state)
             state.continueWatching() to state.watchedIds()
         }
+    }
+
+    /** Everything MDBList holds for this account, read in full for an import; null when not connected. */
+    suspend fun importSnapshot(): TrackingImportSnapshot? = account.withAuth { auth ->
+        TrackingImportSnapshots.fromRemote(client.remotePlayback(auth), client.remoteWatched(auth), WatchProgressSourceOption.MDBLIST.key)
+    }
+
+    /** Adds an import's [marks] to the history; how many MDBList doesn't know, null when not connected. */
+    suspend fun addAllToHistory(marks: List<HistoryMark>): Int? = account.withAuth { auth -> client.addAllToHistory(auth, marks) }
+
+    /** Leaves an import's resume point for [item] at [percent]; false when not connected. Throws when refused. */
+    suspend fun importResumePoint(item: TrackedItem, percent: Float): Boolean {
+        val target = item.toMdbListTarget() ?: return false
+        return account.withAuth { auth -> client.scrobble(auth, ScrobbleAction.PAUSE, target, percent.toDouble()) } != null
     }
 
     /** Whether [block]'s request got through; one that didn't isn't worth interrupting playback for. */

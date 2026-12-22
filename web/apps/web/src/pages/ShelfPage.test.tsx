@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
@@ -6,7 +6,9 @@ import { TitlePanelProvider } from "../components/media-detail/titlePanel";
 import { ApiError, type CatalogList, type ListItemWithMeta, OfflineWriteQueuedError, type PlaybackProgress, type SeriesProgress } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { ShelfPage } from "./ShelfPage";
+import { first } from "../test/present";
 import { cachePrefixes } from "../utils/cacheKeys";
+import { currentRefresh } from "../hooks/usePullToRefresh";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -1364,5 +1366,31 @@ describe("ShelfPage", () => {
       await user.clear(screen.getByRole("searchbox", { name: "Filter the library by title" }));
       expect(within(toolbar).getByText("1 selected")).toBeInTheDocument();
     });
+  });
+});
+
+describe("ShelfPage pull to refresh", () => {
+  it("doesn't bring back a card dismissed while the pull was out", async () => {
+    const user = userEvent.setup();
+    getPlayback.mockResolvedValue({ playback: [paused()] });
+    deletePlayback.mockResolvedValue(undefined as never);
+    renderShelf();
+    expect((await screen.findAllByText("Understudy")).length).toBeGreaterThan(0);
+
+    // The pull's playback answer is in, from before the dismissal; its lists aren't.
+    let landLists = () => {};
+    getLists.mockReturnValueOnce(new Promise((done) => (landLists = () => done({ lists: [list("l1", "Renamed")] }))));
+    let pulled: Promise<unknown> | void = undefined;
+    act(() => {
+      pulled = currentRefresh()?.();
+    });
+    await user.click(first(screen.getAllByRole("button", { name: /remove.*understudy|dismiss.*understudy|understudy.*continue/i }), "the card's dismiss button"));
+    await waitFor(() => expect(screen.queryByText("Understudy")).not.toBeInTheDocument());
+
+    await act(async () => {
+      landLists();
+      await pulled;
+    });
+    expect(screen.queryByText("Understudy")).not.toBeInTheDocument();
   });
 });

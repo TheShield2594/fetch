@@ -740,6 +740,25 @@ export function DetailPanel({
     void handleCheckin(season, episode).catch(() => onShowToast("Could not check in", "error"));
   };
 
+  // Whether the hero, and the title over it, has scrolled under the top edge.
+  const [titleBar, setTitleBar] = useState(false);
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content) return;
+    const read = () => {
+      const hero = content.querySelector<HTMLElement>(".vt-title-hero");
+      setTitleBar(!!hero && content.scrollTop > hero.offsetHeight - 68);
+    };
+    read();
+    content.addEventListener("scroll", read, { passive: true });
+    // The hero's height follows the window's: a turned phone moves the line.
+    window.addEventListener("resize", read);
+    return () => {
+      content.removeEventListener("scroll", read);
+      window.removeEventListener("resize", read);
+    };
+  }, []);
+
   const backdrop = item.background ? heroBackdropSources(item.background) : null;
   const heroPlaceholder = heroArt ? heroPlaceholderSource(heroArt, heroArtIsPoster) : null;
   // The backdrop URL that has finished loading, so a hop's new backdrop fades
@@ -777,7 +796,9 @@ export function DetailPanel({
            * in the middle of a blurred copy of the page behind it, with every
            * section in one narrow scrolling column.
            */
-          className={`glass-surface overlay-panel relative flex h-full w-full max-h-screen flex-col overflow-hidden shadow-e3 sm:h-auto sm:max-h-[88vh] sm:max-w-2xl sm:rounded-3xl sm:border lg:h-full lg:max-h-none lg:max-w-[110rem] lg:rounded-none lg:border-y-0 ${exiting ? "overlay-exit" : ""} bg-page-0 border-line`}
+          // Focused by script when it opens, and by nothing else: the ring drew a
+          // white line down both edges of a phone screen.
+          className={`glass-surface overlay-panel focus:outline-none relative flex h-full w-full max-h-screen flex-col overflow-hidden shadow-e3 sm:h-auto sm:max-h-[88vh] sm:max-w-2xl sm:rounded-3xl sm:border lg:h-full lg:max-h-none lg:max-w-[110rem] lg:rounded-none lg:border-y-0 ${exiting ? "overlay-exit" : ""} bg-page-0 border-line`}
         >
           {/* Close — the 36px glass circle the platform floats over artwork,
               rather than a chip borrowed from the page behind it. Hovers to
@@ -791,6 +812,21 @@ export function DetailPanel({
           >
             <X className="h-4 w-4" />
           </button>
+
+          {/* The title, once its own has scrolled away. Without the bar the
+              close button floated over the episode list, on top of the ticks
+              and menus passing under it. Below `lg` only: from there the panel
+              has room to spare beside it. */}
+          <div
+            aria-hidden="true"
+            data-testid="detail-title-bar"
+            data-shown={titleBar || undefined}
+            className={`pointer-events-none absolute inset-x-0 top-0 z-[25] flex h-[4.25rem] items-center border-b-[0.5px] border-line pl-5 pr-16 backdrop-blur-xl transition-opacity duration-base [background-color:var(--bar-tint)] sm:pl-8 lg:hidden ${titleBar ? "opacity-100" : "opacity-0"}`}
+          >
+            <span className={`truncate text-headline font-semibold text-ink transition-transform duration-base ease-settle ${titleBar ? "" : "translate-y-1.5"}`}>
+              {displayName}
+            </span>
+          </div>
 
           <div ref={contentRef} className="relative z-20 min-h-0 flex-1 overflow-y-auto">
           {/* `isolate`: on a desktop the artwork sits behind the header at a
@@ -826,7 +862,7 @@ export function DetailPanel({
             * `contents`: the artwork becomes a band across the top of the whole
             * panel, and the title becomes a cell of the grid above.
             */}
-          <div className="relative z-0 -mx-5 flex h-[42vh] max-h-[26rem] min-h-[15rem] flex-col justify-end overflow-hidden sm:-mx-8 sm:h-[22rem] lg:contents">
+          <div className="relative z-0 -mx-5 flex h-[42vh] max-h-[26rem] min-h-[15rem] flex-col justify-end overflow-hidden sm:-mx-8 sm:h-[min(22rem,52vh)] sm:min-h-[12rem] lg:contents">
             {/* `vt-title-hero`: below `lg` this is where the tapped poster
                 lands when the title opens — see utils/viewTransition.ts. */}
             <div
@@ -1012,12 +1048,17 @@ export function DetailPanel({
             * nowhere else, and so is checking in.
             */}
           <div className="order-1 -mt-2 lg:col-start-2 lg:row-start-2 lg:mt-6">
-            <div className="flex items-stretch gap-2.5 lg:max-w-md">
+            {/* On a phone the primary has a row to itself and the rest share
+                the next: beside "Watching now" and two squares, "Mark S1 E5
+                watched" had 60px left and spilled out of its own button. The
+                same happens in a desktop's middle column, so there the row
+                wraps when it runs out. A tablet's card has room for one. */}
+            <div className="flex flex-wrap items-stretch gap-2.5 sm:max-lg:flex-nowrap lg:max-w-[32.5rem]">
               <button
                 type="button"
                 onClick={openWatchModal}
                 disabled={!progressionReady}
-                className="btn-primary h-[3.125rem] min-w-0 flex-1 rounded-2xl text-headline"
+                className="btn-primary min-h-[3.125rem] min-w-0 flex-1 basis-full rounded-2xl px-3 text-headline sm:whitespace-nowrap sm:max-lg:basis-0 lg:basis-auto"
               >
                 <Check className="h-[1.125rem] w-[1.125rem]" strokeWidth={2.5} />
                 {/* One verb for one act, as on every card: the website marks
@@ -1044,7 +1085,7 @@ export function DetailPanel({
                 // What it does, for a pointer that hovers; the line under the
                 // row says the same for everyone else.
                 title="Pins it to the top of Discover until you stop. Mark watched when you finish."
-                className="btn-secondary h-[3.125rem] flex-none rounded-2xl px-4 text-callout"
+                className="btn-secondary h-[3.125rem] flex-1 whitespace-nowrap rounded-2xl px-3 text-callout sm:flex-none sm:px-4"
               >
                 <Radio aria-hidden="true" className="h-4 w-4" />
                 Watching now

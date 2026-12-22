@@ -1,6 +1,6 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { crossfadeLinkClick } from "../utils/viewTransition";
+import { crossfadeLinkClick, prefersReducedMotion } from "../utils/viewTransition";
 import { MoreHorizontal } from "lucide-react";
 import { isNavItemActive as isItemActive, MORE_NAV_ITEMS, PRIMARY_NAV_ITEMS } from "./navDestinations";
 import { prefetchRoute } from "../utils/routePrefetch";
@@ -15,10 +15,24 @@ export { MORE_NAV_ITEMS, PRIMARY_NAV_ITEMS };
 const loadMoreSheet = () => import("./MoreSheet");
 const MoreSheet = lazy(() => loadMoreSheet().then((m) => ({ default: m.MoreSheet })));
 
+/**
+ * A tap on the tab you are already on goes back to the top of the page, as it
+ * does in every app with a tab bar. Already there, the link does what it always
+ * did: it opens the tab's own root (out of a list, or a filtered Shelf).
+ */
+function scrollToTopInstead(event: MouseEvent<HTMLAnchorElement>, to: string, pathname: string): boolean {
+  const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+  if (!plain || to !== pathname || window.scrollY <= 0) return false;
+  event.preventDefault();
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  return true;
+}
+
 // `px-1` on each tab is the gap between two labels: without it, a label as wide
-// as its slot sat flush against its neighbour's.
+// as its slot sat flush against its neighbour's. Half that under 360px, where
+// the whole gap cost "Discover" its last two letters.
 const TAB_CLASSES =
-  "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-full px-1 py-2 text-2xs leading-none transition-[color,transform] duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+  "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-full px-0.5 py-2 text-2xs min-[360px]:px-1 leading-none transition-[color,transform] duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 /**
  * The floating tab bar.
@@ -126,7 +140,9 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
                 onTouchStart={() => prefetchRoute(item.to)}
                 // A crossfade between the two pages where the browser has one
                 // (#1096); a plain navigation everywhere else.
-                onClick={(e) => crossfadeLinkClick(e, item.to, () => void navigate(item.to))}
+                onClick={(e) => {
+                  if (!scrollToTopInstead(e, item.to, pathname)) crossfadeLinkClick(e, item.to, () => void navigate(item.to));
+                }}
               >
                 <Icon className="h-6 w-6 flex-none" strokeWidth={isActive ? 2.1 : 1.9} />
                 {/* `min-w-0` on the tab plus `truncate` here means a label

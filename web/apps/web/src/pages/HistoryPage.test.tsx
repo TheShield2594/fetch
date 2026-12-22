@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react-router";
 import type { WatchEvent } from "../api";
+import { currentRefresh } from "../hooks/usePullToRefresh";
 import { ToastProvider } from "../hooks/useToast";
 import { readCache, resetDataCacheForTests } from "../utils/dataCache";
 import { HistoryPage } from "./HistoryPage";
@@ -877,6 +878,45 @@ describe("HistoryPage Edit date (#1303)", () => {
   });
 });
 
+describe("HistoryPage on a phone", () => {
+  // One button per row and a sheet, where three buttons cut the titles short.
+  beforeEach(() =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+  );
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens a row's actions in a sheet and runs the one chosen once it has closed", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "More for Alien" }));
+    expect(screen.queryByRole("button", { name: /edit date of alien/i })).not.toBeInTheDocument();
+
+    const sheet = screen.getByRole("dialog", { name: "Alien" });
+    await user.click(within(sheet).getByRole("button", { name: "Add note" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /note/i })).toHaveFocus());
+  });
+
+  it("closes on Escape having done nothing", async () => {
+    const user = userEvent.setup();
+    deleteWatchEvent.mockClear();
+    renderPage();
+    const more = await screen.findByRole("button", { name: "More for Solaris" });
+    await user.click(more);
+    expect(screen.getByRole("button", { name: "Edit note" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(more).toHaveFocus();
+    expect(deleteWatchEvent).not.toHaveBeenCalled();
+  });
+});
+
 describe("HistoryPage binges, days and finding things", () => {
   const svu = (episode: number, hour: number, over: Partial<WatchEvent> = {}) =>
     watched("Law & Order: SVU", {
@@ -1218,5 +1258,26 @@ describe("HistoryPage binges, days and finding things", () => {
     // The replace write handed the entry's state back: the panel's place in
     // the stack survives the filter change.
     await waitFor(() => expect(screen.getByTestId("entry-state")).toHaveTextContent("tt-alien"));
+  });
+});
+
+describe("HistoryPage pull to refresh", () => {
+  it("keeps a filtered list on screen, and settles once the answer is in", async () => {
+    renderPage("/history?q=alien");
+    await screen.findByText("Alien");
+
+    let land: (rows: WatchEvent[]) => void = () => {};
+    getWatchHistory.mockReturnValueOnce(new Promise((done) => (land = done)));
+    const settled = vi.fn();
+    act(() => {
+      void Promise.resolve(currentRefresh()?.()).then(settled);
+    });
+    await act(() => Promise.resolve());
+    expect(screen.getByText("Alien")).toBeInTheDocument();
+    expect(settled).not.toHaveBeenCalled();
+
+    await act(async () => land([SOLARIS]));
+    expect(screen.getByText("Solaris")).toBeInTheDocument();
+    expect(settled).toHaveBeenCalled();
   });
 });

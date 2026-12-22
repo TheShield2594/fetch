@@ -1,6 +1,6 @@
 import { render, screen, waitFor, waitForElementToBeRemoved, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useEffect, useRef } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { focusWhenUncovered } from "../hooks/useFocusTrap";
@@ -47,6 +47,46 @@ describe("MobileTabBar", () => {
   it("presses each tab under a finger (#1096)", () => {
     renderBar();
     for (const tab of within(tabBar()).getAllByRole("link")) expect(tab.className).toContain("active:scale-95");
+  });
+
+  describe("a tap on the tab you are on", () => {
+    const scrollTo = vi.fn();
+    const at = (scrollY: number) => {
+      vi.stubGlobal("scrollY", scrollY);
+      vi.stubGlobal("scrollTo", scrollTo);
+      const Where = () => <span data-testid="where">{useLocation().pathname + useLocation().search}</span>;
+      render(
+        <MemoryRouter initialEntries={["/lists?list=l1"]}>
+          <MobileTabBar pathname="/lists" />
+          <Where />
+        </MemoryRouter>
+      );
+    };
+    afterEach(() => {
+      scrollTo.mockClear();
+      vi.unstubAllGlobals();
+    });
+
+    it("goes back to the top of a scrolled page, and nowhere else", async () => {
+      at(700);
+      await userEvent.click(within(tabBar()).getByRole("link", { name: "Lists" }));
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+      expect(screen.getByTestId("where")).toHaveTextContent("/lists?list=l1");
+    });
+
+    it("opens the tab's own root from the top", async () => {
+      at(0);
+      await userEvent.click(within(tabBar()).getByRole("link", { name: "Lists" }));
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(screen.getByTestId("where").textContent).toBe("/lists");
+    });
+
+    it("leaves the other tabs navigating from a scrolled page", async () => {
+      at(700);
+      await userEvent.click(within(tabBar()).getByRole("link", { name: "Discover" }));
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(screen.getByTestId("where")).toHaveTextContent("/discover");
+    });
   });
 
   it("still navigates on a tab where the browser has no view transitions (#1096)", async () => {

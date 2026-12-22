@@ -492,6 +492,20 @@ describe("Sidebar", () => {
     await waitFor(() => expect(screen.queryByText("Quick tip")).not.toBeInTheDocument());
   });
 
+  it("keeps the tip off a phone held sideways, unspent", () => {
+    const matches = (query: string) => query === "(max-height: 479px)" || query.includes("min-width: 640px");
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: matches(query),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    renderSidebar();
+    expect(screen.queryByText("Quick tip")).not.toBeInTheDocument();
+    expect(localStorage.getItem("fetch:sidebar-hint-seen")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("moves the tip by transform, clear of a notch, and fades it in and out (#1094)", async () => {
     const user = userEvent.setup();
     renderSidebar();
@@ -671,14 +685,15 @@ describe("initialPinned", () => {
 
   /**
    * A small media-query evaluator for one screen: each comma-separated branch
-   * matches when all its `(min-width)` and `(pointer)` features do.
+   * matches when all its `(min-width)`, `(min-height)` and `(pointer)` features do.
    */
-  const screenIs = (width: number, pointer: "fine" | "coarse") =>
+  const screenIs = (width: number, pointer: "fine" | "coarse", height = 1000) =>
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.split(",").some((branch) =>
         [...branch.matchAll(/\(([^)]+)\)/g)].every(([, feature = ""]) => {
           const [name, value = ""] = feature.split(":").map((part) => part.trim());
           if (name === "min-width") return width >= parseInt(value, 10);
+          if (name === "min-height") return height >= parseInt(value, 10);
           if (name === "pointer") return pointer === value;
           return false;
         })
@@ -701,6 +716,11 @@ describe("initialPinned", () => {
     expect(initialPinned()).toBe(false);
     // Below md, a touch screen keeps the collapsed rail.
     screenIs(700, "coarse");
+    expect(initialPinned()).toBe(false);
+  });
+
+  it("opens collapsed on a phone held sideways", () => {
+    screenIs(844, "coarse", 390);
     expect(initialPinned()).toBe(false);
   });
 

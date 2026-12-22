@@ -10,6 +10,7 @@ import {
   type WatchPattern,
   type WatchStats,
 } from "../api";
+import { usePullToRefresh, useWhenIdle } from "../hooks/usePullToRefresh";
 import { useCachedState } from "../hooks/useCachedState";
 import { useResource } from "../hooks/useResource";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -240,6 +241,19 @@ export function StatsPage() {
     if (!wrote) return;
     void load();
     reloadSections();
+  });
+
+  // Pulled down in the installed app. Ended with the page: an answer landing
+  // after a watch made elsewhere would file the older figures as fresh.
+  const sectionsIdle = useWhenIdle(yearReview.loading || historyMonths.loading || watchPattern.loading);
+  const pullAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => pullAbort.current?.abort(), []);
+  usePullToRefresh(() => {
+    pullAbort.current?.abort();
+    const controller = new AbortController();
+    pullAbort.current = controller;
+    reloadSections();
+    return Promise.all([load(controller.signal), sectionsIdle()]);
   });
 
   const yearOptions = useMemo(() => {

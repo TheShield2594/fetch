@@ -47,9 +47,12 @@ export const SIDEBAR_MANAGE_ITEMS = NAV_DESTINATIONS.filter((item) => item.adult
  * Where the rail opens pinned unless someone has said otherwise: from `lg` up,
  * and from `md` up on a touch screen (#1076). A collapsed rail names its icons
  * only in hover tooltips, which a finger never raises, so a tablet got a column
- * of unlabelled icons.
+ * of unlabelled icons. Not on a phone held sideways, which is as wide as a
+ * tablet and half as tall: pinned, the rail took a quarter of the page and
+ * still showed four of its rows.
  */
-const PIN_BY_DEFAULT_QUERY = "(min-width: 1024px), (min-width: 768px) and (pointer: coarse)";
+const PIN_BY_DEFAULT_QUERY =
+  "(min-width: 1024px), (min-width: 768px) and (min-height: 480px) and (pointer: coarse)";
 
 /**
  * Whether the rail starts pinned: what the person last chose, or — if they have
@@ -315,6 +318,10 @@ export function Sidebar({
     // would spend a one-time tip on a viewport that never showed it. A rail
     // already pinned when the app loaded needs no tip about pinning it either.
     if (!railVisible || hintSeenRef.current || pinnedAtMountRef.current) return;
+    // Nor does a phone held sideways, where the pinned rail is what we avoid
+    // and the card would cover a third of the page. Unspent: a taller screen
+    // still gets its tip.
+    if (window.matchMedia?.("(max-height: 479px)").matches) return;
     setShowHint(true);
     hintSeenRef.current = true;
     safeSet(HINT_KEY, "1");
@@ -624,7 +631,7 @@ export function Sidebar({
         <div
           // Moved by transform rather than `left`, on the rail's own curve, and
           // held clear of a landscape notch the way the rail is (#1094).
-          className={`overlay-fade ${hint.exiting ? "overlay-exit" : ""} absolute bottom-4 left-0 w-56 rounded-lg p-3 text-xs shadow-e2 transition-transform duration-base ease-settle bg-surface-strong border border-line-strong`}
+          className={`overlay-fade ${hint.exiting ? "overlay-exit" : ""} absolute bottom-4 left-0 w-56 rounded-lg p-3 text-xs shadow-e2 transition-transform duration-base ease-settle bg-page-1 border border-line-strong`}
           onAnimationEnd={hint.onExitAnimationEnd}
           style={{ transform: `translateX(calc(${expanded ? "15.5rem" : "4.5rem"} + env(safe-area-inset-left)))` }}
         >

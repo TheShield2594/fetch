@@ -38,6 +38,7 @@ import { PageFrame, PageHeader } from "../components/PageFrame";
 import { FinishSetupCard } from "../components/setup/FinishSetupCard";
 import { useCachedState } from "../hooks/useCachedState";
 import { allFresh, invalidate } from "../utils/dataCache";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
 import { useToast } from "../hooks/useToast";
 import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
 import { useRefreshWhileVisible, WATCH_STATE_REFRESH_MS } from "../hooks/useRefreshWhileVisible";
@@ -399,11 +400,15 @@ export function ShelfPage() {
   const { showToast } = useToast();
   const { openTitle } = useTitlePanel();
 
+  // Counts the watch-state changes made here, so a full load that began before
+  // one doesn't put its older answer back over it.
+  const watchWrites = useRef(0);
   const load = useCallback(async () => {
     loadAbortRef.current?.abort();
     const controller = new AbortController();
     loadAbortRef.current = controller;
     const signal = controller.signal;
+    const writesBefore = watchWrites.current;
     setError(null);
 
     try {
@@ -440,16 +445,23 @@ export function ShelfPage() {
       // A list that failed is missing from what is shown; kept as a fresh
       // answer, a return within the window would never ask for it again.
       if (!library.complete) failed.push(SHELF_ITEMS_CACHE_KEY);
-      setProgress(progressRes ?? []);
-      setCheckin(checkinRes.checkin);
-      setLastEvent(historyRes[0] ?? null);
-      setPlayback(playbackRes.playback ?? []);
-      if (watchedRes) setWatchedTitles([...watchedRes.movies, ...watchedRes.series]);
+      // Marked or dismissed while this was out (a pull runs it under a page in
+      // use): its watch state predates that, so only the library is taken.
+      const watchStateHolds = watchWrites.current === writesBefore;
+      if (watchStateHolds) {
+        setProgress(progressRes ?? []);
+        setCheckin(checkinRes.checkin);
+        setLastEvent(historyRes[0] ?? null);
+        setPlayback(playbackRes.playback ?? []);
+        if (watchedRes) setWatchedTitles([...watchedRes.movies, ...watchedRes.series]);
+      }
       // The setters wrote the stand-ins through; drop those entries so the keys
       // read as missing. What is on screen stays — an empty read is ignored by
       // the subscribers (see useCachedState). Exact keys: none of these is a
       // prefix of another cached key.
-      for (const key of failed) invalidate(key);
+      for (const key of failed) {
+        if (watchStateHolds || key === SHELF_ITEMS_CACHE_KEY) invalidate(key);
+      }
       setLoaded(true);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
@@ -466,6 +478,9 @@ export function ShelfPage() {
     return () => loadAbortRef.current?.abort();
   }, [load]);
 
+  // A return's or a pull's load ends with the page too, not only the mount's.
+  useEffect(() => () => loadAbortRef.current?.abort(), []);
+
   // Coming back to a Shelf left open (another tab, the installed app in the
   // background, the connection back): asked again once the answers are no
   // longer fresh, so Up next and "42 min left" follow what was watched on the
@@ -473,6 +488,8 @@ export function ShelfPage() {
   useRefreshOnReturn(() => {
     if (!allFresh(OPENING_LOAD_KEYS)) void load();
   });
+  // Pulled down in the installed app: the same load, asked for by hand.
+  usePullToRefresh(() => load());
 
   /*
    * Left open on screen beside the TV, the Shelf asks for its watch state again
@@ -491,6 +508,7 @@ export function ShelfPage() {
     (force: boolean) => {
       if (!force && allFresh(WATCH_STATE_KEYS, WATCH_STATE_REFRESH_MS / 2)) return;
       if (!force && watchStateAbort.current && !watchStateAbort.current.signal.aborted) return;
+      if (force) ++watchWrites.current;
       watchStateAbort.current?.abort();
       const controller = new AbortController();
       watchStateAbort.current = controller;
@@ -527,6 +545,7 @@ export function ShelfPage() {
     watchStateAbort.current?.abort();
     watchStateAbort.current = null;
     ++refreshGeneration.current;
+    ++watchWrites.current;
   }, []);
   useRefreshWhileVisible(() => refreshWatchState(false));
   // A watch logged, unmarked or checked out from the title panel over this
@@ -548,6 +567,7 @@ export function ShelfPage() {
    */
   const refreshProgress = useCallback(async () => {
     watchStateAbort.current?.abort();
+    ++watchWrites.current;
     const generation = ++refreshGeneration.current;
     try {
       const progressRes = await api.getSeriesProgress();
@@ -1324,8 +1344,10 @@ export function ShelfPage() {
               </h2>
               {/* Real controls where a label used to look like one: "31 ·
                   Recently added" read as a sort and wasn't. */}
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="relative block">
+              {/* Two full rows on a phone: find it, then narrow and sort it.
+                  Left to wrap by their own widths they took three ragged ones. */}
+              <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+                <label className="relative block max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[52%]">
                   <span className="sr-only">Filter the library by title</span>
                   <Search
                     aria-hidden="true"
@@ -1343,7 +1365,7 @@ export function ShelfPage() {
                     }}
                     placeholder="Filter by title"
                     autoComplete="off"
-                    className="field-control w-[11rem] rounded-full py-1.5 pl-8 pr-3 text-sm placeholder:text-[var(--text-mute)] [@media(pointer:coarse)]:min-h-11 border border-line-field bg-page-0 text-ink"
+                    className="field-control w-full rounded-full sm:w-[11rem] py-1.5 pl-8 pr-3 text-sm placeholder:text-[var(--text-mute)] [@media(pointer:coarse)]:min-h-11 border border-line-field bg-page-0 text-ink"
                   />
                 </label>
                 <button
@@ -1361,7 +1383,8 @@ export function ShelfPage() {
                     aria-label="Show one list"
                     value={listParam ?? ""}
                     onChange={(e) => setParam("list", e.target.value || null)}
-                    className="max-w-[11rem] rounded-full py-1.5 pl-3 pr-8 text-sm text-ink-dim"
+                    wrapperClassName="max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[34%]"
+                    className="w-full rounded-full py-1.5 pl-3 pr-7 text-sm text-ink-dim sm:w-auto sm:pr-8 sm:max-w-[11rem]"
                   >
                     <option value="">All saved titles</option>
                     {/* Smart lists aren't part of the library (#1277). */}
@@ -1384,7 +1407,7 @@ export function ShelfPage() {
                     aria-pressed={selecting}
                     aria-label="Select"
                     title="Select"
-                    className={`flex h-9 w-9 flex-none items-center justify-center rounded-full border border-line-strong transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] ${
+                    className={`tap-target flex h-9 w-9 flex-none items-center justify-center rounded-full border border-line-strong max-sm:order-last transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] ${
                       selecting ? "bg-accent-500/15 text-accent-text" : "text-ink-dim"
                     }`}
                   >
@@ -1395,7 +1418,8 @@ export function ShelfPage() {
                   aria-label="Sort the library"
                   value={sort}
                   onChange={(e) => setParam("sort", e.target.value === "added" ? null : e.target.value)}
-                  className="rounded-full py-1.5 pl-3 pr-8 text-sm text-ink-dim"
+                  wrapperClassName="max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[34%]"
+                  className="w-full rounded-full py-1.5 pl-3 pr-7 text-sm text-ink-dim sm:w-auto sm:pr-8"
                 >
                   {SHELF_SORTS.map((option) => (
                     <option key={option.value} value={option.value}>

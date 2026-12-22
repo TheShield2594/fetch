@@ -1,12 +1,15 @@
 import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { CheckSquare, ChevronDown, Clock, Film, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
+import { CheckSquare, ChevronDown, Clock, Film, MoreHorizontal, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
 import { api, type SearchResult, type WatchEvent } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { WatchDateEditor, type WatchDateChange } from "../components/media-detail/WatchDateEditor";
 import { RewatchChip } from "../components/media-detail/RewatchChip";
+import { ActionSheet } from "../components/ActionSheet";
 import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useMediaQuery } from "../hooks/useMediaQuery";
+import { usePullToRefresh, useWhenIdle } from "../hooks/usePullToRefresh";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
@@ -313,6 +316,9 @@ export function HistoryPage() {
    */
   const generation = useRef(0);
   const [reloadToken, setReloadToken] = useState(0);
+  const phone = useMediaQuery("(max-width: 639px)");
+  /** The watch whose actions are open in the phone's sheet. */
+  const [sheetEvent, setSheetEvent] = useState<WatchEvent | null>(null);
   const lastReloadTokenRef = useRef(reloadToken);
   /*
    * The title panel logs and deletes watches of its own, opened from a row
@@ -326,6 +332,17 @@ export function HistoryPage() {
     setReloadToken((n) => n + 1);
     setMonthsReload((n) => n + 1);
   });
+  // Pulled down in the installed app: the first page again, from the server.
+  const idle = useWhenIdle(refreshing);
+  usePullToRefresh(() => {
+    // With the token, so the wait below can't end before the load begins.
+    setRefreshing(true);
+    setReloadToken((n) => n + 1);
+    setMonthsReload((n) => n + 1);
+    return idle();
+  });
+  /** The rows a search, genre or month has on screen, and what asked for them. */
+  const narrowedShown = useRef<{ loadPage: typeof loadPage; count: number } | null>(null);
   const { isFresh: firstPageFresh } = firstPageMeta;
   /*
    * Whether the server had more past the cached first page, kept beside it.
@@ -359,7 +376,12 @@ export function HistoryPage() {
     generation.current++;
     // Every search and month shares one narrowed list. Left in place, a failed
     // fetch would show the previous filter's rows under the error.
-    if (narrowed) setNarrowedFirstPage([]);
+    // The same list asked again keeps its rows until the answer is in.
+    const askedAgain = reloadToken !== lastReloadTokenRef.current;
+    lastReloadTokenRef.current = reloadToken;
+    const keepsRows = askedAgain && narrowedShown.current?.loadPage === loadPage && narrowedShown.current.count > 0;
+    if (!keepsRows) narrowedShown.current = null;
+    if (narrowed && !keepsRows) setNarrowedFirstPage([]);
     // The pages scrolled to belong to the list being replaced, whichever kind
     // it was. Kept until the new first page landed, they sat under the new
     // list's rows — and stayed there if that request failed.
@@ -368,8 +390,6 @@ export function HistoryPage() {
     // The unfiltered first page, answered moments ago — by this page or by the
     // nav link's warm-up — is not asked again on arrival (#976). A Retry or an
     // Undo bumps `reloadToken` and always asks.
-    const askedAgain = reloadToken !== lastReloadTokenRef.current;
-    lastReloadTokenRef.current = reloadToken;
     if (!narrowed && !askedAgain && firstPageFresh() && isFresh(hasMoreKey)) {
       setHasMore(readCache<boolean>(hasMoreKey) ?? true);
       setLoading(false);
@@ -379,14 +399,15 @@ export function HistoryPage() {
     }
     // The cached first page stays on screen while it is asked again (a
     // revisit, a Retry, an Undo): the skeleton is for a list with nothing to
-    // show yet (#1088). A narrowed list was emptied above, so it always has one.
-    setLoading(narrowed || readCache<WatchEvent[]>(firstPageKey) === undefined);
+    // show yet (#1088). A narrowed list emptied above has one.
+    setLoading(narrowed ? !keepsRows : readCache<WatchEvent[]>(firstPageKey) === undefined);
     setRefreshing(true);
     (async () => {
       try {
         const page = await loadPage(0, controller.signal);
         if (!controller.signal.aborted) {
           setFirstPage(page);
+          if (narrowed) narrowedShown.current = { loadPage, count: page.length };
           setExtraPages([]);
           setHasMore(!isLastPage(page));
           if (!narrowed) writeCacheForScope(cacheScopeRef.current, hasMoreKey, !isLastPage(page));
@@ -697,7 +718,21 @@ export function HistoryPage() {
   // `relative z-10` puts these above the row overlay, which would otherwise
   // take the click. They do not need to stop the event: the overlay is a
   // sibling, so nothing bubbles from here to it.
-  const rowActions = (event: WatchEvent) => (
+  //
+  // On a phone they are one button and a sheet: three 36px buttons a row left
+  // a title 100px, "Break…" at 320.
+  const rowActions = (event: WatchEvent) => phone ? (
+    <button
+      type="button"
+      onClick={() => setSheetEvent(event)}
+      disabled={deletingId === event.id}
+      aria-haspopup="dialog"
+      aria-label={`More for ${watchEventLabel(event)}`}
+      className="relative z-10 -mr-1.5 flex h-11 w-11 flex-none items-center justify-center rounded-full text-ink-mute disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+    >
+      <MoreHorizontal aria-hidden="true" className="h-5 w-5" />
+    </button>
+  ) : (
     <>
       <button
         type="button"
@@ -927,7 +962,9 @@ export function HistoryPage() {
       <div className="space-y-3">
         <PageHeader
           title="History"
-          className="mb-0"
+          // Spaced by the `space-y-3` around it. Not `mb-0`: that wins over the
+          // stack's own margin, and left the filter touching the field below.
+          className=""
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <SegmentedControl
@@ -935,7 +972,7 @@ export function HistoryPage() {
                 options={TYPE_OPTIONS}
                 value={typeFilter}
                 onChange={changeTypeFilter}
-                className="w-60"
+                className="w-[min(15rem,calc(100vw-6rem))]"
               />
               {/* The bulk picker's door (#1132): off while nothing is on
                   screen to pick, and the same button closes what it opened. */}
@@ -959,7 +996,7 @@ export function HistoryPage() {
             server — the list is paged, so neither can be answered from the rows
             that happen to be loaded. */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[12rem] flex-1">
+          <div className="relative min-w-[8rem] flex-1 sm:min-w-[12rem]">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
             <input
               type="search"
@@ -987,7 +1024,7 @@ export function HistoryPage() {
               aria-label="Jump to a month"
               value={month ?? ""}
               onChange={(e) => jumpToMonth(e.target.value || null)}
-              className="h-10 rounded-xl pl-3 text-sm"
+              className="h-10 rounded-xl pl-3 text-sm max-sm:max-w-[8.5rem]"
               wrapperClassName="flex-none"
             >
               <option value="">Latest</option>
@@ -1178,6 +1215,19 @@ export function HistoryPage() {
             Cancel
           </button>
         </div>
+      )}
+
+      {sheetEvent && (
+        <ActionSheet
+          title={watchEventLabel(sheetEvent)}
+          detail={timeOf(sheetEvent) ?? undefined}
+          onClose={() => setSheetEvent(null)}
+          actions={[
+            { icon: Clock, label: "Edit date", onSelect: () => openDateEditor(sheetEvent) },
+            { icon: NotebookPen, label: sheetEvent.note ? "Edit note" : "Add note", onSelect: () => openNoteEditor(sheetEvent) },
+            { icon: Trash2, label: "Remove from history", danger: true, onSelect: () => void handleDelete(sheetEvent) },
+          ]}
+        />
       )}
 
       {hasMore && (

@@ -1728,6 +1728,14 @@ fun PlayerRuntimeController.onEvent(event: PlayerEvent) {
         PlayerEvent.OnDismissSourcesPanel -> {
             dismissSourcesPanel()
         }
+        PlayerEvent.OnShowChannelsPanel -> {
+            hideControlsJob?.cancel()
+            _uiState.update { it.copy(activeOverlay = PlayerOverlay.CHANNELS, showControls = true) }
+        }
+        PlayerEvent.OnDismissChannelsPanel -> {
+            _uiState.update { it.copy(activeOverlay = it.activeOverlay.closing(PlayerOverlay.CHANNELS)) }
+            scheduleHideControls()
+        }
         PlayerEvent.OnShowQueuePanel -> {
             showQueuePanel()
         }

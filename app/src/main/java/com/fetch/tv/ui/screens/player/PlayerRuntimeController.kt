@@ -711,6 +711,11 @@ class PlayerRuntimeController(
     internal var pendingRecoveryNote: String? = null
     /** The stream on screen was chosen by hand, so a placeholder clip plays on with a notice (#969). */
     internal var currentStreamPickedByUser: Boolean = !navigationArgs.autoPlayNav && !navigationArgs.autoSelected
+    /**
+     * The live channel's stream from last time, until it plays or is given up (#1686); see
+     * [watchRememberedLiveStream].
+     */
+    internal var rememberedLiveUrl: String? = navigationArgs.streamUrl.takeIf { navigationArgs.rememberedLive }
     /** The stream url already judged placeholder-or-not, so the check runs once per stream. */
     internal var placeholderCheckedUrl: String? = null
     /** The stream url judged a placeholder clip: never saved for "Reuse last link". */

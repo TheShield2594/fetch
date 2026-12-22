@@ -127,6 +127,9 @@ class PlayerEpisodeRestoreTest {
         assertTrue(route, route.contains("startFromBeginning=false"))
         assertTrue(route, route.contains("returnToDetailOnBack=true"))
         assertTrue(route, route.contains("profileId=3"))
+        assertTrue(route, route.contains("refreshSources=false"))
+        // Back from a stream that didn't start, the addons are asked afresh.
+        assertTrue(playerRestoreStreamRoute(handle, refreshSources = true)!!.contains("refreshSources=true"))
     }
 
     @Test

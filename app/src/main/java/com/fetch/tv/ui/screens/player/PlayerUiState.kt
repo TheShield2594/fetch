@@ -130,6 +130,8 @@ data class PlayerUiState(
     val serverAudioTracks: List<TrackInfo> = emptyList(),
     val serverSubtitleTracks: List<TrackInfo> = emptyList(),
     val isServerStream: Boolean = false,
+    /** This live channel's stream from last time didn't start: the screen looks for one again (#1686). */
+    val findLiveStreamAgain: Boolean = false,
     val subtitleTracks: List<TrackInfo> = emptyList(),
     val selectedAudioTrackIndex: Int = -1,
     val selectedSubtitleTrackIndex: Int = -1,
@@ -293,6 +295,7 @@ data class PlayerUiState(
     val showMoreDialog: Boolean get() = activeOverlay == PlayerOverlay.MORE
     val showEpisodesPanel: Boolean get() = activeOverlay == PlayerOverlay.EPISODES
     val showSourcesPanel: Boolean get() = activeOverlay == PlayerOverlay.SOURCES
+    val showChannelsPanel: Boolean get() = activeOverlay == PlayerOverlay.CHANNELS
     val showQueuePanel: Boolean get() = activeOverlay == PlayerOverlay.QUEUE
     val showStreamInfoOverlay: Boolean get() = activeOverlay == PlayerOverlay.STREAM_INFO
 
@@ -439,6 +442,8 @@ sealed class PlayerEvent {
     data class OnEpisodeStreamSelected(val stream: Stream) : PlayerEvent()
     data object OnShowSourcesPanel : PlayerEvent()
     data object OnDismissSourcesPanel : PlayerEvent()
+    data object OnShowChannelsPanel : PlayerEvent()
+    data object OnDismissChannelsPanel : PlayerEvent()
     data object OnShowQueuePanel : PlayerEvent()
     data object OnDismissQueuePanel : PlayerEvent()
     data class OnPlayQueueItem(val item: com.fetch.tv.data.local.QueueItem) : PlayerEvent()
@@ -574,6 +579,8 @@ enum class PlayerOverlay(
     EPISODES,
     SOURCES,
     QUEUE,
+    /** The live channels of the guide's lineup (#1684). */
+    CHANNELS,
     STREAM_INFO(isPanel = false),
 }
 

@@ -13,6 +13,8 @@ data class PlaybackRequest(
     val sources: List<String>? = null,
     /** The stream was picked automatically, not from a list by hand (#969). */
     val autoSelected: Boolean = false,
+    /** The stream that last played on a live channel, opened without asking the addons (#1686). */
+    val rememberedLive: Boolean = false,
 )
 
 /**

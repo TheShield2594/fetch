@@ -44,4 +44,9 @@
     <string name="live_tv_banner_next">Naslednje: %1$s</string>
     <string name="live_tv_banner_entry">Kanal %1$s</string>
     <string name="live_tv_banner_no_channel">Ni kanala %1$s</string>
+    <string name="live_tv_channels">Kanali</string>
+    <string name="live_tv_offer_title">Želite vklopiti TV v živo?</string>
+    <string name="live_tv_offer_body">%1$s ima kanale v živo. TV v živo jih doda v stransko vrstico s sporedom in na začetnem zaslonu prikaže šport v živo, kadar je na sporedu.</string>
+    <string name="live_tv_offer_later">Ne zdaj</string>
+    <string name="live_tv_offer_turn_on">Vklopi TV v živo</string>
 </resources>

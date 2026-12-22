@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.player
 
 import android.util.Log
 import com.fetch.tv.R
+import com.fetch.tv.core.livetv.LiveChannelStreams
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.core.player.StreamAutoPlaySelector
 import com.fetch.tv.data.local.PlayerSettings
@@ -32,6 +33,8 @@ internal fun PlayerRuntimeController.tryNextSourceAfterFailure(
     httpStatus: Int? = null,
     isSourceError: Boolean = false
 ): Boolean {
+    // A channel's stream from last time that no longer opens: the addons are asked for a new one (#1686).
+    if (giveUpRememberedLiveStream()) return true
     // A stream that had started playing, or a replacement for one, recovers at its position.
     if (tryRecoverAfterPlaybackStarted(httpStatus, isSourceError, showError)) return true
     // A reused link that never started would otherwise be replayed on every open (#969).
@@ -407,6 +410,8 @@ private suspend fun PlayerRuntimeController.nextPlayableSource(
     skipPanelList: Boolean = false
 ): Stream? {
     val settings = playerSettingsDataStore.playerSettings.first()
+        // The next one is picked as the first was: a channel doesn't follow the rules for films (#1686).
+        .let { if (isLiveChannel()) LiveChannelStreams.settingsFor(it) else it }
     val installedAddonNames = streamAddonsFor(request.videoId).map { it.displayName }.toSet()
     var streams = streamsForSourceFailover(request, requestKey, allowPartial = true, skipPanelList = skipPanelList)
     var complete = false

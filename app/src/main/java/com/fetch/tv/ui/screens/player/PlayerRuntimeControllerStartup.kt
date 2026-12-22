@@ -45,6 +45,7 @@ internal fun PlayerRuntimeController.startInitialPlaybackIfNeeded() {
         headers = currentHeaders,
         loadSavedProgress = !navigationArgs.startFromBeginning
     )
+    watchRememberedLiveStream()
 }
 
 internal fun PlayerRuntimeController.currentHostActivity(): Activity? {

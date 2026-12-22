@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +35,12 @@ import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.updater.UpdateUiState
 import com.fetch.tv.updater.WhatsNewPolicy
 import kotlinx.coroutines.delay
+
+/**
+ * Whether an update's dialog is open over the screens, or What's new is about to be: a screen's
+ * own unasked-for dialog waits for it.
+ */
+val LocalUpdateDialogShowing = compositionLocalOf { false }
 
 @Composable
 fun UpdateBannerHost(
@@ -90,6 +98,9 @@ fun UpdateBannerHost(
     }
 
     val update = state.update
+    val whatsNewWaiting = state.whatsNewPending && whatsNewLines.isNotEmpty() && !whatsNewHiddenThisSession
+    val dialogShowing = whatsNewWaiting || (showReleaseNotes && update != null) || showInstalledNotes ||
+        state.showUnknownSourcesDialog
     val showBanner = state.showBanner && update != null
     val fullMotion = FetchTheme.fullMotion
 
@@ -132,7 +143,7 @@ fun UpdateBannerHost(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            content()
+            CompositionLocalProvider(LocalUpdateDialogShowing provides dialogShowing) { content() }
         }
     }
 
@@ -144,8 +155,7 @@ fun UpdateBannerHost(
     }
 
     if (
-        state.whatsNewPending && whatsNewLines.isNotEmpty() && whatsNewAllowed && whatsNewSettled &&
-        !whatsNewHiddenThisSession && !showReleaseNotes && !state.showUnknownSourcesDialog
+        whatsNewWaiting && whatsNewAllowed && whatsNewSettled && !showReleaseNotes && !state.showUnknownSourcesDialog
     ) {
         WhatsNewDialog(
             lines = whatsNewLines,

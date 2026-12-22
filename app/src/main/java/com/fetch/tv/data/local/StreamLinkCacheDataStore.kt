@@ -26,7 +26,9 @@ data class CachedStreamLink(
     val bingeGroup: String? = null,
     val contentLanguage: String? = null,
     val year: String? = null,
-    val audioDelayMs: Int? = null
+    val audioDelayMs: Int? = null,
+    /** The addon the stream came from, where it was kept. */
+    val addonName: String? = null
 )
 
 @Singleton
@@ -55,7 +57,8 @@ class StreamLinkCacheDataStore @Inject constructor(
         bingeGroup: String? = null,
         contentLanguage: String? = null,
         year: String? = null,
-        audioDelayMs: Int? = null
+        audioDelayMs: Int? = null,
+        addonName: String? = null
     ) {
         val payload = JSONObject().apply {
             put("url", url)
@@ -72,6 +75,7 @@ class StreamLinkCacheDataStore @Inject constructor(
             contentLanguage?.let { put("contentLanguage", it) }
             year?.let { put("year", it) }
             audioDelayMs?.let { put("audioDelayMs", it) }
+            addonName?.let { put("addonName", it) }
         }.toString()
 
         store(profileManager.currentProfileId()).edit { prefs ->
@@ -127,7 +131,8 @@ class StreamLinkCacheDataStore @Inject constructor(
                 bingeGroup = json.optString("bingeGroup", "").ifBlank { null },
                 contentLanguage = json.optString("contentLanguage", "").ifBlank { null },
                 year = json.optString("year", "").ifBlank { null },
-                audioDelayMs = if (json.has("audioDelayMs")) json.optInt("audioDelayMs") else null
+                audioDelayMs = if (json.has("audioDelayMs")) json.optInt("audioDelayMs") else null,
+                addonName = json.optString("addonName", "").ifBlank { null }
             )
         }.getOrNull()
 

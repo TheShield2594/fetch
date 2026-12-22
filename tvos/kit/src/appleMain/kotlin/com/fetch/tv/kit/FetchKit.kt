@@ -73,7 +73,7 @@ import com.fetch.tv.domain.livetv.LiveTvAddons
 import com.fetch.tv.core.livetv.LiveSports
 import com.fetch.tv.core.livetv.LiveTvLineup
 import com.fetch.tv.domain.livetv.XmltvGuide
-import com.fetch.tv.domain.livetv.XmltvParser
+import com.fetch.tv.domain.livetv.XmltvReader
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
@@ -2262,8 +2262,7 @@ class FetchKit internal constructor(
         val until = at + XMLTV_KEEP_AHEAD_MS
         val guide = try {
             withTimeoutOrNull(XMLTV_TIMEOUT_MS) {
-                val text = xmltvText(url)
-                withContext(guideDispatcher) { XmltvParser.parse(text, at - XMLTV_KEEP_BEHIND_MS, until) }
+                readXmltv(url, XmltvReader(at - XMLTV_KEEP_BEHIND_MS, until))
             }
         } catch (e: CancellationException) {
             throw e
@@ -2274,17 +2273,33 @@ class FetchKit internal constructor(
         guide
     }
 
-    /** The guide file's text: as bytes where the transport can, so a `.gz` file can be unpacked. */
-    private suspend fun xmltvText(url: String): String {
+    /**
+     * The guide file at [url], read by [reader] as it downloads: a day of a big provider's guide
+     * is hundreds of megabytes unpacked, more than an Apple TV gives an app. A transport that has
+     * no bytes to give (a test's) hands over its text.
+     */
+    private suspend fun readXmltv(url: String, reader: XmltvReader): XmltvGuide {
         val transport = guideHttp
         if (transport !is ByteTransport) {
             val response = transport.execute(HttpRequest.get(url))
             if (!response.isSuccessful) error("HTTP ${response.code}")
-            return response.body
+            return withContext(guideDispatcher) {
+                reader.feed(response.body)
+                reader.finish()
+            }
         }
-        val bytes = transport.bytes(url, XMLTV_MAX_DOWNLOAD)
-        val text = if (Gunzip.isGzip(bytes)) Gunzip.inflate(bytes, XMLTV_MAX_TEXT) ?: error("Unreadable gzip") else bytes
-        return text.decodeToString()
+        val unpacker = GuideUnpacker(XMLTV_MAX_TEXT)
+        try {
+            transport.stream(url, XMLTV_MAX_DOWNLOAD) { bytes, length ->
+                withContext(guideDispatcher) { unpacker.feed(bytes, length, reader::feed) }
+            }
+            return withContext(guideDispatcher) {
+                unpacker.finish(reader::feed)
+                reader.finish()
+            }
+        } finally {
+            unpacker.close()
+        }
     }
 
     /** Programmes read from channels' meta, by channel key, with when they were read. */
@@ -8644,9 +8659,9 @@ class FetchKit internal constructor(
         const val XMLTV_KEEP_BEHIND_MS = 60 * 60 * 1000L
         const val XMLTV_KEEP_AHEAD_MS = 26 * 60 * 60 * 1000L
         const val XMLTV_TIMEOUT_MS = 90_000L
-        /** The largest guide file fetched, and the most text one unpacks to. */
-        const val XMLTV_MAX_DOWNLOAD = 32 * 1024 * 1024
-        const val XMLTV_MAX_TEXT = 192 * 1024 * 1024
+        /** The largest guide file fetched, and the most text one unpacks to; it is read as it comes, never held. */
+        const val XMLTV_MAX_DOWNLOAD = 128L * 1024 * 1024
+        const val XMLTV_MAX_TEXT = 1024L * 1024 * 1024
 
         /** Whether [url] can be a guide address: an http(s) link, as the Android TV accepts. */
         fun isValidXmltvUrl(url: String): Boolean {

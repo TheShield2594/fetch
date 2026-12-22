@@ -84,6 +84,8 @@ fun HomeScreen(
     onNavigateToAddons: () -> Unit = {},
     /** Opens Customise Home, on the given row (its order key) when there is one. */
     onCustomiseHome: (String?) -> Unit = {},
+    /** Opens Settings on the page with the Live TV switch, from the offer to turn it on. */
+    onOpenLiveTvSettings: () -> Unit = {},
     /** Opens the YouTube screen, which plays the video a YouTube card asked for. */
     onOpenYouTube: () -> Unit = {},
     /** Plays a Live TV channel, as the guide does: Live Now's cards tune to theirs. */
@@ -451,6 +453,10 @@ fun HomeScreen(
     }
 
     val pinnedRowKeys by viewModel.pinnedRowKeys.collectAsStateWithLifecycle()
+    LiveTvOfferHost(
+        canShow = !showStartupLoader && posterOptionsState.target == null && !posterOptionsState.listPickerActive,
+        onOpenSettings = onOpenLiveTvSettings
+    )
     com.fetch.tv.ui.components.posteroptions.PosterOptionsHost(
         state = posterOptionsState,
         controller = posterOptionsController,

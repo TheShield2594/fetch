@@ -6,19 +6,20 @@ import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.Video
 
-/** A channel in the Live TV guide. [videoId] and [type] are what its sources are asked for with. */
+/**
+ * A channel in the Live TV guide, on the Android TV and the Apple TV. [videoId] and [type] are
+ * what its sources are asked for with.
+ */
 data class LiveChannel(
     val sourceKey: String,
     val videoId: String,
     val type: String,
     val name: String,
+    /** Its channel number, when the source gives one (a media server; addons don't). */
     val number: String? = null,
     val logo: String? = null,
     val description: String? = null,
-    /**
-     * Its id in an XMLTV guide (a playlist's `tvg-id`). Addons usually build channel ids from it,
-     * so it is the part after the addon's prefix; the guide also tries the name (#684).
-     */
+    /** Its id in an XMLTV guide (a playlist's `tvg-id`): addons build channel ids from it. */
     val tvgId: String? = null
 ) {
     /** One key for each channel of each source, for favourites and the guide. */

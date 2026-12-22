@@ -143,8 +143,9 @@ class LiveTvAddonPagingTest {
     @Test
     fun `a failed later page keeps the channels already loaded`() = runTest {
         val catalog = PagedCatalog(mapOf(0 to listOf("a", "b")), failAt = 2)
-        val channels = repository(catalog).channels(source(CatalogExtra("skip")))
-        assertEquals(listOf("a", "b"), channels.map { it.videoId })
+        val listing = repository(catalog).channelListing(source(CatalogExtra("skip")))
+        assertEquals(listOf("a", "b"), listing.channels.map { it.videoId })
+        assertEquals(false, listing.complete)
     }
 
     @Test

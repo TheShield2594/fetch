@@ -42,7 +42,9 @@ internal data class PlayerNavigationArgs(
     /** The stream was picked automatically (Best match, a reused link), not by hand. */
     val autoPlayNav: Boolean = false,
     /** The same, for an auto-play that opened the player through the manual route. */
-    val autoSelected: Boolean = false
+    val autoSelected: Boolean = false,
+    /** The stream that last played on this live channel, tried first (#1686). */
+    val rememberedLive: Boolean = false
 ) {
     companion object {
         fun from(savedStateHandle: SavedStateHandle): PlayerNavigationArgs {
@@ -90,7 +92,8 @@ internal data class PlayerNavigationArgs(
                 profileId = savedStateHandle.get<String>("profileId")?.toIntOrNull(),
                 audioDelayMs = savedStateHandle.get<String>("audioDelayMs")?.toIntOrNull(),
                 autoPlayNav = savedStateHandle.get<String>("autoPlayNav")?.toBooleanStrictOrNull() == true,
-                autoSelected = request?.autoSelected == true
+                autoSelected = request?.autoSelected == true,
+                rememberedLive = request?.rememberedLive == true
             )
         }
     }
@@ -150,9 +153,10 @@ internal fun SavedStateHandle.rememberEpisodeForRestore(
 /**
  * The Stream screen route that resolves the stream again for a player restored without its
  * [PlaybackRequest] (the process was killed), for the episode the player was last on. Null when
- * the saved state doesn't say what was playing.
+ * the saved state doesn't say what was playing. [refreshSources] asks the addons again, for a
+ * stream that turned out not to work.
  */
-internal fun playerRestoreStreamRoute(savedStateHandle: SavedStateHandle): String? {
+internal fun playerRestoreStreamRoute(savedStateHandle: SavedStateHandle, refreshSources: Boolean = false): String? {
     val args = PlayerNavigationArgs.from(savedStateHandle)
     val contentType = args.contentType ?: return null
     val videoId = args.videoId ?: args.contentId ?: return null
@@ -175,6 +179,7 @@ internal fun playerRestoreStreamRoute(savedStateHandle: SavedStateHandle): Strin
         returnToDetailOnBack = flag("returnToDetailOnBack"),
         returnToHomeOnBack = flag("returnToHomeOnBack"),
         contentLanguage = args.contentLanguage,
-        profileId = args.profileId
+        profileId = args.profileId,
+        refreshSources = refreshSources
     )
 }

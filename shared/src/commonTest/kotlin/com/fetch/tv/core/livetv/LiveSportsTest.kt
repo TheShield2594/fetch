@@ -1,10 +1,12 @@
 package com.fetch.tv.core.livetv
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import com.fetch.tv.domain.livetv.LiveChannel
+import com.fetch.tv.domain.livetv.LiveProgramme
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /** Telling sports apart in a Live TV guide, for Home's Live Now row. */
 class LiveSportsTest {
@@ -12,16 +14,16 @@ class LiveSportsTest {
     private val hour = 3_600_000L
 
     private fun channel(name: String, id: String = name) =
-        LiveTvChannel(sourceKey = "addon:x", videoId = id, type = "tv", name = name)
+        LiveChannel(sourceKey = "addon:x", videoId = id, type = "tv", name = name)
 
     private fun program(
         title: String,
-        channel: LiveTvChannel = channel("Channel"),
+        channel: LiveChannel = channel("Channel"),
         categories: List<String> = emptyList(),
         start: Long = now - hour,
         end: Long = now + hour,
         repeat: Boolean = false
-    ) = LiveTvProgram(channel.key, title, start, end, categories = categories, previouslyShown = repeat)
+    ) = LiveProgramme(channel.key, title, start, end, categories = categories, previouslyShown = repeat)
 
     private fun sports(title: String, channelName: String = "Channel", categories: List<String> = emptyList(), genre: Boolean = false): Boolean {
         val channel = channel(channelName)
@@ -29,7 +31,7 @@ class LiveSportsTest {
     }
 
     @Test
-    fun `leagues are found in titles, the more specific first`() {
+    fun `leagues are found in titles - the more specific first`() {
         assertEquals(SportsLeague.NFL, LiveSports.leagueOf("NFL: Bears at Packers"))
         assertEquals(SportsLeague.NFL, LiveSports.leagueOf("Sunday Night Football"))
         assertEquals(SportsLeague.WNBA, LiveSports.leagueOf("WNBA Finals: Game 3"))
@@ -56,7 +58,7 @@ class LiveSportsTest {
     }
 
     @Test
-    fun `a sports category or a league is sports, a sport in the title only on a sports channel`() {
+    fun `a sports category or a league is sports - a sport in the title only on a sports channel`() {
         assertTrue(sports("Chiefs at Bills", categories = listOf("Sports")))
         assertTrue(sports("Monday Night Football"))
         assertTrue(sports("NBA: Lakers vs. Celtics"))
@@ -66,7 +68,7 @@ class LiveSportsTest {
     }
 
     @Test
-    fun `a fixture counts on a sports channel or in a sports genre, not elsewhere`() {
+    fun `a fixture counts on a sports channel or in a sports genre - not elsewhere`() {
         assertTrue(sports("Bears at Packers", channelName = "ESPN2"))
         assertTrue(sports("Arsenal v Chelsea", channelName = "Sky Sports Main Event"))
         assertTrue(sports("Duke @ UNC", genre = true))
@@ -76,7 +78,7 @@ class LiveSportsTest {
     }
 
     @Test
-    fun `replays, highlights, news and talk are not games on now`() {
+    fun `replays and highlights and news and talk are not games on now`() {
         assertFalse(sports("NFL Highlights", channelName = "NFL Network"))
         assertFalse(sports("Classic Super Bowl", channelName = "NFL Network"))
         assertFalse(sports("SportsCenter", channelName = "ESPN"))
@@ -108,7 +110,7 @@ class LiveSportsTest {
     }
 
     @Test
-    fun `on now keeps what is airing, favourites and known leagues first, each game once`() {
+    fun `on now keeps what is airing - favourites and known leagues first - each game once`() {
         val espn = channel("ESPN")
         val espn2 = channel("ESPN2")
         val fav = channel("Local Sports")

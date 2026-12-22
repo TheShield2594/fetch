@@ -72,6 +72,17 @@ class ParentalControls @Inject constructor(
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, ProfileRestrictions.None)
 
+    /**
+     * Whether [profileId] is limited, or null until the restrictions have been read. For
+     * things a limited profile must never be shown, which [activeRestrictions]'s defaults would
+     * let through at startup.
+     */
+    fun profileRestricted(profileId: Int): Flow<Boolean?> = combine(
+        profileManager.loadedActiveProfileId,
+        restrictionsDataStore.restrictions
+    ) { loaded, all -> if (loaded == null) null else (all[profileId] ?: ProfileRestrictions.None).isRestricted }
+        .distinctUntilChanged()
+
     val allTitleLists: StateFlow<Map<Int, ProfileTitleLists>> = restrictionsDataStore.titleLists
         .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 

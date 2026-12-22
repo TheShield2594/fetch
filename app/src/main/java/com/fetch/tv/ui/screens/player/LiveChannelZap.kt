@@ -38,9 +38,9 @@ import java.util.Date
 import kotlinx.coroutines.delay
 
 /**
- * Channel zapping in the player (#751): Channel Up/Down (and Page Up/Down), typed channel
- * numbers, Last channel, and a now/next banner. Only while a channel the guide tuned is playing,
- * so these keys keep their usual meaning everywhere else.
+ * Channel zapping in the player (#751): Channel Up/Down (and Page Up/Down, and D-pad Up/Down
+ * while the controls are hidden), typed channel numbers, Last channel, and a now/next banner. Only
+ * while a channel the guide tuned is playing, so these keys keep their usual meaning everywhere else.
  */
 object LiveChannelZapKeys {
     /** How long a typed number waits for another digit before it tunes. */
@@ -52,6 +52,16 @@ object LiveChannelZapKeys {
     fun stepFor(keyCode: Int): Int? = when (keyCode) {
         KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> 1
         KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> -1
+        else -> null
+    }
+
+    /**
+     * D-pad Up and Down, for remotes without channel keys (#1684): Up is the next channel, as
+     * Channel Up is. Only while nothing on screen takes them.
+     */
+    fun dpadStepFor(keyCode: Int): Int? = when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP -> 1
+        KeyEvent.KEYCODE_DPAD_DOWN -> -1
         else -> null
     }
 
@@ -92,15 +102,18 @@ class LiveChannelZapState {
 
 /**
  * Handles a key-down for zapping. Returns true when it was taken; [onZap] tunes another channel.
+ * With [dpadSteps] (the controls and every overlay are hidden), D-pad Up and Down step too.
  */
 fun handleLiveZapKey(
     keyCode: Int,
     repeatCount: Int,
     lineup: LiveTvLineup,
     state: LiveChannelZapState,
+    dpadSteps: Boolean = false,
     onZap: (LiveTvChannel) -> Unit
 ): Boolean {
-    LiveChannelZapKeys.stepFor(keyCode)?.let { delta ->
+    val step = LiveChannelZapKeys.stepFor(keyCode) ?: if (dpadSteps) LiveChannelZapKeys.dpadStepFor(keyCode) else null
+    step?.let { delta ->
         if (repeatCount == 0) lineup.step(delta)?.let(onZap)
         return true
     }

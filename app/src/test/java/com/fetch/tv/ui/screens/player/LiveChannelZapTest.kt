@@ -14,8 +14,8 @@ class LiveChannelZapTest {
     private val two = LiveTvChannel("s", "b", "tv", "Two")
     private val lineup = LiveTvLineup(listOf(one, two), currentKey = one.key, previousKey = two.key)
 
-    private fun press(keyCode: Int, state: LiveChannelZapState, zapped: MutableList<LiveTvChannel>, repeat: Int = 0) =
-        handleLiveZapKey(keyCode, repeat, lineup, state, zapped::add)
+    private fun press(keyCode: Int, state: LiveChannelZapState, zapped: MutableList<LiveTvChannel>, repeat: Int = 0, dpad: Boolean = false) =
+        handleLiveZapKey(keyCode, repeat, lineup, state, dpadSteps = dpad, onZap = zapped::add)
 
     @Test
     fun `channel keys zap once per press`() {
@@ -47,5 +47,26 @@ class LiveChannelZapTest {
         assertTrue(press(KeyEvent.KEYCODE_2, state, zapped))
         assertTrue(press(KeyEvent.KEYCODE_DPAD_CENTER, state, zapped))
         assertTrue(state.commitNow)
+    }
+
+    @Test
+    fun `D-pad Up and Down step the lineup once per press when nothing is over the picture`() {
+        val zapped = mutableListOf<LiveTvChannel>()
+        val state = LiveChannelZapState()
+        assertTrue(press(KeyEvent.KEYCODE_DPAD_UP, state, zapped, dpad = true))
+        assertTrue(press(KeyEvent.KEYCODE_DPAD_DOWN, state, zapped, dpad = true))
+        // Holding the key is one step, and mustn't fall through to open the controls.
+        assertTrue(press(KeyEvent.KEYCODE_DPAD_DOWN, state, zapped, repeat = 4, dpad = true))
+        assertEquals(listOf(two, two), zapped)
+        assertFalse(press(KeyEvent.KEYCODE_DPAD_LEFT, state, zapped, dpad = true))
+    }
+
+    @Test
+    fun `D-pad Up and Down are left to the controls when they are showing`() {
+        val zapped = mutableListOf<LiveTvChannel>()
+        val state = LiveChannelZapState()
+        assertFalse(press(KeyEvent.KEYCODE_DPAD_UP, state, zapped))
+        assertFalse(press(KeyEvent.KEYCODE_DPAD_DOWN, state, zapped))
+        assertTrue(zapped.isEmpty())
     }
 }

@@ -11,11 +11,12 @@ writing).
 | `lib-decoder-ffmpeg-release.aar`  | `androidx/media` `libraries/decoder_ffmpeg` with the JNI in `ffmpeg-decoder-downmix/`; natives rebuilt from FFmpeg 7.1.6 (`bfc1195`, decoders below) | `d256d4382043c1160977faaefc8a6aa5a3f3efb3c34c8ed1d2bc3c77d715a8e7` |
 | `lib-decoder-iamf-release.aar`    | `androidx/media` 1.8.0 `libraries/decoder_iamf` with `AOMediaCodec/libiamf` `4826ee2`; natives rebuilt for 16 KB pages (#663) | `db3c1dfc3966a8ac518cc6763695a58777a3c1c67853b44b3717befc2fc5bb0b` |
 | `lib-decoder-mpegh-release.aar`   | `androidx/media` `libraries/decoder_mpegh`                             | `e21884ef2f0e88b97a6baa0442d3e63696d64fd6743c30675661501d9079b114` |
-| `nextlib-mediainfo-local.aar`     | Local fork of nextlib's `mediainfo` module, with FFmpeg linked statically | `509e645e0f4232bdd3c6e1b2e4b82c3686140a0355f13656890f3641d8b7fb53` |
+| `nextlib-mediainfo-local.aar`     | Local fork of [nextlib](https://github.com/anilbeesetti/nextlib)'s `mediainfo` module; natives rebuilt from nextlib `edc237a` with FFmpeg 6.1.7 (`64f0876`) and Mbed TLS 3.6.8 (`82e6999`) linked statically | `c2f6c44cc98d9112cfbc1aebdca376fa04bf46d46d279f5518227f1b151bb87b` |
 
-The upstream commit each was built from was not recorded when they were added, except the IAMF
-and FFmpeg ones, whose native libraries were rebuilt with `scripts/rebuild_iamf_natives.sh` and
-`scripts/rebuild_ffmpeg_natives.sh` (their Java classes are the original ones). When you rebuild
+The upstream commit each was built from was not recorded when they were added, except the IAMF,
+FFmpeg and nextlib ones, whose native libraries were rebuilt with
+`scripts/rebuild_iamf_natives.sh`, `scripts/rebuild_ffmpeg_natives.sh` and
+`scripts/rebuild_mediainfo_natives.sh` (their Java classes are the original ones). When you rebuild
 one, put the source commit next to it here and update its checksum (`sha256sum app/libs/*.aar`).
 
 `USE_LOCAL_FFMPEG_DECODER=true` builds the FFmpeg extension from `ffmpeg-decoder-downmix/` instead
@@ -40,6 +41,15 @@ ANDROID_NDK_HOME=/path/to/ndk scripts/rebuild_ffmpeg_natives.sh
 It replaces only the native libraries, and stops if they don't export what the AAR's Java classes
 call. After a change to those classes, build the whole AAR from `ffmpeg-decoder-downmix/` (its README
 says how).
+
+## nextlib mediainfo
+
+Frame rate matching (off by default) opens the video's address with it, so its FFmpeg and Mbed TLS
+have to be kept on supported releases as well, the same way:
+
+```
+ANDROID_NDK_HOME=/path/to/ndk scripts/rebuild_mediainfo_natives.sh
+```
 
 ## 16 KB pages
 

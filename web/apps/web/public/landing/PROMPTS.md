@@ -105,4 +105,4 @@ convert room.png -resize 1600x900^ -gravity center -extent 1600x900 -quality 80 
 - `pick`: 440×248, a slice of `home.png`'s backdrop. The Press Play row draws
   it as a dot mosaic for its four copies and resolves the winner into it.
 - `/og.png` (in `public/`): 1200×630, the share card. Built from `home.png`
-  and the wordmark by `scripts/make-og-image.mjs`.
+  and the wordmark. The script that built it is not in the repo.

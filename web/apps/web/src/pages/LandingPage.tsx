@@ -39,8 +39,10 @@ import {
  * without reading anything; a stranger finds out what Fetch is below it.
  *
  * Below the first row the page is one evening in one house, labelled like a
- * TV listings guide: the kids at half six, Play at eight, the rest of the
- * episode before bed, the room at midnight. Dense rows (pictures, the Play
+ * TV listings guide: the kids at half six, Play at eight, asleep twenty
+ * minutes in, the rest of the episode before bed, the room at midnight. The
+ * times and episode agree with the Home screenshot (S2 E5, 38 of 58 minutes
+ * left, its clock at 9:47): change them together. Dense rows (pictures, the Play
  * sequence) take turns with quiet ones (a sentence on the dark).
  *
  * Everything on it is true of the product today. It never names where films
@@ -479,7 +481,7 @@ function PressPlayRow({ reduced }: { reduced: boolean }) {
           <div className="landing-play-button" aria-hidden="true">
             <PlayGlyph />
             <span>
-              <span className="landing-play-title">Play S2 E6</span>
+              <span className="landing-play-title">Play S2 E5</span>
               <span className="landing-play-reason">
                 <TypedLine text={`${WINNER} · ${REASON_SAME_RELEASE}`} active={shownStage === "done"} reduced={reduced} />
               </span>
@@ -488,7 +490,7 @@ function PressPlayRow({ reduced }: { reduced: boolean }) {
           {/* What the sequence shows, for anyone not watching it. */}
           <p className="landing-sr">
             Four copies of the same episode are found. Fetch plays the one in {WINNER}, and its Play button reads:
-            Play S2 E6, {WINNER}, {REASON_SAME_RELEASE.toLowerCase()}.
+            Play S2 E5, {WINNER}, {REASON_SAME_RELEASE.toLowerCase()}.
           </p>
           {!reduced && (
             <button
@@ -749,9 +751,9 @@ export function LandingPage({
 
         <PressPlayRow reduced={reduced} />
 
-        <QuietRow time="9:40 PM">Asleep before the credits? It kept the minute.</QuietRow>
+        <QuietRow time="8:20 PM">Asleep before the credits? It kept the minute.</QuietRow>
 
-        <Row time="9:41 PM" label="Pick up where you left off" line="The episode you stopped in, with the minutes left on it, first thing on Home.">
+        <Row time="9:47 PM" label="Pick up where you left off" line="The episode you stopped in, with the minutes left on it, first thing on Home.">
           <div className="landing-tiles">
             <Screenshot
               name="home"

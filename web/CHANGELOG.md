@@ -34,6 +34,7 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Error reports no longer say what you had open.** On a server with `SENTRY_DSN` set, title IDs, searches and share codes are taken out of addresses, and clicks and request contents aren't sent.
 - **What a kids profile watches is no longer sent to your AI provider.** Kids profiles get no AI picks, the Home folders assistant leaves out what they watched and rated, and Settings › AI recommendations now says what is sent for everyone else.
 - **The front page's privacy claims are accurate.** It said nothing about the evening left the house, though addons and TMDB see the titles you open. It now lists who sees what.
+- **The front page's evening adds up.** The episode you play at eight is the one you resume, and the times match the clock in the picture.
 - **Crowded and cut-off controls on phones.** A title's main button, the Shelf's buttons and Library filters, the search on a list, the Calendar's controls, episode dates and Discover's reasons now fit, down to a 320px screen.
 - **Accessibility gaps against WCAG 2.2 AA.** Discover's lead and the front page's looping video have pause buttons, the TV overview table scrolls from the keyboard, and the front page's sign-in fields have a visible edge.
 

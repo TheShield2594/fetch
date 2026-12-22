@@ -492,5 +492,11 @@
   "Previous channel": "Föregående kanal",
   "No guide": "Ingen programguide",
   "Hold Select on a row to pin or move it.": "Håll ned Välj på en rad för att fästa eller flytta den.",
-  "Reconnecting to %@…": "Återansluter till %@…"
+  "Reconnecting to %@…": "Återansluter till %@…",
+  "Black": "Svart",
+  "Light gray": "Ljusgrå",
+  "Green": "Grön",
+  "Magenta": "Magenta",
+  "Red": "Röd",
+  "Orange": "Orange"
 }

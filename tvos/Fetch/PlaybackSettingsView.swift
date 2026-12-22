@@ -113,6 +113,12 @@ struct PlaybackSettingsView: View {
                 Text("Asks your stream addons about a title when you stay on it, so the Play button can name the file. The addons learn which title it is, and debrid services count the requests. Turn off to only ask after you press Play.")
             }
             controlsSection
+            Section {
+                NavigationLink("Player interface") { SyncedSettingsView(page: "player", title: "Player interface") }
+                NavigationLink("Subtitles") { SyncedSettingsView(page: "subtitles", title: "Subtitles") }
+                NavigationLink("Streams") { SyncedSettingsView(page: "streams", title: "Streams") }
+                NavigationLink("Stream ranking") { RankingRulesView() }
+            }
             audioSection
         }
         .navigationTitle("Playback")
@@ -260,8 +266,6 @@ struct PlaybackSettingsView: View {
                     Text(tr("%@ s", PlaybackChoices.format(Float(ms) / 1000))).tag(ms)
                 }
             }
-        } header: {
-            Text("Player interface")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text("One press of the remote's arrows, its rewind and fast-forward keys, or the on-screen buttons.")

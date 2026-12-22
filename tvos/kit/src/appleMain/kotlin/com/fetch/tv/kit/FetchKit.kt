@@ -20,6 +20,7 @@ import com.fetch.tv.core.streams.inPlainWords
 import com.fetch.tv.core.streams.StreamBadgeSettings
 import com.fetch.tv.core.streams.SyncedStreamBadges
 import com.fetch.tv.core.streams.streamSizeBadgeLabel
+import com.fetch.tv.core.streams.ranking.RankingRuleRows
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import com.fetch.tv.core.streams.ranking.StreamTitleParser
 import com.fetch.tv.core.streams.ranking.SyncedRankingRules
@@ -160,7 +161,6 @@ import com.fetch.tv.data.anime.ANIME_WATCHED_PERCENT
 import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
-import com.fetch.tv.core.player.PlayerDisplaySettings
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.home.BestMatchPick
 import com.fetch.tv.core.home.ReadyRules
@@ -897,16 +897,34 @@ class FetchKit internal constructor(
      * that failed, once a minute); changes made here show at once.
      */
     fun mdbListRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
-        val shelf = mdbListShelf.get(force = false) ?: return@run emptyList()
+        val shelf = mdbListShelf.get(force = false)?.without(hiddenMdbLists()) ?: return@run emptyList()
         allowedRows(buildList {
             mdbListRow("watchlist", "MDBList Watchlist", shelf.watchlist)?.let(::add)
             shelf.lists.forEach { (list, items) -> mdbListRow(list.key, "${list.name} · MDBList", items)?.let(::add) }
         })
     }
 
+    private fun hiddenMdbListsPath(slot: Int) = DeviceProfile.folderOf(slot) + MDBLIST_HIDDEN_FILE
+
+    /** The MDBList lists the open profile keeps out of Fetch, by key; on this Apple TV only, as the Android TV keeps its own. */
+    private fun hiddenMdbLists(slot: Int = currentSlot): Set<String> =
+        files.read(hiddenMdbListsPath(slot))?.let { text -> runCatching { Json.decodeFromString<List<String>>(text).toSet() }.getOrNull() }.orEmpty()
+
+    /** The connected account's lists, each saying whether it shows here (all do until hidden). The watchlist always shows, so it isn't one. */
+    fun mdbListLibraryLists(completion: (List<MdbListLibraryListSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val hidden = hiddenMdbLists()
+        mdbListShelf.require().lists.map { (list, _) -> MdbListLibraryListSummary(list.key, list.name, list.key !in hidden) }
+    }
+
+    /** Shows the MDBList list [key] on Home, in the Library and on titles' list buttons, or keeps it out of them. */
+    fun setMdbListLibraryListShown(key: String, shown: Boolean) {
+        val hidden = hiddenMdbLists()
+        files.write(hiddenMdbListsPath(currentSlot), Json.encodeToString((if (shown) hidden - key else hidden + key).toList()))
+    }
+
     /** Whether [id] is on the open profile's MDBList watchlist and each of its own static lists. */
     fun mdbListMembership(type: String, id: String, completion: (ListMembership?, String?) -> Unit): FetchRequest = run(completion) {
-        mdbListShelf.require().membership(mdbListItem(type, id, null))
+        mdbListShelf.require().without(hiddenMdbLists()).membership(mdbListItem(type, id, null))
     }
 
     /** Adds [id] to the open profile's MDBList watchlist, or takes it off ([on] false). */
@@ -915,7 +933,7 @@ class FetchKit internal constructor(
             val item = mdbListItem(type, id, name)
             mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(MdbListList.WATCHLIST, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
                 it.withWatchlisted(item, on)
-            }.membership(item)
+            }.without(hiddenMdbLists()).membership(item)
         }
 
     /** Adds [id] to the profile's MDBList list [listId] (one of its own static lists), or takes it off ([on] false). */
@@ -925,7 +943,7 @@ class FetchKit internal constructor(
             val list = mdbListShelf.require().list(listId) ?: error("That MDBList list can't be changed from here")
             mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(list, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
                 it.withListed(listId, item, on)
-            }.membership(item)
+            }.without(hiddenMdbLists()).membership(item)
         }
 
     private suspend fun <T> orNone(block: suspend () -> List<T>): List<T> = try {
@@ -3867,7 +3885,7 @@ class FetchKit internal constructor(
         }
         val simkl = soon { simklShelf.get(force = false)?.byStatus?.values?.flatten()?.map { it.libraryIds() }.orEmpty() }
         val mdb = soon {
-            mdbListShelf.get(force = false)?.let { shelf ->
+            mdbListShelf.get(force = false)?.without(hiddenMdbLists())?.let { shelf ->
                 (shelf.watchlist + shelf.lists.flatMap { it.second }).mapNotNull { item ->
                     item.imdb?.let { com.fetch.tv.domain.search.LibraryIds(it, if (item.type == "movie") "movie" else "series", tmdbId = item.tmdb?.toInt()) }
                 }
@@ -4442,8 +4460,7 @@ class FetchKit internal constructor(
      * what this Apple TV plays. Call it again as each answer comes in.
      */
     fun rankSources(answers: List<AddonStreams>): RankedSources =
-        // Signing out keeps the settings file, so its rules must not outlive the pairing.
-        rankSources(answers, if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules())
+        rankSources(answers, rankingRules())
 
     /**
      * How each source answered a search for [videoId]'s sources so far ([answers]; [finished] once
@@ -4464,9 +4481,7 @@ class FetchKit internal constructor(
     /** How the profile shows badges on the source list: synced from the website, the defaults while unpaired. */
     fun badgeDisplay(): BadgeDisplay = badgeSettings().toDisplay()
 
-    /** Signing out keeps the settings file, so, as with ranking, its badges must not outlive the pairing. */
-    private fun badgeSettings(): StreamBadgeSettings =
-        if (account.isPaired) SyncedStreamBadges.from(account.settings(currentSlot).settings) else StreamBadgeSettings()
+    private fun badgeSettings(): StreamBadgeSettings = syncedJson()?.let { SyncedStreamBadges.from(it) } ?: StreamBadgeSettings()
 
     // --- Player extras: skip segments, Up Next, next-episode autoplay ---
 
@@ -4507,24 +4522,24 @@ class FetchKit internal constructor(
 
     /**
      * The player's display settings: the profile's synced ones (the Android TV's clock, pause
-     * overlay, advisory, loading screen, skip silence, resolution cap and subtitle style), the
-     * Android TV's defaults while unpaired. [deviceSubtitleStyle] is the style this Apple TV keeps
-     * ([SubtitleStyleSummary.encoded]), used while unpaired.
+     * overlay, advisory, loading screen, skip silence, resolution cap and subtitle style), those
+     * kept on this Apple TV while unpaired. [deviceSubtitleStyle] is the style an earlier build
+     * kept here ([SubtitleStyleSummary.encoded]), used while unpaired until the style is changed.
      */
     fun playerDisplay(deviceSubtitleStyle: String?): PlayerDisplaySummary {
-        if (account.isPaired) return PlayerDisplaySummary.of(SyncedPlayerDisplay.from(account.settings(currentSlot).settings))
-        val settings = PlayerDisplaySettings()
+        val synced = syncedJson() ?: JsonObject(emptyMap())
+        val settings = SyncedPlayerDisplay.from(synced)
+        if (account.isPaired || SyncedPlayerDisplay.hasSubtitleStyle(synced)) return PlayerDisplaySummary.of(settings)
         return PlayerDisplaySummary.of(settings, SubtitleStyleSummary.decode(deviceSubtitleStyle)?.style ?: settings.subtitles)
     }
 
     /**
      * Saves the player's subtitle style (size, bold, outline, position, colours) in the profile's
-     * settings on the website, where the Android TV reads it. True once saved; false while this
-     * Apple TV isn't signed in, which keeps the style itself.
+     * settings: on the website, where the Android TV reads it, or on this Apple TV while it isn't
+     * signed in. True once saved.
      */
     fun saveSubtitleStyle(style: SubtitleStyleSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!account.isPaired) return@run false
-        account.editSettings(currentSlot) { settings -> SyncedPlayerDisplay.withSubtitleStyle(settings, style.style) }
+        editSynced { settings -> SyncedPlayerDisplay.withSubtitleStyle(settings, style.style) }
     }
 
     /**
@@ -4553,7 +4568,8 @@ class FetchKit internal constructor(
 
     /**
      * A page of the profile's synced settings for Settings to edit ([SyncedSettingRows.HOME],
-     * [SyncedSettingRows.DETAILS], [SyncedSettingRows.TMDB_PAGE]); empty while unpaired.
+     * [SyncedSettingRows.DETAILS], [SyncedSettingRows.TMDB_PAGE]…): the website's, or those kept on
+     * this Apple TV while unpaired (Tracking isn't offered then).
      */
     fun syncedSettings(page: String): List<SyncedSettingSectionSummary> {
         // Settings › Tracking's sources are the website's: unpaired, the Apple TV follows its defaults (watch-sync.md).
@@ -4578,7 +4594,7 @@ class FetchKit internal constructor(
                         row.feature, row.key, row.title, row.subtitle, isToggle = false, on = false,
                         value = SyncedSettingRows.choice(settings, row),
                         options = SyncedSettingRows.options(settings, row).map { SettingOptionSummary(it.value, it.label) },
-                        available = available
+                        available = available, unit = row.unit?.name?.lowercase()
                     )
                 }
             })
@@ -4728,14 +4744,11 @@ class FetchKit internal constructor(
     }
 
     /**
-     * The profile's subtitle choices for one playback, synced from the website (the Android TV's
-     * defaults while unpaired). [deviceLanguage]: this Apple TV's language, for "Same as the TV".
+     * The profile's subtitle choices for one playback, synced from the website (those kept on this
+     * Apple TV while unpaired). [deviceLanguage]: this Apple TV's language, for "Same as the TV".
      */
     fun subtitleSession(deviceLanguage: String): SubtitleSession = SubtitleSession(
-        SubtitlePreferences.from(
-            if (account.isPaired) account.settings(currentSlot).settings else JsonObject(emptyMap()),
-            deviceLanguage,
-        ),
+        SubtitlePreferences.from(syncedJson() ?: JsonObject(emptyMap()), deviceLanguage),
     )
 
     /**
@@ -5080,13 +5093,44 @@ class FetchKit internal constructor(
     /**
      * What YouTube's player offers beside [videoId]: its caption tracks (translations into the
      * profile's subtitle languages, [deviceLanguage] standing in for "device"), the track to show
-     * at once, and the signed-in channel's rating. Call after [youTubePlay].
+     * at once, the signed-in channel's rating and subscription, and what plays next (the next of
+     * [playlistId], when the card played from one; [playlistIndex] -1 when unknown). Call after
+     * [youTubePlay].
      */
-    fun youTubeExtras(videoId: String, kids: Boolean, deviceLanguage: String, completion: (YouTubeExtrasSummary?, String?) -> Unit): FetchRequest =
+    fun youTubeExtras(
+        videoId: String,
+        playlistId: String?,
+        playlistIndex: Int,
+        kids: Boolean,
+        deviceLanguage: String,
+        completion: (YouTubeExtrasSummary?, String?) -> Unit
+    ): FetchRequest =
         run(completion) {
-            val settings = if (account.isPaired) account.settings(currentSlot).settings else JsonObject(emptyMap())
-            youtube.extras(videoId, kids, SubtitlePreferences.from(settings, deviceLanguage).targets)
+            val settings = syncedJson() ?: JsonObject(emptyMap())
+            youtube.extras(
+                videoId, kids, SubtitlePreferences.from(settings, deviceLanguage).targets, playlistId, playlistIndex.takeIf { it >= 0 }
+            )
         }
+
+    /** Subscribes to the channel of [videoId] ([youTubeExtras] asked about it first), or unsubscribes. */
+    fun youTubeSubscribe(videoId: String, subscribed: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.subscribe(videoId, subscribed); true }
+
+    /** The signed-in channel's playlists to save [videoId] to, each saying whether it holds it. */
+    fun youTubePlaylists(videoId: String, completion: (List<YouTubePlaylistOptionSummary>?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.playlists(videoId) }
+
+    /** Saves [videoId] to [playlistId], or takes it out. */
+    fun youTubeSetInPlaylist(playlistId: String, videoId: String, inPlaylist: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.setInPlaylist(playlistId, videoId, inPlaylist); true }
+
+    /** Makes a playlist holding [videoId]; [privacy] is one of [YouTubePrivacies]. */
+    fun youTubeCreatePlaylist(title: String, videoId: String, privacy: String, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.createPlaylist(title, videoId, privacy); true }
+
+    /** [videoId]'s like and dislike counts from Return YouTube Dislike: one, or none while they're off or unknown. */
+    fun youTubeVotes(videoId: String, completion: (List<YouTubeVotesSummary>?, String?) -> Unit): FetchRequest =
+        run(completion) { listOfNotNull(youtube.votes(videoId)) }
 
     /** The cues of caption track [trackId] of [videoId], remembered for the next video; null turns captions off. */
     fun youTubeCaptions(videoId: String, trackId: String?, completion: (List<YouTubeCaptionCueSummary>?, String?) -> Unit): FetchRequest =
@@ -5252,9 +5296,20 @@ class FetchKit internal constructor(
     private val autoPlaySelection = StreamAutoPlaySelection(isPlayable = { it.playableUrl() != null })
     private val nextSources = NextSourceRules(autoPlaySelection)
 
-    /** The profile's Stream Selection rules: synced from the website, the defaults while unpaired. */
-    private fun rankingRules(): StreamRankingRules =
-        if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules()
+    /** The profile's Stream Selection rules: synced from the website, those kept on this Apple TV while unpaired. */
+    private fun rankingRules(): StreamRankingRules = syncedJson()?.let { SyncedRankingRules.from(it) } ?: StreamRankingRules()
+
+    /** The Best match rules for Settings › Playback › Stream ranking, as they are now. */
+    fun rankingRuleSections(): List<RankingSectionSummary> =
+        RankingRuleRows.sections(rankingRules()).map { section -> RankingSectionSummary(section.title, section.rows.map(::RankingRuleSummary)) }
+
+    /** What the rules contradict each other on, in English to translate. */
+    fun rankingConflicts(): List<String> = RankingRuleRows.conflicts(rankingRules())
+
+    /** Sets the rule [id] to [values] ([RankingRuleSummary.values]; "true"/"false" for a switch), where [setSyncedToggle] saves. */
+    fun setRankingRule(id: String, values: List<String>, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editSynced { settings -> SyncedRankingRules.with(settings, RankingRuleRows.with(SyncedRankingRules.from(settings), id, values)) }
+    }
 
     /** [answers]' sources ranked as the shared rules want them, with the summary each came from. */
     private class RankedStreams(val ranked: List<RankedStream>, private val summaries: List<StreamSummary>) {
@@ -5836,7 +5891,7 @@ class FetchKit internal constructor(
                     add(LibraryListSummary(LibrarySources.SIMKL, status, SimklStatuses.name(status), watchlist = status == SimklStatuses.PLAN_TO_WATCH))
                 }
             }
-            mdbListShelf.get(force = false)?.let { shelf ->
+            mdbListShelf.get(force = false)?.without(hiddenMdbLists(slot))?.let { shelf ->
                 add(LibraryListSummary(LibrarySources.MDBLIST, LibrarySources.WATCHLIST, "MDBList Watchlist", watchlist = true))
                 shelf.lists.forEach { (list, _) -> add(LibraryListSummary(LibrarySources.MDBLIST, list.key, "${list.name} · MDBList")) }
             }
@@ -9172,6 +9227,7 @@ class FetchKit internal constructor(
         /** The most titles Home's built-in Watchlist row shows (the Android TV's `HOME_WATCHLIST_MAX_ITEMS`). */
         const val HOME_WATCHLIST_MAX = 40
         const val AMBIENT_FILE = "ambient.json"
+        const val MDBLIST_HIDDEN_FILE = "mdblist_hidden_lists.json"
 
         private const val CACHED_CHIP = "Cached"
         /** The Best match preview's notes when the ranking doesn't pick the file (the Android TV's strings). */

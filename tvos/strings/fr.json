@@ -492,5 +492,11 @@
   "Previous channel": "Chaîne précédente",
   "No guide": "Aucun guide",
   "Hold Select on a row to pin or move it.": "Maintenez Sélectionner sur une rangée pour l’épingler ou la déplacer.",
-  "Reconnecting to %@…": "Reconnexion à %@…"
+  "Reconnecting to %@…": "Reconnexion à %@…",
+  "Black": "Noir",
+  "Light gray": "Gris clair",
+  "Green": "Vert",
+  "Magenta": "Magenta",
+  "Red": "Rouge",
+  "Orange": "Orange"
 }

@@ -119,6 +119,30 @@ class MdbListListsTest {
     }
 
     @Test
+    fun `a list turned off leaves Home and the list buttons until it is turned on again`() {
+        val scope = TestScope()
+        val kit = kit(scope, FakeMdbList())
+        signIn(scope, kit)
+        fun lists(): List<MdbListLibraryListSummary> {
+            var lists: List<MdbListLibraryListSummary>? = null
+            kit.mdbListLibraryLists { result, error -> assertNull(error); lists = result }
+            scope.testScheduler.advanceUntilIdle()
+            return lists!!
+        }
+        val favourites = lists().first { it.name == "Favourites" }
+        assertTrue(lists().all { it.shown })
+        assertEquals(3, rows(scope, kit).size)
+
+        kit.setMdbListLibraryListShown(favourites.key, false)
+        assertEquals(listOf("MDBList Watchlist", "Top · MDBList"), rows(scope, kit).map { it.title })
+        assertTrue(membership(scope) { kit.mdbListMembership("series", "tt9", it) }.lists.isEmpty())
+        assertFalse(lists().first { it.key == favourites.key }.shown)
+
+        kit.setMdbListLibraryListShown(favourites.key, true)
+        assertEquals(3, rows(scope, kit).size)
+    }
+
+    @Test
     fun `a build without an MDBList client id offers no sign-in`() {
         val scope = TestScope()
         val http = FakeMdbList()

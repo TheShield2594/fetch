@@ -506,5 +506,11 @@
   "Previous channel": "הערוץ הקודם",
   "No guide": "אין לוח שידורים",
   "Hold Select on a row to pin or move it.": "החזיקו את Select על שורה כדי להצמיד או להזיז אותה.",
-  "Reconnecting to %@…": "מתחבר מחדש אל %@…"
+  "Reconnecting to %@…": "מתחבר מחדש אל %@…",
+  "Black": "שחור",
+  "Light gray": "אפור בהיר",
+  "Green": "ירוק",
+  "Magenta": "מג'נטה",
+  "Red": "אדום",
+  "Orange": "כתום"
 }

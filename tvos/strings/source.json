@@ -471,5 +471,11 @@
   "Previous channel": "Player menu for a live TV channel: goes to the channel before this one in the list",
   "No guide": "Live TV guide: in place of the programmes, for a channel that has none listed",
   "Hold Select on a row to pin or move it.": "Settings › Home rows: footer; 'Select' is the remote's Select button",
-  "Reconnecting to %@…": "Over a black screen while a dropped live channel is opened again; %@ is the channel's name"
+  "Reconnecting to %@…": "Over a black screen while a dropped live channel is opened again; %@ is the channel's name",
+  "Black": "A colour for subtitle text, picked in Settings",
+  "Light gray": "A colour for subtitle text, picked in Settings",
+  "Green": "A colour for subtitle text, picked in Settings",
+  "Magenta": "A colour for subtitle text, picked in Settings",
+  "Red": "A colour for subtitle text, picked in Settings",
+  "Orange": "A colour for subtitle text, picked in Settings"
 }

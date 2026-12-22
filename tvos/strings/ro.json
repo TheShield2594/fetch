@@ -499,5 +499,11 @@
   "Previous channel": "Canalul anterior",
   "No guide": "Fără ghid",
   "Hold Select on a row to pin or move it.": "Țineți apăsat Select pe un rând pentru a-l fixa sau a-l muta.",
-  "Reconnecting to %@…": "Se reconectează la %@…"
+  "Reconnecting to %@…": "Se reconectează la %@…",
+  "Black": "Negru",
+  "Light gray": "Gri deschis",
+  "Green": "Verde",
+  "Magenta": "Magenta",
+  "Red": "Roșu",
+  "Orange": "Portocaliu"
 }

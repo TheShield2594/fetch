@@ -109,6 +109,14 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Sets a Best match rule; false when it wasn't saved.
+    func saveRankingRule(id: String, values: [String]) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in
+            self.setRankingRule(id: id, values: values, completion: completion)
+        }
+        return saved.boolValue
+    }
+
     // MARK: Collections editor
 
     func loadEditableCollections() async throws -> [EditableCollection] {
@@ -301,6 +309,11 @@ extension FetchKit {
         try await bridge { completion in self.addonSubtitles(contentId: contentId, videoId: videoId, session: session, completion: completion) }
     }
 
+    /// The MDBList account's lists, each saying whether it shows here (Settings › MDBList › Library lists).
+    func loadMdbListLibraryLists() async throws -> [MdbListLibraryListSummary] {
+        try await bridge { completion in self.mdbListLibraryLists(completion: completion) }
+    }
+
     /// Home's MDBList rows: the watchlist, then each list. None while MDBList isn't connected.
     func loadMdbListRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.mdbListRows(completion: completion) }
@@ -401,10 +414,39 @@ extension FetchKit {
         }
     }
 
-    /// Captions, the signed-in channel's rating: what the YouTube player offers beside the video.
-    func loadYouTubeExtras(videoId: String, kids: Bool) async throws -> YouTubeExtrasSummary {
+    /// Captions, the signed-in channel's rating and subscription, what plays next: what the YouTube player offers beside the video.
+    func loadYouTubeExtras(videoId: String, playlistId: String?, playlistIndex: Int32, kids: Bool) async throws -> YouTubeExtrasSummary {
         try await bridge { completion in
-            self.youTubeExtras(videoId: videoId, kids: kids, deviceLanguage: PlayerExtrasModel.deviceLanguage, completion: completion)
+            self.youTubeExtras(videoId: videoId, playlistId: playlistId, playlistIndex: playlistIndex, kids: kids,
+                               deviceLanguage: PlayerExtrasModel.deviceLanguage, completion: completion)
+        }
+    }
+
+    /// Return YouTube Dislike's counts; nil while they're off or unknown.
+    func loadYouTubeVotes(videoId: String) async -> YouTubeVotesSummary? {
+        let votes: [YouTubeVotesSummary]? = try? await bridge { completion in self.youTubeVotes(videoId: videoId, completion: completion) }
+        return votes?.first
+    }
+
+    func subscribeYouTube(videoId: String, subscribed: Bool) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.youTubeSubscribe(videoId: videoId, subscribed: subscribed, completion: completion)
+        }
+    }
+
+    func loadYouTubePlaylists(videoId: String) async throws -> [YouTubePlaylistOptionSummary] {
+        try await bridge { completion in self.youTubePlaylists(videoId: videoId, completion: completion) }
+    }
+
+    func setYouTubeInPlaylist(playlistId: String, videoId: String, inPlaylist: Bool) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.youTubeSetInPlaylist(playlistId: playlistId, videoId: videoId, inPlaylist: inPlaylist, completion: completion)
+        }
+    }
+
+    func createYouTubePlaylist(title: String, videoId: String, privacy: String) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.youTubeCreatePlaylist(title: title, videoId: videoId, privacy: privacy, completion: completion)
         }
     }
 
@@ -567,8 +609,7 @@ extension FetchKit {
         return saved.boolValue
     }
 
-    /// Saves the player's subtitle style in the profile's settings on the website; false while
-    /// this Apple TV isn't signed in (it keeps the style itself then).
+    /// Saves the player's subtitle style in the profile's settings; false when it wasn't saved.
     func saveSubtitles(_ style: SubtitleStyleSummary) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in self.saveSubtitleStyle(style: style, completion: completion) }
         return saved.boolValue

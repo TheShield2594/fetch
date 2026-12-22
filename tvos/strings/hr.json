@@ -499,5 +499,11 @@
   "Previous channel": "Prethodni kanal",
   "No guide": "Nema vodiča",
   "Hold Select on a row to pin or move it.": "Držite Select na retku da biste ga prikvačili ili pomaknuli.",
-  "Reconnecting to %@…": "Ponovno povezivanje s kanalom %@…"
+  "Reconnecting to %@…": "Ponovno povezivanje s kanalom %@…",
+  "Black": "Crna",
+  "Light gray": "Svijetlosiva",
+  "Green": "Zelena",
+  "Magenta": "Magenta",
+  "Red": "Crvena",
+  "Orange": "Narančasta"
 }

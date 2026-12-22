@@ -65,4 +65,37 @@ class UnpairedSettingsKitTest {
         assertEquals(true, await<Boolean>(scope) { kit.moveMdbListRating("trakt", -1, it) })
         assertEquals(listOf("mdblist_show_trakt", "mdblist_show_imdb"), kit.syncedSettings("mdblist")[1].rows.map { it.key }.take(2))
     }
+
+    @Test
+    fun `the player's and subtitle settings are kept here while unpaired and used`() {
+        val scope = TestScope()
+        val files = MemoryFiles()
+        val kit = kit(scope, files)
+        val player = "player_settings"
+        assertTrue(kit.playerDisplay(null).clock)
+        assertEquals(true, await<Boolean>(scope) { kit.setSyncedToggle(player, "osd_clock_enabled", false, it) })
+        assertFalse(kit.playerDisplay(null).clock)
+
+        // The style an earlier build kept is used until the style changes.
+        val kept = kit.playerDisplay(null).subtitles.toggledBold()
+        assertTrue(kit.playerDisplay(kept.encoded()).subtitles.bold)
+        assertEquals(true, await<Boolean>(scope) { kit.setSyncedChoice(player, "subtitle_size", "150", it) })
+        assertEquals(150, kit.playerDisplay(kept.encoded()).subtitles.size)
+        assertEquals(true, await<Boolean>(scope) { kit.saveSubtitleStyle(kit.playerDisplay(null).subtitles.toggledBold(), it) })
+        val again = kit(TestScope(), files)
+        assertTrue(again.playerDisplay(null).subtitles.bold)
+        assertEquals(150, again.playerDisplay(null).subtitles.size)
+    }
+
+    @Test
+    fun `ranking rules and badges are set here while unpaired`() {
+        val scope = TestScope()
+        val kit = kit(scope)
+        assertEquals(true, await<Boolean>(scope) { kit.setRankingRule("maxResolution", listOf("FHD_1080"), it) })
+        assertEquals(listOf("FHD_1080"), kit.rankingRuleSections().flatMap { it.rules }.first { it.id == "maxResolution" }.values)
+        // 4K is still the preferred quality.
+        assertEquals(1, kit.rankingConflicts().size)
+        assertEquals(true, await<Boolean>(scope) { kit.setSyncedToggle("stream_badge_settings", "show_file_size_badges", false, it) })
+        assertFalse(kit.badgeDisplay().showFileSize)
+    }
 }

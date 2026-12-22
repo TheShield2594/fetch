@@ -485,5 +485,11 @@
   "Previous channel": "Saluran sebelumnya",
   "No guide": "Tidak ada panduan",
   "Hold Select on a row to pin or move it.": "Tahan Pilih pada baris untuk menyematkan atau memindahkannya.",
-  "Reconnecting to %@…": "Menyambungkan kembali ke %@…"
+  "Reconnecting to %@…": "Menyambungkan kembali ke %@…",
+  "Black": "Hitam",
+  "Light gray": "Abu-abu muda",
+  "Green": "Hijau",
+  "Magenta": "Magenta",
+  "Red": "Merah",
+  "Orange": "Oranye"
 }

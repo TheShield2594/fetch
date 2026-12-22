@@ -492,5 +492,11 @@
   "Previous channel": "Önceki kanal",
   "No guide": "Rehber yok",
   "Hold Select on a row to pin or move it.": "Bir satırı sabitlemek veya taşımak için üzerinde Seç’i basılı tutun.",
-  "Reconnecting to %@…": "%@ kanalına yeniden bağlanılıyor…"
+  "Reconnecting to %@…": "%@ kanalına yeniden bağlanılıyor…",
+  "Black": "Siyah",
+  "Light gray": "Açık gri",
+  "Green": "Yeşil",
+  "Magenta": "Macenta",
+  "Red": "Kırmızı",
+  "Orange": "Turuncu"
 }

@@ -819,6 +819,31 @@ struct DetailView: View {
         return "\(meta.name) · \(episodeTag(item))" + (item.episodeTitle.map { " · \($0)" } ?? "")
     }
 
+    /// Holding a season's button, as on the Android TV: mark it watched (now or on a day) or
+    /// unwatched, or every season before it watched.
+    @ViewBuilder
+    private func seasonMenu(_ meta: MetaDetail, _ item: SeasonSummary) -> some View {
+        let unwatched = item.episodes.filter { !$0.watched }
+        Button(unwatched.isEmpty ? tr("Mark %@ unwatched", item.name) : tr("Mark %@ watched", item.name)) {
+            setWatched(meta, videoIds: item.episodes.map(\.id), watched: !unwatched.isEmpty)
+        }
+        if let first = unwatched.first {
+            Button(tr("Mark season as watched on…")) {
+                // "Release date" is each episode's own; it's offered when any of them has one.
+                let dated = unwatched.first { store.kit.hasReleaseDate(contentId: meta.id, videoId: $0.id) } ?? first
+                watchedOn = WatchedOnTarget(videoIds: unwatched.map(\.id), videoId: dated.id, wholeSeason: true,
+                                            title: item.number > 0 ? tr("When did you watch season %@?", String(item.number)) : item.name)
+            }
+        }
+        // Only the unwatched ones, so the rest keep when they were watched; specials don't count.
+        let before = meta.seasons.filter { $0.number > 0 && $0.number < item.number }.flatMap(\.episodes).filter { !$0.watched }
+        if !before.isEmpty {
+            Button(tr("Mark previous seasons as watched")) {
+                setWatched(meta, videoIds: before.map(\.id), watched: true)
+            }
+        }
+    }
+
     private func seasons(_ meta: MetaDetail) -> some View {
         let all = meta.seasons
         let current = all.indices.contains(season) ? all[season] : all[0]
@@ -829,6 +854,7 @@ struct DetailView: View {
                         Button(item.name) { season = index }
                             .buttonStyle(.bordered)
                             .tint(index == season ? .white : .gray)
+                            .contextMenu { seasonMenu(meta, item) }
                     }
                 }
                 .padding(.vertical, 12)
@@ -1418,11 +1444,13 @@ final class BestMatchPreviewLookup: ObservableObject {
     }
 }
 
-/// What "Mark as watched on…" marks: a movie (no video ids) or an episode.
+/// What "Mark as watched on…" marks: a movie (no video ids), an episode or a season's.
 private struct WatchedOnTarget: Identifiable {
     let videoIds: [String]
     /// The video whose release date "Release date" uses (the movie's own id for a movie).
     let videoId: String
+    /// A season: each episode is logged as it aired.
+    var wholeSeason = false
     let title: String
     var id: String { videoId }
 }
@@ -1448,7 +1476,7 @@ private struct WatchedOnSheet: View {
                 stepper(tr("Year"), .year, Self.yearFormat)
                 Button(tr("Log watch")) { done(WatchedOnChoice.shared.DAY, Self.isoDay.string(from: day)) }
             } else {
-                Button(hasReleaseDate ? tr("Release date") : tr("No release date")) { done(WatchedOnChoice.shared.RELEASE, nil) }
+                Button(releaseLabel) { done(WatchedOnChoice.shared.RELEASE, nil) }
                     .disabled(!hasReleaseDate)
                 Button(tr("Pick a date")) { picking = true }
                 Button(tr("Unknown date")) { done(WatchedOnChoice.shared.UNKNOWN, nil) }
@@ -1456,6 +1484,11 @@ private struct WatchedOnSheet: View {
         }
         .padding(80)
         .frame(maxWidth: 1000)
+    }
+
+    private var releaseLabel: String {
+        guard hasReleaseDate else { return tr("No release date") }
+        return target.wholeSeason ? tr("Release dates (each episode as it aired)") : tr("Release date")
     }
 
     /// One part of the date, changed with Left and Right; never past today.

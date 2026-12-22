@@ -147,6 +147,10 @@ Once signed in, as on the Android TV app:
   **Ratings** section of its episodes' IMDb ratings, a season at a time, when the build has the
   ratings services (below) and the profile's synced "Episode ratings" shows them.
 
+- **Season menu:** hold Select on a season for Mark it watched or unwatched, **Mark season as
+  watched on…** (each episode's release date, a day or an unknown date) and **Mark previous seasons
+  as watched**.
+
 - **Parental controls:** a profile's age limit hides titles above it everywhere (Home, search,
   catalogs, lists, Continue Watching, and a title's page). A title's rating is its addon's, else
   TMDB's, with the profile's TMDB key; without a key, or for a title TMDB doesn't rate, it counts
@@ -244,8 +248,7 @@ ratings and Anime Skip each take an API key (or Client ID) typed here: signed in
 the profile on the website, where its other devices read it; without a website it stays on this
 Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
 
-Not yet on Apple TV: MDBList's library lists, and the
-Android TV's settings with no Apple TV page (stream ranking and badges, card sizes, the sidebar).
+Not yet on Apple TV: the Android TV's settings with no Apple TV page (badge packs, card sizes, the sidebar).
 
 ## Trakt
 
@@ -316,6 +319,8 @@ While connected:
   services and those it liked; up to 20) as rows, after Trakt's. They're read at most every five
   minutes (a minute after MDBList couldn't be reached). Titles without an IMDb id are left out,
   as addons find titles by it.
+- **Library lists** picks which of those lists show, on Home, in the Library and on the Lists
+  button. Kept per profile on this Apple TV; the watchlist always shows.
 - A title's page has **Watchlist** and **Lists** buttons to add it or take it off; only the
   profile's own static lists can be changed (dynamic, external and liked lists are filled on
   MDBList). With Trakt connected too, the buttons are named for each service.
@@ -406,16 +411,16 @@ both.
 ## Sources
 
 Every addon's sources come in one list, best first by the profile's Stream Selection rules (set
-on your Fetch website; the defaults until you sign in), with **Play best match** on top. Each
+in **Settings › Playback › Stream ranking** or on your Fetch website), with **Play best match** on top. Each
 source shows what its release name says (4K, DV P8, HEVC, DD+ Atmos, size, Cached) and why
 auto-play would skip it. Hold Select on a source for the Android TV's rules from it: **Prefer**
 its addon, or **Never play** its release group. They are saved in the profile's Stream Selection
 rules on the website, where the phone hub and the Android TV see them, and the list is ranked
 again at once.
 
-Your stream badges come from your Fetch website too, as on the Android TV app: the badge packs
-you imported, the size badge, the addon's logo and name, and whether badges sit above or below
-each source.
+Your stream badges are the profile's too, as on the Android TV app: the badge packs you imported
+(on the website), and the size badge, the addon's logo and name, and whether badges sit above or
+below each source (**Settings › Playback › Streams**).
 
 ## Media servers
 
@@ -510,7 +515,7 @@ Android TV's rules (`core/livetv/LiveSports.kt`), games of your favourite teams 
 buttons under the row narrow it to one.
 Live now, Watchlist and New episodes are turned off, moved and pinned in **Settings › Home rows**
 like any other row, or in the website's Home rows.
-Not yet, as on the Android TV: games coming up later, and recording a programme on its server.
+Not on the Apple TV yet: games coming up later, and recording a programme on its server.
 
 ## Playing sources
 
@@ -546,11 +551,12 @@ In mpv:
   ASS subtitles keep their own styling; only their size follows. The audio and subtitles chosen
   there are kept for the title on this Apple TV, as the Android TV keeps them, and found again in
   the next episode or another release (same language, then the name, channels and codec).
-- **The profile's player settings** on the website, as the Android TV's:
+- **The profile's player settings** (**Settings › Playback › Player interface** and
+  **Subtitles**, or the website), as the Android TV's:
   - **Subtitle style:** the style starts from the profile's (size, bold, outline, position, text
     and background colour, "Remove hearing-impaired text", and the HDR style that dims subtitles
-    on HDR video), drawn as the Android TV's mpv draws it. Changing it in the panel saves it to the
-    profile, for the Android TV too; while this Apple TV isn't signed in, it keeps its own.
+    on HDR video), drawn as the Android TV's mpv draws it. Changing it in the panel or in Settings saves
+    it to the profile, for the Android TV too, or on this Apple TV while it isn't signed in.
     Apple's player takes the size, bold and colours.
   - **Clock:** the time and when the video ends ("Ends at 22:41", at the chosen speed) at the top
     right while the controls show; not for live channels.
@@ -608,7 +614,9 @@ In both players:
   episode threshold (a percentage or minutes before the end), Post-play recommendations and the
   movie recommendation timing, the Play button's pick and the ready check, Auto stream
   selection, the skip steps and control timings, and the preferred and secondary audio
-  language. They are saved in the profile's settings on the website, so the Android TV and the
+  language. Its **Player interface**, **Subtitles**, **Streams** (Reuse last link, the next stream
+  after a failure, binge groups, preloading the next episode's sources, badges) and **Stream
+  ranking** pages have the rest. They are saved in the profile's settings on the website, so the Android TV and the
   phone hub see the change (without a website, on this Apple TV). Night mode and Number of channels are kept on this Apple TV, as each
   Android TV keeps its own. Anime-Skip is still set on another device.
 - **Play picks a source itself**, as on the Android TV, unless Auto stream selection is Manual:
@@ -740,18 +748,28 @@ While a video plays, the transport bar (swipe down) has:
   subtitle languages. They are drawn over the picture.
 - **Like** and **Dislike**, while signed in. Choosing the same one again clears it, and a rating
   YouTube refuses is undone.
+- **Subscribe** (or **Subscribed**, to stop) for the video's channel, and **Save to playlist**:
+  your playlists, ticked when they hold the video, and a new private, unlisted or public one.
 - **About this video**: the description, view count and date, then the comments, with more
   loaded as you scroll.
 
-YouTube Kids has captions only. Captions start off. Once you pick a track, the next video starts
+When a video ends, **Up next** offers YouTube's pick (or the playlist's next video) and related
+ones. The pick plays by itself after ten seconds; moving to anything else stops the countdown.
+After as many videos in a row as "Are You Still Watching?" is set to, it asks first. **Auto-play
+next video** in Settings › YouTube turns the countdown off. A kids profile's screen time counts
+YouTube too, and nothing starts once it's used up.
+
+Two more switches there start off, as on the Android TV: **Community titles and thumbnails**
+(DeArrow, asked by the start of the video id's hash) and **Show dislike counts** (Return YouTube
+Dislike, which is told the videos you play; the counts show beside Like and Dislike).
+
+YouTube Kids has captions, and its own tab's next videos at the end. Captions start off. Once you pick a track, the next video starts
 with captions on in that language, as on the Android TV.
 
 Not yet as on the Android TV:
 
 - A quality choice. The stream YouTube gives Apple's player picks its own quality.
-- Up next and autoplay.
-- Subscribing and saving to playlists.
-- DeArrow and Return YouTube Dislike.
+- A queue ("Play next", "Add to queue") and the cards' long-press menu.
 - The subtitle style for captions.
 
 ## Because you watched

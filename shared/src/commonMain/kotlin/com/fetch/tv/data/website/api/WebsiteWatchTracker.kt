@@ -621,7 +621,7 @@ class WebsiteWatchTracker(
     /**
      * Saves [point], an import's resume point for [target], on the website: a point of its own, not
      * a pause, which the website only takes for a title that is playing (and would pause it there).
-     * False when it didn't land; it isn't kept to send again. The caller reads the website again.
+     * False when it didn't land, or the website left it for a finish just recorded; it isn't kept to send again. The caller reads the website again.
      */
     suspend fun importPosition(target: PlaybackTarget, point: WatchProgress): Boolean {
         val placed = point.position > 0L && point.duration > 0L
@@ -631,7 +631,7 @@ class WebsiteWatchTracker(
             durationMs = if (placed) point.duration else 0L,
             percent = point.progressPercentage * 100f
         ) ?: return false
-        return quietly { asProfile { id, token -> putPlayback(id, token, body) } } != null
+        return quietly { asProfile { id, token -> putPlayback(id, token, body) } } == true
     }
 
     /** Each title's latest resume point still on its way, which its pause or stop waits for. */

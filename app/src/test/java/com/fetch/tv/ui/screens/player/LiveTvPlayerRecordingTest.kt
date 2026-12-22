@@ -138,14 +138,17 @@ class LiveTvPlayerRecordingTest {
     }
 
     @Test
-    fun `left open past the programme's end, the next one is offered`() = runTest {
-        val over = program.copy(endMs = System.currentTimeMillis() + 300)
-        val next = LiveTvProgram(channel.key, "Film", over.endMs, over.endMs + 3_600_000L, recordId = "p2")
+    fun `left open past the programme's end, the next one is offered once the guide has it`() = runTest {
+        val next = LiveTvProgram(channel.key, "Film", program.endMs, program.endMs + 3_600_000L, recordId = "p2")
         coEvery { repository.schedule(channel, any()) } returns none
-        playing(over) { viewModel ->
+        playing(program) { viewModel ->
             assertEquals("News", viewModel.panel.value.record?.program?.title)
-            LiveTvZapSession.start(listOf(channel), channel, mapOf(channel.key to listOf(over, next)))
-            Thread.sleep(400)
+            viewModel.nowMs = { program.endMs + 1_000L }
+            viewModel.onShown(listOf(channel))
+            runCurrent()
+            assertNull(viewModel.panel.value.record)
+
+            LiveTvZapSession.start(listOf(channel), channel, mapOf(channel.key to listOf(program, next)))
             viewModel.onShown(listOf(channel))
             runCurrent()
             assertEquals("Film", viewModel.panel.value.record?.program?.title)

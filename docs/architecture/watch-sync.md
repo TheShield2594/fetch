@@ -339,9 +339,9 @@ Stremio's included) and the desktop's (`HistoryImportState`, #1704), sends marks
 `setWatched` with their own time (`dateUnknown` when there is none) and each resume point as a
 `PUT /playback` (`WebsiteWatchTracker.importPosition`). It isn't a pause: `/scrobble/pause` answers
 404 unless the title is playing, and would pause it where it is. A mark counts as imported when the
-website took it or it waits in the queue below, a point only when it landed; anything refused counts
-as failed. Neither import starts from a website it couldn't read again, and the desktop's stops
-writing to a tracker whose account changes while it runs.
+website took it or it waits in the queue below, a point only when the website kept it (it answers
+`playback: null` when a finish just recorded stands instead); anything else counts as failed. Neither import starts from a website it couldn't read again, and the desktop's stops
+writing to a tracker whose account changes while it runs, a request sent again after a 401 included.
 Into Trakt, Simkl or MDBList it sends marks up to 50 to a request
 (`TrackerImportTarget`), as those services limit how often they are written to. Every import plans
 by the shared `planTrackingImport`: it only adds, and keeps whichever resume point is newer.

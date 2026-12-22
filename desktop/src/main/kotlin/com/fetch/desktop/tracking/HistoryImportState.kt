@@ -192,32 +192,46 @@ class HistoryImportState(
     }
 
     /**
-     * Whether [account]'s answer is still what it was here: an import doesn't go on into another
-     * account that is connected while it runs. What is left counts as not taken.
+     * The account an import began with, by [identity]'s answer then: it doesn't go on into another
+     * one connected while it runs. What is left counts as not taken.
      */
-    private fun <A> bound(account: () -> A): () -> Boolean {
-        val began = account()
-        return { account() == began }
+    private class BoundAccount(private val identity: () -> Any?) {
+        private val began = identity()
+
+        fun same(): Boolean = identity() == began
+
+        /** Called with the sign-in in hand: a request signed in again after a 401 may hold another account's. */
+        fun verify() = check(same()) { "Another account was connected" }
     }
 
-    private fun boundTo(service: TrackingService) = bound { tracking.account(service)?.let { it.userName ?: "" } }
-
     private fun writer(place: ImportPlace): HistoryImportTarget = when (place) {
-        ImportPlace.TRAKT -> TrackerImportTarget(
-            snapshot = { tracking.withTrakt { TrackingImportSnapshots.fromRemote(playback(it), watched(it), WatchProgressSourceOption.TRAKT.key) } },
-            sameAccount = boundTo(TrackingService.TRAKT),
-            addToHistory = { marks -> tracking.withTrakt { addAllToHistory(it, marks) } },
-            pause = { item, percent -> tracking.withTrakt { scrobble(it, ScrobbleAction.PAUSE, item, percent) } != null }
-        )
-        ImportPlace.SIMKL -> TrackerImportTarget(
-            snapshot = { tracking.withSimkl { TrackingImportSnapshots.fromRemote(playback(it), watched(it), WatchProgressSourceOption.SIMKL.key) } },
-            sameAccount = boundTo(TrackingService.SIMKL),
-            addToHistory = { marks -> tracking.withSimkl { addAllToHistory(it, marks) } },
-            pause = { item, percent -> tracking.withSimkl { scrobble(it, ScrobbleAction.PAUSE, item, percent) } != null }
-        )
-        ImportPlace.MDBLIST -> TrackerImportTarget(
-            mdbList::importSnapshot, mdbList::addAllToHistory, mdbList::importResumePoint, sameAccount = bound { mdbList.accountId }
-        )
+        ImportPlace.TRAKT -> {
+            val account = BoundAccount { tracking.connection(TrackingService.TRAKT) }
+            TrackerImportTarget(
+                snapshot = { tracking.withTrakt { TrackingImportSnapshots.fromRemote(playback(it), watched(it), WatchProgressSourceOption.TRAKT.key) } },
+                sameAccount = account::same,
+                addToHistory = { marks -> tracking.withTrakt { account.verify(); addAllToHistory(it, marks) } },
+                pause = { item, percent -> tracking.withTrakt { account.verify(); scrobble(it, ScrobbleAction.PAUSE, item, percent) } != null }
+            )
+        }
+        ImportPlace.SIMKL -> {
+            val account = BoundAccount { tracking.connection(TrackingService.SIMKL) }
+            TrackerImportTarget(
+                snapshot = { tracking.withSimkl { TrackingImportSnapshots.fromRemote(playback(it), watched(it), WatchProgressSourceOption.SIMKL.key) } },
+                sameAccount = account::same,
+                addToHistory = { marks -> tracking.withSimkl { account.verify(); addAllToHistory(it, marks) } },
+                pause = { item, percent -> tracking.withSimkl { account.verify(); scrobble(it, ScrobbleAction.PAUSE, item, percent) } != null }
+            )
+        }
+        ImportPlace.MDBLIST -> {
+            val account = BoundAccount { mdbList.accountId }
+            TrackerImportTarget(
+                snapshot = mdbList::importSnapshot,
+                sameAccount = account::same,
+                addToHistory = { marks -> mdbList.addAllToHistory(marks, account::verify) },
+                pause = { item, percent -> mdbList.importResumePoint(item, percent, account::verify) }
+            )
+        }
         ImportPlace.WEBSITE -> WebsiteTarget()
         ImportPlace.DEVICE -> DeviceTarget()
         ImportPlace.STREMIO -> error("Stremio is never imported into")

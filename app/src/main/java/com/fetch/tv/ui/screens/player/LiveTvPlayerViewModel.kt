@@ -60,6 +60,9 @@ class LiveTvPlayerViewModel @Inject constructor(
     private var recordJob: Job? = null
     /** A press on Record on its way to the server, which closing the panel doesn't stop. */
     private var toggleJob: Job? = null
+    /** The channel the panel offers to record from, whether or not something on it can be now. */
+    private var recordChannel: LiveTvChannel? = null
+    internal var nowMs: () -> Long = System::currentTimeMillis
 
     /** [videoId] plays: its lineup is made whole, and once it has stayed on a moment it is the last channel. */
     fun onPlaying(videoId: String?) {
@@ -76,11 +79,14 @@ class LiveTvPlayerViewModel @Inject constructor(
 
     /** [channels] are on screen: their now and next are read again where they have run out. */
     fun onShown(channels: List<LiveTvChannel>) {
-        if (channels.isNotEmpty()) viewModelScope.launch { guide.refresh(channels) }
         // Left open past the end of what it offers to record: what is on now takes its place.
-        val record = _panel.value.record?.takeIf { !it.busy && it.program.endMs <= System.currentTimeMillis() } ?: return
-        _panel.update { it.copy(record = null) }
-        readRecord(record.channel)
+        _panel.update { state -> if (state.record?.let { !it.busy && it.program.endMs <= nowMs() } == true) state.copy(record = null) else state }
+        viewModelScope.launch {
+            if (channels.isNotEmpty()) guide.refresh(channels)
+            // Read once the guide has answered; one that had nothing yet is asked again next time.
+            val channel = recordChannel ?: return@launch
+            if (_panel.value.record == null && recordJob?.isActive != true) readRecord(channel)
+        }
     }
 
     /** The panel opens on [channel]'s source, on the lineup the player zaps through. */
@@ -92,6 +98,7 @@ class LiveTvPlayerViewModel @Inject constructor(
             val groups = (source as? LiveTvSource.AddonCatalog)?.genreOptions.orEmpty()
             _panel.update { if (it.sourceKey == channel.sourceKey) it.copy(groups = groups) else it }
         }
+        recordChannel = channel
         readRecord(channel)
     }
 
@@ -108,7 +115,7 @@ class LiveTvPlayerViewModel @Inject constructor(
     private suspend fun loadRecord(channel: LiveTvChannel) {
         guide.refresh(listOf(channel))
         val lineup = LiveTvZapSession.lineup.value ?: return
-        val program = lineup.nowAndNext(channel, System.currentTimeMillis()).first?.takeIf { it.recordId != null } ?: return
+        val program = lineup.nowAndNext(channel, nowMs()).first?.takeIf { it.recordId != null } ?: return
         val schedule = runSuspendCatching { repository.schedule(channel, program) }.getOrNull() ?: return
         _panel.update { it.copy(record = LiveTvRecordState(channel, program, schedule, busy = false)) }
     }

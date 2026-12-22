@@ -1,6 +1,7 @@
 package com.fetch.desktop.tracking
 
 import com.fetch.desktop.TrackingState
+import com.fetch.desktop.TrackingService
 import com.fetch.tv.data.mdblist.MdbListAccountClient
 import com.fetch.desktop.mdblist.MdbListAccountState
 import com.fetch.desktop.mdblist.MdbListFakeHttp
@@ -41,9 +42,14 @@ class HistoryImportStateTest {
     private var available = setOf(WatchProgressSourceOption.TRAKT)
     private var effective = WatchProgressSourceOption.FETCH_WEBSITE
 
+    private lateinit var tracking: TrackingState
+    private var onTraktWrite: () -> Pair<Int, String>? = { null }
+
     private val trakt = FakeHttp { request ->
         val path = request.url.encodedPath
+        val written = if (request.method == "POST") onTraktWrite() else null
         when {
+            written != null -> written
             path.contains("sync/watched/movies") -> 200 to """[{"last_watched_at":"2026-10-01T00:00:00Z","movie":{"title":"Heat","ids":{"imdb":"tt0113277"}}}]"""
             path.contains("sync/playback") && request.url.queryParameter("page").let { it == null || it == "1" } ->
                 200 to """[{"progress":40.0,"paused_at":"2026-10-02T00:00:00Z","id":1,"type":"movie","movie":{"title":"Up","ids":{"imdb":"tt1049413"}}}]"""
@@ -55,6 +61,7 @@ class HistoryImportStateTest {
     private var websiteUp = true
     private var websiteReads = true
     private var refuseMarks = false
+    private var keepsFinish = false
     private var websitePlayback = "[]"
     private val website = FakeHttp { request ->
         when {
@@ -65,6 +72,7 @@ class HistoryImportStateTest {
             request.url.encodedPath == "/scrobble/pause" -> 404 to """{"error":"No active scrobble session found"}"""
             request.url.encodedPath == "/devices/me/profiles" -> 200 to """{"profiles":[{"slot":1,"id":"p-main","name":"Me"}]}"""
             request.url.encodedPath == "/playback" && request.method == "GET" -> 200 to """{"playback":$websitePlayback}"""
+            keepsFinish && request.url.encodedPath == "/playback" -> 200 to """{"playback":null}"""
             request.url.encodedPath == "/watch/state" -> 200 to """{"movies":[],"episodes":[],"dropped":[]}"""
             request.url.encodedPath == "/lists" -> 200 to """{"lists":[]}"""
             else -> 200 to "{}"
@@ -84,7 +92,7 @@ class HistoryImportStateTest {
     }
 
     private fun state(scope: CoroutineScope): HistoryImportState {
-        val tracking = TrackingState(
+        tracking = TrackingState(
             scope,
             TrackingStore(tmp.root.resolve("tracking.json")).apply { save(TrackingAccounts(trakt = TrackingAccount(testTokens, "me"))) },
             testCredentials,
@@ -231,5 +239,34 @@ class HistoryImportStateTest {
         import.start(ImportPlace.TRAKT)
         settle()
         assertTrue(import.status is ImportStatus.Failed)
+    }
+
+    @Test
+    fun `a resume point the website leaves for a finish just recorded isn't counted as imported`() = runBlocking {
+        available = setOf(WatchProgressSourceOption.FETCH_WEBSITE, WatchProgressSourceOption.TRAKT)
+        keepsFinish = true
+        val import = state(this)
+        import.start(ImportPlace.TRAKT)
+        settle()
+        assertEquals(HistoryImportResult(1, 0, 0, 0, 1), (import.status as ImportStatus.Done).result)
+    }
+
+    @Test
+    fun `an import never goes on into another account, not even signing a refused request in again`() = runBlocking {
+        // More than one request's worth, into accounts whose names couldn't be read.
+        progress = ProgressFile(watched = (1..60).map { "tt$it" })
+        available = setOf(WatchProgressSourceOption.TRAKT)
+        effective = WatchProgressSourceOption.TRAKT
+        val import = state(this)
+        tracking.setAccount(TrackingService.TRAKT, TrackingAccount(testTokens, null))
+        onTraktWrite = {
+            tracking.setAccount(TrackingService.TRAKT, TrackingAccount(testTokens.copy(accessToken = "other"), null))
+            401 to "{}"
+        }
+        import.start(ImportPlace.DEVICE)
+        settle()
+        assertEquals(60, (import.status as ImportStatus.Done).result.failed)
+        assertEquals(1, trakt.sent.count { it.request.method == "POST" })
+        assertEquals("other", tracking.account(TrackingService.TRAKT)?.tokens?.accessToken)
     }
 }

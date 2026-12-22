@@ -105,13 +105,22 @@ class MdbListTracker(
         TrackingImportSnapshots.fromRemote(client.remotePlayback(auth), client.remoteWatched(auth), WatchProgressSourceOption.MDBLIST.key)
     }
 
-    /** Adds an import's [marks] to the history; how many MDBList doesn't know, null when not connected. */
-    suspend fun addAllToHistory(marks: List<HistoryMark>): Int? = account.withAuth { auth -> client.addAllToHistory(auth, marks) }
+    /**
+     * Adds an import's [marks] to the history; how many MDBList doesn't know, null when not connected.
+     * [guard] runs before each request, signed in again or not, and throws to stop it.
+     */
+    suspend fun addAllToHistory(marks: List<HistoryMark>, guard: () -> Unit = {}): Int? = account.withAuth { auth ->
+        guard()
+        client.addAllToHistory(auth, marks)
+    }
 
-    /** Leaves an import's resume point for [item] at [percent]; false when not connected. Throws when refused. */
-    suspend fun importResumePoint(item: TrackedItem, percent: Float): Boolean {
+    /** Leaves an import's resume point for [item] at [percent]; false when not connected. Throws when refused, or by [guard]. */
+    suspend fun importResumePoint(item: TrackedItem, percent: Float, guard: () -> Unit = {}): Boolean {
         val target = item.toMdbListTarget() ?: return false
-        return account.withAuth { auth -> client.scrobble(auth, ScrobbleAction.PAUSE, target, percent.toDouble()) } != null
+        return account.withAuth { auth ->
+            guard()
+            client.scrobble(auth, ScrobbleAction.PAUSE, target, percent.toDouble())
+        } != null
     }
 
     /** Whether [block]'s request got through; one that didn't isn't worth interrupting playback for. */

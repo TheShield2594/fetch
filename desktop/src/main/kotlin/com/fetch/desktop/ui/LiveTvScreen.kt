@@ -430,7 +430,9 @@ private fun LiveCard(
     modifier: Modifier = Modifier,
     contain: Boolean = false,
     progress: Float? = null,
-    badge: String? = null
+    badge: String? = null,
+    /** In place of a picture there isn't. */
+    placeholder: String? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -450,6 +452,11 @@ private fun LiveCard(
                 AsyncImage(
                     image, contentDescription = null, contentScale = if (contain) ContentScale.Fit else ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().padding(if (contain) 28.dp else 0.dp)
+                )
+            } else if (placeholder != null) {
+                Text(
+                    placeholder, color = FetchPalette.TextSecondary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(28.dp)
                 )
             }
             badge?.let {
@@ -526,7 +533,7 @@ private fun GameCard(game: LiveSportsProgram, time: String, progress: Float?, on
     val picture = game.program.image
     LiveCard(
         image = picture ?: game.channel.logo, title = game.program.title, detail = "$time · ${game.channel.name}", onClick = onClick,
-        modifier = Modifier.width(280.dp), contain = picture == null, progress = progress, badge = game.league?.shortName
+        modifier = Modifier.width(280.dp), contain = picture == null, progress = progress, badge = game.league?.shortName, placeholder = game.channel.name
     )
 }
 

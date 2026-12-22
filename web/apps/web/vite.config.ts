@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -98,20 +99,39 @@ const LICENSES_FILE = "licenses.txt";
 
 /**
  * Vite lists the packages in the page's bundle (`build.license`). The service
- * worker is a build of its own that it doesn't see, so Workbox is added here.
+ * worker is a build of its own that it doesn't see, so what it's made of, the
+ * Workbox packages and what those need in turn, is added here.
  */
-const workboxLicense: Plugin = {
-  name: "workbox-license",
+const serviceWorkerPackages = (): string[] => {
+  const found = new Map<string, string>();
+  const add = (name: string, from: string) => {
+    const file = createRequire(from).resolve(`${name}/package.json`);
+    if (found.has(file)) return;
+    const { version, license, dependencies = {} } = JSON.parse(readFileSync(file, "utf8")) as {
+      version: string;
+      license: string;
+      dependencies?: Record<string, string>;
+    };
+    const text = readFileSync(join(dirname(file), "LICENSE"), "utf8").trim();
+    found.set(file, `## ${name} - ${version} (${license})\n\n${text}\n`);
+    for (const dependency of Object.keys(dependencies)) add(dependency, file);
+  };
+  const here = fileURLToPath(import.meta.url);
+  const worker = readFileSync(join(dirname(here), "src/sw.js"), "utf8");
+  for (const [, name] of worker.matchAll(/from "(workbox-[a-z-]+)"/g)) if (name) add(name, here);
+  return [...found.values()];
+};
+
+
+const serviceWorkerLicenses: Plugin = {
+  name: "service-worker-licenses",
   enforce: "post",
   generateBundle: {
     order: "post",
     handler(_options, bundle) {
       const licenses = bundle[LICENSES_FILE];
       if (licenses?.type !== "asset") this.error(`${LICENSES_FILE} was not generated`);
-      const dir = dirname(fileURLToPath(import.meta.resolve("workbox-core/package.json")));
-      const { version, license } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-      const text = readFileSync(join(dir, "LICENSE"), "utf8").trim();
-      licenses.source = `${licenses.source}\n## workbox - ${version} (${license})\n\n${text}\n`;
+      licenses.source = [licenses.source, ...serviceWorkerPackages()].join("\n");
     },
   },
 };
@@ -123,7 +143,7 @@ export default defineConfig({
   plugins: [
     inlineThemeInit,
     react(),
-    workboxLicense,
+    serviceWorkerLicenses,
     VitePWA({
       registerType: "prompt",
       strategies: "injectManifest",

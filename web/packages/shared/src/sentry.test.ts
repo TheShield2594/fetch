@@ -85,6 +85,24 @@ describe("scrubSentryEvent (#636)", () => {
   });
 
   it("masks a lone breadcrumb", () => {
-    expect(scrubSentryBreadcrumb({ data: { url: "/u/a/b?pin=1234" } }).data?.["url"]).toBe("/u/a/REDACTED?pin=REDACTED");
+    expect(scrubSentryBreadcrumb({ data: { url: "/u/a/b?pin=1234" } }).data?.["url"]).toBe("/u/a/REDACTED");
+  });
+
+  it("keeps no query of a breadcrumb's address, in its message either", () => {
+    const { data, message } = scrubSentryBreadcrumb({
+      data: { url: "https://api.themoviedb.org/3/search/movie?api_key=k3y&language=en#top" },
+      message: "GET https://api.themoviedb.org/3/search/movie?language=en failed",
+    });
+    expect(data?.["url"]).toBe("https://api.themoviedb.org/3/search/movie");
+    expect(message).toBe("GET https://api.themoviedb.org/3/search/movie failed");
+  });
+
+  it("masks a search whose parameter name is percent-encoded", () => {
+    const event = scrubSentryEvent({
+      request: { url: "https://fetch.example/search?%71=heat", query_string: "%71=heat" },
+      breadcrumbs: [{ data: { url: "/search?%71=heat" } }],
+    });
+    expect(JSON.stringify(event)).not.toContain("heat");
+    expect(scrubSentryEvent({ request: { query_string: { "%71": "heat" } } }).request?.query_string).toEqual({ "%71": "REDACTED" });
   });
 });

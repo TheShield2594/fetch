@@ -425,10 +425,9 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
       } else if (discovery.source.kind === "recommended") {
         if (await isAiConfiguredForProfile(profileId)) {
           const aiResult = await getAiRecommendations(discovery.type, 20, profileId);
-          if (aiResult) {
-            trendingCacheSet(cacheKey, { data: aiResult.metas });
-            return { metas: aiResult.metas };
-          }
+          // Not kept here: the picks have a cache of their own, which a profile
+          // that has since become a kids profile isn't answered from.
+          if (aiResult) return { metas: aiResult.metas };
         }
         // Seeded from the requesting profile's own recent viewing — an
         // unfiltered read would recommend one person's titles to another and

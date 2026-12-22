@@ -76,6 +76,22 @@ export const isKidsProfile = async (profileId: string): Promise<boolean> => {
   return profile?.isKidsProfile === true;
 };
 
+/** Thrown instead of sending what a profile watches once it has become a kids profile. */
+export class KidsProfileError extends Error {
+  constructor() {
+    super("This is a kids profile, so what it watches isn't sent to an AI provider");
+    this.name = "KidsProfileError";
+  }
+}
+
+/**
+ * For `callAiProvider`'s `confirmSend`, wherever the prompt holds what a profile
+ * watches: the profile may have become a kids profile while it was being read.
+ */
+export const refuseKidsProfile = async (profileId: string): Promise<void> => {
+  if (await isKidsProfile(profileId)) throw new KidsProfileError();
+};
+
 /** Whether a profile gets AI recommendations: its account has a provider, and it isn't a kids profile. */
 export const isAiConfiguredForProfile = async (profileId: string): Promise<boolean> => {
   if (await isKidsProfile(profileId)) return false;
@@ -289,7 +305,9 @@ export const callAiProvider = async (
   config: AiProviderConfig,
   scope: OutboundScope,
   prompt: string,
-  minTokens = 0
+  minTokens = 0,
+  // Asked last, right before the request leaves: throwing sends nothing.
+  confirmSend?: () => Promise<void>
 ): Promise<string> => {
   // Defense-in-depth: a config persisted before this validation existed (or by
   // a future code path that skips the route check) must still not be able to
@@ -299,6 +317,8 @@ export const callAiProvider = async (
   if (!(await resolveAiProviderUrl(config.url, undefined, scope))) {
     throw new Error("AI provider URL is not an allowed outbound target");
   }
+
+  await confirmSend?.();
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 60_000);
@@ -483,7 +503,9 @@ Return ONLY a JSON array, no other text, no markdown:
     // Without this floor a low configured max_tokens truncates the array well
     // before `limit` items are reached.
     const minTokens = BASE_TOKENS + limit * TOKENS_PER_RECOMMENDATION;
-    const content = await callAiProvider(config, await outboundScopeForOwner(owner), prompt, minTokens);
+    const content = await callAiProvider(config, await outboundScopeForOwner(owner), prompt, minTokens, () =>
+      refuseKidsProfile(profileId)
+    );
     const recs = parseRecsFromContent(content);
 
     const tmdb = await getTmdb();
@@ -530,27 +552,41 @@ Return ONLY a JSON array, no other text, no markdown:
   } catch (err) {
     // No TMDB key is a setup step not taken, not a fault (#642).
     if (isTmdbNotConfiguredError(err)) return null;
+    if (err instanceof KidsProfileError) return null;
     logger?.error(err, "AI recommendations generation failed");
     return null;
   }
 };
 
+/** How many picks Discover and the Stremio catalogs ask for; the cache is per size. */
+const LISTED_RECS = 20;
+
+// The lists an account's last scheduled refresh couldn't make. The account's
+// timestamp moves when either list is made, so it can't say this. In memory,
+// like the picks themselves.
+const unfinishedRefreshes = new Map<string, Array<"movie" | "series">>();
+
 /**
  * The scheduled refresh: for each account with a provider, its first profile's
  * picks, once a week as Discover says ("refreshes in …"). The job runs more
  * often than that so an account due today isn't left until next week; until it
- * is due nothing is sent. Other profiles' picks lapse on their own after
+ * is due nothing is sent, except for a list that failed last time. Other profiles' picks lapse on their own after
  * `AI_RECS_TTL_MS` and are made again when that profile next opens Discover.
  */
 export const refreshDueAiRecommendations = async (): Promise<void> => {
   for (const owner of await listAiOwners()) {
-    if (!(await shouldRefreshAiRecs(owner))) continue;
+    const due = await shouldRefreshAiRecs(owner);
+    const types = due ? (["movie", "series"] as const) : (unfinishedRefreshes.get(owner) ?? []);
+    if (types.length === 0) continue;
+    unfinishedRefreshes.delete(owner);
     const profileId = await getDefaultProfileId(accountOfOwner(owner));
     if (await isKidsProfile(profileId)) continue;
-    aiRecsCacheDeleteForProfiles([profileId]);
-    await Promise.allSettled([
-      getAiRecommendations("movie", 15, profileId),
-      getAiRecommendations("series", 15, profileId),
-    ]);
+    if (due) aiRecsCacheDeleteForProfiles([profileId]);
+    const results = await Promise.allSettled(types.map((type) => getAiRecommendations(type, LISTED_RECS, profileId)));
+    const failed = types.filter((_, i) => {
+      const result = results[i];
+      return result?.status !== "fulfilled" || result.value === null;
+    });
+    if (failed.length > 0) unfinishedRefreshes.set(owner, failed);
   }
 };

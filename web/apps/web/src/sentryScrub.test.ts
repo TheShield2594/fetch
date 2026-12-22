@@ -16,6 +16,10 @@ describe("scrubUrl", () => {
   });
 });
 
+it("masks a shared setup's code typed in small letters", () => {
+  expect(scrubUrl("/api/shared/setups/abcd-efgh-jkmn")).toBe("/api/shared/setups/REDACTED");
+});
+
 describe("scrubBreadcrumb", () => {
   it("drops clicks and console lines, which can name a title", () => {
     expect(scrubBreadcrumb({ category: "ui.click", message: 'button[aria-label="Breaking Bad"]' })).toBeNull();

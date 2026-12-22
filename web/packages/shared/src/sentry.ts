@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/node";
 import type { Breadcrumb, Event } from "@sentry/node";
-import { isSensitiveQueryParam, redactQueryString, redactUrl } from "./redact-url.js";
+import { decodeKey, isSensitiveQueryParam, redactQueryString, redactUrl } from "./redact-url.js";
 
 export { Sentry };
 
@@ -23,6 +23,8 @@ const REDACTED = "REDACTED";
 // Query parameters that hold what someone looked for or opened.
 const TITLE_QUERY_PARAMS = new Set(["q", "query", "search", "title", "name", "imdbid", "tmdbid", "i", "t"]);
 
+const isTitleParam = (key: string): boolean => TITLE_QUERY_PARAMS.has(decodeKey(key).toLowerCase());
+
 /**
  * Masks what a URL says about someone's viewing: title ids in the path and the
  * query, and searches. Error reports only: the server's own logs keep the ids,
@@ -31,7 +33,7 @@ const TITLE_QUERY_PARAMS = new Set(["q", "query", "search", "title", "name", "im
 const maskTitles = (text: string): string =>
   text
     .replace(/([?&]([^=&#\s]+)=)[^&#\s]*/g, (whole, start: string, key: string) =>
-      TITLE_QUERY_PARAMS.has(key.toLowerCase()) ? `${start}${REDACTED}` : whole,
+      isTitleParam(key) ? `${start}${REDACTED}` : whole,
     )
     .replace(/\btt\d{5,}\b/g, REDACTED)
     .replace(/\btmdb(:|%3A)[\w:%]+/gi, REDACTED)
@@ -39,8 +41,7 @@ const maskTitles = (text: string): string =>
 
 const scrubUrl = (url: string): string => maskTitles(redactUrl(url));
 
-const isMaskedParam = (key: string): boolean =>
-  isSensitiveQueryParam(key) || TITLE_QUERY_PARAMS.has(key.toLowerCase());
+const isMaskedParam = (key: string): boolean => isSensitiveQueryParam(key) || isTitleParam(key);
 
 type QueryString = NonNullable<NonNullable<Event["request"]>["query_string"]>;
 
@@ -86,18 +87,21 @@ export const scrubSentryEvent = <T extends Event>(event: T): T => {
   return event;
 };
 
-/** Masks the URL an HTTP breadcrumb records (an outgoing fetch, or an incoming request). */
+/** An address without its query or fragment, wherever one stands in `text`. */
+const dropQueries = (text: string): string => text.replace(/((?:https?:\/)?\/[^\s?#"'<>]*)[?#][^\s"'<>)]*/gi, "$1");
+
+/** Leaves the URL an HTTP breadcrumb records (an outgoing fetch, or an incoming request) its masked path. */
 export const scrubSentryBreadcrumb = (breadcrumb: Breadcrumb): Breadcrumb => {
   const url: unknown = breadcrumb.data?.["url"];
   if (typeof url === "string" && breadcrumb.data) {
-    breadcrumb.data = { ...breadcrumb.data, url: scrubUrl(url) };
+    breadcrumb.data = { ...breadcrumb.data, url: dropQueries(scrubUrl(url)) };
   }
   // The query again, on its own: an outgoing TMDB request's holds its API key.
   if (breadcrumb.data) {
     delete breadcrumb.data["http.query"];
     delete breadcrumb.data["http.fragment"];
   }
-  if (typeof breadcrumb.message === "string") breadcrumb.message = scrubUrl(breadcrumb.message);
+  if (typeof breadcrumb.message === "string") breadcrumb.message = dropQueries(scrubUrl(breadcrumb.message));
   return breadcrumb;
 };
 

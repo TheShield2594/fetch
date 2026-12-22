@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { buildTasteProfile, callAiProvider, isKidsProfile } from "./ai.js";
+import { buildTasteProfile, callAiProvider, isKidsProfile, refuseKidsProfile } from "./ai.js";
 import {
   AiAnswerError,
   GENRE_NAMES,
@@ -635,7 +635,8 @@ export const suggestHomeFolders = async (
     scope,
     buildFolderPrompt(rows, instruction, { region, services, taste }),
     // About 70 tokens a folder, 30 an edit, and room for the summary.
-    600 + MAX_SUGGESTED_FOLDERS * 70 + MAX_FOLDER_EDITS * 30
+    600 + MAX_SUGGESTED_FOLDERS * 70 + MAX_FOLDER_EDITS * 30,
+    taste ? () => refuseKidsProfile(profileId) : undefined
   );
   const answer = extractJson(content, "{");
   const { drafts, summary, cut } = readFolderAnswer(rows, answer);

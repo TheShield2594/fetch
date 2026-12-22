@@ -268,6 +268,14 @@ describe("the outbound request", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("sends nothing when the profile becomes a kids profile while its taste is being read", async () => {
+    prismaMock.profile.findUnique.mockResolvedValueOnce({ isKidsProfile: false }).mockResolvedValue({ isKidsProfile: true });
+
+    expect(await getAiRecommendations("movie", 1, "profile-1", logger)).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(loggerMocks.error).not.toHaveBeenCalled();
+  });
+
   it("doesn't show picks cached before the profile became a kids profile", async () => {
     expect((await getAiRecommendations("movie", 1, "profile-1", logger))?.metas).toHaveLength(1);
     prismaMock.profile.findUnique.mockResolvedValue({ isKidsProfile: true });
@@ -427,24 +435,43 @@ describe("refreshDueAiRecommendations", () => {
   });
 
   it("sends nothing, and keeps the picks, until a week has passed", async () => {
-    await getAiRecommendations("movie", 15, "profile-1", logger);
+    await getAiRecommendations("movie", 20, "profile-1", logger);
     fetchMock.mockClear();
     prismaMock.kV.findUnique.mockResolvedValue(daysAgo(1));
 
     await refreshDueAiRecommendations();
-    await getAiRecommendations("movie", 15, "profile-1", logger);
+    await getAiRecommendations("movie", 20, "profile-1", logger);
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("makes the first profile's film and show picks again once a week", async () => {
-    await getAiRecommendations("movie", 15, "profile-1", logger);
+    await getAiRecommendations("movie", 20, "profile-1", logger);
     fetchMock.mockClear();
     prismaMock.kV.findUnique.mockResolvedValue(daysAgo(8));
 
     await refreshDueAiRecommendations();
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries only the list that failed again the next day, though the other one moved the clock", async () => {
+    prismaMock.kV.findUnique.mockResolvedValue(daysAgo(8));
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+      if ((init.body as string).includes("TV series")) throw new Error("provider down");
+      return aiResponse(ONE_REC);
+    });
+    await refreshDueAiRecommendations();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    prismaMock.kV.findUnique.mockResolvedValue(daysAgo(1));
+    fetchMock.mockReset().mockResolvedValue(aiResponse(ONE_REC));
+    await refreshDueAiRecommendations();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentBody().messages[0].content).toContain("TV series");
+
+    await refreshDueAiRecommendations();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("sends nothing when the first profile is a kids profile", async () => {

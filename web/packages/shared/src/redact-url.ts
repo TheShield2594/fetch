@@ -36,7 +36,7 @@ const redactPair = (pair: string): string => {
 
 // Keys are rarely percent-encoded, but a sender that encodes one shouldn't be
 // able to slip a secret past the match by writing `%74oken`.
-const decodeKey = (key: string): string => {
+export const decodeKey = (key: string): string => {
   try {
     return decodeURIComponent(key.replace(/\+/g, " "));
   } catch {
@@ -45,10 +45,11 @@ const decodeKey = (key: string): string => {
   }
 };
 
-// Two routes carry a secret in the path itself, where Stremio needs it because
+// Three routes carry a secret in the path itself, where Stremio needs it because
 // an add-on URL is all it keeps (#636):
 // - the addon service's `/u/<profileId>/<profileKey>/…`
 // - the API's `/addon/stremio/<secret>/…`
+// - the API's `/shared/setups/<code>`, where the code is all it takes to open one
 // The segment after each prefix is masked wherever it appears in the path, so a
 // path prefix in front (`/api/addon/stremio/…`) or a full URL (Sentry's
 // `request.url`) is caught too. The profile id stays readable: it names a
@@ -56,6 +57,7 @@ const decodeKey = (key: string): string => {
 const SENSITIVE_PATH_SEGMENTS: readonly RegExp[] = [
   /(\/u\/[^/?#]+\/)[^/?#]+/g,
   /(\/addon\/stremio\/)[^/?#]+/g,
+  /(\/shared\/setups\/)[^/?#]+/g,
 ];
 
 const redactPath = (path: string): string =>

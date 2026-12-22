@@ -7,7 +7,7 @@ const REDACTED = "REDACTED";
 // route added later is masked until it is spelled like these.
 const ROUTE_WORD = /^[a-z]+(?:-[a-z]+)*$/;
 // The segment after these is a code or a key, however it is spelled.
-const BEFORE_A_SECRET = new Set(["invite", "setup", "u", "stremio"]);
+const BEFORE_A_SECRET = new Set(["invite", "setup", "setups", "u", "stremio"]);
 
 const scrubPath = (path: string): string =>
   path

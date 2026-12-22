@@ -7,6 +7,7 @@ const searchEntities = vi.fn();
 const regionWatchProviders = vi.fn();
 const buildTasteProfile = vi.fn();
 const isKidsProfile = vi.fn();
+const refuseKidsProfile = vi.fn();
 let tmdbConfigured = true;
 let region = "US";
 let services: string[] = [];
@@ -16,6 +17,7 @@ vi.mock("./ai.js", () => ({
   getAiConfig: (...a: unknown[]) => getAiConfig(...a),
   buildTasteProfile: (...a: unknown[]) => buildTasteProfile(...a),
   isKidsProfile: (...a: unknown[]) => isKidsProfile(...a),
+  refuseKidsProfile: (...a: unknown[]) => refuseKidsProfile(...a),
 }));
 vi.mock("./integration-owner.js", () => ({
   accountOwnerForProfile: (...a: unknown[]) => accountOwnerForProfile(...a),
@@ -341,6 +343,17 @@ describe("suggestHomeFolders", () => {
     await suggestHomeFolders("p1", ROWS, "more like what I watch");
     expect(callAiProvider.mock.calls[0]![2]).not.toContain("Bluey");
     expect(buildTasteProfile).not.toHaveBeenCalled();
+  });
+
+  it("asks about the profile again as it sends watch history, and only then", async () => {
+    answer({ summary: "Done.", rows: [] });
+    await suggestHomeFolders("p1", ROWS, "more like what I watch");
+    await callAiProvider.mock.calls[0]![4]();
+    expect(refuseKidsProfile).toHaveBeenCalledWith("p1");
+
+    isKidsProfile.mockResolvedValue(true);
+    await suggestHomeFolders("p1", ROWS, "scary films");
+    expect(callAiProvider.mock.calls[1]![4]).toBeUndefined();
   });
 
   it("says so when nothing could be made, and needs the account's provider", async () => {

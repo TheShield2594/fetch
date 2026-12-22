@@ -1163,7 +1163,9 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   kit's `DeviceSettingsStore` (`device-settings.json` per profile), read through
   `FetchKit.syncedJson` by layout, TMDB, MDBList, trailers, hero, More like this and Anime Skip;
   Tracking isn't offered unpaired, so the watch-sync rules for an unpaired Apple TV are unchanged.
-  Not yet: restoring shows hidden from Up Next, and MDBList's library lists.
+  Shows removed from Continue Watching stay off Next Up on every device (the synced
+  `dismissed_next_up_keys`), restored in Settings › Layout › Hidden from Up Next. Not yet:
+  MDBList's library lists.
 - Addon Configure: the kit's `addonConfigureUrl` (Stremio `behaviorHints.configurable`) and
   `replaceAddon` (the new link in the old one's place, here and on the website);
   `AddonConfigureView.swift` runs the phone setup server with a `ConfigureTarget`, whose page then

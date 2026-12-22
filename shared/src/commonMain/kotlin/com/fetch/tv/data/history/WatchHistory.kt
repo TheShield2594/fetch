@@ -229,6 +229,10 @@ object WatchHistory {
     fun hide(file: ProgressFile, contentId: String, now: Long): ProgressFile =
         file.copy(entries = file.entries.map { if (it.contentId == contentId) it.copy(hidden = true, lastWatched = maxOf(it.lastWatched, now)) else it })
 
+    /** A Next Up card removed with [hide] shows again: its dismissal was undone or no longer holds. */
+    fun unhideNextUp(file: ProgressFile, contentId: String): ProgressFile =
+        file.copy(entries = file.entries.map { if (it.contentId == contentId && it.upNext) it.copy(hidden = false) else it })
+
     /** Forgets where a title was stopped, so it plays from the start. */
     fun clearPosition(file: ProgressFile, contentId: String): ProgressFile =
         file.copy(entries = file.entries.filter { it.contentId != contentId })

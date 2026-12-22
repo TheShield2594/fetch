@@ -170,6 +170,11 @@ import com.fetch.tv.core.home.SpotlightRules
 import com.fetch.tv.core.addon.MetaAddonOrder
 import com.fetch.tv.core.sync.CustomPosterScreens
 import com.fetch.tv.core.sync.SyncedLayoutSettings
+import com.fetch.tv.core.sync.PendingNextUpDismissals
+import com.fetch.tv.core.sync.SyncedNextUpDismissals
+import com.fetch.tv.data.local.NextUpDismissal
+import com.fetch.tv.data.local.NextUpDismissals
+import com.fetch.tv.data.local.removedProgressDismissal
 import com.fetch.tv.core.util.isUnreleased
 import com.fetch.tv.core.player.EpisodeQueue
 import com.fetch.tv.core.player.EpisodeQueueItem
@@ -513,6 +518,7 @@ class FetchKit internal constructor(
      * Android TV's `ScrobbleOutbox`): finishes for AniList, MyAnimeList, Trakt, Simkl and
      * MDBList, and Continue Watching removals for those and the website.
      */
+    private val dismissalStore = NextUpDismissalStore(files)
     private val outbox = KitOutbox(files, scope, now) { slot, entry -> sendOutboxEntry(slot, entry) }
 
     /** The profile in use; its addons and watch progress are the ones loaded. */
@@ -7474,7 +7480,9 @@ class FetchKit internal constructor(
         val days = trackingOptions().continueWatchingDays
         val cutoff = if (days <= 0) Long.MIN_VALUE else now() - days * 86_400_000L
         val cards = ShuffleContinueWatching.caughtUpCards(progress, shuffling, cutoff) { saved[it]?.removedAt ?: 0L }
+        val dismissals = nextUpDismissals()
         val visible = ShuffleContinueWatching.withoutRemoved(progress, shuffling) { saved[it]?.removedAt ?: 0L }
+            .let { file -> file.copy(entries = file.entries.filterNot { hiddenByDismissal(it, dismissals, today) }) }
         val display = ShuffleContinueWatching.withCards(visible, cards).let { file -> file.copy(entries = file.entries.map(::shown)) }
         val (main, upcoming) = WatchHistory.continueWatchingRows(display, today, layout.showUnairedNextUp, layout.continueWatchingSortMode)
         return summaries(main) to summaries(upcoming)
@@ -7496,7 +7504,10 @@ class FetchKit internal constructor(
     fun recordProgress(contentId: String, videoId: String, positionMs: Long, durationMs: Long) {
         recordScreenTime(positionMs)
         val target = targetFor(contentId, videoId) ?: return
+        val before = progress
         update(WatchHistory.record(progress, target, positionMs, durationMs, now = now()))
+        // Playing the show again brings its Next Up back, as on the Android TV.
+        if (progress != before) clearNextUpDismissal(target.contentId, target.contentType)
         // The website's resume point follows, at most every 30 s, between started and 80%.
         tracker.savePosition(target, positionMs, durationMs)
     }
@@ -7547,6 +7558,9 @@ class FetchKit internal constructor(
     fun refreshWatchState(force: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
         val generation = profileGeneration
         val before = progress
+        sendNextUpDismissals(currentSlot)
+        if (generation != profileGeneration) return@run false
+        returnUndismissed()
         // Tracker writes kept from earlier (this run or the last), every 15 minutes while they wait.
         outbox.drainIfDue(currentSlot)
         tracker.refresh(force)
@@ -8035,6 +8049,7 @@ class FetchKit internal constructor(
         val unknown = whenWatched == WatchedWhen.Unknown
         if (changed.isNotEmpty()) {
             update(WatchHistory.setWatched(progress, base, targets.map { it.videoId }, watched, now()))
+            if (watched) clearNextUpDismissal(contentId, base.contentType)
             if (tracker.paired) {
                 // The profile marking now, even if another opens before this runs.
                 val active = tracker
@@ -8149,9 +8164,101 @@ class FetchKit internal constructor(
         } else {
             true
         }
+        // Before the card goes, as the Android TV does: the synced dismissal keeps the show's Next Up
+        // off the profile's other devices too.
+        progress.entries.firstOrNull { it.contentId == contentId && !it.hidden }?.let(::dismissalOf)?.let { dismissal ->
+            editDismissals(contentId) { it.dismissing(dismissal) }
+        }
         update(WatchHistory.hide(progress, contentId, now = now()))
         forgetResumePoints(contentId)
         return noted
+    }
+
+    // --- Shows hidden from Next Up (`trakt_settings.dismissed_next_up_keys`; watch-sync.md) ---
+
+    /** The open profile's dismissals: the synced ones, with those made here that the website doesn't have yet. */
+    private fun nextUpDismissals(): NextUpDismissals =
+        PendingNextUpDismissals(dismissalFile().pending).over(SyncedNextUpDismissals.from(syncedJson()))
+
+    private fun dismissalFile(slot: Int = currentSlot): NextUpDismissalFile = dismissalStore.read(slot, account.knownProfileId(slot))
+
+    /** Whether [dismissals] hides [entry]: a Next Up only, never something part watched. */
+    private fun hiddenByDismissal(entry: ProgressEntry, dismissals: NextUpDismissals, today: LocalDate): Boolean =
+        entry.upNext && dismissals.hides(
+            entry.contentId,
+            // The progress doesn't keep which episode the card came from: one not known never brings a show back.
+            seedSeason = null, seedEpisode = null, season = entry.season, episode = entry.episode,
+            hasAired = WatchHistory.airDateOf(entry)?.let { it <= today }
+        )
+
+    /** What removing [entry]'s card dismisses; null for a movie. */
+    private fun dismissalOf(entry: ProgressEntry): NextUpDismissal? {
+        if (!entry.upNext) return removedProgressDismissal(entry.contentId, entry.contentType, entry.season, entry.episode, entry.name, now())
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        return NextUpDismissal(
+            contentId = entry.contentId, season = entry.season, episode = entry.episode,
+            hadAired = !WatchHistory.isUpcoming(entry, today), dismissedAtMs = now(), title = entry.name.takeIf { it.isNotBlank() }
+        )
+    }
+
+    /**
+     * Changes the open profile's dismissals for [contentId]: here at once, and in its synced
+     * settings, tried again with each [refreshWatchState] until the website has it.
+     */
+    private fun editDismissals(contentId: String, change: (PendingNextUpDismissals) -> PendingNextUpDismissals) {
+        val slot = currentSlot
+        val file = dismissalFile(slot)
+        val changed = change(PendingNextUpDismissals(file.pending))
+        val dismissed = changed.byContentId[contentId.trim()] != null
+        dismissalStore.write(slot, file.copy(pending = changed.byContentId, here = if (dismissed) file.here + contentId else file.here))
+        scope.launch { sendNextUpDismissals(slot) }
+    }
+
+    private val dismissalLock = Mutex()
+
+    private suspend fun sendNextUpDismissals(slot: Int) = quietly {
+        dismissalLock.withLock {
+            val profileId = account.knownProfileId(slot)
+            val sent = PendingNextUpDismissals(dismissalFile(slot).pending)
+            if (sent.isEmpty) return@withLock
+            val saved = if (account.isPaired) account.editSettings(slot) { sent.applyTo(it) } else deviceSettings.edit(slot) { sent.applyTo(it) }
+            if (!saved || account.knownProfileId(slot) != profileId) return@withLock
+            val now = dismissalFile(slot)
+            dismissalStore.write(slot, now.copy(pending = PendingNextUpDismissals(now.pending).after(sent).byContentId))
+        }
+    }
+
+    private fun clearNextUpDismissal(contentId: String, contentType: String) {
+        if (contentType == "movie" || contentId.trim() !in nextUpDismissals().byContentId) return
+        editDismissals(contentId) { it.restoring(contentId) }
+    }
+
+    /**
+     * The Next Up cards removed here come back once their dismissal is gone (restored or played on
+     * another device) or no longer holds (the episode aired), as on the Android TV.
+     */
+    private fun returnUndismissed() {
+        val file = dismissalFile()
+        if (file.here.isEmpty()) return
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val dismissals = nextUpDismissals()
+        val back = file.here.filter { id ->
+            val entry = progress.entries.firstOrNull { it.contentId == id }
+            if (entry != null && entry.upNext) !hiddenByDismissal(entry, dismissals, today) else id.trim() !in dismissals.byContentId
+        }
+        if (back.isEmpty()) return
+        update(back.fold(progress) { held, id -> WatchHistory.unhideNextUp(held, id) })
+        dismissalStore.write(currentSlot, file.copy(here = file.here - back.toSet()))
+    }
+
+    /** The shows removed from Continue Watching whose Next Up stays hidden, newest first (Settings › Hidden from Up Next). */
+    fun hiddenNextUp(): List<HiddenNextUpSummary> =
+        nextUpDismissals().all.map { HiddenNextUpSummary(it.contentId, it.title ?: progress.entries.firstOrNull { entry -> entry.contentId == it.contentId }?.name ?: it.contentId) }
+
+    /** Brings [contentId]'s Next Up back, here and on the profile's other devices. */
+    fun restoreNextUp(contentId: String) {
+        editDismissals(contentId) { it.restoring(contentId) }
+        returnUndismissed()
     }
 
     /**

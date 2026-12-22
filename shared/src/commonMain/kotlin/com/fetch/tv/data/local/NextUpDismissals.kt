@@ -63,7 +63,7 @@ data class NextUpDismissal(
         return offered == stored
     }
 
-    internal fun encode(): String = listOf(
+    fun encode(): String = listOf(
         contentId.trim(),
         seedSeason?.toString().orEmpty(),
         seedEpisode?.toString().orEmpty(),
@@ -76,13 +76,13 @@ data class NextUpDismissal(
 
     companion object {
         /** ASCII unit separator: can't appear in a content id. */
-        internal const val SEPARATOR = '\u001F'
+        const val SEPARATOR = '\u001F'
 
         /**
          * Reads one stored entry: the current encoding, or the legacy "contentId" and
          * "contentId|season|episode" keys (which hid the show by id alone).
          */
-        internal fun decode(raw: String): NextUpDismissal? {
+        fun decode(raw: String): NextUpDismissal? {
             val value = raw.trim()
             if (value.isEmpty()) return null
             if (SEPARATOR !in value) {
@@ -103,7 +103,7 @@ data class NextUpDismissal(
             )
         }
 
-        internal fun contentIdOf(raw: String): String =
+        fun contentIdOf(raw: String): String =
             raw.trim().substringBefore(SEPARATOR).substringBefore("|").trim()
 
         private fun order(season: Int?, episode: Int?): Long? =
@@ -139,7 +139,7 @@ data class NextUpDismissals(val byContentId: Map<String, NextUpDismissal> = empt
     companion object {
         val EMPTY = NextUpDismissals()
 
-        internal fun fromStored(raw: Set<String>): NextUpDismissals {
+        fun fromStored(raw: Set<String>): NextUpDismissals {
             val entries = raw.mapNotNull(NextUpDismissal::decode)
             // A show has one entry; if an old and a new one both survive, the newest wins.
             val byId = entries
@@ -154,18 +154,19 @@ data class NextUpDismissals(val byContentId: Map<String, NextUpDismissal> = empt
     }
 }
 
-fun NextUpDismissals.hides(cached: CachedNextUpItem): Boolean = hides(
-    contentId = cached.contentId,
-    seedSeason = cached.seedSeason,
-    seedEpisode = cached.seedEpisode,
-    season = cached.season,
-    episode = cached.episode,
-    hasAired = knownAired(cached.hasAired, cached.released, cached.releaseTimestamp)
-)
-
 /**
  * [hasAired] only when a release date backs it. A missing date reads as aired for display,
  * which must not undo a dismissal of an unaired episode.
  */
 fun knownAired(hasAired: Boolean, released: String?, releaseTimestamp: Long?): Boolean? =
     hasAired.takeIf { releaseTimestamp != null || !released.isNullOrBlank() }
+
+/**
+ * What removing a part-watched episode dismisses, so its show's Next Up doesn't take the card's
+ * place; null for a movie, or progress that names no episode.
+ */
+fun removedProgressDismissal(contentId: String, contentType: String, season: Int?, episode: Int?, name: String?, nowMs: Long): NextUpDismissal? {
+    val id = contentId.trim()
+    if (id.isEmpty() || season == null || episode == null || contentType.equals("movie", ignoreCase = true)) return null
+    return NextUpDismissal(id, season = season, episode = episode, hadAired = true, dismissedAtMs = nowMs, title = name?.takeIf { it.isNotBlank() })
+}

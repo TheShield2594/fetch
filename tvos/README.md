@@ -243,7 +243,7 @@ ratings and Anime Skip each take an API key (or Client ID) typed here: signed in
 the profile on the website, where its other devices read it; without a website it stays on this
 Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
 
-Not yet on Apple TV: restoring shows hidden from Up Next, MDBList's library lists, and the
+Not yet on Apple TV: MDBList's library lists, and the
 Android TV's settings with no Apple TV page (stream ranking and badges, card sizes, the sidebar).
 
 ## Trakt

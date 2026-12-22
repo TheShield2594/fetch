@@ -95,7 +95,8 @@ fun main(args: Array<String>) {
             visible = !closing,
             title = "Fetch",
             icon = icon,
-            state = windowState
+            state = windowState,
+            onKeyEvent = com.fetch.desktop.ui.UnfocusedKeys::onKey
         ) {
             remember { window.minimumSize = Dimension(SavedWindow.MIN_WIDTH.toInt(), SavedWindow.MIN_HEIGHT.toInt()) }
             RememberWindowPlacement(windowState, windowFile)

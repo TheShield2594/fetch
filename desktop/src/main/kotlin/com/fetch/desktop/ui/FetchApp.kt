@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -153,10 +154,18 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
         lastInput = System.currentTimeMillis()
         ambient = false
     }
+    androidx.compose.runtime.DisposableEffect(state) {
+        UnfocusedKeys.handler = { event ->
+            val covered = state.playerSession != null || state.stillWatching != null || state.screenTimeBlock != null || ambient
+            !covered && appShortcut(state, event)
+        }
+        onDispose { UnfocusedKeys.handler = null }
+    }
     FetchTheme {
         @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
         Box(
             Modifier.fillMaxSize()
+                .onFocusChanged { UnfocusedKeys.focused = it.hasFocus }
                 // Focus rings show once Tab or an arrow is used, and go again at a click (#889).
                 .trackKeyboardFocus()
                 .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.input.pointer.PointerEventPass.Initial) { input() }
@@ -186,41 +195,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                 }
             },
             containerColor = MaterialTheme.colorScheme.background,
-            modifier = Modifier.onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when {
-                    // In Settings, Ctrl+F searches the settings.
-                    event.isCtrlPressed && event.key == Key.F && state.screen is Screen.Settings -> {
-                        SettingsSearchState.requestFocus()
-                        true
-                    }
-                    // Escape clears a settings search before it goes back.
-                    event.key == Key.Escape && state.screen is Screen.Settings && SettingsSearchState.query.isNotEmpty() -> {
-                        SettingsSearchState.query = ""
-                        true
-                    }
-                    // Ctrl+F (or Ctrl+K) opens search from anywhere; Ctrl+, opens Settings.
-                    event.isCtrlPressed && (event.key == Key.F || event.key == Key.K) -> {
-                        state.openSection(Screen.Search)
-                        true
-                    }
-                    event.isCtrlPressed && event.key == Key.Comma -> {
-                        SettingsSearchState.query = ""
-                        state.openSection(Screen.Settings())
-                        true
-                    }
-                    // A settings text field takes Escape itself: it puts its saved text back (#892).
-                    event.key == Key.Escape && SettingsTextFocus.active -> false
-                    // Escape goes back, like Back on the TV remote. Backspace too on a title page,
-                    // where there is no text field to type in.
-                    (event.key == Key.Escape || (event.key == Key.Backspace && state.screen is Screen.Detail)) &&
-                        state.canGoBack -> {
-                        state.back()
-                        true
-                    }
-                    else -> false
-                }
-            }
+            modifier = Modifier.onPreviewKeyEvent { appShortcut(state, it) }
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
                 AnimatedContent(
@@ -414,5 +389,42 @@ private fun UpdateBanner(state: AppState, update: AvailableUpdate) {
                 SecondaryButton("Later", onClick = { state.updates.dismissed = true })
             }
         }
+    }
+}
+
+/** The app's own keys: search, Settings and going back. */
+private fun appShortcut(state: AppState, event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    return when {
+        // In Settings, Ctrl+F searches the settings.
+        event.isCtrlPressed && event.key == Key.F && state.screen is Screen.Settings -> {
+            SettingsSearchState.requestFocus()
+            true
+        }
+        // Escape clears a settings search before it goes back.
+        event.key == Key.Escape && state.screen is Screen.Settings && SettingsSearchState.query.isNotEmpty() -> {
+            SettingsSearchState.query = ""
+            true
+        }
+        // Ctrl+F (or Ctrl+K) opens search from anywhere; Ctrl+, opens Settings.
+        event.isCtrlPressed && (event.key == Key.F || event.key == Key.K) -> {
+            state.openSection(Screen.Search)
+            true
+        }
+        event.isCtrlPressed && event.key == Key.Comma -> {
+            SettingsSearchState.query = ""
+            state.openSection(Screen.Settings())
+            true
+        }
+        // A settings text field takes Escape itself: it puts its saved text back (#892).
+        event.key == Key.Escape && SettingsTextFocus.active -> false
+        // Escape goes back, like Back on the TV remote. Backspace too on a title page,
+        // where there is no text field to type in.
+        (event.key == Key.Escape || (event.key == Key.Backspace && state.screen is Screen.Detail)) &&
+            state.canGoBack -> {
+            state.back()
+            true
+        }
+        else -> false
     }
 }

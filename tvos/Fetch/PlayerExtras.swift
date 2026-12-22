@@ -257,8 +257,8 @@ final class PlayerExtrasModel: ObservableObject {
     /// Set by whoever opened the player: this source didn't open ([started] false) or stopped
     /// mid-way ([started] true). True when another source is being tried in its place; [manual]
     /// is the error screen's "Choose another source", else it's the player's own failure.
-    /// Nil where there's nothing else to try (a Live TV channel opened from its sources; one
-    /// changed to from the player tries its next source, then goes back to the channel before).
+    /// Nil where there's nothing else to try. A Live TV channel is opened again, then its next
+    /// source is tried, then the channel before comes back.
     var recoverFromFailure: ((_ started: Bool, _ manual: Bool) -> Bool)?
     /// Set by whoever opened the player: play this source of the same video from this position
     /// (in seconds), chosen in the player's Sources panel; nil before playback had a position,
@@ -321,6 +321,8 @@ final class PlayerExtrasModel: ObservableObject {
     /// Set for a Live TV channel: it shows a picture. A live stream has no length, so the start
     /// the players report for a title (with where it is of how long) may never come.
     var liveStarted: (() -> Void)?
+    /// Set for a Live TV channel: its stream ended, which a channel never does; it is opened again.
+    var liveEnded: (() -> Void)?
     /// Said as the player opens, in Apple's player too, which draws no notes: why the channel before is back.
     var openingAlert: String?
 
@@ -401,15 +403,11 @@ final class PlayerExtrasModel: ObservableObject {
         }
     }
 
-    /// Saves the subtitle style: in the profile's settings on the website, or on this Apple TV
+    /// Saves the subtitle style in the profile's settings: on the website, or on this Apple TV
     /// while it isn't signed in. Saves go one at a time, the latest style last, so a slower
     /// earlier one can't land over it; one the website refused says so, and the next change
     /// tries again.
     func saveSubtitleStyle(_ style: SubtitleStyleSummary) {
-        guard kit.isPaired else {
-            DeviceSubtitleStyle.save(style)
-            return
-        }
         unsavedSubtitleStyle = style
         guard !savingSubtitleStyle else { return }
         savingSubtitleStyle = true
@@ -926,6 +924,10 @@ final class PlayerExtrasModel: ObservableObject {
 
     /// The file played to its end. True when the next episode starts; false when the player should close.
     func ended() -> Bool {
+        if let liveEnded {
+            liveEnded()
+            return true
+        }
         if SleepTimer.shared.stopsAtEndOfTitle {
             SleepTimer.shared.set(nil)
             return false

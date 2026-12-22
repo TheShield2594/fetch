@@ -1,12 +1,14 @@
 package com.fetch.tv.core.sync
 
+import com.fetch.tv.core.player.PlayerDisplaySettings
+import com.fetch.tv.core.player.SyncedSubtitleStyle
 import com.fetch.tv.domain.model.MDBListSettings
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /**
@@ -17,7 +19,16 @@ import kotlinx.serialization.json.put
  * (`tmdb_enabled` for TMDB's parts).
  */
 sealed class SyncedSettingRow(val feature: String, val key: String, val title: String, val subtitle: String?, val needs: String?) {
-    class Toggle(feature: String, key: String, title: String, subtitle: String?, val default: Boolean, needs: String? = null) :
+    class Toggle(
+        feature: String,
+        key: String,
+        title: String,
+        subtitle: String?,
+        val default: Boolean,
+        needs: String? = null,
+        /** As [Choice.turnsOff]. */
+        val turnsOff: String? = null
+    ) :
         SyncedSettingRow(feature, key, title, subtitle, needs)
 
     /** A choice stored as a string ([Option.value]), or as an int when [numeric]. */
@@ -33,18 +44,27 @@ sealed class SyncedSettingRow(val feature: String, val key: String, val title: S
         /** A key in the same feature cleared with each choice (the Android TV's remembered tracking source). */
         val clears: String? = null,
         /** Stored values read as another option's (an older build's value the TV reads as a current one). */
-        val aliases: Map<String, String> = emptyMap()
+        val aliases: Map<String, String> = emptyMap(),
+        /** What the values are, for the client to word itself: those options have no [Option.label]. */
+        val unit: Unit? = null,
+        /** The label of a stored value that isn't one of [options] (a colour picked elsewhere). */
+        val otherLabel: String? = null,
+        /** A switch in the same feature each choice turns off (the system caption style, once the app's own is changed). */
+        val turnsOff: String? = null
     ) : SyncedSettingRow(feature, key, title, subtitle, needs)
 
-    class Option(val value: String, val label: String)
+    /** One choice; [value] "" is the setting not stored at all. */
+    class Option(val value: String, val label: String = "")
+
+    enum class Unit { LANGUAGE, SECONDS, HOURS, PERCENT }
 }
 
 /** A titled group of [SyncedSettingRow]s on a page. */
 class SyncedSettingSection(val title: String, val rows: List<SyncedSettingRow>)
 
 /**
- * The pages of synced settings the Apple TV edits, as the Android TV's Layout, Details and TMDB
- * screens group them, with reads and writes in the format the Android TV stores
+ * The pages of synced settings the Apple TV edits, as the Android TV's Layout, Details, TMDB and
+ * Playback screens group them, with reads and writes in the format the Android TV stores
  * (`{"features":{"<feature>":{"<key>":{"type":"boolean","value":true}}}}`).
  */
 object SyncedSettingRows {
@@ -54,6 +74,10 @@ object SyncedSettingRows {
     private const val MDBLIST = "mdblist_settings"
     private const val ANIME_SKIP = "animeskip_settings"
     private const val TMDB = SyncedTmdbSettings.FEATURE
+    private const val PLAYER = "player_settings"
+    private const val BADGES = "stream_badge_settings"
+    private const val SYSTEM_CAPTIONS = "subtitle_use_system_caption_style"
+    private val P = TvSyncDefaults.PlayerSettings
     private val L = TvSyncDefaults.LayoutSettings
     private val T = TvSyncDefaults.TmdbSettings
 
@@ -63,6 +87,9 @@ object SyncedSettingRows {
     const val MDBLIST_PAGE = "mdblist"
     const val TRACKING_PAGE = "tracking"
     const val ANIME_SKIP_PAGE = "animeskip"
+    const val PLAYER_PAGE = "player"
+    const val SUBTITLES_PAGE = "subtitles"
+    const val STREAMS_PAGE = "streams"
 
     /** MDBList's rating providers, the `mdblist_show_<provider>` switches, as the Android TV names them. */
     val MDBLIST_PROVIDERS = listOf(
@@ -82,6 +109,15 @@ object SyncedSettingRows {
         "ar" to "العربية", "he" to "עברית", "hi" to "हिन्दी", "ja" to "日本語", "ko" to "한국어", "zh" to "中文", "zh-TW" to "中文 (台灣)",
     )
 
+    /** The languages the Android TV offers for subtitles (its `AVAILABLE_SUBTITLE_LANGUAGES`), as it stores them. */
+    private val SUBTITLE_LANGUAGES = listOf(
+        "af", "sq", "am", "ar", "hy", "az", "eu", "be", "bn", "bs", "bg", "my", "ca", "zh", "zh-CN", "zh-TW",
+        "hr", "cs", "da", "nl", "en", "et", "tl", "fi", "fr", "gl", "ka", "de", "el", "gu", "he", "hi", "hu",
+        "is", "id", "ga", "it", "ja", "kn", "kk", "km", "ko", "lo", "lv", "lt", "mk", "ms", "ml", "mt", "mr",
+        "mn", "ne", "no", "pa", "fa", "pl", "pt", "pt-br", "ro", "ru", "sr", "si", "sk", "sl", "es", "es-419",
+        "sw", "sv", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "cy", "zu"
+    )
+
     fun page(id: String): List<SyncedSettingSection> = when (id) {
         HOME -> home
         DETAILS -> details
@@ -89,6 +125,9 @@ object SyncedSettingRows {
         MDBLIST_PAGE -> mdbList
         TRACKING_PAGE -> tracking
         ANIME_SKIP_PAGE -> animeSkip
+        PLAYER_PAGE -> player
+        SUBTITLES_PAGE -> subtitles
+        STREAMS_PAGE -> streams
         else -> emptyList()
     }
 
@@ -287,6 +326,138 @@ object SyncedSettingRows {
         )),
     )
 
+    private fun units(values: Iterable<Int>) = values.map { SyncedSettingRow.Option(it.toString()) }
+
+    /** An ARGB colour as the Android TV stores it, a signed int. */
+    private fun colour(argb: Long, label: String) = SyncedSettingRow.Option(argb.toInt().toString(), label)
+
+    private val TEXT_COLOURS = listOf(
+        colour(0xFFFFFFFF, "White"), colour(0xFFD9D9D9, "Light gray"), colour(0xFFFFFF00, "Yellow"), colour(0xFF00FFFF, "Cyan"),
+        colour(0xFF00FF00, "Green"), colour(0xFFFF00FF, "Magenta"), colour(0xFFFF6B6B, "Red"), colour(0xFFFFA500, "Orange")
+    )
+
+    /** The Apple TV player's own yellow (its Subtitles panel). */
+    private val YELLOWS = mapOf(0xFFFFE14D.toInt().toString() to 0xFFFFFF00.toInt().toString())
+
+    /** What the player shows over the video, in the Android TV's order (Playback › Player interface and Video). */
+    private val player = listOf(
+        SyncedSettingSection("Player interface", listOf(
+            SyncedSettingRow.Toggle(PLAYER, "loading_overlay_enabled", "Loading overlay",
+                "Show loading screen until first video frame appears.", P.LOADING_OVERLAY_ENABLED),
+            SyncedSettingRow.Toggle(PLAYER, "show_player_loading_status", "Show loading status",
+                "Display step-by-step progress while the player is initializing.", P.SHOW_PLAYER_LOADING_STATUS, needs = "loading_overlay_enabled"),
+            SyncedSettingRow.Toggle(PLAYER, "pause_overlay_enabled", "Pause overlay", null, P.PAUSE_OVERLAY_ENABLED),
+            SyncedSettingRow.Choice(PLAYER, "pause_overlay_delay_seconds", "Show the pause screen after",
+                "How long playback stays paused before the pause screen appears.",
+                units(PlayerDisplaySettings.PAUSE_OVERLAY_DELAYS), PlayerDisplaySettings.DEFAULT_PAUSE_OVERLAY_DELAY_SECONDS.toString(),
+                numeric = true, needs = "pause_overlay_enabled", unit = SyncedSettingRow.Unit.SECONDS),
+            SyncedSettingRow.Toggle(PLAYER, "osd_clock_enabled", "OSD clock",
+                "Show current time and end time while controls are visible.", P.OSD_CLOCK_ENABLED),
+            SyncedSettingRow.Toggle(PLAYER, "show_time_remaining", "Show time remaining", null, P.SHOW_TIME_REMAINING),
+            SyncedSettingRow.Toggle(PLAYER, "seek_thumbnails_enabled", "Seek thumbnails", null, P.SEEK_THUMBNAILS_ENABLED),
+            SyncedSettingRow.Toggle(PLAYER, "parental_guide_enabled", "Content warnings",
+                "Show content warnings when playback starts. Sends each title's IMDb ID to api.tiffara.com to look them up.",
+                P.PARENTAL_GUIDE_ENABLED),
+        )),
+        SyncedSettingSection("Playback", listOf(
+            SyncedSettingRow.Choice(PLAYER, "adaptive_video_max_height", "Streaming quality limit", null, listOf(
+                SyncedSettingRow.Option("0", "No limit"), SyncedSettingRow.Option("2160", "2160p"), SyncedSettingRow.Option("1080", "1080p"),
+                SyncedSettingRow.Option("720", "720p"), SyncedSettingRow.Option("480", "480p")
+            ), P.ADAPTIVE_VIDEO_MAX_HEIGHT.toString(), numeric = true),
+            SyncedSettingRow.Toggle(PLAYER, "skip_silence", "Skip silence",
+                "Skip silent portions of audio during playback", P.SKIP_SILENCE),
+        )),
+    )
+
+    /**
+     * Subtitles, as the Android TV's page has them. The caption style of the system isn't read
+     * here, so changing the app's own style stops the profile's Android TVs following theirs, as
+     * the player's Subtitles panel does ([com.fetch.tv.core.player.SyncedPlayerDisplay.withSubtitleStyle]).
+     */
+    private val subtitles = listOf(
+        SyncedSettingSection("Languages", listOf(
+            SyncedSettingRow.Choice(PLAYER, "subtitle_mode", "Show subtitles", null, listOf(
+                    SyncedSettingRow.Option("AUTO", "Auto"), SyncedSettingRow.Option("OFF", "Off"), SyncedSettingRow.Option("ON", "On")
+                ), "AUTO"),
+            SyncedSettingRow.Choice(PLAYER, "subtitle_preferred_language", "Preferred language", null,
+                listOf(SyncedSettingRow.Option("device", "System default"), SyncedSettingRow.Option("none", "None")) +
+                    SUBTITLE_LANGUAGES.map { SyncedSettingRow.Option(it) },
+                "device", aliases = mapOf("forced" to "device"), unit = SyncedSettingRow.Unit.LANGUAGE),
+            SyncedSettingRow.Choice(PLAYER, "subtitle_secondary_language", "Secondary preferred language", null,
+                listOf(SyncedSettingRow.Option("", "Not set")) + SUBTITLE_LANGUAGES.map { SyncedSettingRow.Option(it) },
+                "", aliases = mapOf("forced" to "", "none" to ""), unit = SyncedSettingRow.Unit.LANGUAGE),
+            SyncedSettingRow.Toggle(PLAYER, "subtitle_use_forced_subtitles", "Use forced subtitles",
+                "Prefer forced subtitles when audio matches subtitle language; if unavailable, select nothing", P.SUBTITLE_USE_FORCED_SUBTITLES),
+            SyncedSettingRow.Toggle(PLAYER, "subtitle_show_only_preferred_languages", "Show only preferred languages",
+                "Hide all other subtitles languages from selection list", P.SUBTITLE_SHOW_ONLY_PREFERRED_LANGUAGES),
+            SyncedSettingRow.Toggle(PLAYER, "subtitle_strip_sdh", "Strip SDH subtitles",
+                "Hide sound descriptions and speaker labels from text subtitles", P.SUBTITLE_STRIP_SDH),
+        )),
+        SyncedSettingSection("Style", listOf(
+            SyncedSettingRow.Choice(PLAYER, "subtitle_size", "Size", null,
+                units(SyncedSubtitleStyle.MIN_SIZE..SyncedSubtitleStyle.MAX_SIZE step 10), P.SUBTITLE_SIZE.toString(),
+                numeric = true, unit = SyncedSettingRow.Unit.PERCENT, turnsOff = SYSTEM_CAPTIONS),
+            SyncedSettingRow.Choice(PLAYER, "subtitle_vertical_offset", "Vertical offset", null,
+                units(SyncedSubtitleStyle.MIN_VERTICAL_OFFSET..SyncedSubtitleStyle.MAX_VERTICAL_OFFSET step 5), P.SUBTITLE_VERTICAL_OFFSET.toString(),
+                numeric = true, unit = SyncedSettingRow.Unit.PERCENT),
+            SyncedSettingRow.Toggle(PLAYER, "subtitle_bold", "Bold", "Use bold font weight for subtitles", P.SUBTITLE_BOLD, turnsOff = SYSTEM_CAPTIONS),
+            SyncedSettingRow.Choice(PLAYER, "subtitle_text_color", "Text color", null, TEXT_COLOURS, SyncedSubtitleStyle.WHITE.toString(),
+                numeric = true, aliases = YELLOWS, otherLabel = "Custom", turnsOff = SYSTEM_CAPTIONS),
+            SyncedSettingRow.Choice(PLAYER, "subtitle_background_color", "Background color", null, listOf(
+                colour(0x00000000, "None"), colour(0xB3000000, "Dark box"), colour(0xFF000000, "Black")
+            ), SyncedSubtitleStyle.TRANSPARENT.toString(), numeric = true, otherLabel = "Custom", turnsOff = SYSTEM_CAPTIONS),
+            SyncedSettingRow.Toggle(PLAYER, "subtitle_outline_enabled", "Outline",
+                "Add outline around subtitle text for better visibility", P.SUBTITLE_OUTLINE_ENABLED, turnsOff = SYSTEM_CAPTIONS),
+            SyncedSettingRow.Choice(PLAYER, "subtitle_outline_color", "Outline color", null, listOf(
+                colour(0xFF000000, "Black"), colour(0xFFFFFFFF, "White")
+            ), SyncedSubtitleStyle.BLACK.toString(), numeric = true, needs = "subtitle_outline_enabled", otherLabel = "Custom", turnsOff = SYSTEM_CAPTIONS),
+        )),
+        SyncedSettingSection("HDR", listOf(
+            SyncedSettingRow.Toggle(PLAYER, "subtitle_hdr_style_enabled", "Separate HDR / Dolby Vision style",
+                "Use a different text color and a dimmer brightness for subtitles on HDR and Dolby Vision video", P.SUBTITLE_HDR_STYLE_ENABLED),
+            SyncedSettingRow.Choice(PLAYER, "subtitle_hdr_text_color", "HDR text color", null, TEXT_COLOURS, SyncedSubtitleStyle.WHITE.toString(),
+                numeric = true, needs = "subtitle_hdr_style_enabled", aliases = YELLOWS, otherLabel = "Custom"),
+            SyncedSettingRow.Choice(PLAYER, "subtitle_hdr_brightness", "HDR subtitle brightness", null,
+                units(0..100 step 5), P.SUBTITLE_HDR_BRIGHTNESS.toString(),
+                numeric = true, needs = "subtitle_hdr_style_enabled", unit = SyncedSettingRow.Unit.PERCENT),
+        )),
+    )
+
+    /** How streams are reused and followed, and how the source list shows them. */
+    private val streams = listOf(
+        SyncedSettingSection("Sources", listOf(
+            SyncedSettingRow.Toggle(PLAYER, "stream_auto_play_next_source_on_failure", "Try the next stream when one fails",
+                null, P.STREAM_AUTO_PLAY_NEXT_SOURCE_ON_FAILURE),
+            SyncedSettingRow.Toggle(PLAYER, "stream_reuse_last_link_enabled", "Reuse last link",
+                "Auto-play your last working stream for this same movie/episode when cache is still valid", P.STREAM_REUSE_LAST_LINK_ENABLED),
+            SyncedSettingRow.Choice(PLAYER, "stream_reuse_last_link_cache_hours", "Last link cache duration", null,
+                units(listOf(1, 2, 3, 6, 12, 24, 48, 72, 168)), P.STREAM_REUSE_LAST_LINK_CACHE_HOURS.toString(),
+                numeric = true, needs = "stream_reuse_last_link_enabled", unit = SyncedSettingRow.Unit.HOURS),
+        )),
+        SyncedSettingSection("Up Next", listOf(
+            SyncedSettingRow.Toggle(PLAYER, "preload_next_episode_sources", "Preload next episode sources",
+                "Start searching for sources in the background before the next episode button appears.", P.PRELOAD_NEXT_EPISODE_SOURCES),
+            SyncedSettingRow.Toggle(PLAYER, "stream_auto_play_prefer_bingegroup_next_episode", "Prefer binge group (next episode)",
+                "Try the same source profile first (same addon/quality group) before normal auto-play rules.",
+                P.STREAM_AUTO_PLAY_PREFER_BINGEGROUP_NEXT_EPISODE),
+            SyncedSettingRow.Toggle(PLAYER, "stream_auto_play_next_episode_fallback_enabled", "Fallback when binge group fails",
+                "Auto-select first available stream if binge group is not found. When off, shows the stream picker instead.",
+                P.STREAM_AUTO_PLAY_NEXT_EPISODE_FALLBACK_ENABLED, needs = "stream_auto_play_prefer_bingegroup_next_episode"),
+            SyncedSettingRow.Toggle(PLAYER, "stream_auto_play_reuse_binge_group", "Reuse binge group",
+                "Remember and reuse the last binge group across sessions (Continue Watching, Details, etc.).", P.STREAM_AUTO_PLAY_REUSE_BINGE_GROUP),
+        )),
+        SyncedSettingSection("Stream badges", listOf(
+            SyncedSettingRow.Toggle(BADGES, "show_file_size_badges", "Size badges",
+                "Show file size badges in stream results and player source panels.", TvSyncDefaults.StreamBadgeSettings.SHOW_FILE_SIZE_BADGES),
+            SyncedSettingRow.Toggle(BADGES, "show_addon_logo", "Addon logo",
+                "Show addon logo and name next to stream sources.", TvSyncDefaults.StreamBadgeSettings.SHOW_ADDON_LOGO),
+            SyncedSettingRow.Choice(BADGES, "stream_badge_placement", "Badge position",
+                "Choose whether Fusion and size badges appear above or below stream cards.", listOf(
+                    SyncedSettingRow.Option("TOP", "Top"), SyncedSettingRow.Option("BOTTOM", "Bottom")
+                ), "BOTTOM"),
+        )),
+    )
+
     private fun tmdbPart(key: String, title: String, subtitle: String, default: Boolean) =
         SyncedSettingRow.Toggle(TMDB, key, title, subtitle, default, needs = "tmdb_enabled")
 
@@ -303,7 +474,7 @@ object SyncedSettingRows {
      * [options] lists it too.
      */
     fun choice(settings: JsonObject, row: SyncedSettingRow.Choice): String {
-        val stored = raw(settings, row.feature, row.key)?.let { if (row.numeric) it.intOrNull?.toString() else it.takeIf { p -> p.isString }?.contentOrNull }
+        val stored = raw(settings, row.feature, row.key)?.let { if (row.numeric) it.longOrNull?.toInt()?.toString() else it.takeIf { p -> p.isString }?.contentOrNull }
         val value = stored?.trim()?.takeIf { it.isNotEmpty() } ?: row.default
         return row.aliases[value] ?: value
     }
@@ -311,7 +482,7 @@ object SyncedSettingRows {
     /** [row]'s options, with the stored choice added (by its own value) when it isn't one of them. */
     fun options(settings: JsonObject, row: SyncedSettingRow.Choice): List<SyncedSettingRow.Option> {
         val current = choice(settings, row)
-        return if (row.options.any { it.value == current }) row.options else row.options + SyncedSettingRow.Option(current, current)
+        return if (row.options.any { it.value == current }) row.options else row.options + SyncedSettingRow.Option(current, if (row.unit != null) "" else row.otherLabel ?: current)
     }
 
     /** Whether the switch [row] needs is on (always, for a row that needs none). */
@@ -322,13 +493,17 @@ object SyncedSettingRows {
     }
 
     fun withToggle(settings: JsonObject, row: SyncedSettingRow.Toggle, on: Boolean): JsonObject =
-        with(settings, row.feature, row.key, buildJsonObject { put("type", "boolean"); put("value", on) })
+        turnedOff(with(settings, row.feature, row.key, buildJsonObject { put("type", "boolean"); put("value", on) }), row.feature, row.turnsOff)
+
+    private fun turnedOff(settings: JsonObject, feature: String, key: String?): JsonObject =
+        if (key == null) settings else with(settings, feature, key, buildJsonObject { put("type", "boolean"); put("value", false) })
 
     fun withChoice(settings: JsonObject, row: SyncedSettingRow.Choice, value: String): JsonObject {
+        if (value.isEmpty() && row.options.any { it.value.isEmpty() }) return without(settings, row.feature, row.key)
         if (value.isBlank() || (row.numeric && value.toIntOrNull() == null)) return settings
         val entry = if (row.numeric) buildJsonObject { put("type", "int"); put("value", value.toInt()) }
         else buildJsonObject { put("type", "string"); put("value", value) }
-        val chosen = with(settings, row.feature, row.key, entry)
+        val chosen = turnedOff(with(settings, row.feature, row.key, entry), row.feature, row.turnsOff)
         return row.clears?.let { without(chosen, row.feature, it) } ?: chosen
     }
 
@@ -367,5 +542,5 @@ object SyncedSettingRows {
 
     /** Finds a row by where it's stored, on any page. */
     fun find(feature: String, key: String): SyncedSettingRow? =
-        (home + details + tmdb + mdbList + tracking + animeSkip).flatMap { it.rows }.firstOrNull { it.feature == feature && it.key == key }
+        (home + details + tmdb + mdbList + tracking + animeSkip + player + subtitles + streams).flatMap { it.rows }.firstOrNull { it.feature == feature && it.key == key }
 }

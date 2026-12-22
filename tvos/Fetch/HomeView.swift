@@ -51,9 +51,11 @@ struct HomeView: View {
     /// Home's built-in Watchlist row (the Android TV's `builtin_watchlist`), on a Home that isn't Simple.
     @State private var builtInWatchlist: [MetaSummary] = []
     /// Home's built-in Live now row (the Android TV's `builtin_live_now`): games on now on Live TV's channels.
-    @State private var liveNow: [LiveSportsSummary] = []
+    @State private var liveNow: LiveNowSummary?
     /// Bumped when a row is turned into a Top 10 chart or back, so Home draws it again.
     @State private var chartsVersion = 0
+    /// Pinning a row couldn't be saved.
+    @State private var pinFailed = false
     @State private var removalTimer: Task<Void, Never>?
 
     /// How long Remove can be undone (the Android TV's `CW_REMOVAL_UNDO_WINDOW_MS`).
@@ -89,6 +91,10 @@ struct HomeView: View {
             Button("OK") {}
         }
         .alert(tr("Couldn't remove it from Continue Watching. Try again."), isPresented: $store.hideFailed) {
+            Button("OK") {}
+        }
+        .modifier(LiveTvOffer(ready: onScreen && path.isEmpty && !loading))
+        .alert(tr("Couldn’t save. Try again."), isPresented: $pinFailed) {
             Button("OK") {}
         }
         // A card with no backdrop or plot in its catalog: the title's page fills the hero in,
@@ -307,30 +313,10 @@ struct HomeView: View {
                 upcomingRow(shown: shown)
                 readyTonightRow(shown: shown)
                 approvedRows(approved, shown: shown)
-                // Channels aren't movies or shows, so the row is under All only, as on the Android TV.
-                if shown == HomeFilter.shared.ALL, !liveNow.isEmpty {
-                    LiveNowRow(games: liveNow, open: openLive)
-                }
-                // The Android TV's built-in rows (#815), ahead of the catalogs as a new profile has them.
-                builtInWatchlistRow(shown: shown)
-                newEpisodesRow(shown: shown)
-                // The profile's newest YouTube subscription videos, when turned on in Settings › YouTube.
-                if shown == HomeFilter.shared.ALL {
-                    YouTubeHomeRow()
-                }
-                // "Because you watched": TMDB's picks for the last titles finished, each with why.
-                suggestionRowsView(shown: shown)
-                // The profile's collections from the website: pinned ones above the catalogs.
-                // Like the Android TV's, they show under All only.
-                let shownCollections: [CollectionSummary] = shown == HomeFilter.shared.ALL ? collections : []
-                ForEach(shownCollections.filter(\.pinned), id: \.id) { collection in
-                    CollectionRow(collection: collection)
-                }
-                ForEach(shownRows(shown), id: \.catalog) { row in
-                    catalogRow(row)
-                }
-                ForEach(shownCollections.filter { !$0.pinned }, id: \.id) { collection in
-                    CollectionRow(collection: collection)
+                // The built-in rows, the catalogs and the folders as the profile's Home layout and
+                // pins arrange them.
+                ForEach(sections(shown), id: \.key) { section in
+                    sectionView(section, shown: shown)
                 }
                 statusMessage
             }
@@ -341,13 +327,50 @@ struct HomeView: View {
         }
     }
 
+    /// Home's rows in order. Channels, folders and YouTube aren't movies or shows, so they show
+    /// under All only, as on the Android TV.
+    private func sections(_ shown: String) -> [HomeSection] {
+        let folders: [CollectionSummary] = shown == HomeFilter.shared.ALL ? collections : []
+        return store.kit.homeSections(rows: shownRows(shown), collections: folders)
+    }
+
+    @ViewBuilder
+    private func sectionView(_ section: HomeSection, shown: String) -> some View {
+        if let row = section.row {
+            catalogRow(row)
+        } else if let collection = section.collection {
+            CollectionRow(collection: collection)
+        } else if section.key == HomeSectionKeys.shared.LIVE_NOW {
+            if shown == HomeFilter.shared.ALL, let liveNow, !liveNow.games.isEmpty {
+                LiveNowRow(now: liveNow, open: openLive) { league in
+                    if store.kit.setLiveTvLeague(league: league) { Task { await readLiveNow() } }
+                }
+            }
+        } else if section.key == HomeSectionKeys.shared.WATCHLIST {
+            builtInWatchlistRow(shown: shown)
+        } else if section.key == HomeSectionKeys.shared.NEW_EPISODES {
+            newEpisodesRow(shown: shown)
+        } else {
+            // The profile's newest YouTube subscription videos, when turned on in Settings › YouTube.
+            if shown == HomeFilter.shared.ALL {
+                YouTubeHomeRow()
+            }
+            // "Because you watched": TMDB's picks for the last titles finished, each with why.
+            suggestionRowsView(shown: shown)
+        }
+    }
+
     /// Live now, looked at each minute while Home is on screen: a game that ended leaves, and the
     /// kit reads the guides again every few minutes. Quiet: what was found last stays.
     private func loadLiveNow() async {
         while onScreen, !Task.isCancelled {
-            if let loaded = try? await store.kit.loadLiveNow() { liveNow = loaded }
+            await readLiveNow()
             try? await Task.sleep(nanoseconds: 60_000_000_000)
         }
+    }
+
+    private func readLiveNow() async {
+        if let loaded = try? await store.kit.loadLiveNow() { liveNow = loaded }
     }
 
     /// A game opens its channel as Live TV does, with its source's channels to step through.
@@ -620,6 +643,7 @@ struct HomeView: View {
         if row.catalog.addonId != "trakt" && row.catalog.addonId != "mdblist" {
             if chart {
                 Button(tr("Show as a plain row")) { setChart(row, false) }
+                    .contextMenu { pinButton(row) }
             } else {
                 NavigationLink(value: Route.catalog(row.catalog)) {
                     Text("View all")
@@ -629,6 +653,7 @@ struct HomeView: View {
                     if canChart(row) {
                         Button(tr("Show as a Top 10 chart")) { setChart(row, true) }
                     }
+                    pinButton(row)
                 }
             }
         }
@@ -668,6 +693,25 @@ struct HomeView: View {
     private func isChart(_ row: CatalogRow) -> Bool {
         _ = chartsVersion
         return canChart(row) && store.kit.isChartRow(catalog: row.catalog)
+    }
+
+    /// Pins an addon's catalog row to the top of Home, or unpins it, as the Android TV's poster menu.
+    @ViewBuilder
+    private func pinButton(_ row: CatalogRow) -> some View {
+        if store.kit.canPinHomeRow(catalog: row.catalog) {
+            let pinned: Bool = store.kit.isHomeRowPinned(catalog: row.catalog)
+            Button(pinned ? tr("Unpin this row") : tr("Pin this row to the top")) { togglePin(row) }
+        }
+    }
+
+    private func togglePin(_ row: CatalogRow) {
+        Task {
+            let key = store.kit.homeRowKeyOf(catalog: row.catalog)
+            let saved: [HomeRowChoice]? = try? await store.kit.bridge { completion in
+                store.kit.toggleHomeRowPin(key: key, completion: completion)
+            }
+            if saved != nil { store.homeRowsChanged() } else { pinFailed = true }
+        }
     }
 
     private func setChart(_ row: CatalogRow, _ chart: Bool) {

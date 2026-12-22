@@ -137,7 +137,7 @@ fun SearchScreen(state: AppState) {
                         val shown = state.searchRows.filter { it.loading || it.items.isNotEmpty() }
                         items(shown, key = { it.key }) { row ->
                             CatalogRowView(
-                                row.copy(items = row.items.filter(state::allowed).withCustomPosterUrls(state.settings.layout.posterPatternFor(com.fetch.desktop.poster.CustomPosterScreen.SEARCH))),
+                                row.copy(items = row.items.filter(state::suggestible).withCustomPosterUrls(state.settings.layout.posterPatternFor(com.fetch.desktop.poster.CustomPosterScreen.SEARCH))),
                                 onOpen = {
                                     state.rememberSearch()
                                     state.navigate(Screen.Detail(it))

@@ -73,6 +73,13 @@ class FetchWebsiteSyncTest {
         assertEquals("kid-hash", kid.pinHash)
         assertFalse(kid.serverLocked)
         assertEquals("Kiddo", kid.name)
+        // A kids profile follows the website's rules, or the TV's defaults until it holds some.
+        assertEquals(com.fetch.tv.core.parental.KidsRules.Default, kid.kidsRules)
+        assertNull(me.kidsRules)
+        assertNull(new.kidsRules)
+        val ruled = com.fetch.tv.core.parental.KidsRules(dailyMinutes = 45, hardStop = true)
+        val again = FetchWebsiteMappings.mergeProfiles(merged, remote.map { if (it.slot == 2) it.copy(parental = it.parental.copy(kidsRules = ruled)) else it })
+        assertEquals(ruled, again.first { it.id == 2 }.kidsRules)
         assertEquals(ProfileLimits(maxRating = "PARENTAL_GUIDANCE", allowUnrated = false, dailyMinutes = 60, kidsProfile = true), kid.limits)
         // Locked there, never unlocked here: checked online.
         assertTrue(new.serverLocked)
@@ -172,6 +179,24 @@ class FetchWebsiteSyncTest {
             ),
             payload.items
         )
+    }
+
+    @Test
+    fun `built-in rows go only to a website that lists them, and come from it once arranged`() {
+        fun builtIn(key: String, enabled: Boolean = true) = SyncCatalogItem("", "", "", enabled = enabled, builtIn = key)
+        val payload = SyncHomeCatalogPayload(
+            items = listOf(builtIn("builtin_watchlist", enabled = false), builtIn("builtin_new_episodes"), SyncCatalogItem("com.a", "movie", "top"))
+                .mapIndexed { i, item -> item.copy(order = i) }
+        )
+        val older = listOf(WebsiteHomeRow("builtin:continue_watching"), WebsiteHomeRow("addon:com.a:movie:top"))
+        assertEquals(older, FetchWebsiteMappings.mergeWebsiteRows(older, payload, older, setOf("com.a")))
+        val current = older + WebsiteHomeRow("builtin:watchlist", placed = false)
+        val merged = FetchWebsiteMappings.mergeWebsiteRows(current, payload, current, setOf("com.a"))
+        assertTrue(merged.first { it.key == "builtin:watchlist" }.hidden)
+        assertFalse(merged.any { it.key == "builtin:new_episodes" })
+        assertEquals(listOf("com.a"), FetchWebsiteMappings.fromWebsiteRows(current, payload).items.map { it.addonId })
+        val down = FetchWebsiteMappings.fromWebsiteRows(merged, SyncHomeCatalogPayload()).items.first { it.builtIn.isNotEmpty() }
+        assertEquals("builtin_watchlist" to false, down.builtIn to down.enabled)
     }
 
     @Test

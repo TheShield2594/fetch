@@ -10,8 +10,16 @@ import com.fetch.tv.data.youtube.SponsorBlockCategory
  * row has one, and that each is a title a page really shows.
  */
 val desktopSettingsTitles: Map<String, String> = mapOf(
+    "layout_live_tv" to "Live TV",
+    "live_tv_start_last_title" to "Start on the last channel",
+    "live_tv_teams_title" to "Favourite teams",
+    "live_tv_xmltv_title" to "XMLTV guide",
+    "hidden_titles_hide_watched" to "Hide watched titles",
+    "hidden_titles_not_interested" to "Not interested",
     "profile_title" to "Profiles",
     "profile_remember_last_profile" to "Remember last profile",
+    "save_a_backup" to "Save a backup",
+    "restore_a_backup" to "Restore a backup",
     "parental_lock_profiles_title" to "Lock profiles without limits",
     "essential_stream_selection" to "Stream selection",
     "essential_autoplay_next_episode" to "Auto-play next episode",
@@ -159,6 +167,7 @@ val desktopSettingsTitles: Map<String, String> = mapOf(
     "layout_blur_cw_next_up" to "Blur unwatched in Continue Watching",
     "layout_next_up_furthest_episode" to "Up Next from furthest episode",
     "layout_show_unaired_next_up" to "Show unaired Next Up episodes",
+    "layout_hidden_next_up" to "Hidden from Up Next",
     "layout_cw_sort_mode" to "Sort order",
     "layout_expand_focused_card" to "Expand focused poster to backdrop",
     "layout_expand_delay" to "Backdrop expand delay",
@@ -249,6 +258,7 @@ val desktopSettingsTitles: Map<String, String> = mapOf(
 val desktopSettingsSectionTitles: Map<String, String> = mapOf(
     "profile_section_startup" to "At start-up",
     "locks" to "Locks",
+    "backup" to "Backup",
     "essential_playback_basics" to "Playback basics",
     "essential_subtitles_and_audio" to "Subtitles and audio",
     "playback_section_interface" to "Player interface",

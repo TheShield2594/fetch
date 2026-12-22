@@ -32,11 +32,22 @@ data class DesktopSettings(
     val showPosterLabels: Boolean = TvSyncDefaults.LayoutSettings.POSTER_LABELS_ENABLED,
     /** "Discover Location": inside Search (the TV default) or its own sidebar entry. */
     val discoverInSidebar: Boolean = false,
-    /** Home catalogs by row key: pinned ones lead in pin order, disabled ones are hidden. */
+    /**
+     * Home catalogs by row key: disabled ones are hidden. [pinnedCatalogs] is only read, from
+     * before pins synced: they are [LayoutPrefs.pinnedHomeRows] now.
+     */
     val pinnedCatalogs: List<String> = emptyList(),
     val disabledCatalogs: List<String> = emptyList(),
     /** Catalog order (Addons › Catalog order), in the TV's keys (`addonId_type_catalogId`), synced with it. */
     val catalogOrder: List<String> = emptyList(),
+    /** Home catalogs shown as a Top 10 chart, in the TV's keys. Not synced, as on TV. */
+    val chartCatalogs: List<String> = emptyList(),
+    /** Shows removed from Next Up, by id, as they sync ([com.fetch.tv.data.local.NextUpDismissal.encode]). */
+    val nextUpDismissals: Map<String, String> = emptyMap(),
+    /** Of those, the ones whose card was removed on this computer: it comes back with their dismissal gone. Not synced. */
+    val nextUpDismissedHere: Set<String> = emptySet(),
+    /** "Not interested" titles and "Hide watched titles": the TV's `hidden_titles` ([com.fetch.tv.data.hidden.HiddenTitles]), synced with it. */
+    val hiddenTitles: kotlinx.serialization.json.JsonObject = kotlinx.serialization.json.JsonObject(emptyMap()),
     /** The catalog Discover last showed, restored on the next visit. */
     val discoverCatalog: String? = null,
     /** Audio, Subtitles, Player and Up Next: how mpv is started. */

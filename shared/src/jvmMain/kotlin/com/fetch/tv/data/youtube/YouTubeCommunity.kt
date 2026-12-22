@@ -8,15 +8,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -83,46 +75,13 @@ class DeArrowClient(
     private val log: (String) -> Unit = {}
 ) {
     companion object {
-        const val BRANDING_URL = "https://sponsor.ajay.app/api/branding"
-        const val THUMBNAIL_URL = "https://dearrow-thumb.ajay.app/api/v1/getThumbnail"
+        const val BRANDING_URL = DeArrowApi.BRANDING_URL
+        const val THUMBNAIL_URL = DeArrowApi.THUMBNAIL_URL
         const val MAX_PARALLEL = 6
         const val CACHE_SIZE = 500
 
-        /**
-         * The video's entry from a branding response: the top title and thumbnail that aren't the
-         * originals and that voters haven't sunk (a locked one always counts), as DeArrow's own
-         * extension picks them.
-         */
-        fun parseBranding(root: JsonElement, videoId: String): YouTubeBranding? {
-            val video = (root as? JsonObject)?.get(videoId) as? JsonObject ?: return null
-            fun JsonObject.trusted(): Boolean {
-                val original = (this["original"] as? JsonPrimitive)?.booleanOrNull == true
-                val locked = (this["locked"] as? JsonPrimitive)?.booleanOrNull == true
-                val votes = (this["votes"] as? JsonPrimitive)?.intOrNull ?: 0
-                return !original && (locked || votes >= 0)
-            }
-            val title = (video["titles"] as? JsonArray).orEmpty()
-                .mapNotNull { it as? JsonObject }
-                .firstOrNull { it.trusted() }
-                ?.let { (it["title"] as? JsonPrimitive)?.contentOrNull }
-                // A leading ">" asks for the title as written, without DeArrow's case formatting.
-                ?.removePrefix(">")
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-            val time = (video["thumbnails"] as? JsonArray).orEmpty()
-                .mapNotNull { it as? JsonObject }
-                .firstOrNull { it.trusted() }
-                ?.let { (it["timestamp"] as? JsonPrimitive)?.doubleOrNull }
-            val thumbnail = time?.let {
-                THUMBNAIL_URL.toHttpUrl().newBuilder()
-                    .addQueryParameter("videoID", videoId)
-                    .addQueryParameter("time", it.toString())
-                    .build()
-                    .toString()
-            }
-            if (title == null && thumbnail == null) return null
-            return YouTubeBranding(title, thumbnail)
-        }
+        /** The video's entry from a branding response, as [DeArrowApi.parseBranding] picks it. */
+        fun parseBranding(root: JsonElement, videoId: String): YouTubeBranding? = DeArrowApi.parseBranding(root, videoId)
     }
 
     private val noBranding = YouTubeBranding(null, null)
@@ -166,14 +125,9 @@ class ReturnYouTubeDislikeClient(
     private val log: (String) -> Unit = {}
 ) {
     companion object {
-        const val VOTES_URL = "https://returnyoutubedislikeapi.com/votes"
+        const val VOTES_URL = ReturnYouTubeDislikeApi.VOTES_URL
 
-        fun parseVotes(root: JsonElement): YouTubeVoteCounts? {
-            val obj = root as? JsonObject ?: return null
-            val likes = (obj["likes"] as? JsonPrimitive)?.longOrNull ?: return null
-            val dislikes = (obj["dislikes"] as? JsonPrimitive)?.longOrNull ?: return null
-            return YouTubeVoteCounts(likes = likes, dislikes = dislikes)
-        }
+        fun parseVotes(root: JsonElement): YouTubeVoteCounts? = ReturnYouTubeDislikeApi.parseVotes(root)
     }
 
     suspend fun votes(videoId: String): YouTubeVoteCounts? = withContext(Dispatchers.IO) {

@@ -112,6 +112,9 @@ struct TrackerSection: View {
                     }
                     .disabled(importing)
                 }
+                if tracker == .mdblist {
+                    NavigationLink(tr("Library lists")) { MdbListLibraryListsView() }
+                }
                 Button(tr("Disconnect %@", name), role: .destructive) { confirmSignOut = true }
             } else {
                 Button(tr("Connect %@", name)) { store.runGuarded { connecting = true } }
@@ -141,6 +144,52 @@ struct TrackerSection: View {
             } else {
                 TrackerSignInView(tracker: tracker) { Task { await store.didConnect(tracker) } }
             }
+        }
+    }
+}
+
+/// MDBList › Library lists, as the Android TV's: which of the account's lists show on Home, in the
+/// Library and on a title's Lists button. Kept per profile on this Apple TV.
+struct MdbListLibraryListsView: View {
+    @EnvironmentObject private var store: AddonStore
+    @State private var lists: [MdbListLibraryListSummary]?
+    @State private var failure: String?
+
+    var body: some View {
+        List {
+            Section {
+                if let lists {
+                    if lists.isEmpty {
+                        Text(tr("No lists found in your MDBList account yet. Sync to load them.")).foregroundStyle(.secondary)
+                    }
+                    ForEach(lists, id: \.key) { list in
+                        Toggle(isOn: Binding(get: { list.shown }, set: { shown in
+                            store.kit.setMdbListLibraryListShown(key: list.key, shown: shown)
+                            Task { await load() }
+                        })) {
+                            Text(verbatim: list.name)
+                        }
+                    }
+                } else if let failure {
+                    Text(tr(failure)).foregroundStyle(.secondary)
+                } else {
+                    ProgressView()
+                }
+            } footer: {
+                Text(tr("Choose which MDBList lists appear in the Library and in Manage lists. The Watchlist is always shown."))
+            }
+        }
+        .navigationTitle(tr("Library lists"))
+        .task { await load() }
+    }
+
+    private func load() async {
+        do {
+            lists = try await store.kit.loadMdbListLibraryLists()
+        } catch is CancellationError {
+            return
+        } catch {
+            failure = error.localizedDescription
         }
     }
 }

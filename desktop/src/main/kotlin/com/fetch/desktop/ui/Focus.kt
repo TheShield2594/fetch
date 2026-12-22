@@ -216,3 +216,15 @@ internal fun typeAheadMatch(labels: List<String>, typed: String, from: Int): Int
     val matches = labels.indices.filter { labels[it].startsWith(letter, ignoreCase = true) }
     return matches.firstOrNull { it > from } ?: matches.firstOrNull()
 }
+
+/**
+ * Keys pressed while nothing in the window has focus, as after a click opens another page and the
+ * card or button that had it is gone. Compose sends those to no composable, so the window hands
+ * them here: without it Escape doesn't go back until something is clicked or tabbed to.
+ */
+object UnfocusedKeys {
+    var focused = false
+    var handler: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
+
+    fun onKey(event: androidx.compose.ui.input.key.KeyEvent): Boolean = !focused && handler?.invoke(event) == true
+}

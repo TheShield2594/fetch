@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import com.fetch.desktop.home.libraryProvider
 import com.fetch.desktop.i18n.tr
 import com.fetch.desktop.poster.withCustomPosterUrls
 import com.fetch.desktop.poster.posterPatternFor
@@ -132,6 +133,7 @@ fun LibraryScreen(state: AppState) {
                     )
                     SecondaryButton("Search for titles", onClick = { state.openSection(Screen.Search) }, icon = FetchIcons.Search)
                     SecondaryButton("New list", onClick = { managing = true }, icon = FetchIcons.Add)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { InsightButtons(state) }
                 }
             }
         }
@@ -151,6 +153,7 @@ fun LibraryScreen(state: AppState) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         picker()
                         if (provider != ListProvider.SIMKL) SecondaryButton("Manage lists", onClick = { managing = true }, icon = FetchIcons.List)
+                        InsightButtons(state)
                         if (provider != ListProvider.LOCAL && state.lists.refreshing) {
                             CircularProgressIndicator(Modifier.size(20.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)
                         }
@@ -186,6 +189,13 @@ fun LibraryScreen(state: AppState) {
             }
         }
     )
+}
+
+/** The way to the Calendar and Watch statistics, as the TV's Library has it. */
+@Composable
+private fun InsightButtons(state: AppState) {
+    SecondaryButton("Calendar", onClick = { state.navigate(Screen.Calendar) })
+    SecondaryButton("Stats", onClick = { state.navigate(Screen.Stats) })
 }
 
 /** Where the Library's titles come from. */
@@ -330,13 +340,5 @@ private fun LibraryFilters(view: LibraryView, query: LibraryQuery, onChange: (Li
 }
 
 /** The Library source Settings › Tracking picks, when this profile has it; else Fetch's own. */
-private fun initialLibrarySource(state: AppState): LibrarySource {
-    val wanted = when (state.settings.tracking.library) {
-        com.fetch.desktop.tracking.LibrarySourceOption.LOCAL -> ListProvider.LOCAL
-        com.fetch.desktop.tracking.LibrarySourceOption.TRAKT -> ListProvider.TRAKT
-        com.fetch.desktop.tracking.LibrarySourceOption.SIMKL -> ListProvider.SIMKL
-        com.fetch.desktop.tracking.LibrarySourceOption.MDBLIST -> ListProvider.MDBLIST
-        com.fetch.desktop.tracking.LibrarySourceOption.FETCH_WEBSITE -> ListProvider.FETCH_WEBSITE
-    }
-    return LibrarySource.Lists(wanted).takeIf { wanted in state.lists.providers } ?: LibrarySource.Local
-}
+private fun initialLibrarySource(state: AppState): LibrarySource =
+    LibrarySource.Lists(state.libraryProvider()).takeIf { state.settings.tracking.library.name == it.provider.name } ?: LibrarySource.Local

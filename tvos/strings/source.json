@@ -149,7 +149,6 @@
   "Hide watched": "Discover's switch leaving out titles already watched",
   "Higher resolution than this Apple TV shows": "Why a video source isn't auto-played: its resolution is above what this Apple TV can show",
   "Highest rated": "Discover's sort: best rated first",
-  "Hold Select on an addon’s catalog to move it up or down.": "Settings › Home rows: footer; 'Select' is the remote's Select button",
   "Home rows": "Settings page listing the rows on Home, each with an on/off switch",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "An error shown on the Apple TV: choosing Home rows needs the device paired with the Fetch website",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Settings › Advanced: footer under Addon timeout",
@@ -470,5 +469,13 @@
   "Channel number": "Live TV: a button that opens a number pad to go to a TV channel by its number, and that pad's title",
   "Next channel": "Player menu for a live TV channel: goes to the channel after this one in the list",
   "Previous channel": "Player menu for a live TV channel: goes to the channel before this one in the list",
-  "No guide": "Live TV guide: in place of the programmes, for a channel that has none listed"
+  "No guide": "Live TV guide: in place of the programmes, for a channel that has none listed",
+  "Hold Select on a row to pin or move it.": "Settings › Home rows: footer; 'Select' is the remote's Select button",
+  "Reconnecting to %@…": "Over a black screen while a dropped live channel is opened again; %@ is the channel's name",
+  "Black": "A colour for subtitle text, picked in Settings",
+  "Light gray": "A colour for subtitle text, picked in Settings",
+  "Green": "A colour for subtitle text, picked in Settings",
+  "Magenta": "A colour for subtitle text, picked in Settings",
+  "Red": "A colour for subtitle text, picked in Settings",
+  "Orange": "A colour for subtitle text, picked in Settings"
 }

@@ -170,7 +170,6 @@
   "Hide watched": "Gesehene ausblenden",
   "Higher resolution than this Apple TV shows": "Höhere Auflösung, als dieses Apple TV anzeigt",
   "Highest rated": "Am besten bewertet",
-  "Hold Select on an addon’s catalog to move it up or down.": "Halten Sie Auswählen auf dem Katalog eines Addons gedrückt, um ihn nach oben oder unten zu verschieben.",
   "Home rows": "Startseiten-Zeilen",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Die Zeilen der Startseite werden auf der Fetch-Website gespeichert: Koppeln Sie dieses Apple TV, um sie auszuwählen.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Wie lange auf Streams, Kataloge und Details jedes Addons gewartet wird, bevor es aufgegeben wird",
@@ -491,5 +490,13 @@
   "Channel number": "Sendernummer",
   "Next channel": "Nächster Sender",
   "Previous channel": "Vorheriger Sender",
-  "No guide": "Kein Programm verfügbar"
+  "No guide": "Kein Programm verfügbar",
+  "Hold Select on a row to pin or move it.": "Halten Sie Auswählen auf einer Zeile gedrückt, um sie anzuheften oder zu verschieben.",
+  "Reconnecting to %@…": "Verbindung zu %@ wird wiederhergestellt …",
+  "Black": "Schwarz",
+  "Light gray": "Hellgrau",
+  "Green": "Grün",
+  "Magenta": "Magenta",
+  "Red": "Rot",
+  "Orange": "Orange"
 }

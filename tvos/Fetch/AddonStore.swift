@@ -314,6 +314,11 @@ final class AddonStore: ObservableObject {
             if (result.addonsChanged || result.homeChanged) && phase == .ready {
                 addonsVersion += 1
             }
+            // Live TV may have been turned on or off on another device.
+            if phase == .ready, liveTvEnabled != kit.liveTvEnabled() {
+                liveTvEnabled = kit.liveTvEnabled()
+                findLiveTvServers()
+            }
             // The profile's layout settings may have changed with it (Continue Watching's order too).
             if phase == .ready { refreshProgress() }
         } catch is CancellationError {
@@ -446,6 +451,9 @@ final class AddonStore: ObservableObject {
     /// The guide's channels as they were listed when one was played, for changing channel in the player.
     var liveLineup: [LiveChannelSummary] = []
 
+    /// The profile Live TV last opened for: "Start on the last channel" plays it once for each.
+    var liveTvOpenedSlot: Int32?
+
     /// A channel that played, with the channels it was one of.
     struct LiveTuned {
         let slot: Int32
@@ -462,6 +470,7 @@ final class AddonStore: ObservableObject {
         guard let channel = liveChannel(videoId: videoId) else { return }
         if let liveCurrent, liveCurrent.channel.key != channel.key { livePrevious = liveCurrent }
         liveCurrent = LiveTuned(slot: currentSlot, channel: channel, lineup: liveLineup)
+        kit.liveChannelStarted(channelKey: channel.key)
     }
 
     /// The last channel this profile watched other than [videoId], the one playing (nil in the guide).
@@ -490,6 +499,23 @@ final class AddonStore: ObservableObject {
             liveTvEnabled = on
             findLiveTvServers()
         }
+    }
+
+    /// The one-time offer to turn Live TV on was answered.
+    func answerLiveTvOffer(turnOn: Bool) {
+        guard kit.answerLiveTvOffer(turnOn: turnOn), turnOn else { return }
+        liveTvEnabled = kit.liveTvEnabled()
+        findLiveTvServers()
+    }
+
+    /// Opens a reminder's channel on Home, as its prompt asks for.
+    func watchReminder(_ reminder: LiveReminderSummary) {
+        guard let channel = kit.answerLiveTvReminder(key: reminder.key, watch: true),
+              let meta = kit.liveChannelPage(channelKey: channel.key) else { return }
+        // Channel Up and Down go on through the guide's channels when this one is among them.
+        if !liveLineup.contains(where: { $0.key == channel.key }) { liveLineup = [channel] }
+        tab = .home
+        openRequest = .sources(meta, videoId: channel.videoId, title: channel.name)
     }
 
     /// Asks the profile's media servers for Live TV channels while the tab is on; quiet on failure.

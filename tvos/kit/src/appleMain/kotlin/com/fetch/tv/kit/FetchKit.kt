@@ -20,6 +20,7 @@ import com.fetch.tv.core.streams.inPlainWords
 import com.fetch.tv.core.streams.StreamBadgeSettings
 import com.fetch.tv.core.streams.SyncedStreamBadges
 import com.fetch.tv.core.streams.streamSizeBadgeLabel
+import com.fetch.tv.core.streams.ranking.RankingRuleRows
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import com.fetch.tv.core.streams.ranking.StreamTitleParser
 import com.fetch.tv.core.streams.ranking.SyncedRankingRules
@@ -31,6 +32,7 @@ import com.fetch.tv.data.backup.TvBackupFormat
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
+import com.fetch.tv.data.history.NextUpHiding
 import com.fetch.tv.data.history.WatchHistory
 import com.fetch.tv.data.history.NextToWatch
 import com.fetch.tv.data.history.ShuffleContinueWatching
@@ -160,7 +162,6 @@ import com.fetch.tv.data.anime.ANIME_WATCHED_PERCENT
 import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
-import com.fetch.tv.core.player.PlayerDisplaySettings
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.home.BestMatchPick
 import com.fetch.tv.core.home.ReadyRules
@@ -170,6 +171,19 @@ import com.fetch.tv.core.home.SpotlightRules
 import com.fetch.tv.core.addon.MetaAddonOrder
 import com.fetch.tv.core.sync.CustomPosterScreens
 import com.fetch.tv.core.sync.SyncedLayoutSettings
+import com.fetch.tv.core.sync.PendingNextUpDismissals
+import com.fetch.tv.core.sync.SyncedNextUpDismissals
+import com.fetch.tv.core.sync.SyncedHomeRowPins
+import com.fetch.tv.core.sync.LiveTvChanges
+import com.fetch.tv.core.sync.SyncedLiveTv
+import com.fetch.tv.core.livetv.LiveStreamMemory
+import com.fetch.tv.core.livetv.LiveTvGuideSearch
+import com.fetch.tv.core.livetv.LiveTvReminder
+import com.fetch.tv.core.livetv.SportsLeague
+import com.fetch.tv.domain.livetv.LiveGuideWindow
+import com.fetch.tv.data.website.device.HomeRowOrder
+import com.fetch.tv.data.local.NextUpDismissal
+import com.fetch.tv.data.local.NextUpDismissals
 import com.fetch.tv.core.util.isUnreleased
 import com.fetch.tv.core.player.EpisodeQueue
 import com.fetch.tv.core.player.EpisodeQueueItem
@@ -513,6 +527,7 @@ class FetchKit internal constructor(
      * Android TV's `ScrobbleOutbox`): finishes for AniList, MyAnimeList, Trakt, Simkl and
      * MDBList, and Continue Watching removals for those and the website.
      */
+    private val dismissalStore = NextUpDismissalStore(files)
     private val outbox = KitOutbox(files, scope, now) { slot, entry -> sendOutboxEntry(slot, entry) }
 
     /** The profile in use; its addons and watch progress are the ones loaded. */
@@ -882,16 +897,34 @@ class FetchKit internal constructor(
      * that failed, once a minute); changes made here show at once.
      */
     fun mdbListRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
-        val shelf = mdbListShelf.get(force = false) ?: return@run emptyList()
+        val shelf = mdbListShelf.get(force = false)?.without(hiddenMdbLists()) ?: return@run emptyList()
         allowedRows(buildList {
             mdbListRow("watchlist", "MDBList Watchlist", shelf.watchlist)?.let(::add)
             shelf.lists.forEach { (list, items) -> mdbListRow(list.key, "${list.name} · MDBList", items)?.let(::add) }
         })
     }
 
+    private fun hiddenMdbListsPath(slot: Int) = DeviceProfile.folderOf(slot) + MDBLIST_HIDDEN_FILE
+
+    /** The MDBList lists the open profile keeps out of Fetch, by key; on this Apple TV only, as the Android TV keeps its own. */
+    private fun hiddenMdbLists(slot: Int = currentSlot): Set<String> =
+        files.read(hiddenMdbListsPath(slot))?.let { text -> runCatching { Json.decodeFromString<List<String>>(text).toSet() }.getOrNull() }.orEmpty()
+
+    /** The connected account's lists, each saying whether it shows here (all do until hidden). The watchlist always shows, so it isn't one. */
+    fun mdbListLibraryLists(completion: (List<MdbListLibraryListSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val hidden = hiddenMdbLists()
+        mdbListShelf.require().lists.map { (list, _) -> MdbListLibraryListSummary(list.key, list.name, list.key !in hidden) }
+    }
+
+    /** Shows the MDBList list [key] on Home, in the Library and on titles' list buttons, or keeps it out of them. */
+    fun setMdbListLibraryListShown(key: String, shown: Boolean) {
+        val hidden = hiddenMdbLists()
+        files.write(hiddenMdbListsPath(currentSlot), Json.encodeToString((if (shown) hidden - key else hidden + key).toList()))
+    }
+
     /** Whether [id] is on the open profile's MDBList watchlist and each of its own static lists. */
     fun mdbListMembership(type: String, id: String, completion: (ListMembership?, String?) -> Unit): FetchRequest = run(completion) {
-        mdbListShelf.require().membership(mdbListItem(type, id, null))
+        mdbListShelf.require().without(hiddenMdbLists()).membership(mdbListItem(type, id, null))
     }
 
     /** Adds [id] to the open profile's MDBList watchlist, or takes it off ([on] false). */
@@ -900,7 +933,7 @@ class FetchKit internal constructor(
             val item = mdbListItem(type, id, name)
             mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(MdbListList.WATCHLIST, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
                 it.withWatchlisted(item, on)
-            }.membership(item)
+            }.without(hiddenMdbLists()).membership(item)
         }
 
     /** Adds [id] to the profile's MDBList list [listId] (one of its own static lists), or takes it off ([on] false). */
@@ -910,7 +943,7 @@ class FetchKit internal constructor(
             val list = mdbListShelf.require().list(listId) ?: error("That MDBList list can't be changed from here")
             mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(list, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
                 it.withListed(listId, item, on)
-            }.membership(item)
+            }.without(hiddenMdbLists()).membership(item)
         }
 
     private suspend fun <T> orNone(block: suspend () -> List<T>): List<T> = try {
@@ -1395,6 +1428,11 @@ class FetchKit internal constructor(
             }
             asking = profile.websiteId
             val homeChanged = account.pullLayoutAndSettings(slot)
+            if (generation != profileGeneration) return@run overtaken(before != after)
+            // The pins of a profile using the main one's addons are the main profile's ([pinSlot]).
+            if (pinSlot(slot) != slot) quietly { account.pullLayoutAndSettings(pinSlot(slot)) }
+            if (generation != profileGeneration) return@run overtaken(before != after)
+            sendLiveTvChanges(slot)
             if (generation != profileGeneration) return@run overtaken(before != after)
             // The API keys other devices typed (MDBList's): a website without them, or one that
             // fails here, doesn't fail the sync.
@@ -1996,6 +2034,34 @@ class FetchKit internal constructor(
 
     private fun liveTvPrefs(slot: Int = currentSlot): LiveTvPrefs = LiveTvPrefs.decode(files.read(liveTvPath(slot)))
 
+    /** The open profile's synced Live TV choices, with those made here that its website doesn't have yet. */
+    private fun liveTv(): SyncedLiveTv = SyncedLiveTv.from(liveTvPrefs().changes.applyTo(syncedJson() ?: JsonObject(emptyMap())))
+
+    /**
+     * Changes the open profile's synced Live TV choices: here at once, and on its website, tried
+     * again with each account sync until the website has them. False when they couldn't be kept.
+     */
+    private fun editLiveTv(prefs: (LiveTvPrefs) -> LiveTvPrefs = { it }, change: (LiveTvChanges) -> LiveTvChanges): Boolean {
+        val slot = currentSlot
+        if (!editLiveTvPrefs { kept -> prefs(kept).let { it.copy(changes = change(it.changes)) } }) return false
+        scope.launch { sendLiveTvChanges(slot) }
+        return true
+    }
+
+    private val liveTvLock = Mutex()
+
+    /** Sends [slot]'s Live TV choices its website doesn't have yet; without a website they stay on this Apple TV. */
+    private suspend fun sendLiveTvChanges(slot: Int) = quietly {
+        liveTvLock.withLock {
+            val profileId = account.knownProfileId(slot)
+            val sent = liveTvPrefs(slot).changes
+            if (sent.isEmpty || !account.isPaired) return@withLock
+            if (!account.editSettings(slot) { sent.applyTo(it) } || account.knownProfileId(slot) != profileId) return@withLock
+            val now = liveTvPrefs(slot)
+            files.write(liveTvPath(slot), now.copy(changes = now.changes.after(sent)).encode())
+        }
+    }
+
     /** Changes the open profile's Live TV choices; false when they couldn't be written. */
     private fun editLiveTvPrefs(edit: (LiveTvPrefs) -> LiveTvPrefs): Boolean {
         val path = liveTvPath(currentSlot)
@@ -2014,7 +2080,7 @@ class FetchKit internal constructor(
      * Whether the open profile shows the Live TV tab, as the Android TV's Live TV setting: off
      * until turned on, and the tab also needs a live source ([liveTvSources]).
      */
-    fun liveTvEnabled(): Boolean = liveTvPrefs().enabled
+    fun liveTvEnabled(): Boolean = liveTv().enabled
 
     /**
      * Whether the open profile may have Live TV: not a kids profile or one with an age limit, as
@@ -2023,11 +2089,138 @@ class FetchKit internal constructor(
      */
     fun liveTvAllowed(): Boolean = limits().allowsLiveTv
 
-    fun setLiveTvEnabled(on: Boolean): Boolean = editLiveTvPrefs { it.copy(enabled = on) }
+    fun setLiveTvEnabled(on: Boolean): Boolean = editLiveTv { it.copy(enabled = on) }
+
+    /** "Start on the last channel": Live TV opens playing [liveChannelToStartOn] rather than on the guide. */
+    fun liveTvStartsOnLastChannel(): Boolean = liveTv().startOnLastChannel
+
+    fun setLiveTvStartsOnLastChannel(on: Boolean): Boolean = editLiveTv { it.copy(startOnLastChannel = on) }
+
+    /** The profile's favourite teams, whose games come first in Home's Live now, separated by commas. */
+    fun liveTvTeams(): String = liveTv().teams.joinToString(", ")
+
+    fun setLiveTvTeams(text: String): Boolean = editLiveTv { it.copy(teams = text) }
+
+    /** Narrows Home's Live now to [league] (its short name); null for all. */
+    fun setLiveTvLeague(league: String?): Boolean =
+        editLiveTv { it.copy(league = SportsLeague.entries.firstOrNull { entry -> entry.shortName == league }?.name.orEmpty()) }
+
+    /**
+     * The live-TV addon to offer turning Live TV on for, once per profile on this Apple TV, as on
+     * the Android TV: nobody turned it on or off, and the profile may have it. Null when there is
+     * nothing to offer, or while the website's settings haven't been read.
+     */
+    fun liveTvOffer(): String? {
+        if (!liveTvAllowed() || liveTvPrefs().offered || liveTv().enabledChosen) return null
+        if (account.isPaired && files.read(DeviceProfile.folderOf(currentSlot) + DeviceAccount.SETTINGS) == null) return null
+        return liveCatalogs().firstOrNull()?.first?.displayName
+    }
+
+    /** The offer was answered, whatever the answer: it isn't made again. */
+    fun answerLiveTvOffer(turnOn: Boolean): Boolean =
+        editLiveTv({ it.copy(offered = true) }) { if (turnOn) it.copy(enabled = true) else it }
+
+    // --- Programme reminders, on this Apple TV only ---
+
+    private fun reminders(): List<LiveTvReminder> = LiveTvReminder.decode(liveTvPrefs().reminders)
+
+    private fun editReminders(edit: (List<LiveTvReminder>) -> List<LiveTvReminder>): Boolean = editLiveTvPrefs { prefs ->
+        prefs.copy(reminders = edit(LiveTvReminder.decode(prefs.reminders)).takeIf { it.isNotEmpty() }?.let(LiveTvReminder::encode))
+    }
+
+    /** Whether the programme starting at [startMs] on [channelKey] has a reminder. */
+    fun hasLiveTvReminder(channelKey: String, startMs: Long): Boolean = LiveTvReminder.keyOf(channelKey, startMs).let { key -> reminders().any { it.key == key } }
+
+    /** Sets a reminder for [programme] on [channelKey], or takes it out. False when it couldn't be saved. */
+    fun toggleLiveTvReminder(channelKey: String, programme: LiveProgrammeSummary): Boolean {
+        val channel = liveChannels[channelKey] ?: return false
+        val reminder = LiveTvReminder.of(channel, LiveProgramme(channelKey, programme.title, programme.startMs, programme.endMs))
+        return editReminders { LiveTvReminder.toggled(it, reminder, now()) }
+    }
+
+    /** The reminder whose programme is on now; none while the profile has no Live TV, so it is no way in. */
+    fun dueLiveTvReminder(): LiveReminderSummary? {
+        if (!liveTvAllowed() || !liveTvEnabled()) return null
+        return LiveTvReminder.due(reminders(), now())?.let { LiveReminderSummary(it.key, it.title, it.channelName, it.startMs, it.endMs) }
+    }
+
+    /** Reminder [key] was answered: it doesn't show again. Its channel, ready to play, to [watch] it. */
+    fun answerLiveTvReminder(key: String, watch: Boolean): LiveChannelSummary? {
+        val reminder = reminders().firstOrNull { it.key == key }
+        editReminders { list -> LiveTvReminder.upcoming(list, now()).filterNot { it.key == key } }
+        if (!watch || reminder == null || !liveTvAllowed()) return null
+        return known(reminder.channel)
+    }
+
+    /** [channel], playable before its source is listed: as listed since, else as it was kept. */
+    private fun known(channel: LiveChannel): LiveChannelSummary =
+        (liveChannels[channel.key] ?: listed(profileGeneration, listOf(channel)).single()).toSummary()
+
+    // --- What this Apple TV last played on Live TV ---
+
+    /** Channel [channelKey] started playing: "Start on the last channel" opens it next. */
+    fun liveChannelStarted(channelKey: String) {
+        val channel = liveChannels[channelKey] ?: return
+        editLiveTvPrefs { it.copy(lastChannel = LiveLastChannel.of(channel)) }
+    }
+
+    /** The channel Live TV opens playing: the last one, while the profile starts on it and its source is still there. */
+    fun liveChannelToStartOn(): LiveChannelSummary? {
+        if (!liveTvAllowed() || !liveTvStartsOnLastChannel()) return null
+        val last = liveTvPrefs().lastChannel?.channel ?: return null
+        if (liveTvSources().none { it.key == last.sourceKey }) return null
+        return known(last)
+    }
+
+    /** The source last picked in the guide on this Apple TV. */
+    fun liveTvLastSource(): String? = liveTvPrefs().lastSource
+
+    fun setLiveTvLastSource(sourceKey: String): Boolean = editLiveTvPrefs { it.copy(lastSource = sourceKey) }
+
+    private val liveStreams = LiveStreamMemory()
+
+    /**
+     * The stream that last played on channel [videoId], to try before asking its sources, for
+     * [liveStartTimeoutMs] ([LiveStreamMemory]). Null when there is none worth trying, or its
+     * addon is gone. A media server opens a stream per viewing, so its channels have none.
+     */
+    fun rememberedLiveSource(type: String, videoId: String): StreamSummary? {
+        if (ServerItemRef.isServerId(videoId)) return null
+        val link = linkMemory().validLink(LiveStreamMemory.cacheKey(type, videoId), LIVE_LINK_HOURS, now()) ?: return null
+        val addonId = link.addonId?.takeIf(installed::containsKey) ?: return null
+        if (!liveStreams.worthTrying(link.url)) return null
+        return link.toStream().toSummary(badgeMatcher.filtersFor(badgeSettings().rules), addonId)
+    }
+
+    val liveStartTimeoutMs: Long get() = LiveStreamMemory.START_TIMEOUT_MS
+
+    /** [source] plays on channel [videoId]: kept as the one to try first. */
+    fun liveSourceStarted(type: String, videoId: String, source: StreamSummary) {
+        val stream = source.stream ?: return
+        val url = source.url ?: return
+        liveStreams.played(url)
+        if (ServerItemRef.isServerId(videoId) || !LiveStreamMemory.canRemember(url)) return
+        saveLinkMemory(currentSlot) { it.withLink(LiveStreamMemory.cacheKey(type, videoId), stream, now(), null, source.addonId) }
+    }
+
+    /** [url], the stream tried first on channel [videoId], didn't play. */
+    fun liveSourceFailed(type: String, videoId: String, url: String) {
+        liveStreams.failed(url)
+        saveLinkMemory(currentSlot) { it.withoutLink(LiveStreamMemory.cacheKey(type, videoId), url) }
+    }
+
+    /**
+     * How long to wait before opening a dropped channel again, after [tries] tries in a row; -1
+     * when they are used up.
+     */
+    fun liveReconnectDelayMs(tries: Int): Long = LiveStreamMemory.RECONNECT_DELAYS_MS.getOrNull(tries) ?: -1L
+
+    /** Whether a dropped channel's address can be opened again; a media server's stream is asked for anew. */
+    fun reopensLiveSource(videoId: String): Boolean = !ServerItemRef.isServerId(videoId)
 
     /** The open profile's addons with live channels, each with the XMLTV guide set for it. */
     fun liveTvGuideAddons(): List<LiveTvGuideAddonSummary> {
-        val urls = liveTvPrefs().xmltvUrls
+        val urls = liveTv().xmltvUrls
         return liveCatalogs().map { it.first }.distinctBy { it.baseUrl }.map { addon ->
             LiveTvGuideAddonSummary(addon.baseUrl, addon.name, urls[addon.baseUrl])
         }
@@ -2040,9 +2233,7 @@ class FetchKit internal constructor(
     fun setLiveTvGuideUrl(addonBaseUrl: String, url: String): Boolean {
         val value = url.trim()
         if (value.isNotEmpty() && !isValidXmltvUrl(value)) return false
-        val saved = editLiveTvPrefs { prefs ->
-            prefs.copy(xmltvUrls = if (value.isEmpty()) prefs.xmltvUrls - addonBaseUrl else prefs.xmltvUrls + (addonBaseUrl to value))
-        }
+        val saved = editLiveTv { it.copy(xmltvUrls = it.xmltvUrls + (addonBaseUrl to value)) }
         if (saved) {
             xmltvGuides.clear()
             liveProgrammes.clear()
@@ -2192,7 +2383,7 @@ class FetchKit internal constructor(
     fun liveTvFavouriteChannels(sourceKey: String, completion: (LiveChannelList?, String?) -> Unit): FetchRequest = run(completion) {
         val generation = profileGeneration
         val server = liveServer(sourceKey)
-        val wanted = liveTvPrefs().favourites.filter { it.startsWith("$sourceKey|") }.toSet()
+        val wanted = liveTv().favourites.filter { it.startsWith("$sourceKey|") }.toSet()
         if (wanted.isEmpty()) return@run LiveChannelList(emptyList(), false)
         if (server != null) {
             return@run LiveChannelList(listed(generation, serverChannels(server).filter { it.key in wanted }).map { it.toSummary() }, false)
@@ -2316,6 +2507,52 @@ class FetchKit internal constructor(
         programmesOf(channel, at).filter { it.endMs > at }.map { it.toSummary() }
     }
 
+    /**
+     * The [channels] (one source's) that [query] finds by name, number or a programme still to
+     * end, as the Android TV's guide search. A guide that comes whole (a server's, or the addon's
+     * XMLTV file) is read first; one asked for per channel is searched as far as it has loaded.
+     * [windowStart] and [widthMs] are the time shown.
+     */
+    fun searchLiveGuide(
+        channels: List<LiveChannelSummary>,
+        query: String,
+        windowStart: Long,
+        widthMs: Long,
+        completion: (LiveGuideFound?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val at = now()
+        val listed = channels.map { liveChannels[it.key] ?: it.toChannel() }
+        quietly { readWholeGuide(listed, at) }
+        val programmes = listed.associate { it.key to liveProgrammes[it.key]?.first.orEmpty() }
+        withContext(guideDispatcher) {
+            val found = LiveTvGuideSearch.channels(listed, programmes, query, LiveGuideWindow.startFor(at))
+            val window = LiveTvGuideSearch.windowFor(found, programmes, query, windowStart, at, widthMs)
+            LiveGuideFound(found.map { it.toSummary() }, window?.let(::LiveGuideTime))
+        }
+    }
+
+    /** Reads the guide of [channels] when their source gives it whole; nothing for one asked for per channel. */
+    private suspend fun readWholeGuide(channels: List<LiveChannel>, at: Long) {
+        val source = channels.firstOrNull()?.sourceKey ?: return
+        if (source.startsWith(LIVE_SERVER_PREFIX)) {
+            for (read in 0 until LIVE_NOW_SERVER_READS) {
+                val missing = channels.firstOrNull { fresh(it.key, at) == null } ?: break
+                serverProgrammes(missing, at)
+                if (fresh(missing.key, at) == null) break
+            }
+            return
+        }
+        val owner = liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == source }?.first ?: return
+        val guide = liveTv().xmltvUrls[owner.baseUrl]?.let { xmltvGuide(it, at) } ?: return
+        val missing = channels.filter { fresh(it.key, at) == null }
+        val read = withContext(guideDispatcher) {
+            missing.mapNotNull { channel ->
+                guide.match(channel.tvgId, channel.videoId, channel.name)?.let { id -> channel.key to guide.programmesFor(id).map { it.toProgramme(channel.key) } }
+            }
+        }
+        read.forEach { (key, programmes) -> liveProgrammes[key] = programmes to at }
+    }
+
     /** [channel]'s guide, from what was read in the last half hour or its source: a server, an XMLTV file, or its meta. */
     private suspend fun programmesOf(channel: LiveChannel, at: Long): List<LiveProgramme> {
         val channelKey = channel.key
@@ -2324,7 +2561,7 @@ class FetchKit internal constructor(
         val owner = liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == channel.sourceKey }?.first
             ?: return emptyList()
         // The addon's XMLTV guide first, as on the Android TV; a channel it doesn't name falls back to the meta.
-        liveTvPrefs().xmltvUrls[owner.baseUrl]?.let { url -> xmltvGuide(url, at) }?.let { guide ->
+        liveTv().xmltvUrls[owner.baseUrl]?.let { url -> xmltvGuide(url, at) }?.let { guide ->
             guide.match(channel.tvgId, channel.videoId, channel.name)?.let { id ->
                 return guide.programmesFor(id).map { it.toProgramme(channelKey) }.also { liveProgrammes[channelKey] = it to at }
             }
@@ -2454,16 +2691,18 @@ class FetchKit internal constructor(
 
     /** What the look is read with: another profile, source or guide file looks again. */
     private fun liveNowOwner(): String =
-        (listOf(profileGeneration.toString()) + liveTvSources().map { it.key } + liveTvPrefs().xmltvUrls.map { "${it.key}=${it.value}" }).joinToString("\n")
+        (listOf(profileGeneration.toString()) + liveTvSources().map { it.key } + liveTv().xmltvUrls.map { "${it.key}=${it.value}" }).joinToString("\n")
 
     /**
      * Home's Live now row (the Android TV's `builtin_live_now`): the games being played now on
-     * the profile's channels, found from their guides ([LiveSports]), favourite channels first.
+     * the profile's channels, found from their guides ([LiveSports]): those of its favourite teams
+     * first, then favourite channels; narrowed to the league picked while it has a game on.
      * The guides are looked at again after [LIVE_NOW_TTL_MS]; between looks a game that ended
      * leaves. Quiet: a source that fails or is slow is left out.
      */
-    fun liveNow(completion: (List<LiveSportsSummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!showsLiveNow()) return@run emptyList()
+    fun liveNow(completion: (LiveNowSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val none = LiveNowSummary(emptyList(), emptyList(), null)
+        if (!showsLiveNow()) return@run none
         val generation = profileGeneration
         val at = now()
         val candidates = liveNowLock.withLock {
@@ -2471,9 +2710,18 @@ class FetchKit internal constructor(
             val kept = liveNowLook?.takeIf { it.owner == owner && at - it.at in 0 until LIVE_NOW_TTL_MS }
             (kept ?: lookForLiveNow(owner, at).also { if (generation == profileGeneration) liveNowLook = it }).candidates
         }
-        if (generation != profileGeneration || !showsLiveNow()) return@run emptyList()
-        val favourites = liveTvPrefs().favourites.toSet()
-        withContext(guideDispatcher) { LiveSports.onNow(candidates, at, favourites) }.map { it.toSummary() }
+        if (generation != profileGeneration || !showsLiveNow()) return@run none
+        val chosen = liveTv()
+        val games = withContext(guideDispatcher) {
+            LiveSports.onNow(candidates, at, chosen.favourites, max = Int.MAX_VALUE, teams = chosen.teams)
+        }
+        val leagues = LiveSports.leaguesIn(games).takeIf { it.size > 1 }.orEmpty()
+        val league = chosen.league?.takeIf { it in leagues }
+        LiveNowSummary(
+            games.filter { league == null || it.league == league }.take(LiveSports.MAX_ITEMS).map { it.toSummary() },
+            leagues.map { it.shortName },
+            league?.shortName
+        )
     }
 
     /**
@@ -2533,7 +2781,7 @@ class FetchKit internal constructor(
         at: Long
     ): Pair<List<LiveChannel>, List<LiveSports.Candidate>>? {
         val sourceKey = LiveTvAddons.sourceKey(addon, catalog)
-        val url = liveTvPrefs().xmltvUrls[addon.baseUrl]
+        val url = liveTv().xmltvUrls[addon.baseUrl]
         if (url == null && !LiveTvAddons.servesMeta(addon, catalog.apiType)) return null
         val sports = LinkedHashMap<String, LiveChannel>()
         for (genre in LiveTvAddons.genres(catalog).filter(LiveSports::isSportsGenre).take(LIVE_NOW_MAX_SPORTS_GENRES)) {
@@ -2578,27 +2826,22 @@ class FetchKit internal constructor(
     }
 
     /** The open profile's favourite channels, by key. */
-    fun liveTvFavourites(): List<String> = liveTvPrefs().favourites
+    fun liveTvFavourites(): List<String> = liveTv().favourites.toList()
 
     /** Adds [channelKey] to the favourites, or takes it out. False when it couldn't be saved. */
-    fun toggleLiveTvFavourite(channelKey: String): Boolean = editLiveTvPrefs { prefs ->
-        if (channelKey in prefs.favourites) {
-            prefs.copy(favourites = prefs.favourites - channelKey, favouriteGenres = prefs.favouriteGenres - channelKey)
-        } else {
-            val genre = liveChannelGenres[channelKey]
-            prefs.copy(
-                favourites = prefs.favourites + channelKey,
-                favouriteGenres = if (genre == null) prefs.favouriteGenres else prefs.favouriteGenres + (channelKey to genre)
-            )
-        }
+    fun toggleLiveTvFavourite(channelKey: String): Boolean {
+        val adding = channelKey !in liveTv().favourites
+        val genre = liveChannelGenres[channelKey].takeIf { adding }
+        return editLiveTv({ prefs ->
+            prefs.copy(favouriteGenres = if (genre == null) prefs.favouriteGenres - channelKey else prefs.favouriteGenres + (channelKey to genre))
+        }) { it.copy(favourites = it.favourites + (channelKey to adding)) }
     }
 
     /** The genre last picked for [sourceKey]; null for All, or none picked yet. */
-    fun liveTvGenre(sourceKey: String): String? = liveTvPrefs().genres[sourceKey]
+    fun liveTvGenre(sourceKey: String): String? = liveTv().genres[sourceKey]
 
-    fun setLiveTvGenre(sourceKey: String, genre: String?): Boolean = editLiveTvPrefs { prefs ->
-        prefs.copy(genres = if (genre.isNullOrBlank()) prefs.genres - sourceKey else prefs.genres + (sourceKey to genre))
-    }
+    fun setLiveTvGenre(sourceKey: String, genre: String?): Boolean =
+        editLiveTv { it.copy(genres = it.genres + (sourceKey to genre.orEmpty())) }
 
     /**
      * Whether [id] of [type], playing [videoId], is a live channel. Playing one isn't watching a
@@ -3642,7 +3885,7 @@ class FetchKit internal constructor(
         }
         val simkl = soon { simklShelf.get(force = false)?.byStatus?.values?.flatten()?.map { it.libraryIds() }.orEmpty() }
         val mdb = soon {
-            mdbListShelf.get(force = false)?.let { shelf ->
+            mdbListShelf.get(force = false)?.without(hiddenMdbLists())?.let { shelf ->
                 (shelf.watchlist + shelf.lists.flatMap { it.second }).mapNotNull { item ->
                     item.imdb?.let { com.fetch.tv.domain.search.LibraryIds(it, if (item.type == "movie") "movie" else "series", tmdbId = item.tmdb?.toInt()) }
                 }
@@ -4217,8 +4460,7 @@ class FetchKit internal constructor(
      * what this Apple TV plays. Call it again as each answer comes in.
      */
     fun rankSources(answers: List<AddonStreams>): RankedSources =
-        // Signing out keeps the settings file, so its rules must not outlive the pairing.
-        rankSources(answers, if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules())
+        rankSources(answers, rankingRules())
 
     /**
      * How each source answered a search for [videoId]'s sources so far ([answers]; [finished] once
@@ -4239,9 +4481,7 @@ class FetchKit internal constructor(
     /** How the profile shows badges on the source list: synced from the website, the defaults while unpaired. */
     fun badgeDisplay(): BadgeDisplay = badgeSettings().toDisplay()
 
-    /** Signing out keeps the settings file, so, as with ranking, its badges must not outlive the pairing. */
-    private fun badgeSettings(): StreamBadgeSettings =
-        if (account.isPaired) SyncedStreamBadges.from(account.settings(currentSlot).settings) else StreamBadgeSettings()
+    private fun badgeSettings(): StreamBadgeSettings = syncedJson()?.let { SyncedStreamBadges.from(it) } ?: StreamBadgeSettings()
 
     // --- Player extras: skip segments, Up Next, next-episode autoplay ---
 
@@ -4282,24 +4522,24 @@ class FetchKit internal constructor(
 
     /**
      * The player's display settings: the profile's synced ones (the Android TV's clock, pause
-     * overlay, advisory, loading screen, skip silence, resolution cap and subtitle style), the
-     * Android TV's defaults while unpaired. [deviceSubtitleStyle] is the style this Apple TV keeps
-     * ([SubtitleStyleSummary.encoded]), used while unpaired.
+     * overlay, advisory, loading screen, skip silence, resolution cap and subtitle style), those
+     * kept on this Apple TV while unpaired. [deviceSubtitleStyle] is the style an earlier build
+     * kept here ([SubtitleStyleSummary.encoded]), used while unpaired until the style is changed.
      */
     fun playerDisplay(deviceSubtitleStyle: String?): PlayerDisplaySummary {
-        if (account.isPaired) return PlayerDisplaySummary.of(SyncedPlayerDisplay.from(account.settings(currentSlot).settings))
-        val settings = PlayerDisplaySettings()
+        val synced = syncedJson() ?: JsonObject(emptyMap())
+        val settings = SyncedPlayerDisplay.from(synced)
+        if (account.isPaired || SyncedPlayerDisplay.hasSubtitleStyle(synced)) return PlayerDisplaySummary.of(settings)
         return PlayerDisplaySummary.of(settings, SubtitleStyleSummary.decode(deviceSubtitleStyle)?.style ?: settings.subtitles)
     }
 
     /**
      * Saves the player's subtitle style (size, bold, outline, position, colours) in the profile's
-     * settings on the website, where the Android TV reads it. True once saved; false while this
-     * Apple TV isn't signed in, which keeps the style itself.
+     * settings: on the website, where the Android TV reads it, or on this Apple TV while it isn't
+     * signed in. True once saved.
      */
     fun saveSubtitleStyle(style: SubtitleStyleSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!account.isPaired) return@run false
-        account.editSettings(currentSlot) { settings -> SyncedPlayerDisplay.withSubtitleStyle(settings, style.style) }
+        editSynced { settings -> SyncedPlayerDisplay.withSubtitleStyle(settings, style.style) }
     }
 
     /**
@@ -4328,7 +4568,8 @@ class FetchKit internal constructor(
 
     /**
      * A page of the profile's synced settings for Settings to edit ([SyncedSettingRows.HOME],
-     * [SyncedSettingRows.DETAILS], [SyncedSettingRows.TMDB_PAGE]); empty while unpaired.
+     * [SyncedSettingRows.DETAILS], [SyncedSettingRows.TMDB_PAGE]…): the website's, or those kept on
+     * this Apple TV while unpaired (Tracking isn't offered then).
      */
     fun syncedSettings(page: String): List<SyncedSettingSectionSummary> {
         // Settings › Tracking's sources are the website's: unpaired, the Apple TV follows its defaults (watch-sync.md).
@@ -4353,7 +4594,7 @@ class FetchKit internal constructor(
                         row.feature, row.key, row.title, row.subtitle, isToggle = false, on = false,
                         value = SyncedSettingRows.choice(settings, row),
                         options = SyncedSettingRows.options(settings, row).map { SettingOptionSummary(it.value, it.label) },
-                        available = available
+                        available = available, unit = row.unit?.name?.lowercase()
                     )
                 }
             })
@@ -4503,14 +4744,11 @@ class FetchKit internal constructor(
     }
 
     /**
-     * The profile's subtitle choices for one playback, synced from the website (the Android TV's
-     * defaults while unpaired). [deviceLanguage]: this Apple TV's language, for "Same as the TV".
+     * The profile's subtitle choices for one playback, synced from the website (those kept on this
+     * Apple TV while unpaired). [deviceLanguage]: this Apple TV's language, for "Same as the TV".
      */
     fun subtitleSession(deviceLanguage: String): SubtitleSession = SubtitleSession(
-        SubtitlePreferences.from(
-            if (account.isPaired) account.settings(currentSlot).settings else JsonObject(emptyMap()),
-            deviceLanguage,
-        ),
+        SubtitlePreferences.from(syncedJson() ?: JsonObject(emptyMap()), deviceLanguage),
     )
 
     /**
@@ -4548,7 +4786,7 @@ class FetchKit internal constructor(
      * Changes whenever the profile's layout settings do, the ones the kit applies included (row
      * names and order, hidden unreleased titles, custom posters): Home loads its rows again then.
      */
-    fun layoutKey(): String = layout().hashCode().toString()
+    fun layoutKey(): String = "${layout().hashCode()}-${homeRowPins().hashCode()}"
 
     /** Changes whenever the profile's TMDB settings do: Home's hero is read again then. */
     fun tmdbKey(): String = tmdbSettings().hashCode().toString()
@@ -4855,13 +5093,44 @@ class FetchKit internal constructor(
     /**
      * What YouTube's player offers beside [videoId]: its caption tracks (translations into the
      * profile's subtitle languages, [deviceLanguage] standing in for "device"), the track to show
-     * at once, and the signed-in channel's rating. Call after [youTubePlay].
+     * at once, the signed-in channel's rating and subscription, and what plays next (the next of
+     * [playlistId], when the card played from one; [playlistIndex] -1 when unknown). Call after
+     * [youTubePlay].
      */
-    fun youTubeExtras(videoId: String, kids: Boolean, deviceLanguage: String, completion: (YouTubeExtrasSummary?, String?) -> Unit): FetchRequest =
+    fun youTubeExtras(
+        videoId: String,
+        playlistId: String?,
+        playlistIndex: Int,
+        kids: Boolean,
+        deviceLanguage: String,
+        completion: (YouTubeExtrasSummary?, String?) -> Unit
+    ): FetchRequest =
         run(completion) {
-            val settings = if (account.isPaired) account.settings(currentSlot).settings else JsonObject(emptyMap())
-            youtube.extras(videoId, kids, SubtitlePreferences.from(settings, deviceLanguage).targets)
+            val settings = syncedJson() ?: JsonObject(emptyMap())
+            youtube.extras(
+                videoId, kids, SubtitlePreferences.from(settings, deviceLanguage).targets, playlistId, playlistIndex.takeIf { it >= 0 }
+            )
         }
+
+    /** Subscribes to the channel of [videoId] ([youTubeExtras] asked about it first), or unsubscribes. */
+    fun youTubeSubscribe(videoId: String, subscribed: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.subscribe(videoId, subscribed); true }
+
+    /** The signed-in channel's playlists to save [videoId] to, each saying whether it holds it. */
+    fun youTubePlaylists(videoId: String, completion: (List<YouTubePlaylistOptionSummary>?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.playlists(videoId) }
+
+    /** Saves [videoId] to [playlistId], or takes it out. */
+    fun youTubeSetInPlaylist(playlistId: String, videoId: String, inPlaylist: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.setInPlaylist(playlistId, videoId, inPlaylist); true }
+
+    /** Makes a playlist holding [videoId]; [privacy] is one of [YouTubePrivacies]. */
+    fun youTubeCreatePlaylist(title: String, videoId: String, privacy: String, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.createPlaylist(title, videoId, privacy); true }
+
+    /** [videoId]'s like and dislike counts from Return YouTube Dislike: one, or none while they're off or unknown. */
+    fun youTubeVotes(videoId: String, completion: (List<YouTubeVotesSummary>?, String?) -> Unit): FetchRequest =
+        run(completion) { listOfNotNull(youtube.votes(videoId)) }
 
     /** The cues of caption track [trackId] of [videoId], remembered for the next video; null turns captions off. */
     fun youTubeCaptions(videoId: String, trackId: String?, completion: (List<YouTubeCaptionCueSummary>?, String?) -> Unit): FetchRequest =
@@ -5027,9 +5296,20 @@ class FetchKit internal constructor(
     private val autoPlaySelection = StreamAutoPlaySelection(isPlayable = { it.playableUrl() != null })
     private val nextSources = NextSourceRules(autoPlaySelection)
 
-    /** The profile's Stream Selection rules: synced from the website, the defaults while unpaired. */
-    private fun rankingRules(): StreamRankingRules =
-        if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules()
+    /** The profile's Stream Selection rules: synced from the website, those kept on this Apple TV while unpaired. */
+    private fun rankingRules(): StreamRankingRules = syncedJson()?.let { SyncedRankingRules.from(it) } ?: StreamRankingRules()
+
+    /** The Best match rules for Settings › Playback › Stream ranking, as they are now. */
+    fun rankingRuleSections(): List<RankingSectionSummary> =
+        RankingRuleRows.sections(rankingRules()).map { section -> RankingSectionSummary(section.title, section.rows.map(::RankingRuleSummary)) }
+
+    /** What the rules contradict each other on, in English to translate. */
+    fun rankingConflicts(): List<String> = RankingRuleRows.conflicts(rankingRules())
+
+    /** Sets the rule [id] to [values] ([RankingRuleSummary.values]; "true"/"false" for a switch), where [setSyncedToggle] saves. */
+    fun setRankingRule(id: String, values: List<String>, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editSynced { settings -> SyncedRankingRules.with(settings, RankingRuleRows.with(SyncedRankingRules.from(settings), id, values)) }
+    }
 
     /** [answers]' sources ranked as the shared rules want them, with the summary each came from. */
     private class RankedStreams(val ranked: List<RankedStream>, private val summaries: List<StreamSummary>) {
@@ -5611,7 +5891,7 @@ class FetchKit internal constructor(
                     add(LibraryListSummary(LibrarySources.SIMKL, status, SimklStatuses.name(status), watchlist = status == SimklStatuses.PLAN_TO_WATCH))
                 }
             }
-            mdbListShelf.get(force = false)?.let { shelf ->
+            mdbListShelf.get(force = false)?.without(hiddenMdbLists(slot))?.let { shelf ->
                 add(LibraryListSummary(LibrarySources.MDBLIST, LibrarySources.WATCHLIST, "MDBList Watchlist", watchlist = true))
                 shelf.lists.forEach { (list, _) -> add(LibraryListSummary(LibrarySources.MDBLIST, list.key, "${list.name} · MDBList")) }
             }
@@ -6324,14 +6604,16 @@ class FetchKit internal constructor(
 
     /**
      * The rows Home can show, in Home's order, each with whether the profile's Home layout shows
-     * it (as the Android TV's catalog list): pinned collections, the addons' catalogs, then the
-     * other collections. Needs a paired profile, as the layout is kept on the website.
+     * it, as the Android TV's Customise Home: folders shown above the catalogs, the pinned rows,
+     * then the built-in rows, the addons' catalogs and the other folders as the layout has them.
+     * Needs a paired profile, as the layout is kept on the website.
      */
     fun homeRows(completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
         val slot = currentSlot
         val profileId = account.knownProfileId(slot) ?: error(HOME_ROWS_NOT_PAIRED)
         // Read afresh, so a row hidden on another device since shows as it is.
         account.pullLayoutAndSettings(slot)
+        if (pinSlot(slot) != slot) quietly { account.pullLayoutAndSettings(pinSlot(slot)) }
         val collections = orderCollections(CollectionsCodec.parse(account.client.collections(profileId, account.profileToken(profileId)).collections))
         if (slot != currentSlot) error("The profile changed. Open Home rows again.")
         collectionsBySlot[slot] = collections
@@ -6340,24 +6622,118 @@ class FetchKit internal constructor(
 
     private fun homeRowChoices(slot: Int, collections: List<FetchCollection>): List<HomeRowChoice> {
         val layout = account.homeLayout(slot)
-        val settings = layout()
-        val catalogs = DeviceHomeRows.placed(browsable(), ::homeRowKey, layout, settings.followAddonsOrder).map { placed ->
-            val (addon, descriptor) = placed.row
-            HomeRowChoice(
-                key = homeRowKey(placed.row),
-                name = placed.title ?: descriptor.name.replaceFirstChar { it.uppercase() },
-                kind = catalogTypeLabel(descriptor.apiType) ?: "Catalog",
-                addonName = addon.displayName,
-                shown = !placed.hidden,
-            )
+        val follow = layout().followAddonsOrder
+        val catalogs = DeviceHomeRows.placed(browsable(), ::homeRowKey, layout, follow).associateBy { homeRowKey(it.row) }
+        val folders = collections.associateBy { DeviceHomeRows.collectionRowKey(it.id) }
+        val arranged = arrangedHomeRows(slot, collections)
+        val pins = homeRowPins()
+        val pinned = arranged.filter { it.pinKey in pins }.mapTo(HashSet()) { it.key }
+        val rows = HomeRowOrder.withPins(arranged, pins)
+        fun choice(row: HomeRowOrder.Row): HomeRowChoice? {
+            val shown = !DeviceHomeRows.isHidden(layout, row.key)
+            val at = rows.indexOf(row)
+            val isPinned = row.key in pinned
+            fun canMove(by: Int): Boolean = if (isPinned) rows.getOrNull(at + by)?.key in pinned
+            else HomeRowOrder.moved(arranged, row.key, by, pinned, follow) != null
+            catalogs[row.key]?.let { placed ->
+                val (addon, descriptor) = placed.row
+                return HomeRowChoice(
+                    row.key, placed.title ?: descriptor.name.replaceFirstChar { it.uppercase() }, catalogTypeLabel(descriptor.apiType) ?: "Catalog",
+                    addon.displayName, shown, pinned = isPinned, canMoveUp = canMove(-1), canMoveDown = canMove(1),
+                )
+            }
+            folders[row.key]?.let {
+                return HomeRowChoice(row.key, it.title, "Folder row", null, shown, pinned = isPinned, canMoveUp = canMove(-1), canMoveDown = canMove(1))
+            }
+            val (name, kind) = BUILT_IN_ROW_NAMES[row.key] ?: return null
+            return HomeRowChoice(row.key, name, kind, null, shown, builtIn = true, pinned = isPinned, canMoveUp = canMove(-1), canMoveDown = canMove(1))
         }
-        fun collectionChoice(collection: FetchCollection): HomeRowChoice {
-            val key = DeviceHomeRows.collectionRowKey(collection.id)
-            return HomeRowChoice(key, collection.title, "Folder row", null, !DeviceHomeRows.isHidden(layout, key))
+        val onTop = collections.filter { it.pinToTop }.map {
+            val key = DeviceHomeRows.collectionRowKey(it.id)
+            HomeRowChoice(key, it.title, "Folder row", null, !DeviceHomeRows.isHidden(layout, key), canPin = false)
         }
-        val (pinned, others) = collections.partition { it.pinToTop }
-        return pinned.map(::collectionChoice) + catalogs + others.map(::collectionChoice)
+        return onTop + rows.mapNotNull(::choice)
     }
+
+    /** Home's rows as the layout arranges them ([HomeRowOrder]), without the folders shown above the catalogs or the pins. */
+    private fun arrangedHomeRows(slot: Int, collections: List<FetchCollection>): List<HomeRowOrder.Row> = HomeRowOrder.arranged(
+        browsable().map { (addon, descriptor) -> HomeRowOrder.Row.catalog(addon.id, descriptor.apiType, descriptor.id) },
+        collections.filterNot { it.pinToTop }.map { HomeRowOrder.Row.collection(it.id) },
+        account.homeLayout(slot).rows,
+        layout().followAddonsOrder,
+    )
+
+    /** The profile whose pins [slot] uses: the main one's while it uses that profile's addons, as on the Android TV. */
+    private fun pinSlot(slot: Int): Int = if (account.isPaired) account.addonsSlot(slot) else slot
+
+    private fun homeRowPins(): List<String> {
+        val slot = pinSlot(currentSlot)
+        return SyncedHomeRowPins.from(if (account.isPaired) account.settings(slot).settings else deviceSettings.read(slot))
+    }
+
+    /**
+     * What Home shows, top to bottom: [rows] (each row Home loaded), [collections] and the built-in
+     * rows by the profile's layout and pins. A row the layout has no place for (a filter row, a
+     * tracker's list, a media server's library) stays after the one it follows in [rows]; those
+     * with none before them go, after [HomeSectionKeys.SUGGESTIONS], ahead of the first catalog
+     * or folder that isn't pinned.
+     */
+    fun homeSections(rows: List<CatalogRow>, collections: List<CollectionSummary>): List<HomeSection> {
+        val slot = currentSlot
+        val arranged = arrangedHomeRows(slot, collectionsBySlot[slot].orEmpty())
+        val pins = homeRowPins()
+        val byCatalog = arranged.filter { it.addonId != null }.mapTo(HashSet()) { it.key }
+        val leading = ArrayList<HomeSection>()
+        val groups = LinkedHashMap<String, MutableList<HomeSection>>()
+        var group: MutableList<HomeSection> = leading
+        for (row in rows) {
+            val key = chartKey(row.catalog)
+            if (key in byCatalog) group = groups.getOrPut(key) { ArrayList() }
+            group += HomeSection("$key#${row.title}", row = row)
+        }
+        val shownFolders = collections.associateBy { DeviceHomeRows.collectionRowKey(it.id) }
+        val out = ArrayList<HomeSection>()
+        collections.filter { it.pinned }.forEach { out += HomeSection(DeviceHomeRows.collectionRowKey(it.id), collection = it) }
+        var suggested = false
+        fun suggestions() {
+            if (suggested) return
+            suggested = true
+            out += HomeSection(HomeSectionKeys.SUGGESTIONS)
+            out += leading
+        }
+        for (row in HomeRowOrder.withPins(arranged, pins)) {
+            val builtIn = row.key in HomeRowOrder.BUILT_IN
+            if (!builtIn && row.pinKey !in pins) suggestions()
+            when {
+                builtIn -> out += HomeSection(row.key)
+                row.key in groups -> out += groups.getValue(row.key)
+                else -> shownFolders[row.key]?.takeIf { !it.pinned }?.let { out += HomeSection(row.key, collection = it) }
+            }
+        }
+        suggestions()
+        return out
+    }
+
+    /** Pins Home's row [key] below the rows already pinned, or unpins it, for every device of the profile. */
+    fun toggleHomeRowPin(key: String, completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val collections = collectionsBySlot[slot].orEmpty()
+        val row = arrangedHomeRows(slot, collections).firstOrNull { it.key == key } ?: error("Unknown row")
+        if (!editPins(slot) { SyncedHomeRowPins.withToggled(it, row.pinKey) }) error("Couldn’t save. Try again.")
+        homeRowChoices(slot, collections)
+    }
+
+    /** Whether [catalog]'s row on Home can be pinned: an addon's catalog, not a list, a server's library or a filter row. */
+    fun canPinHomeRow(catalog: CatalogSummary): Boolean = homeRowKeyOf(catalog).let { key -> browsable().any { homeRowKey(it) == key } }
+
+    fun isHomeRowPinned(catalog: CatalogSummary): Boolean =
+        HomeRowOrder.Row.catalog(catalog.addonId, catalog.type, catalog.id).pinKey in homeRowPins()
+
+    /** [catalog]'s key for [toggleHomeRowPin]. */
+    fun homeRowKeyOf(catalog: CatalogSummary): String = chartKey(catalog)
+
+    private suspend fun editPins(slot: Int, edit: (JsonObject) -> JsonObject): Boolean =
+        if (account.isPaired) account.editSettings(pinSlot(slot), edit) else deviceSettings.edit(slot, edit)
 
     private fun homeRowKey(row: Pair<Addon, CatalogDescriptor>): String =
         DeviceHomeRows.addonRowKey(row.first.id, row.second.apiType, row.second.id)
@@ -6377,23 +6753,27 @@ class FetchKit internal constructor(
         homeRowChoices(slot, collections)
     }
 
-    /** Whether Home keeps the addons' own catalog order (`follow_addons_order`): rows can't be moved then. */
-    fun homeRowsFollowAddons(): Boolean = layout().followAddonsOrder
-
     /**
-     * Moves the addon catalog row [key] one place up ([by] -1) or down (+1) among the addons'
-     * catalogs on the profile's Home layout on the website, as the Android TV's catalog order:
-     * folders and the website's own rows keep their places. Answers the rows as they are now.
+     * Moves Home's row [key] one place up ([by] -1) or down (+1), as the Android TV's Customise
+     * Home: a pinned row among the pins (synced settings), any other on the profile's Home layout
+     * on the website, whose own rows keep their places. With Follow addons order a folder or
+     * built-in row passes a whole addon's catalogs, and catalogs stay. Answers the rows as they are now.
      */
     fun moveHomeRow(key: String, by: Int, completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
         val slot = currentSlot
         if (account.knownProfileId(slot) == null) error(HOME_ROWS_NOT_PAIRED)
         val collections = collectionsBySlot[slot].orEmpty()
-        val choices = homeRowChoices(slot, collections)
-        val movable = choices.filter { it.addonName != null }.mapTo(HashSet()) { it.key }
-        if (key in movable && !layout().followAddonsOrder) {
-            val placedHere = choices.map { it.key }
-            if (!account.editHomeLayout(slot) { rows -> DeviceHomeRows.withMoved(rows, key, by, placedHere, movable) }) error(HOME_ROWS_NOT_PAIRED)
+        val arranged = arrangedHomeRows(slot, collections)
+        val pins = homeRowPins()
+        val row = arranged.firstOrNull { it.key == key }
+        if (row != null && row.pinKey in pins) {
+            val visible = pins.filter { pin -> arranged.any { it.pinKey == pin } }
+            if (!editPins(slot) { SyncedHomeRowPins.withMoved(it, row.pinKey, by, visible) }) error(HOME_ROWS_NOT_PAIRED)
+        } else if (row != null) {
+            val fixed = arranged.filter { it.pinKey in pins }.mapTo(HashSet()) { it.key }
+            HomeRowOrder.moved(arranged, key, by, fixed, layout().followAddonsOrder)?.let { moved ->
+                if (!account.editHomeLayout(slot) { rows -> HomeRowOrder.withOrder(rows, moved) }) error(HOME_ROWS_NOT_PAIRED)
+            }
         }
         homeRowChoices(slot, collections)
     }
@@ -7474,7 +7854,9 @@ class FetchKit internal constructor(
         val days = trackingOptions().continueWatchingDays
         val cutoff = if (days <= 0) Long.MIN_VALUE else now() - days * 86_400_000L
         val cards = ShuffleContinueWatching.caughtUpCards(progress, shuffling, cutoff) { saved[it]?.removedAt ?: 0L }
+        val dismissals = nextUpDismissals()
         val visible = ShuffleContinueWatching.withoutRemoved(progress, shuffling) { saved[it]?.removedAt ?: 0L }
+            .let { file -> file.copy(entries = file.entries.filterNot { hiddenByDismissal(it, dismissals, today) }) }
         val display = ShuffleContinueWatching.withCards(visible, cards).let { file -> file.copy(entries = file.entries.map(::shown)) }
         val (main, upcoming) = WatchHistory.continueWatchingRows(display, today, layout.showUnairedNextUp, layout.continueWatchingSortMode)
         return summaries(main) to summaries(upcoming)
@@ -7496,7 +7878,10 @@ class FetchKit internal constructor(
     fun recordProgress(contentId: String, videoId: String, positionMs: Long, durationMs: Long) {
         recordScreenTime(positionMs)
         val target = targetFor(contentId, videoId) ?: return
+        val before = progress
         update(WatchHistory.record(progress, target, positionMs, durationMs, now = now()))
+        // Playing the show again brings its Next Up back, as on the Android TV.
+        if (progress != before) clearNextUpDismissal(target.contentId, target.contentType)
         // The website's resume point follows, at most every 30 s, between started and 80%.
         tracker.savePosition(target, positionMs, durationMs)
     }
@@ -7547,6 +7932,9 @@ class FetchKit internal constructor(
     fun refreshWatchState(force: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
         val generation = profileGeneration
         val before = progress
+        sendNextUpDismissals(currentSlot)
+        if (generation != profileGeneration) return@run false
+        returnUndismissed()
         // Tracker writes kept from earlier (this run or the last), every 15 minutes while they wait.
         outbox.drainIfDue(currentSlot)
         tracker.refresh(force)
@@ -8035,6 +8423,7 @@ class FetchKit internal constructor(
         val unknown = whenWatched == WatchedWhen.Unknown
         if (changed.isNotEmpty()) {
             update(WatchHistory.setWatched(progress, base, targets.map { it.videoId }, watched, now()))
+            if (watched) clearNextUpDismissal(contentId, base.contentType)
             if (tracker.paired) {
                 // The profile marking now, even if another opens before this runs.
                 val active = tracker
@@ -8149,9 +8538,86 @@ class FetchKit internal constructor(
         } else {
             true
         }
+        // Before the card goes, as the Android TV does: the synced dismissal keeps the show's Next Up
+        // off the profile's other devices too.
+        progress.entries.firstOrNull { it.contentId == contentId && !it.hidden }?.let(::dismissalOf)?.let { dismissal ->
+            editDismissals(contentId) { it.dismissing(dismissal) }
+        }
         update(WatchHistory.hide(progress, contentId, now = now()))
         forgetResumePoints(contentId)
         return noted
+    }
+
+    // --- Shows hidden from Next Up (`trakt_settings.dismissed_next_up_keys`; watch-sync.md) ---
+
+    /** The open profile's dismissals: the synced ones, with those made here that the website doesn't have yet. */
+    private fun nextUpDismissals(): NextUpDismissals =
+        PendingNextUpDismissals(dismissalFile().pending).over(SyncedNextUpDismissals.from(syncedJson()))
+
+    private fun dismissalFile(slot: Int = currentSlot): NextUpDismissalFile = dismissalStore.read(slot, account.knownProfileId(slot))
+
+    /** Whether [dismissals] hides [entry]: a Next Up only, never something part watched. */
+    private fun hiddenByDismissal(entry: ProgressEntry, dismissals: NextUpDismissals, today: LocalDate): Boolean =
+        NextUpHiding.hides(dismissals, entry, today)
+
+    /** What removing [entry]'s card dismisses; null for a movie. */
+    private fun dismissalOf(entry: ProgressEntry): NextUpDismissal? =
+        NextUpHiding.dismissalOf(entry, Clock.System.todayIn(TimeZone.currentSystemDefault()), now())
+
+    /**
+     * Changes the open profile's dismissals for [contentId]: here at once, and in its synced
+     * settings, tried again with each [refreshWatchState] until the website has it.
+     */
+    private fun editDismissals(contentId: String, change: (PendingNextUpDismissals) -> PendingNextUpDismissals) {
+        val slot = currentSlot
+        val file = dismissalFile(slot)
+        val changed = change(PendingNextUpDismissals(file.pending))
+        val dismissed = changed.byContentId[contentId.trim()] != null
+        dismissalStore.write(slot, file.copy(pending = changed.byContentId, here = if (dismissed) file.here + contentId else file.here))
+        scope.launch { sendNextUpDismissals(slot) }
+    }
+
+    private val dismissalLock = Mutex()
+
+    private suspend fun sendNextUpDismissals(slot: Int) = quietly {
+        dismissalLock.withLock {
+            val profileId = account.knownProfileId(slot)
+            val sent = PendingNextUpDismissals(dismissalFile(slot).pending)
+            if (sent.isEmpty) return@withLock
+            val saved = if (account.isPaired) account.editSettings(slot) { sent.applyTo(it) } else deviceSettings.edit(slot) { sent.applyTo(it) }
+            if (!saved || account.knownProfileId(slot) != profileId) return@withLock
+            val now = dismissalFile(slot)
+            dismissalStore.write(slot, now.copy(pending = PendingNextUpDismissals(now.pending).after(sent).byContentId))
+        }
+    }
+
+    private fun clearNextUpDismissal(contentId: String, contentType: String) {
+        if (contentType == "movie" || contentId.trim() !in nextUpDismissals().byContentId) return
+        editDismissals(contentId) { it.restoring(contentId) }
+    }
+
+    /**
+     * The Next Up cards removed here come back once their dismissal is gone (restored or played on
+     * another device) or no longer holds (the episode aired), as on the Android TV.
+     */
+    private fun returnUndismissed() {
+        val file = dismissalFile()
+        if (file.here.isEmpty()) return
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val back = NextUpHiding.returning(file.here, progress, nextUpDismissals(), today)
+        if (back.isEmpty()) return
+        update(back.fold(progress) { held, id -> WatchHistory.unhideNextUp(held, id) })
+        dismissalStore.write(currentSlot, file.copy(here = file.here - back))
+    }
+
+    /** The shows removed from Continue Watching whose Next Up stays hidden, newest first (Settings › Hidden from Up Next). */
+    fun hiddenNextUp(): List<HiddenNextUpSummary> =
+        nextUpDismissals().all.map { HiddenNextUpSummary(it.contentId, it.title ?: progress.entries.firstOrNull { entry -> entry.contentId == it.contentId }?.name ?: it.contentId) }
+
+    /** Brings [contentId]'s Next Up back, here and on the profile's other devices. */
+    fun restoreNextUp(contentId: String) {
+        editDismissals(contentId) { it.restoring(contentId) }
+        returnUndismissed()
     }
 
     /**
@@ -8628,6 +9094,12 @@ class FetchKit internal constructor(
         const val COLLECTIONS_NOT_PAIRED = "Your collections live on the Fetch website: pair this Apple TV to edit them."
 
         /** Home rows' message for a profile the Fetch website doesn't have. */
+        /** Home's built-in rows: each one's name and what it holds, as the Android TV says them. */
+        val BUILT_IN_ROW_NAMES = mapOf(
+            DeviceHomeRows.LIVE_NOW to ("Live now" to "Built-in row: sports on now on your Live TV channels, from their guides. Shows only while a game is on"),
+            DeviceHomeRows.WATCHLIST to ("Watchlist" to "Built-in row: your watchlist, most recently added first"),
+            DeviceHomeRows.NEW_EPISODES to ("New episodes" to "Built-in row: episodes of shows you follow that came out in the last 7 days and you haven't watched"),
+        )
         const val HOME_ROWS_NOT_PAIRED = "Home's rows are kept on the Fetch website: pair this Apple TV to choose them."
 
         /** Saves of an edit tried when other devices keep saving the collections meanwhile. */
@@ -8675,6 +9147,8 @@ class FetchKit internal constructor(
 
         const val LIVE_SOURCE_GONE = "This source is no longer available."
         const val LIVE_SERVER_PREFIX = "server:"
+        /** A channel's last stream is tried first for this long after it played. */
+        const val LIVE_LINK_HOURS = (LiveStreamMemory.MAX_AGE_MS / 3_600_000).toInt()
         /** What a server channel is opened as, as on the Android TV. */
         const val LIVE_TYPE = "tv"
         const val LIVE_SERVER_GUIDE_MS = 6 * 60 * 60 * 1000L
@@ -8738,6 +9212,7 @@ class FetchKit internal constructor(
         /** The most titles Home's built-in Watchlist row shows (the Android TV's `HOME_WATCHLIST_MAX_ITEMS`). */
         const val HOME_WATCHLIST_MAX = 40
         const val AMBIENT_FILE = "ambient.json"
+        const val MDBLIST_HIDDEN_FILE = "mdblist_hidden_lists.json"
 
         private const val CACHED_CHIP = "Cached"
         /** The Best match preview's notes when the ranking doesn't pick the file (the Android TV's strings). */

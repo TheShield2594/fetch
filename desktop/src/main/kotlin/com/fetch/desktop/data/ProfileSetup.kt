@@ -81,6 +81,12 @@ fun copiedSettings(source: DesktopSettings, target: DesktopSettings, copyMissing
     val mdbKey = target.mdblist.apiKey.ifBlank { if (copyMissingKeys) source.mdblist.apiKey else "" }
     return source.copy(
         pinnedCatalogs = target.pinnedCatalogs,
+        layout = source.layout.copy(pinnedHomeRows = target.layout.pinnedHomeRows),
+        chartCatalogs = target.chartCatalogs,
+        // What each profile isn't interested in is its own.
+        hiddenTitles = target.hiddenTitles,
+        nextUpDismissals = target.nextUpDismissals,
+        nextUpDismissedHere = target.nextUpDismissedHere,
         disabledCatalogs = target.disabledCatalogs,
         discoverCatalog = target.discoverCatalog,
         recentSearches = target.recentSearches,

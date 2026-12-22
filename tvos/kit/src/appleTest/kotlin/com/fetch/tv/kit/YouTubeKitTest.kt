@@ -3,10 +3,12 @@ package com.fetch.tv.kit
 import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.youtube.YouTubeLocale
+import com.fetch.tv.data.youtube.YouTubeVideo
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -112,6 +114,65 @@ class YouTubeKitTest {
         assertNull(youtube.extras("vid", kids = false, subtitleLanguages = listOf("en")).defaultTrackId)
     }
 
+    private fun signedIn(youtube: YouTubeKit) =
+        youtube.auth.save(1, StoredYouTubeAuth(accessToken = "at", refreshToken = "rt", accessTokenExpiresAt = Long.MAX_VALUE))
+
+    @Test
+    fun autoplayStartsOnAndTheCommunityServicesOff() = runTest {
+        val asked = mutableListOf<String>()
+        val youtube = kit(this) { url -> asked += url; 200 to """{"likes":20,"dislikes":3}""" }
+        val first = youtube.summary()
+        assertTrue(first.autoplay)
+        assertFalse(first.deArrow)
+        assertFalse(first.returnDislike)
+
+        // Return YouTube Dislike is told which video plays, so it isn't asked until turned on.
+        assertNull(youtube.votes("vid"))
+        assertTrue(asked.isEmpty())
+        youtube.set(YouTubeSettingKeys.RETURN_DISLIKE, true)
+        val votes = youtube.votes("vid")!!
+        assertEquals(20L, votes.likes)
+        assertEquals(3L, votes.dislikes)
+
+        youtube.set(YouTubeSettingKeys.AUTOPLAY, false)
+        assertFalse(youtube.summary().autoplay)
+    }
+
+    @Test
+    fun deArrowRenamesVideosOnlyWhileItIsOnAndAsksOnce() = runTest {
+        var asked = 0
+        val youtube = kit(this) { url ->
+            asked++
+            if (url.contains("/branding/")) 200 to """{"vid":{"titles":[{"title":"Plain title","original":false,"votes":2}]}}""" else 404 to ""
+        }
+        val videos = listOf(YouTubeVideo("vid", "SHOCKING!!", thumbnailUrl = "yt.jpg"), YouTubeVideo("other", "Fine", thumbnailUrl = "o.jpg"))
+        assertEquals(videos, youtube.branded(videos))
+        assertEquals(0, asked)
+
+        youtube.set(YouTubeSettingKeys.DEARROW, true)
+        val branded = youtube.branded(videos)
+        assertEquals(listOf("Plain title", "Fine"), branded.map { it.title })
+        assertEquals("yt.jpg", branded.first().thumbnailUrl)
+        youtube.branded(videos)
+        assertEquals(2, asked)
+    }
+
+    @Test
+    fun savingToAPlaylistYouTubeRefusesFails() = runTest {
+        var status = "STATUS_SUCCEEDED"
+        val youtube = kit(this) { url -> if (url.contains("edit_playlist")) 200 to """{"status":"$status"}""" else 404 to "" }
+        assertFailsWith<IllegalStateException> { youtube.setInPlaylist("WL", "vid", inPlaylist = true) }
+        signedIn(youtube)
+        youtube.setInPlaylist("WL", "vid", inPlaylist = true)
+        status = "STATUS_FAILED"
+        assertEquals(
+            YouTubeKit.ACTION_FAILED,
+            assertFailsWith<IllegalStateException> { youtube.setInPlaylist("WL", "vid", inPlaylist = true) }.message
+        )
+        // Nothing is known about a video whose watch page wasn't read, so there's no channel to subscribe to.
+        assertFailsWith<IllegalStateException> { youtube.subscribe("vid", subscribed = true) }
+    }
+
     @Test
     fun youTubeKidsNeverAsksWithTheProfilesSignIn() = runTest {
         val player = """{"captions":{"playerCaptionsTracklistRenderer":{"captionTracks":[
@@ -133,6 +194,8 @@ class YouTubeKitTest {
 
         assertEquals(listOf("en"), extras.tracks.map { it.languageCode })
         assertNull(extras.likeStatus)
+        assertFalse(extras.canSubscribe)
+        assertNull(extras.next)
         assertTrue(signedInPlayerCalls.isEmpty(), "Kids asked with the sign-in: $signedInPlayerCalls")
     }
 }

@@ -518,8 +518,8 @@ exists there.
     switch, with badges above or below the row. Patterns run on RE2 (2e).
   - A source's menu offers "Prefer this addon" and "Never play <group> releases", saved
     in the profile's rules on the website (`sourceRules`, `addSourceRule`). The rest of the
-    rules and the badge packs can be read but not edited on the Apple TV (edit them on the
-    website).
+    rules are edited in Settings › Playback › Stream ranking (shared `RankingRuleRows`,
+    `RankingRulesView`); the badge packs are read here but edited on the website.
 - [~] **The player.** Two engines; #1543 confirms the choice on a real Apple TV.
   - AVPlayer for HLS and MP4/MOV (by the address); a source it can't open goes to mpv.
   - mpv through MPVKit 1.1.1 (LGPL product), `vo=gpu-next` with Vulkan over MoltenVK into a
@@ -648,6 +648,14 @@ exists there.
   that answers, tries the next when it won't start, and goes back to the channel before when
   nothing plays; episode titles in server guides; Home's Live now row (`FetchKit.liveNow`, over
   the shared `core/livetv/LiveSports.kt`).
+- Live TV, part 8 (parity with #1700): the choices sync as `live_tv_settings` (shared
+  `SyncedLiveTv`; `LiveTvChanges` holds those the website doesn't have yet, and moves what earlier
+  builds kept here only); a channel's last stream first, then the first answer, and reconnects
+  after 1, 2 and 4 s (shared `LiveStreamMemory`, `EpisodePlayback.channelStopped`); reminders
+  (shared `LiveTvReminder`, `LiveReminderHost`), the one-time offer (`LiveTvOffer`), guide search
+  (shared `LiveTvGuideSearch`), favourite teams and leagues in Live now, start on the last channel.
+  Not yet: Live now's games coming up (#1679) and recording a programme (#1690), whose server
+  calls only the Android TV has.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.
@@ -757,7 +765,8 @@ exists there.
   - The Trakt watchlist and lists cache became `ShelfKeeper`, which MDBList's uses too, and the
     detail page's `ListMembership` and lists sheet serve both.
   - Library › Manage lists creates, renames and deletes the profile's own static lists (see
-    the Library item). Not yet: choosing which lists Home shows.
+    the Library item). Library lists (`mdbListLibraryLists`, `MdbListShelf.without`) hides lists
+    from Home, the Library and the Lists button, in the profile's `mdblist_hidden_lists.json`.
 - [x] **MDBList watch sync** (#1544, item 6). Scrobbles, Mark watched and Continue Watching, as
   the desktop does: the desktop's MDBList sync client and models moved to `:shared`
   (`data/mdblist/sync`, the desktop keeping its names by typealias and its journal cache), and
@@ -990,8 +999,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   (`TraktClient.episodeComments`) and the Ratings section (shared `EpisodeRatingsClient`, the
   desktop's; its addresses from the build as `FetchImdbRatingsBaseUrl`/`FetchSeriesGraphBaseUrl`).
   Not applicable: Play manually (the Apple TV's sources list is always manual; it never auto-plays a
-  source outside a Simple profile). Not yet: turning the built-in rows off or moving them (the
-  Android TV's Customise Home; the Apple TV's Home rows settings list only the website's rows).
+  source outside a Simple profile). Settings › Home rows lists every row
+  (catalogs, folders, built-in rows) to turn off, move or pin, as the Android TV's Customise Home.
 - Play queue (done: the Android TV's `EpisodeQueueStore` rules as shared `EpisodeQueue`, synced
   as `episode_queue.items`; `FetchKit.queue` and its edits; the Queue column in mpv's Up panel
   and a Queue menu in Apple's player; Add to queue on Continue Watching; `Route.playVideo`).
@@ -1116,8 +1125,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
     `youTubeRate`, `youTubeDetails` and `youTubeComments`.
   - Swift: `YouTubePlayerExtras.swift` draws captions in `contentOverlayView` and adds the
     transport bar menu items and the About this video page.
-  - Not yet: quality choice, Up next/autoplay, subscribe, save to playlist, DeArrow, Return
-    YouTube Dislike.
+  - Then (done): Up next and autoplay, subscribe, save to playlist, DeArrow, Return YouTube Dislike.
+    - Shared `DeArrowApi` and `ReturnYouTubeDislikeApi` (`YouTubeCommunityApi.kt`) hold the parsers
+      and requests over `HttpTransport`; the JVM clients keep their caches and use the same parsers.
+    - `youTubeExtras` also gives the subscription and what plays next, from one watch-page read.
+      New: `youTubeSubscribe`, `youTubePlaylists`, `youTubeSetInPlaylist`, `youTubeCreatePlaylist`,
+      `youTubeVotes`. DeArrow names a page before it shows, waiting three seconds at most.
+    - Swift: `YouTubeUpNextView` and `YouTubeSaveView`; the player checks and counts a kids
+      profile's screen time, which it didn't before.
+  - Not yet: quality choice, the queue, the cards' long-press menu.
 - Kept on the device, never synced (#1644), each in Settings › This Apple TV:
   - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
     the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with
@@ -1163,14 +1179,21 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   kit's `DeviceSettingsStore` (`device-settings.json` per profile), read through
   `FetchKit.syncedJson` by layout, TMDB, MDBList, trailers, hero, More like this and Anime Skip;
   Tracking isn't offered unpaired, so the watch-sync rules for an unpaired Apple TV are unchanged.
-  Not yet: restoring shows hidden from Up Next, and MDBList's library lists.
+  Playback's Player interface, Subtitles and Streams pages are `SyncedSettingRows` pages too; a
+  choice with a unit (a language, seconds, hours, percent) is worded by the app. The player,
+  subtitle, ranking and badge readers use `syncedJson`, so these work unpaired as well.
+  Shows removed from Continue Watching stay off Next Up on every device (the synced
+  `dismissed_next_up_keys`), restored in Settings › Layout › Hidden from Up Next.
+  A season's button has the Android TV's season menu (`DetailView.seasonMenu`).
 - Addon Configure: the kit's `addonConfigureUrl` (Stremio `behaviorHints.configurable`) and
   `replaceAddon` (the new link in the old one's place, here and on the website);
   `AddonConfigureView.swift` runs the phone setup server with a `ConfigureTarget`, whose page then
   links the addon's `/configure` and whose proposals replace rather than install.
-- Catalog order: shared `DeviceHomeRows.withMoved` and the kit's `moveHomeRow` move an addon's
-  catalog among the catalogs on the website Home layout (not while `follow_addons_order`).
-  Android's catalog pins are device-local there and not ported.
+- Home's order: shared `HomeRowOrder` (the Android TV's `rebuildCatalogOrder` and Customise Home
+  moves, over the website's Home layout) arranges catalogs, folders and built-in rows together;
+  `FetchKit.homeSections` gives Home its rows in that order, `moveHomeRow` and `toggleHomeRowPin`
+  change it. Pins are the synced `pinned_home_catalog_keys` (shared `SyncedHomeRowPins`), the main
+  profile's for a profile that uses its addons.
 - Settings › Advanced (`AdvancedSettingsView.swift`): shared `AddonTimeout` (the Android TV's
   `AddonTimeoutPreferences`), kept in `addon-timeout.json` by the kit and used for stream
   requests; `clearContinueWatchingCache`. First run: `FirstRunSourcesView` in `PairingView.swift`.

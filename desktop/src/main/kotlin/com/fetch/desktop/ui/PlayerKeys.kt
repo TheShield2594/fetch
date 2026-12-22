@@ -13,6 +13,8 @@ enum class PlayerKeyAction(val repeats: Boolean) {
     PAUSE(false),
     STOP(false),
     NEXT_EPISODE(false),
+    CHANNEL_UP(true),
+    CHANNEL_DOWN(true),
     SEEK_BACK(true),
     SEEK_FORWARD(true),
     FINE_BACK(true),
@@ -89,6 +91,8 @@ object PlayerKeys {
             Key.DirectionRight, Key.L -> PlayerKeyAction.SEEK_FORWARD
             Key.Comma -> PlayerKeyAction.FRAME_BACK
             Key.Period -> PlayerKeyAction.FRAME_FORWARD
+            Key.PageUp -> PlayerKeyAction.CHANNEL_UP
+            Key.PageDown -> PlayerKeyAction.CHANNEL_DOWN
             Key.MoveHome -> PlayerKeyAction.SEEK_START
             Key.MoveEnd -> PlayerKeyAction.SEEK_END
             Key.DirectionUp -> PlayerKeyAction.VOLUME_UP
@@ -140,6 +144,8 @@ object PlayerKeys {
         "A" to "Next audio track",
         "Z X" to "Subtitle delay −/+ 0.1 s",
         "N" to "Next episode",
+        "Page Up · Page Down" to "Next / previous channel (Live TV)",
+        "0 – 9 · Backspace" to "Channel number · last channel (Live TV)",
         "F · double-click" to "Fullscreen",
         "I" to "Stream info",
         "Shift + S" to "Screenshot to Pictures",

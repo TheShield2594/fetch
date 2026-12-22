@@ -59,21 +59,52 @@ class AddonToolsTest {
     private val all = listOf(a, b, c)
 
     private fun order(settings: DesktopSettings) =
-        HomeCatalogOrder.ordered(all, settings, { it.key }, { it.tvKey }).map { it.catalogId + "/" + it.type }
+        HomeCatalogOrder.ordered(all, settings) { it.tvKey }.map { it.catalogId + "/" + it.type }
 
     @Test
-    fun `catalog order moves rows, keeps pins first and hides by either key`() {
-        var s = DesktopSettings(pinnedCatalogs = listOf(c.key))
-        assertEquals(listOf("new/movie", "top/movie", "top/series"), order(s))
-        s = HomeCatalogOrder.move(s, all.map { it.ordered }, b.ordered, -1)
-        assertEquals(listOf("new/movie", "top/series", "top/movie"), order(s))
-        assertEquals(listOf("other_movie_new", "cinemeta_series_top", "cinemeta_movie_top"), s.catalogOrder)
-        assertTrue(s.pinnedCatalogs.isEmpty())
+    fun `catalog order moves rows and hides by either key`() {
+        var s = HomeCatalogOrder.move(DesktopSettings(), all.map { it.ordered }, b.ordered, -1)
+        assertEquals(listOf("top/series", "top/movie", "new/movie"), order(s))
+        assertEquals(listOf("cinemeta_series_top", "cinemeta_movie_top", "other_movie_new"), s.catalogOrder)
+        // A row left out of the list (a pinned one) keeps its place in the order.
+        val past = HomeCatalogOrder.move(s, listOf(b, c).map { it.ordered }, b.ordered, 1)
+        assertEquals(listOf("other_movie_new", "cinemeta_movie_top", "cinemeta_series_top"), past.catalogOrder)
         s = HomeCatalogOrder.setEnabled(s.copy(disabledCatalogs = listOf(a.tvKey)), a.ordered, enabled = true)
         assertFalse(HomeCatalogOrder.isDisabled(s, a.ordered))
         s = HomeCatalogOrder.setEnabled(s, a.ordered, enabled = false)
         assertTrue(HomeCatalogOrder.isDisabled(s, a.ordered))
         assertEquals(listOf("top/movie", "top/series", "new/movie"), order(HomeCatalogOrder.reset(s)))
+    }
+
+    @Test
+    fun `pins from before they synced become synced ones, and move among the pins shown here`() {
+        val old = DesktopSettings(pinnedCatalogs = listOf(c.key, "not loaded"))
+        val s = HomeCatalogOrder.withSyncedPins(old, all.map { it.ordered })
+        assertEquals(listOf("other_movie_new"), s.layout.pinnedHomeRows)
+        assertEquals(listOf("not loaded"), s.pinnedCatalogs)
+        val more = HomeCatalogOrder.setPinned(HomeCatalogOrder.setPinned(s, "gone", true), "builtin_watchlist", true)
+        assertEquals(listOf("other_movie_new", "gone", "builtin_watchlist"), more.layout.pinnedHomeRows)
+        val moved = HomeCatalogOrder.movePin(more, listOf("other_movie_new", "builtin_watchlist"), "builtin_watchlist", -1)
+        assertEquals(listOf("builtin_watchlist", "gone", "other_movie_new"), moved.layout.pinnedHomeRows)
+        assertEquals(listOf("gone", "other_movie_new"), HomeCatalogOrder.setPinned(moved, "builtin_watchlist", false).layout.pinnedHomeRows)
+    }
+
+    @Test
+    fun `built-in rows go up with their place and come back, and stay put when the layout has none`() {
+        val local = DesktopSettings(disabledCatalogs = listOf("builtin_new_episodes")).let {
+            it.copy(layout = it.layout.copy(homeOrder = listOf(a.tvKey, "builtin_watchlist", b.tvKey, c.tvKey)))
+        }
+        val up = HomeCatalogSync.payload(all, local, null).items
+        assertEquals(listOf("builtin_live_now", "builtin_new_episodes", "", "builtin_watchlist", "", ""), up.map { it.builtIn })
+        assertFalse(up.first { it.builtIn == "builtin_new_episodes" }.enabled)
+        val withoutRows = SyncHomeCatalogPayload(items = listOf(SyncCatalogItem("", "", "", order = 0, isCollection = true, collectionId = "x")))
+        val kept = HomeCatalogSync.apply(local, withoutRows, false)
+        assertEquals(listOf("collection_x", "builtin_watchlist"), kept.layout.homeOrder)
+        assertTrue("builtin_new_episodes" in kept.disabledCatalogs)
+        val hiddenThere = SyncHomeCatalogPayload(items = up.map { if (it.builtIn.isEmpty()) it else it.copy(enabled = it.builtIn != "builtin_watchlist") })
+        val applied = HomeCatalogSync.apply(local, hiddenThere, false)
+        assertEquals(listOf("builtin_watchlist"), applied.disabledCatalogs)
+        assertEquals(listOf("builtin_live_now", "builtin_new_episodes", a.tvKey, "builtin_watchlist", b.tvKey, c.tvKey), applied.layout.homeOrder)
     }
 
     @Test
@@ -86,7 +117,7 @@ class AddonToolsTest {
               {"addon_id":"cinemeta","type":"movie","catalog_id":"top","enabled":true,"order":3}]}"""
         ).jsonObject
         val (payload, hasHide) = HomeCatalogSync.decode(remoteJson)!!
-        val local = DesktopSettings(pinnedCatalogs = listOf(a.key), disabledCatalogs = listOf("filter|x", a.key))
+        val local = DesktopSettings(disabledCatalogs = listOf("filter|x", a.key))
         val applied = HomeCatalogSync.apply(local, payload, hasHide)
         assertEquals(listOf("new/movie", "top/series", "top/movie"), order(applied))
         assertTrue(applied.hideUnreleased)
@@ -96,27 +127,27 @@ class AddonToolsTest {
 
         // ...and goes back up in the same place, not after the catalogs.
         val back = HomeCatalogSync.payload(all, applied, payload, collectionIds = listOf("col1"))
-        assertEquals(listOf("new", "top", "", "top"), back.items.map { it.catalogId })
-        assertEquals("Fresh", back.items[0].customTitle)
+        assertEquals(listOf("new", "top", "", "top"), back.items.filter { it.builtIn.isEmpty() }.map { it.catalogId })
+        assertEquals("Fresh", back.items[3].customTitle)
         assertFalse(back.items.first { it.type == "series" }.enabled)
-        assertEquals("col1", back.items[2].collectionId)
-        assertEquals(listOf(0, 1, 2, 3), back.items.map { it.order })
+        assertEquals("col1", back.items[5].collectionId)
+        assertEquals((0..6).toList(), back.items.map { it.order })
         // Moving the collection here (desktop keys) moves it in the payload; hiding it hides it there.
         val moved = applied.copy(
             layout = applied.layout.copy(homeOrder = listOf(c.key, "collection_col1", b.key)),
             disabledCatalogs = applied.disabledCatalogs + "collection_col1"
         )
         val movedBack = HomeCatalogSync.payload(all, moved, payload, collectionIds = listOf("col1"))
-        assertEquals(listOf("new", "", "top", "top"), movedBack.items.map { it.catalogId })
-        assertFalse(movedBack.items[1].enabled)
+        assertEquals(listOf("new", "", "top", "top"), movedBack.items.drop(3).map { it.catalogId })
+        assertFalse(movedBack.items[4].enabled)
         // A hidden collection the account doesn't name stays hidden here.
         val kept = HomeCatalogSync.apply(moved.copy(disabledCatalogs = moved.disabledCatalogs + "collection_local"), payload, hasHide)
         assertTrue("collection_local" in kept.disabledCatalogs)
         assertFalse("collection_col1" in kept.disabledCatalogs)
         // An addon that didn't load here keeps its catalogs' entries and places in a push.
         val withoutOther = HomeCatalogSync.payload(listOf(a, b), applied, payload, collectionIds = listOf("col1"))
-        assertEquals(listOf("new", "top", "", "top"), withoutOther.items.map { it.catalogId })
-        assertEquals("Fresh", withoutOther.items[0].customTitle)
+        assertEquals(listOf("new", "top", "", "top"), withoutOther.items.drop(3).map { it.catalogId })
+        assertEquals("Fresh", withoutOther.items[3].customTitle)
         // A payload with only collections places and hides them, and leaves the catalogs be.
         val onlyCollections = SyncHomeCatalogPayload(items = listOf(SyncCatalogItem("", "", "", enabled = false, order = 0, isCollection = true, collectionId = "col1")))
         val collectionsApplied = HomeCatalogSync.apply(applied, onlyCollections, hasHideUnreleased = false)

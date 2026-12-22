@@ -50,6 +50,7 @@ fun LayoutExtrasSections(state: AppState) {
                 "Show the episode after the furthest one watched. Turn off for rewatches, to follow the most recent one instead.",
                 s.nextUpFromFurthest
             ) { v -> state.updateSettings { it.copy(nextUpFromFurthest = v) } }
+            HiddenNextUpRow(state)
             SettingsSegmented(
                 "Sort order",
                 when (s.continueWatchingSort) {
@@ -251,16 +252,22 @@ fun HomeCatalogsList(state: AppState) {
     val disabled = s.disabledCatalogs.toSet()
     val catalogs = state.homeRows
     val collections = state.collections.collections.filter { it.folders.isNotEmpty() }
-    // Home's order of the movable rows (pinned collections lead apart, as on Home).
-    val current = HomeLayout.middle(
+    // Home's order of the movable rows (collections pinned in their editor lead apart, as on Home):
+    // the pins, then the rest.
+    val aliases = catalogs.filter { it.filter == null }.associate { it.tvKey() to it.key }
+    val builtIns = HomeLayout.BUILT_INS.filter { it !in disabled && (it != HomeLayout.LIVE_NOW || state.liveTv.shown) }
+    val pinKey: (String) -> String = { key -> catalogs.firstOrNull { it.key == key }?.ordered?.tvKey ?: key }
+    val arranged = HomeLayout.middle(
         catalogs.map { it.key },
         collections.filter { !it.pinToTop && HomeLayout.collectionKey(it.id) !in disabled }.map { it.id },
         l.homeOrder,
-        s.pinnedCatalogs,
-        // Catalogs are already in their (synced) order; the saved Home order places collections.
-        true,
-        aliases = catalogs.filter { it.filter == null }.associate { it.tvKey() to it.key }
+        // Catalogs are already in their (synced) order; the saved Home order places the others.
+        followAddonsOrder = true,
+        aliases = aliases,
+        builtIns = builtIns
     )
+    val pins = l.pinnedHomeRows.map { aliases[it] ?: it }.filter { it in arranged }.distinct()
+    val current = pins + (arranged - pins.toSet())
     val rowByKey = catalogs.associateBy { it.key }
     val collectionByKey = collections.associateBy { HomeLayout.collectionKey(it.id) }
     SettingsSection(null) {
@@ -279,24 +286,30 @@ fun HomeCatalogsList(state: AppState) {
                 SecondaryButton(if (on) "Hide" else "Show", onClick = { state.setCatalogEnabled(key, !on) })
             }
         }
-        val catalogKeys = catalogs.map { it.key }
+        val free = arranged - pins.toSet()
+        val freeCatalogs = catalogs.filter { it.key !in pins }
+        val catalogKeys = freeCatalogs.map { it.key }
         current.forEach { key ->
             val row = rowByKey[key]
             val collection = collectionByKey[key]
-            val movable = collection != null || !l.followAddonsOrder
+            val pinned = key in pins
+            val movable = pinned || row == null || !l.followAddonsOrder
             // A catalog moves in the catalog order, a folder row in the list: each arrow is
             // enabled only where it moves something (#895).
-            val (canUp, canDown) = homeCatalogMoveBounds(current, catalogKeys, key, isCatalog = row != null)
+            val (canUp, canDown) = if (pinned) homeCatalogMoveBounds(pins, emptyList(), key, isCatalog = false)
+            else homeCatalogMoveBounds(free, catalogKeys, key, isCatalog = row != null)
             val move: (Int) -> Unit = { delta ->
-                if (row != null) {
+                if (pinned) {
+                    state.updateSettings { com.fetch.desktop.addons.HomeCatalogOrder.movePin(it, pins.map(pinKey), pinKey(key), delta) }
+                } else if (row != null) {
                     // A catalog moves in the catalog order the TV shares; collections stay after their catalog.
-                    val shown = catalogs.map { it.ordered }
+                    val shown = freeCatalogs.map { it.ordered }
                     state.updateSettings { com.fetch.desktop.addons.HomeCatalogOrder.move(it, shown, row.ordered, delta) }
-                } else state.updateLayout { it.copy(homeOrder = HomeLayout.move(current, key, delta)) }
+                } else state.updateLayout { it.copy(homeOrder = HomeLayout.moveAmong(arranged, free, key, delta)) }
             }
             when {
                 row != null -> {
-                    val pinned = key in s.pinnedCatalogs
+                    val chart = row.ordered.tvKey in s.chartCatalogs
                     val custom = l.customCatalogTitles[row.tvKey()]
                     if (renaming == key) {
                         // Enter, a blur or Esc ends the rename, changed or not; Esc keeps the old name (#892).
@@ -314,14 +327,26 @@ fun HomeCatalogsList(state: AppState) {
                     } else {
                         SettingsRow(
                             state.homeRowTitle(row),
-                            listOfNotNull(row.addon.displayName, "Renamed".takeIf { custom != null }, "Pinned to the top of Home".takeIf { pinned }).joinToString(" · ")
+                            listOfNotNull(row.addon.displayName, "Renamed".takeIf { custom != null }, "Pinned to the top of Home".takeIf { pinned }, "Top 10".takeIf { chart }).joinToString(" · ")
                         ) {
                             RowButtons(movable, canUp, canDown, move) {
-                                SecondaryButton("Rename", onClick = { renaming = key })
-                                SecondaryButton(if (pinned) "Unpin" else "Pin to top", onClick = { state.setCatalogPinned(key, !pinned) })
-                                SecondaryButton("Disable", onClick = { state.setCatalogEnabled(key, false) })
+                                PinButton(state, pinKey(key), pinned)
+                                MoreButton(
+                                    "Rename" to { renaming = key },
+                                    (if (chart) "Show as a plain row" else "Show as a Top 10 chart") to { state.setCatalogChart(row.ordered.tvKey, !chart) },
+                                    "Disable" to { state.setCatalogEnabled(key, false) }
+                                )
                             }
                         }
+                    }
+                }
+                key in HomeLayout.BUILT_INS -> SettingsRow(
+                    builtInRowTitle(key),
+                    listOfNotNull(tr(builtInRowNote(key)), tr("Pinned to the top of Home").takeIf { pinned }).joinToString(" · ")
+                ) {
+                    RowButtons(movable, canUp, canDown, move) {
+                        PinButton(state, key, pinned)
+                        SecondaryButton("Hide", onClick = { state.setCatalogEnabled(key, false) })
                     }
                 }
                 collection != null -> SettingsRow(
@@ -329,6 +354,7 @@ fun HomeCatalogsList(state: AppState) {
                     if (collection.folders.size == 1) tr("Folder row · 1 folder") else tr("Folder row · %1\$d folders", collection.folders.size)
                 ) {
                     RowButtons(movable, canUp, canDown, move) {
+                        PinButton(state, key, pinned)
                         SecondaryButton("Hide", onClick = { state.setCatalogEnabled(key, false) })
                     }
                 }
@@ -338,8 +364,14 @@ fun HomeCatalogsList(state: AppState) {
     // Hidden rows and collections, to bring back.
     val hiddenRows = state.rows.filter { com.fetch.desktop.addons.HomeCatalogOrder.isDisabled(s, it.ordered) }
     val hiddenCollections = collections.filter { !it.pinToTop && HomeLayout.collectionKey(it.id) in disabled }
-    if (hiddenRows.isNotEmpty() || hiddenCollections.isNotEmpty()) {
+    val hiddenBuiltIns = HomeLayout.BUILT_INS.filter { it in disabled }
+    if (hiddenRows.isNotEmpty() || hiddenCollections.isNotEmpty() || hiddenBuiltIns.isNotEmpty()) {
         SettingsSection("Hidden from Home") {
+            hiddenBuiltIns.forEach { key ->
+                SettingsRow(builtInRowTitle(key), builtInRowNote(key)) {
+                    SecondaryButton("Show", onClick = { state.setCatalogEnabled(key, true) })
+                }
+            }
             hiddenRows.forEach { row ->
                 SettingsRow(state.homeRowTitle(row), row.addon.displayName) {
                     SecondaryButton("Enable", onClick = { state.setCatalogEnabled(row.key, true) })
@@ -352,6 +384,40 @@ fun HomeCatalogsList(state: AppState) {
             }
         }
     }
+}
+
+@Composable
+private fun PinButton(state: AppState, tvKey: String, pinned: Boolean) =
+    SecondaryButton(if (pinned) "Unpin" else "Pin to top", onClick = { state.setRowPinned(tvKey, !pinned) })
+
+/** A row's less common actions, in a menu so its name keeps its room. */
+@Composable
+private fun MoreButton(vararg actions: Pair<String, () -> Unit>) {
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        SecondaryButton("More", onClick = { open = true })
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = FetchPalette.SurfaceHigh) {
+            actions.forEach { (label, run) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { androidx.compose.material3.Text(tr(label), color = FetchPalette.TextPrimary) },
+                    onClick = { open = false; run() }
+                )
+            }
+        }
+    }
+}
+
+private fun builtInRowTitle(key: String): String = when (key) {
+    HomeLayout.LIVE_NOW -> "Live now"
+    HomeLayout.WATCHLIST -> "Watchlist"
+    else -> "New episodes"
+}
+
+/** As the TV's Customise Home describes them. */
+private fun builtInRowNote(key: String): String = when (key) {
+    HomeLayout.LIVE_NOW -> "Built-in row: sports on now on your Live TV channels, from their guides. Shows only while a game is on"
+    HomeLayout.WATCHLIST -> "Built-in row: your watchlist, most recently added first"
+    else -> "Built-in row: episodes of shows you follow that came out in the last 7 days and you haven't watched"
 }
 
 @Composable

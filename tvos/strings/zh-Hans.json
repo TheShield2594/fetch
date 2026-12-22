@@ -163,7 +163,6 @@
   "Hide watched": "隐藏已看过",
   "Higher resolution than this Apple TV shows": "分辨率高于这台 Apple TV 可显示的范围",
   "Highest rated": "评分最高",
-  "Hold Select on an addon’s catalog to move it up or down.": "在插件的目录上按住选择键可将其上移或下移。",
   "Home rows": "首页行",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "首页行保存在 Fetch 网站上：请配对这台 Apple TV 以选择它们。",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "放弃前等待每个插件的流、目录和详情的时长",
@@ -484,5 +483,13 @@
   "Channel number": "频道号",
   "Next channel": "下一个频道",
   "Previous channel": "上一个频道",
-  "No guide": "无节目单"
+  "No guide": "无节目单",
+  "Hold Select on a row to pin or move it.": "在某一行上按住选择键可将其置顶或移动。",
+  "Reconnecting to %@…": "正在重新连接 %@…",
+  "Black": "黑色",
+  "Light gray": "浅灰色",
+  "Green": "绿色",
+  "Magenta": "品红色",
+  "Red": "红色",
+  "Orange": "橙色"
 }

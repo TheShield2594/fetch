@@ -56,17 +56,13 @@ struct PlayerInfo {
     }
 }
 
-/// The subtitle style this Apple TV keeps for itself while it isn't signed in to a website (the
-/// profile's synced one otherwise).
+/// The subtitle style earlier builds kept on this Apple TV while it wasn't signed in to a website;
+/// the profile's settings hold it since.
 enum DeviceSubtitleStyle {
     /// Also where the style's four choices were kept before it followed the profile; the kit reads both forms.
     private static let key = "mpvSubtitleStyle"
 
     static var encoded: String? { UserDefaults.standard.string(forKey: key) }
-
-    static func save(_ style: SubtitleStyleSummary) {
-        UserDefaults.standard.set(style.encoded(), forKey: key)
-    }
 }
 
 /// The time of day and when the video ends at this speed, top right while the controls show

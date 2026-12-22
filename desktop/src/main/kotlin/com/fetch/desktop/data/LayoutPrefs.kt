@@ -53,6 +53,11 @@ data class LayoutPrefs(
      * places go to the account with the catalog order and come back from it.
      */
     val homeOrder: List<String> = emptyList(),
+    /**
+     * Home rows pinned to the top, in pin order, by the TV's row keys (a catalog's, `collection_<id>`,
+     * `builtin_watchlist`; a filter row's is its own). Synced with the TV; a pin whose row isn't here is kept.
+     */
+    val pinnedHomeRows: List<String> = emptyList(),
     /** Renamed rows, by TV row key. */
     val customCatalogTitles: Map<String, String> = emptyMap(),
     /** IMDb and TMDB ratings on Home (hero and cards). */
@@ -98,6 +103,9 @@ data class LayoutPrefs(
     val customPosterUrlPattern: String = TvSyncDefaults.LayoutSettings.CUSTOM_POSTER_URL_PATTERN,
     /** [com.fetch.desktop.poster.CustomPosterScreen] keys; null means every screen. */
     val customPosterScreens: Set<String>? = null,
+
+    /** Live TV's settings, which the TV keeps beside these (`live_tv_settings`). */
+    val liveTv: com.fetch.desktop.livetv.LiveTvPrefs = com.fetch.desktop.livetv.LiveTvPrefs(),
 ) {
     /** How much bigger than the TV's default this card is, for the desktop's own default sizes. */
     val cardWidthScale: Float get() = posterCardWidthDp.coerceIn(60, 400) / TV_POSTER_WIDTH_DP.toFloat()
@@ -117,6 +125,7 @@ object LayoutSync {
     const val LAYOUT = "layout_settings"
     const val TRAILER = "trailer_settings"
     const val PLAYER = "player_settings"
+    const val LIVE_TV = "live_tv_settings"
 
     private val json = Json { ignoreUnknownKeys = true }
     private val stringList = ListSerializer(String.serializer())
@@ -148,6 +157,13 @@ object LayoutSync {
             e.str()?.let { name -> enumValues<E>().firstOrNull { it.name == name } }?.let { p.set(it) }
         }
 
+    private fun live(
+        key: String,
+        type: String,
+        get: (com.fetch.desktop.livetv.LiveTvPrefs) -> Any?,
+        set: com.fetch.desktop.livetv.LiveTvPrefs.(JsonObject) -> com.fetch.desktop.livetv.LiveTvPrefs?
+    ) = Field(LIVE_TV, key, type, { get(it.liveTv) }) { p, e -> p.liveTv.set(e)?.let { p.copy(liveTv = it) } }
+
     private val fields: List<Field> = listOf(
         enum("continue_watching_card_style", { it.continueWatchingCardStyle }) { copy(continueWatchingCardStyle = it) },
         bool(LAYOUT, "use_episode_thumbnails_in_cw", { it.episodeThumbnailsInContinueWatching }) { copy(episodeThumbnailsInContinueWatching = it) },
@@ -157,6 +173,11 @@ object LayoutSync {
             e.str()?.let { raw -> runCatching { json.decodeFromString(stringList, raw) }.getOrNull() }
                 ?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()
                 ?.let { p.copy(heroCatalogKeys = it) }
+        },
+        Field(LAYOUT, "pinned_home_catalog_keys", "string", { json.encodeToString(stringList, it.pinnedHomeRows) }) { p, e ->
+            e.str()?.let { raw -> runCatching { json.decodeFromString(stringList, raw) }.getOrNull() }
+                ?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()
+                ?.let { p.copy(pinnedHomeRows = it) }
         },
         bool(LAYOUT, "modern_hero_full_screen_backdrop", { it.fullScreenHeroBackdrop }) { copy(fullScreenHeroBackdrop = it) },
         bool(LAYOUT, "follow_addons_order", { it.followAddonsOrder }) { copy(followAddonsOrder = it) },
@@ -200,6 +221,17 @@ object LayoutSync {
                 p.copy(customPosterScreens = keys.takeUnless { it.containsAll(all) })
             }
         },
+        // Live TV: null (never set here) is left out, so it can't undo what the TV set.
+        live("live_tv_enabled", "boolean", { it.enabled }) { e -> e.bool()?.let { copy(enabled = it) } },
+        live("live_tv_start_on_last_channel", "boolean", { it.startOnLastChannel }) { e -> e.bool()?.let { copy(startOnLastChannel = it) } },
+        live("live_tv_favourites", "string_set", { it.favourites?.sorted() }) { e ->
+            (e["value"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.let { copy(favourites = it.toSet()) }
+        },
+        live("live_tv_favourite_teams", "string", { it.teams }) { e -> e.str()?.let { copy(teams = it) } },
+        live("live_tv_league", "string", { it.league }) { e -> e.str()?.let { copy(league = it) } },
+        live("xmltv_urls", "string", { p -> p.xmltvUrls?.let { json.encodeToString(stringMap, it) } }) { e ->
+            e.str()?.let { raw -> runCatching { json.decodeFromString(stringMap, raw) }.getOrNull() }?.let { copy(xmltvUrls = it) }
+        },
     )
 
     /** Every `feature/key` this table syncs. */
@@ -216,6 +248,7 @@ object LayoutSync {
             when (value) {
                 is Boolean -> put("value", value)
                 is Int -> put("value", value)
+                is List<*> -> put("value", JsonArray(value.map { JsonPrimitive(it.toString()) }))
                 else -> put("value", value.toString())
             }
         }

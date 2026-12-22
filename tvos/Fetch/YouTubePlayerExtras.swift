@@ -5,13 +5,15 @@ import SwiftUI
 
 /// What the YouTube player offers beside the video, as the Android TV's player has it: YouTube's
 /// captions (drawn over the picture, since they come as timed text rather than a track Apple's
-/// player knows), the signed-in channel's Like and Dislike, and the description and comments.
-/// YouTube Kids gets the captions only.
+/// player knows), the signed-in channel's Like, Dislike, Subscribe and playlists, the description
+/// and comments, and what plays next. YouTube Kids gets the captions, and its own feed's next video.
 @MainActor
 final class YouTubeExtrasModel: ObservableObject {
     let videoId: String
     let kids: Bool
     private let kit: FetchKit
+    private let playlistId: String?
+    private let playlistIndex: Int32
 
     @Published private(set) var tracks: [YouTubeCaptionTrackSummary] = []
     @Published private(set) var selectedTrackId: String?
@@ -23,21 +25,50 @@ final class YouTubeExtrasModel: ObservableObject {
     @Published private(set) var ratingPending = false
     /// A short message over the picture: a caption track or a rating that didn't work.
     @Published private(set) var note: String?
+    /// Return YouTube Dislike's counts, when the profile turned them on.
+    @Published private(set) var votes: YouTubeVotesSummary?
+    /// YouTube offers a Subscribe button for the video's channel.
+    @Published private(set) var canSubscribe = false
+    @Published private(set) var subscribed = false
+    @Published private(set) var subscribePending = false
+    private var channelName: String?
+    /// What plays after this one, and what else the end card offers.
+    private(set) var next: YouTubeVideoSummary?
+    private(set) var related: [YouTubeVideoSummary] = []
+    private(set) var playlistTitle: String?
     private var captionTask: Task<Void, Never>?
     private var noteTask: Task<Void, Never>?
 
-    init(videoId: String, kids: Bool, kit: FetchKit) {
-        self.videoId = videoId
+    /// [kidsFeed] is the YouTube Kids tab the video came from: its next videos play after it, in order.
+    init(video: YouTubeVideoSummary, kids: Bool, kidsFeed: [YouTubeVideoSummary], kit: FetchKit) {
+        videoId = video.videoId
+        playlistId = video.playlistId
+        playlistIndex = video.playlistIndex
         self.kids = kids
         self.kit = kit
+        if kids, let index = kidsFeed.firstIndex(where: { $0.videoId == video.videoId }) {
+            let after = Array(kidsFeed.dropFirst(index + 1).prefix(9))
+            next = after.first
+            related = Array(after.dropFirst())
+        }
     }
 
-    /// Reads the tracks and the rating, then shows the track to start with, if any.
+    /// Reads the tracks, the rating and what plays next, then shows the track to start with, if any.
     func load() async {
-        guard let extras = try? await kit.loadYouTubeExtras(videoId: videoId, kids: kids) else { return }
+        guard let extras = try? await kit.loadYouTubeExtras(videoId: videoId, playlistId: playlistId, playlistIndex: playlistIndex, kids: kids) else { return }
         tracks = extras.tracks
         rating = extras.likeStatus
+        channelName = extras.channelName
+        subscribed = extras.subscribed
+        canSubscribe = extras.canSubscribe
+        if !kids {
+            next = extras.next
+            related = extras.related
+            playlistTitle = extras.playlistTitle
+        }
         if let first = extras.defaultTrackId { select(first) }
+        // Extra: the counts show when they come.
+        if !kids { votes = await kit.loadYouTubeVotes(videoId: videoId) }
     }
 
     /// Shows track `id`, or turns captions off with nil. Remembered for the next video.
@@ -95,6 +126,38 @@ final class YouTubeExtrasModel: ObservableObject {
         }
     }
 
+    /// Subscribes to the video's channel, or unsubscribes. Shown at once, undone if YouTube refuses.
+    func toggleSubscription() {
+        guard canSubscribe, !subscribePending else { return }
+        let after = !subscribed
+        subscribed = after
+        subscribePending = true
+        Task {
+            do {
+                try await kit.subscribeYouTube(videoId: videoId, subscribed: after)
+                if let channelName {
+                    show(note: after ? tr("Subscribed to %@", channelName) : tr("Unsubscribed from %@", channelName))
+                } else {
+                    show(note: after ? "Subscribed" : "Unsubscribed")
+                }
+            } catch {
+                subscribed = !after
+                show(note: error.localizedDescription)
+            }
+            subscribePending = false
+        }
+    }
+
+    /// "Like", with the count when the profile shows counts: "Like · 20M".
+    private func ratingTitle(_ name: String, _ count: Int64?) -> String {
+        guard let count else { return tr(name) }
+        return tr(name) + " · " + Self.short(count)
+    }
+
+    static func short(_ count: Int64) -> String {
+        count.formatted(.number.notation(.compactName))
+    }
+
     func show(note text: String) {
         noteTask?.cancel()
         note = tr(text)
@@ -111,8 +174,9 @@ final class YouTubeExtrasModel: ObservableObject {
         return track.name
     }
 
-    /// The transport bar's items: Captions, then Like, Dislike and About this video outside YouTube Kids.
-    func menuItems(onAbout: @escaping () -> Void) -> [UIMenuElement] {
+    /// The transport bar's items: Captions, then Like, Dislike, Subscribe, Save to playlist and
+    /// About this video outside YouTube Kids.
+    func menuItems(onSave: @escaping () -> Void, onAbout: @escaping () -> Void) -> [UIMenuElement] {
         var items: [UIMenuElement] = []
         if !tracks.isEmpty {
             let off = UIAction(title: tr("Off"), state: selectedTrackId == nil ? .on : .off) { [weak self] _ in self?.select(nil) }
@@ -126,10 +190,18 @@ final class YouTubeExtrasModel: ObservableObject {
         if let rating {
             let likes = YouTubeRatings.shared
             let waiting: UIMenuElement.Attributes = ratingPending ? .disabled : []
-            items.append(UIAction(title: tr("Like"), image: UIImage(systemName: rating == likes.LIKE ? "hand.thumbsup.fill" : "hand.thumbsup"),
+            items.append(UIAction(title: ratingTitle("Like", votes?.likes), image: UIImage(systemName: rating == likes.LIKE ? "hand.thumbsup.fill" : "hand.thumbsup"),
                                   attributes: waiting, state: rating == likes.LIKE ? .on : .off) { [weak self] _ in self?.rate(likes.LIKE) })
-            items.append(UIAction(title: tr("Dislike"), image: UIImage(systemName: rating == likes.DISLIKE ? "hand.thumbsdown.fill" : "hand.thumbsdown"),
+            items.append(UIAction(title: ratingTitle("Dislike", votes?.dislikes), image: UIImage(systemName: rating == likes.DISLIKE ? "hand.thumbsdown.fill" : "hand.thumbsdown"),
                                   attributes: waiting, state: rating == likes.DISLIKE ? .on : .off) { [weak self] _ in self?.rate(likes.DISLIKE) })
+        }
+        if canSubscribe {
+            items.append(UIAction(title: subscribed ? tr("Subscribed") : tr("Subscribe"), image: UIImage(systemName: subscribed ? "bell.fill" : "bell"),
+                                  attributes: subscribePending ? .disabled : [], state: subscribed ? .on : .off) { [weak self] _ in self?.toggleSubscription() })
+        }
+        // Signed out there are no playlists to save to; a video that can be rated or subscribed to was asked about signed in.
+        if rating != nil || canSubscribe {
+            items.append(UIAction(title: tr("Save to playlist"), image: UIImage(systemName: "text.badge.plus")) { _ in onSave() })
         }
         items.append(UIAction(title: tr("About this video"), image: UIImage(systemName: "text.bubble")) { _ in onAbout() })
         return items
@@ -140,6 +212,204 @@ final class YouTubeExtrasModel: ObservableObject {
         let controller = UIHostingController(rootView: YouTubeAboutView(videoId: videoId, kit: kit, onClose: onClose))
         controller.modalPresentationStyle = .fullScreen
         return controller
+    }
+
+    /// The page "Save to playlist" opens.
+    func saveController(title: String, kit: FetchKit, onClose: @escaping () -> Void) -> UIViewController {
+        let controller = UIHostingController(rootView: YouTubeSaveView(videoId: videoId, videoTitle: title, kit: kit, onClose: onClose))
+        controller.modalPresentationStyle = .fullScreen
+        return controller
+    }
+}
+
+/// YouTube's "Save" list, as the Android TV's: the signed-in channel's playlists, Watch later first,
+/// ticked when they hold the video, and a new one. Menu goes back to the video.
+struct YouTubeSaveView: View {
+    let videoId: String
+    let videoTitle: String
+    let kit: FetchKit
+    let onClose: () -> Void
+
+    @State private var playlists: [YouTubePlaylistOptionSummary]?
+    /// The playlists holding the video now, by id.
+    @State private var holding: Set<String> = []
+    /// A change YouTube hasn't answered yet; the rows wait for it.
+    @State private var busy = false
+    @State private var message: String?
+    @State private var newTitle = ""
+    @State private var privacy = YouTubePrivacies.shared.PRIVATE
+
+    private static let privacies: [(String, String)] = [
+        (YouTubePrivacies.shared.PRIVATE, "Private"),
+        (YouTubePrivacies.shared.UNLISTED, "Unlisted"),
+        (YouTubePrivacies.shared.PUBLIC, "Public"),
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                Text(tr("Save to playlist")).font(.title2.bold())
+                Text(verbatim: videoTitle).foregroundStyle(.secondary).lineLimit(2)
+                if let message { Text(tr(message)).foregroundStyle(.secondary) }
+                if let playlists {
+                    if playlists.isEmpty { Text(tr("You don’t have any playlists yet.")).foregroundStyle(.secondary) }
+                    ForEach(playlists, id: \.id) { playlist in
+                        Button { toggle(playlist) } label: {
+                            HStack {
+                                Text(verbatim: playlist.title)
+                                Spacer()
+                                if holding.contains(playlist.id) { Image(systemName: "checkmark") }
+                            }
+                            .frame(maxWidth: 1000)
+                        }
+                        .disabled(busy)
+                    }
+                    Text(tr("New playlist")).font(.headline).padding(.top, 20)
+                    TextField(tr("Name"), text: $newTitle).frame(maxWidth: 1000)
+                    HStack(spacing: 24) {
+                        ForEach(Self.privacies, id: \.0) { choice in
+                            Button { privacy = choice.0 } label: {
+                                if privacy == choice.0 { Label(tr(choice.1), systemImage: "checkmark") } else { Text(tr(choice.1)) }
+                            }
+                        }
+                    }
+                    Button(tr("Create")) { create() }
+                        .disabled(busy || newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                } else if message == nil {
+                    Text(tr("Loading your playlists…"))
+                }
+            }
+            .padding(80)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Color.black.opacity(0.92).ignoresSafeArea())
+        .onExitCommand(perform: onClose)
+        .task { await load() }
+    }
+
+    private func load() async {
+        do {
+            let loaded = try await kit.loadYouTubePlaylists(videoId: videoId)
+            holding = Set(loaded.filter(\.containsVideo).map(\.id))
+            playlists = loaded
+        } catch is CancellationError {
+            return
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    /// Adds the video, or takes it out. Shown at once, undone if YouTube refuses.
+    private func toggle(_ playlist: YouTubePlaylistOptionSummary) {
+        guard !busy else { return }
+        let adding = !holding.contains(playlist.id)
+        mark(playlist.id, adding)
+        busy = true
+        Task {
+            do {
+                try await kit.setYouTubeInPlaylist(playlistId: playlist.id, videoId: videoId, inPlaylist: adding)
+                message = adding ? tr("Saved to %@", playlist.title) : tr("Removed from %@", playlist.title)
+            } catch {
+                mark(playlist.id, !adding)
+                message = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+
+    private func mark(_ id: String, _ holds: Bool) {
+        if holds { holding.insert(id) } else { holding.remove(id) }
+    }
+
+    private func create() {
+        guard !busy else { return }
+        let title = newTitle.trimmingCharacters(in: .whitespaces)
+        busy = true
+        Task {
+            do {
+                try await kit.createYouTubePlaylist(title: title, videoId: videoId, privacy: privacy)
+                newTitle = ""
+                message = tr("Saved to %@", title)
+                await load()
+            } catch {
+                message = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+}
+
+/// The end of a video, as on the Android TV: YouTube's Up Next pick (or the playlist's, or the kids
+/// feed's next), playing by itself after ten seconds while autoplay is on, and more to pick from.
+/// Moving to anything else stops the countdown, as does enough videos in a row ([asks]).
+struct YouTubeUpNextView: View {
+    let next: YouTubeVideoSummary?
+    let related: [YouTubeVideoSummary]
+    let playlistTitle: String?
+    let autoplay: Bool
+    /// "Are you still watching?" instead of the countdown.
+    let asks: Bool
+    /// The video to play, and whether the countdown started it.
+    let onPlay: (YouTubeVideoSummary, Bool) -> Void
+    let onClose: () -> Void
+
+    @State private var secondsLeft = 10
+    @State private var stopped = false
+    @FocusState private var closeFocused: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 40) {
+                Text(playlistTitle.map { tr("Next in %@", $0) } ?? tr("Up next")).font(.title2.bold())
+                HStack(alignment: .center, spacing: 60) {
+                    if let next {
+                        YouTubeVideoCard(video: next, action: { onPlay(next, false) }, takesFocus: true)
+                    }
+                    VStack(alignment: .leading, spacing: 24) {
+                        Text(status).font(.headline)
+                        Button(tr("Close"), action: onClose)
+                            .focused($closeFocused)
+                    }
+                }
+                if !related.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 40) {
+                            ForEach(related, id: \.videoId) { video in
+                                YouTubeVideoCard(video: video, action: { onPlay(video, false) }, onFocus: { stopped = true })
+                            }
+                        }
+                        .padding(.vertical, 24)
+                    }
+                }
+            }
+            .padding(80)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onExitCommand(perform: onClose)
+        .onChange(of: closeFocused) { _, focused in
+            if focused { stopped = true }
+        }
+        .task { await countDown() }
+    }
+
+    private var countsDown: Bool { autoplay && !asks && next != nil && !stopped }
+
+    private var status: String {
+        if asks && !stopped { return tr("Are you still watching?") }
+        return countsDown ? trCount("Playing in %ld seconds", secondsLeft) : tr("Select a video to play")
+    }
+
+    private func countDown() async {
+        guard let next else { return }
+        while countsDown {
+            if secondsLeft == 0 {
+                onPlay(next, true)
+                return
+            }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            if countsDown { secondsLeft -= 1 }
+        }
     }
 }
 

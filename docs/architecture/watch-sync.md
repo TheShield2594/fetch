@@ -195,7 +195,23 @@ under (dropped unsent once another account is connected; waiting, uncounted, whi
 Trakt, Simkl and MDBList get it as a history entry with the stop's time (`sync/history`,
 MDBList's `sync/watched`), Trakt's mapped by the episode list known when it is sent. The website's
 own finishes and marks still wait in its tracker's queue above, not here. Marks made by hand to
-Trakt, Simkl or MDBList are still dropped when they fail, as the desktop's are.
+Trakt, Simkl or MDBList are still dropped when they fail there (the desktop keeps them, below).
+
+**Desktop outbox.** The desktop keeps the same outbox (`outbox.json` in the profile's folder,
+`desktop/.../tracking/TrackerOutbox.kt` over the shared `TrackingOutbox`, sent by `TrackingState`),
+with the same limits and account rule, for Trakt, Simkl and MDBList: a finish (a stop at 80%), and
+also a watched mark made by hand, with its own time. A mark taken off again drops its waiting one;
+an unmark that fails isn't kept. It is tried when the profile opens, every 15 minutes while
+anything waits, and after a scrobble that got through. The website's finishes and marks wait in its
+tracker's queue, as above.
+
+**Removing a card from Continue Watching on the desktop** hides it here at once and removes the
+title's resume points, every episode's, from the paired website and every connected tracker,
+whichever is the watch progress source. The removals go into the outbox at once but are only sent
+after six seconds, the time Undo shows for (the TV's `CW_REMOVAL_UNDO_WINDOW_MS`): Undo drops them
+and puts the card back (`WatchHistory.unhide`, unless the title was played again meanwhile), and
+closing Fetch in that time sends them at the next start. A point saved more than 15 minutes (the
+clock skew) after the removal stays.
 
 **Removing a card from Continue Watching on the Apple TV** (`FetchKit.hideFromContinueWatching`)
 does what the TV's `WatchProgressRepositoryImpl.removeProgress` does: the card goes at once
@@ -206,7 +222,22 @@ saved since the last read goes too) and on Trakt, Simkl and MDBList when connect
 (`DELETE sync/playback/{id}`; MDBList's playback removal). One that can't go now (unreachable, a
 server error) is kept in the outbox above and sent again; a retry removes only points dated up to
 15 minutes (the clock skew) after the removal, so a point saved since by watching the title again
-stays. A website removal kept for one website profile is dropped once another has the slot. Importing either list on the Apple TV
+stays. A website removal kept for one website profile is dropped once another has the slot.
+Removing a show's card there also writes the TV's Next Up dismissal
+(`trakt_settings.dismissed_next_up_keys`, by the shared `NextUpDismissals` and
+`SyncedNextUpDismissals`), so the show stays off Next Up on the profile's other devices, and one
+written on the TV hides the show's Next Up here. The TV's rules hold: a dismissal hides a Next Up
+card only, never something part watched; a later episode offered, the dismissed unaired episode
+airing, playing the show or marking it watched, or Settings › Layout › Hidden from Up Next brings
+it back. The Apple TV's progress doesn't keep the episode a card came from, so its dismissals
+carry no seed and it never brings a show back for a moved seed alone (the later episode that
+follows from one does). A dismissal or restore the website doesn't have yet counts at once, is
+kept on disk and is sent again with each watch-state read.
+The desktop does the same (`AppState.removeFromContinueWatching`, by the shared `NextUpHiding` both
+use): removing a show's card, Next Up or part watched, writes the dismissal, a synced dismissal hides
+the show's Next Up there, and Undo, playing the show, marking it watched or Settings › Layout ›
+Hidden from Up Next takes it back. It goes up with the desktop's other settings, merged show by show
+(`SyncSettingsBlob.mergeSharedSettings`), so one made on a TV meanwhile stays. Importing either list on the Apple TV
 (`FetchKit.importAniList`, `importMal`), as the TV's import into its local marks does, only adds
 watched marks (`mal:<id>:<episode>`) to the profile on that Apple TV, never resume points, Next
 Up or anything on the website.
@@ -349,7 +380,7 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
 - The TV keeps polling while a screen collects website state, including on a backgrounded app
   that keeps the flow alive.
 - Media-server items (`srv1` ids) never reach the website; they stay on the device. On the Apple
-  TV a mark made by hand on one goes to its server (Jellyfin and Emby `PlayedItems`, Plex
+  TV and the desktop (`ServersState.mirrorWatched`, `playedStates`) a mark made by hand on one goes to its server (Jellyfin and Emby `PlayedItems`, Plex
   `/:/scrobble` and `/:/unscrobble`), and opening one takes the server's played state into the
   marks (`ServerUserStateProjection` on the TV). A mark made by hand on a catalog title goes to
   each server's copy of it too, found by IMDb id as its sources are (`DeviceMediaServers.mirrorPlayed`,
@@ -357,11 +388,11 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
 - The website's profile PIN token lives 11 h in memory on the TV; after it expires a locked
   profile shows nothing until the PIN is entered again.
 - The desktop's and the Apple TV's queue of unsent website finishes, marks and unmarks is in
-  memory only: lost if the app quits first. The desktop's Trakt, Simkl and MDBList scrobbles and
-  marks aren't kept when they fail; the Apple TV keeps their finishes (and its AniList and
-  MyAnimeList finishes, and its Continue Watching removals) in its outbox on disk, but not their
-  marks made by hand.
-- A Continue Watching removal the Apple TV replays later removes a resume point saved within 15
+  memory only: lost if the app quits first. Both keep Trakt, Simkl and MDBList finishes and their
+  Continue Watching removals in an outbox on disk (the Apple TV its AniList and MyAnimeList finishes
+  too); the desktop also keeps watched marks made by hand, the Apple TV doesn't. Neither keeps an
+  unmark that fails.
+- A Continue Watching removal the Apple TV or the desktop replays later removes a resume point saved within 15
   minutes after it (the clock skew), even one saved by watching again in that window.
 - Holds on the TV are in memory: after a restart, a waiting mark or unmark shows its old state
   until the outbox's first drain (at start-up) holds it again.
@@ -399,6 +430,10 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
   read on the Apple TV with `shared/.../core/sync/SyncedLayoutSettings.kt`, and its shuffle cards,
   `shared/src/commonMain/kotlin/com/fetch/tv/data/history/ShuffleContinueWatching.kt` (with the
   Apple TV's `tvos/kit/.../Shuffle.kt`)
+- Next Up dismissals: `shared/src/commonMain/kotlin/com/fetch/tv/data/local/NextUpDismissals.kt`
+  (the TV's rules), and for the Apple TV `shared/.../core/sync/SyncedNextUpDismissals.kt` and
+  `tvos/kit/.../NextUpDismissing.kt` (`FetchKit.hideFromContinueWatching`, `hiddenNextUp`, `restoreNextUp`);
+  for the Apple TV and the desktop `shared/.../data/history/NextUpHiding.kt`, and the desktop's `AppState.restoreNextUp`
 - The Apple TV title page's Play pick: `shared/src/commonMain/kotlin/com/fetch/tv/data/history/NextToWatch.kt`
   (`FetchKit.nextToWatch`, read by `tvos/Fetch/DetailView.swift`)
 - Desktop and Apple TV: `shared/src/commonMain/kotlin/com/fetch/tv/data/website/api/WebsiteWatchTracker.kt`
@@ -410,7 +445,8 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
   and the progress-source rules they share, `shared/src/commonMain/kotlin/com/fetch/tv/data/tracking/TrackingProgress.kt`
   (the Apple TV's player calls the hooks from `tvos/Fetch/EpisodePlayback.swift`, which skips them for a Live TV channel),
   the Apple TV's outbox `tvos/kit/src/appleMain/kotlin/com/fetch/tv/kit/Outbox.kt` over the shared
-  `shared/src/commonMain/kotlin/com/fetch/tv/data/tracking/TrackingOutbox.kt`, and the Trakt episode mapping
+  `shared/src/commonMain/kotlin/com/fetch/tv/data/tracking/TrackingOutbox.kt`, the desktop's
+  `desktop/src/main/kotlin/com/fetch/desktop/tracking/TrackerOutbox.kt` and `TrackingState.kt` over the same, and the Trakt episode mapping
   `shared/src/commonMain/kotlin/com/fetch/tv/data/repository/TraktEpisodeMapping.kt` (the TV's
   `TraktEpisodeMappingService` uses it too)
 
@@ -425,7 +461,7 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 ```
 
 ```bash
-./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*' --tests '*WatchHistory*' --tests '*ShuffleContinueWatching*' --tests '*NextToWatch*' --tests '*TrackingOutbox*' --tests '*TraktEpisodeMapping*' --tests '*TraktReadRemap*'
+./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*' --tests '*WatchHistory*' --tests '*NextUpDismissals*' --tests '*NextUpHiding*' --tests '*ShuffleContinueWatching*' --tests '*NextToWatch*' --tests '*TrackingOutbox*' --tests '*TraktEpisodeMapping*' --tests '*TraktReadRemap*'
 ```
 
 ```bash
@@ -433,7 +469,7 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 ```
 
 ```bash
-./gradlew :desktop:test --tests '*FetchWebsite*'
+./gradlew :desktop:test --tests '*FetchWebsite*' --tests '*TrackerOutbox*' --tests '*TrackingState*'
 ```
 
 ```bash

@@ -19,16 +19,36 @@ fun tvCatalogKey(addonId: String, type: String, catalogId: String): String = cat
 
 /**
  * The order of Home's catalog rows, as the TV's Catalog order screen keeps it
- * ([DesktopSettings.catalogOrder], in the TV's keys so it syncs). Pinned rows still lead, in pin
- * order; then the saved order; then rows it doesn't know yet, in addon order.
+ * ([DesktopSettings.catalogOrder], in the TV's keys so it syncs), then rows it doesn't know yet, in
+ * addon order. Pins aside: they lead on Home whatever the order ([HomeLayout.middle]).
  */
 object HomeCatalogOrder {
-    fun <T> ordered(rows: List<T>, settings: DesktopSettings, key: (T) -> String, tvKey: (T) -> String?): List<T> {
-        val pinned = settings.pinnedCatalogs
+    fun <T> ordered(rows: List<T>, settings: DesktopSettings, tvKey: (T) -> String?): List<T> {
         val index = settings.catalogOrder.withIndex().associate { it.value to it.index }
-        val (first, rest) = rows.partition { key(it) in pinned }
-        return first.sortedBy { pinned.indexOf(key(it)) } +
-            rest.withIndex().sortedWith(compareBy({ tvKey(it.value)?.let(index::get) ?: Int.MAX_VALUE }, { it.index })).map { it.value }
+        return rows.withIndex().sortedWith(compareBy({ tvKey(it.value)?.let(index::get) ?: Int.MAX_VALUE }, { it.index })).map { it.value }
+    }
+
+    /** [settings] with the pins from before they synced ([DesktopSettings.pinnedCatalogs], by desktop key) as synced ones. */
+    fun withSyncedPins(settings: DesktopSettings, rows: List<OrderedCatalog>): DesktopSettings {
+        val old = settings.pinnedCatalogs.mapNotNull { key -> rows.firstOrNull { it.key == key }?.tvKey }
+        if (old.isEmpty()) return settings
+        return settings.copy(
+            pinnedCatalogs = settings.pinnedCatalogs.filter { key -> rows.none { it.key == key } },
+            layout = settings.layout.copy(pinnedHomeRows = (settings.layout.pinnedHomeRows + old).distinct())
+        )
+    }
+
+    /** [settings] with the row [tvKey] pinned below the rows already pinned, or no longer pinned. */
+    fun setPinned(settings: DesktopSettings, tvKey: String, pinned: Boolean): DesktopSettings {
+        val without = settings.layout.pinnedHomeRows - tvKey
+        return settings.copy(layout = settings.layout.copy(pinnedHomeRows = if (pinned) without + tvKey else without))
+    }
+
+    /** [settings] with the pin [tvKey] moved past the next pin of [visible], the pins whose rows are here now. */
+    fun movePin(settings: DesktopSettings, visible: List<String>, tvKey: String, delta: Int): DesktopSettings {
+        val neighbour = visible.indexOf(tvKey).takeIf { it >= 0 }?.let { visible.getOrNull(it + delta) } ?: return settings
+        val pins = settings.layout.pinnedHomeRows.map { if (it == tvKey) neighbour else if (it == neighbour) tvKey else it }
+        return settings.copy(layout = settings.layout.copy(pinnedHomeRows = pins))
     }
 
     /** Whether [row] is hidden from Home: by its desktop key, or by the TV's (from a sync). */
@@ -36,18 +56,18 @@ object HomeCatalogOrder {
         row.key in settings.disabledCatalogs || row.tvKey in settings.disabledCatalogs
 
     /**
-     * [settings] after moving [row] by [delta] places among [rows] (Home's whole list, hidden ones
-     * included). The order then holds every row, and pins become plain positions.
+     * [settings] after moving [row] by [delta] places among [rows] (Home's catalogs, hidden and
+     * pinned ones left out). The order then holds every row; the ones left out keep their place in it.
      */
     fun move(settings: DesktopSettings, rows: List<OrderedCatalog>, row: OrderedCatalog, delta: Int): DesktopSettings {
-        val current = ordered(rows, settings, { it.key }, { it.tvKey }).map { it.tvKey }.distinct().toMutableList()
+        val current = ordered(rows, settings) { it.tvKey }.map { it.tvKey }.distinct().toMutableList()
         val from = current.indexOf(row.tvKey)
         val to = (from + delta).coerceIn(0, current.lastIndex)
         if (from < 0 || from == to) return settings
         current.add(to, current.removeAt(from))
-        // Keys of rows not loaded right now keep their place after the known ones.
-        val unknown = settings.catalogOrder.filter { it !in current }
-        return settings.copy(catalogOrder = current + unknown, pinnedCatalogs = emptyList())
+        val next = current.iterator()
+        val kept = settings.catalogOrder.map { if (it in current && next.hasNext()) next.next() else it }
+        return settings.copy(catalogOrder = kept + next.asSequence())
     }
 
     fun setEnabled(settings: DesktopSettings, row: OrderedCatalog, enabled: Boolean): DesktopSettings {
@@ -55,7 +75,9 @@ object HomeCatalogOrder {
         return settings.copy(disabledCatalogs = if (enabled) without else without + row.key)
     }
 
-    fun reset(settings: DesktopSettings): DesktopSettings = settings.copy(catalogOrder = emptyList(), pinnedCatalogs = emptyList())
+    fun reset(settings: DesktopSettings): DesktopSettings = settings.copy(
+        catalogOrder = emptyList(), pinnedCatalogs = emptyList(), layout = settings.layout.copy(pinnedHomeRows = emptyList())
+    )
 }
 
 // --- Sync, as the TV's HomeCatalogSettingsSyncService ---
@@ -69,7 +91,9 @@ data class SyncCatalogItem(
     val order: Int = 0,
     @SerialName("custom_title") val customTitle: String = "",
     @SerialName("is_collection") val isCollection: Boolean = false,
-    @SerialName("collection_id") val collectionId: String = ""
+    @SerialName("collection_id") val collectionId: String = "",
+    /** One of [HomeLayout.BUILT_INS], for a built-in row. */
+    @SerialName("built_in") val builtIn: String = ""
 )
 
 @Serializable
@@ -92,7 +116,8 @@ object HomeCatalogSync {
     /**
      * Home's catalogs and collections in their order with whether each shows, as the TV pushes
      * them. [collectionIds] are this profile's collections; each goes where Home shows it (after
-     * the catalog it follows in the Home catalogs order, `layout.homeOrder`), as on TV.
+     * the catalog it follows in the Home catalogs order, `layout.homeOrder`), as on TV, and so do
+     * the built-in rows. Pins aren't in it: they sync on their own.
      * Collections only the account knows keep their place from [remote], and custom titles the
      * TV set are kept too.
      */
@@ -103,7 +128,7 @@ object HomeCatalogSync {
         collectionIds: List<String> = emptyList()
     ): SyncHomeCatalogPayload {
         val distinct = catalogs.distinctBy { it.tvKey }
-        val ordered = HomeCatalogOrder.ordered(distinct, settings, { it.key }, { it.tvKey })
+        val ordered = HomeCatalogOrder.ordered(distinct, settings) { it.tvKey }
         val byTvKey = ordered.associateBy { it.tvKey }
         val remoteItems = remote?.items.orEmpty().sortedBy { it.order }
         val titles = remoteItems.associate { itemKey(it) to it.customTitle }
@@ -126,7 +151,8 @@ object HomeCatalogSync {
             catalogs = catalogKeys,
             collections = (collectionIds + remoteCollections.keys).distinct(),
             order = placement,
-            followAddonsOrder = true
+            followAddonsOrder = true,
+            builtIns = HomeLayout.BUILT_INS
         )
         val hidden = settings.disabledCatalogs.toSet()
         val items = keys.mapIndexedNotNull { index, key ->
@@ -139,6 +165,8 @@ object HomeCatalogSync {
                     order = index,
                     customTitle = titles[key].orEmpty()
                 )
+            } else if (key in HomeLayout.BUILT_INS) {
+                SyncCatalogItem(addonId = "", type = "", catalogId = "", enabled = key !in hidden, order = index, builtIn = key)
             } else {
                 val id = key.removePrefix(COLLECTION_PREFIX)
                 val local = id in collectionIds
@@ -159,34 +187,41 @@ object HomeCatalogSync {
 
     /** The TV's order key for [item]: `addonId_type_catalogId`, or `collection_<id>`. */
     private fun itemKey(item: SyncCatalogItem): String =
-        if (item.isCollection) HomeLayout.collectionKey(item.collectionId) else tvCatalogKey(item.addonId, item.type, item.catalogId)
+        if (item.builtIn.isNotEmpty()) item.builtIn else if (item.isCollection) HomeLayout.collectionKey(item.collectionId) else tvCatalogKey(item.addonId, item.type, item.catalogId)
 
     /**
      * [settings] with the account's order, hidden catalogs and collections and "Hide unreleased"
      * (when the payload has it). The payload's collection places become Home's order
      * (`layout.homeOrder`, in the TV's keys). Hidden filter rows, which only this app has, stay
-     * hidden, as do hidden collections the payload doesn't name.
+     * hidden, as do hidden collections and built-in rows the payload doesn't name; a built-in row
+     * it doesn't name also keeps its place here (an older website, or nobody arranged it there yet).
      */
     fun apply(settings: DesktopSettings, remote: SyncHomeCatalogPayload, hasHideUnreleased: Boolean): DesktopSettings {
         val sorted = remote.items.sortedBy { it.order }
-        val catalogs = sorted.filter { !it.isCollection }
+        val builtIns = sorted.filter { it.builtIn in HomeLayout.BUILT_INS }
+        val catalogs = sorted.filter { !it.isCollection && it.builtIn.isEmpty() }
         val collections = sorted.filter { it.isCollection && it.collectionId.isNotBlank() }
-        if (catalogs.isEmpty() && collections.isEmpty()) return settings
-        val named = collections.map(::itemKey).toSet()
+        if (catalogs.isEmpty() && collections.isEmpty() && builtIns.isEmpty()) return settings
+        val named = (collections + builtIns).map(::itemKey).toSet()
         // Without catalogs in the payload, the catalog order and hidden catalogs stay as they are.
         val hasCatalogs = catalogs.isNotEmpty()
-        val disabled = sorted.filter { !it.enabled && (if (it.isCollection) it.collectionId.isNotBlank() else hasCatalogs) }.map(::itemKey)
+        val disabled = sorted.filter { !it.enabled && (if (it.builtIn.isNotEmpty()) it in builtIns else if (it.isCollection) it.collectionId.isNotBlank() else hasCatalogs) }.map(::itemKey)
         val localOnly = settings.disabledCatalogs.filter {
-            if (it.startsWith(COLLECTION_PREFIX)) it !in named else it.startsWith("filter|") || !hasCatalogs
+            if (it.startsWith(COLLECTION_PREFIX) || it in HomeLayout.BUILT_INS) it !in named else it.startsWith("filter|") || !hasCatalogs
         }
         return settings.copy(
             catalogOrder = if (hasCatalogs) catalogs.map(::itemKey) else settings.catalogOrder,
-            pinnedCatalogs = if (hasCatalogs) emptyList() else settings.pinnedCatalogs,
             disabledCatalogs = localOnly + disabled,
             hideUnreleased = if (hasHideUnreleased) remote.hideUnreleasedContent else settings.hideUnreleased,
-            layout = if (collections.isEmpty()) settings.layout else settings.layout.copy(homeOrder = sorted.map(::itemKey).distinct())
+            layout = if (collections.isEmpty() && builtIns.isEmpty()) settings.layout
+            else settings.layout.copy(homeOrder = withLocalBuiltIns(sorted.map(::itemKey).distinct(), settings.layout.homeOrder))
         )
     }
+
+    /** [order] with the built-in rows only [local] places put back at their places there, as the TV does. */
+    private fun withLocalBuiltIns(order: List<String>, local: List<String>): List<String> =
+        local.withIndex().filter { it.value in HomeLayout.BUILT_INS && it.value !in order }
+            .fold(order.toMutableList()) { keys, (index, key) -> keys.apply { add(index.coerceAtMost(size), key) } }
 
     fun decode(settingsJson: JsonObject): Pair<SyncHomeCatalogPayload, Boolean>? = runCatching {
         json.decodeFromJsonElement(SyncHomeCatalogPayload.serializer(), settingsJson) to settingsJson.containsKey(HIDE_UNRELEASED)

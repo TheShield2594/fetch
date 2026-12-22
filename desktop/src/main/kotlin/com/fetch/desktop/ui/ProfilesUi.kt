@@ -333,6 +333,8 @@ fun ProfilesSettingsPage(state: AppState) {
         }
     }
 
+    if (onMain) BackupSection(state)
+
     if (creating) {
         ProfileSetupEditorDialog(profiles, initial = null, state = state, onDismiss = { creating = false }, onDone = { state.message = it }, onCreated = { created ->
             if (created.limits.isRestricted) nudgeFor = created

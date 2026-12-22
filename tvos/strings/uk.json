@@ -184,7 +184,6 @@
   "Hide watched": "Сховати переглянуте",
   "Higher resolution than this Apple TV shows": "Роздільність вища, ніж показує цей Apple TV",
   "Highest rated": "З найвищим рейтингом",
-  "Hold Select on an addon’s catalog to move it up or down.": "Утримуйте «Вибрати» на каталозі доповнення, щоб перемістити його вгору або вниз.",
   "Home rows": "Ряди головного екрана",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Ряди головного екрана зберігаються на сайті Fetch: створіть пару для цього Apple TV, щоб вибрати їх.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Скільки чекати потоки, каталоги й відомості кожного доповнення, перш ніж відмовитися від нього",
@@ -505,5 +504,13 @@
   "Channel number": "Номер каналу",
   "Next channel": "Наступний канал",
   "Previous channel": "Попередній канал",
-  "No guide": "Немає програми"
+  "No guide": "Немає програми",
+  "Hold Select on a row to pin or move it.": "Утримуйте «Вибрати» на рядку, щоб закріпити або перемістити його.",
+  "Reconnecting to %@…": "Повторне підключення до %@…",
+  "Black": "Чорний",
+  "Light gray": "Світло-сірий",
+  "Green": "Зелений",
+  "Magenta": "Пурпуровий",
+  "Red": "Червоний",
+  "Orange": "Помаранчевий"
 }

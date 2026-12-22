@@ -1,7 +1,9 @@
 package com.fetch.desktop.parental
 
 import com.fetch.desktop.data.ProfileLimits
+import com.fetch.tv.core.parental.ApprovedTitle
 import com.fetch.tv.core.parental.CertificationLevel
+import com.fetch.tv.core.parental.KidsRules
 import com.fetch.tv.core.parental.ProfilePinHasher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +48,59 @@ class ParentalTest {
         assertEquals(ScreenTimeBlock.DAILY, Parental.block(limits, used, noon))
         assertNull(Parental.block(limits, used.copy(extraMinutes = 15), noon))
         assertNull(Parental.block(limits, used.copy(unlimited = true), noon))
+    }
+
+    @Test
+    fun `the website's kids rules apply on top of the limits here, the stricter winning`() {
+        val rules = KidsRules(dailyMinutes = 30, bedtimeStartMinute = 19 * 60, bedtimeEndMinute = 8 * 60)
+        val noon = LocalDateTime.of(2026, 11, 2, 12, 0)
+        val used = ScreenTimeDay("2026-11-02", watchedMs = 30 * 60_000L)
+        assertEquals(ScreenTimeBlock.DAILY, Parental.block(ProfileLimits(), used, noon, rules))
+        assertEquals(ScreenTimeBlock.DAILY, Parental.block(ProfileLimits(dailyMinutes = 60), used, noon, rules))
+        assertEquals(ScreenTimeBlock.DAILY, Parental.block(ProfileLimits(dailyMinutes = 15), used, noon, rules.copy(dailyMinutes = 60)))
+        val fresh = ScreenTimeDay("2026-11-02")
+        assertNull(Parental.block(ProfileLimits(), fresh, noon, rules))
+        assertEquals(ScreenTimeBlock.BEDTIME, Parental.block(ProfileLimits(), fresh, noon.withHour(7), rules))
+        assertNull("without the rules, morning ends at 7:00", Parental.block(ProfileLimits(bedtimeStartMinute = 19 * 60), fresh, noon.withHour(7)))
+    }
+
+    @Test
+    fun `time a parent adds at bedtime holds bedtime off for that long`() {
+        val limits = ProfileLimits(bedtimeStartMinute = 20 * 60)
+        val nine = LocalDateTime.of(2026, 11, 2, 21, 0)
+        val nowMs = nine.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val day = Parental.withMoreTime(ScreenTimeDay("2026-11-02"), 15, nowMs)
+        assertNull(Parental.block(limits, day, nine.plusMinutes(14)))
+        assertEquals(ScreenTimeBlock.BEDTIME, Parental.block(limits, day, nine.plusMinutes(15)))
+        assertNull(Parental.block(limits, Parental.withMoreTime(day, null, nowMs), nine.plusHours(2)))
+    }
+
+    @Test
+    fun `approved titles only shows those a parent approved and nothing else`() {
+        val rules = KidsRules(approvedTitlesOnly = true, approvedTitles = listOf(ApprovedTitle(listOf("tmdb:9", "tt9"), "movie", "Nine")))
+        fun shows(id: String, type: String = "movie", lists: ProfileTitleLists = ProfileTitleLists.Empty, r: KidsRules? = rules) =
+            Parental.mayShow(ProfileLimits(), lists, r, id, null, type) { false }
+        assertTrue(shows("tt9"))
+        assertFalse("the same id of the other kind", shows("tmdb:9", "series"))
+        assertFalse(shows("tt1"))
+        assertTrue(shows("tt1", lists = ProfileTitleLists(allowed = listOf(ParentalTitle(listOf("tt1"), "movie", "One")))))
+        assertFalse("hidden wins", shows("tt9", lists = ProfileTitleLists(hidden = listOf(ParentalTitle(listOf("tt9"), "movie", "Nine")))))
+        assertTrue(shows("tt1", r = rules.copy(approvedTitlesOnly = false)))
+        // Outside that mode an approved title still beats the rating limit.
+        assertTrue(Parental.mayShow(teens, ProfileTitleLists.Empty, rules.copy(approvedTitlesOnly = false), "tt9", null, "movie") { false })
+        assertFalse(Parental.mayShow(teens, ProfileTitleLists.Empty, rules.copy(approvedTitlesOnly = false), "tt1", null, "movie") { false })
+    }
+
+    @Test
+    fun `a kids Home leads with the approved movies and shows, newest first`() {
+        val rules = KidsRules(
+            approvedTitlesOnly = true,
+            approvedTitles = listOf(ApprovedTitle(listOf("tt1"), "movie", "A"), ApprovedTitle(listOf("tt2"), "movie", "B"), ApprovedTitle(listOf("tt3"), "series", "C"))
+        )
+        val (movies, shows) = approvedTitleRows(rules, ProfileTitleLists.Empty)
+        assertEquals(listOf("B", "A"), movies.map { it.name })
+        assertEquals(listOf("C"), shows.map { it.name })
+        assertTrue(approvedTitleRows(rules.copy(approvedTitlesOnly = false), ProfileTitleLists.Empty).first.isEmpty())
     }
 
     @Test

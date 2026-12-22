@@ -1,7 +1,12 @@
 package com.fetch.desktop.ui
 
 import kotlinx.datetime.toKotlinLocalDate
+import com.fetch.desktop.home.homeNewEpisodes
+import com.fetch.desktop.home.homeWatchlist
+import com.fetch.desktop.home.isChart
+import com.fetch.desktop.poster.withCustomPosterUrls
 import com.fetch.desktop.i18n.tr
+import com.fetch.desktop.parental.toPreview
 import com.fetch.desktop.SettingsPage
 import com.fetch.desktop.data.givesStreams
 import androidx.compose.animation.Crossfade
@@ -91,6 +96,7 @@ private fun HomeContent(state: AppState) {
     val kids = state.kidsHome
     val continueWatching = if (settings.showContinueWatching) state.continueWatching else emptyList()
     val homeRows = state.homeRows
+    val pins = layout.pinnedHomeRows
     // Layout › Hero catalogs: the hero cycles through their titles (the TV's hero carousel).
     val carousel = state.heroCarousel()
     var carouselIndex by remember { mutableStateOf(0) }
@@ -99,8 +105,9 @@ private fun HomeContent(state: AppState) {
     val fallback: HeroSubject? = carousel.takeIf { it.isNotEmpty() }?.let { HeroSubject.Title(it[carouselIndex % it.size]) }
         ?: continueWatching.firstOrNull()?.let { HeroSubject.Resume(it) }
         ?: (
-            homeRows.asSequence().flatMap { it.items }.firstOrNull { it.background != null }
-                ?: homeRows.asSequence().flatMap { it.items }.firstOrNull()
+            homeRows.sortedBy { row -> pins.indexOf(row.ordered.tvKey).takeIf { it >= 0 } ?: Int.MAX_VALUE }.flatMap { it.items }.let { titles ->
+                titles.firstOrNull { it.background != null } ?: titles.firstOrNull()
+            }
             )?.let { HeroSubject.Title(it) }
     var hovered by remember { mutableStateOf<HeroSubject?>(null) }
     var featured by remember { mutableStateOf<HeroSubject?>(null) }
@@ -139,6 +146,12 @@ private fun HomeContent(state: AppState) {
     }
     // The YouTube row's subscriptions, fetched again when older than ten minutes.
     LaunchedEffect(settings.youtube.homeRowEnabled, state.youtube.signedIn) { state.youtube.onHomeVisible() }
+    LaunchedEffect(state.liveTv.shown, settings.layout.liveTv) {
+        while (true) {
+            state.liveTv.refreshLiveNow()
+            delay(60_000)
+        }
+    }
     val baseActions = remember(state) {
         ContinueWatchingActions(
             onPlay = { state.openContinueWatching(it, play = true) },
@@ -257,12 +270,35 @@ private fun HomeContent(state: AppState) {
                         ContinueWatchingRow(upcoming, cwActions, onHover = { hovered = HeroSubject.Resume(it) }, title = tr("Upcoming"))
                     }
                 }
+                // "Approved titles only" on a kids profile: its approved titles come first.
+                if (kids) {
+                    val (movies, shows) = com.fetch.desktop.parental.approvedTitleRows(state.kidsRules, state.titleLists)
+                    listOf("Movies" to movies, "Shows" to shows).filter { it.second.isNotEmpty() }.forEach { (title, titles) ->
+                        item(key = "approved-$title") {
+                            MediaRowView(
+                                title = tr(title),
+                                subtitle = null,
+                                items = titles.map { it.toPreview() },
+                                loading = false,
+                                error = null,
+                                onOpen = { state.navigate(Screen.Detail(it)) },
+                                onHover = {},
+                                showLabels = settings.showPosterLabels
+                            )
+                        }
+                    }
+                }
+                // The games on live channels now and coming up (not on a kids Home), your watchlist and new episodes.
+                val liveNow = state.liveTv.shown && !kids && state.liveTv.liveNow.let { it.onNow.isNotEmpty() || it.upcoming.isNotEmpty() || it.league != null }
+                val watchlist = state.homeWatchlist()
+                val newEpisodes = state.homeNewEpisodes()
                 // "YouTube subscriptions" (Settings › YouTube), after Continue Watching as on TV.
                 if (state.youtube.homeRowShown && !kids) {
                     item(key = "youtube") { YouTubeHomeRow(state) }
                 }
-                // Collections pinned to the top, Because you watched, then the catalogs and the
-                // other collections in the Home catalogs order, then your servers' rows (see HomeLayout).
+                // Collections pinned to the top, Because you watched, then the catalogs, the other
+                // collections and the built-in rows in the Home catalogs order, then your servers' rows
+                // (see HomeLayout).
                 val becauseYouWatched = state.tmdb.becauseYouWatched
                 val catalogByKey = homeRows.associateBy { it.key }
                 val collectionById = state.collections.collections.associateBy { it.id }
@@ -276,17 +312,39 @@ private fun HomeContent(state: AppState) {
                     serverFilters = state.serverFilterRows.map { it.row.id },
                     servers = state.servers.rows.map { it.key },
                     order = layout.homeOrder,
-                    pinnedCatalogs = settings.pinnedCatalogs,
+                    pins = pins,
                     hidden = settings.disabledCatalogs.toSet(),
-                    // Catalogs arrive in their order (homeRows); the saved order only places collections.
+                    // Catalogs arrive in their order (homeRows); the saved order only places the other rows.
                     followAddonsOrder = true,
                     kids = kids,
                     // A synced order names catalogs by the TV's keys.
-                    aliases = homeRows.filter { it.filter == null }.associate { it.tvKey() to it.key }
+                    aliases = homeRows.filter { it.filter == null }.associate { it.tvKey() to it.key },
+                    builtIns = listOfNotNull(
+                        com.fetch.desktop.home.HomeLayout.LIVE_NOW.takeIf { liveNow },
+                        com.fetch.desktop.home.HomeLayout.WATCHLIST.takeIf { watchlist.isNotEmpty() },
+                        com.fetch.desktop.home.HomeLayout.NEW_EPISODES.takeIf { newEpisodes.isNotEmpty() }
+                    )
                 )
                 val showAddonNames = settings.showAddonName && !kids
                 items(rowRefs, key = { it.key }) { ref ->
                     when (ref) {
+                        is com.fetch.desktop.home.HomeRowRef.BuiltIn -> when (ref.key) {
+                            com.fetch.desktop.home.HomeLayout.LIVE_NOW -> LiveNowRow(state)
+                            com.fetch.desktop.home.HomeLayout.WATCHLIST -> MediaRowView(
+                                title = tr("Watchlist"),
+                                subtitle = null,
+                                items = watchlist.withCustomPosterUrls(layout.posterPatternFor(com.fetch.desktop.poster.CustomPosterScreen.HOME)),
+                                loading = false,
+                                error = null,
+                                onOpen = { state.navigate(Screen.Detail(it)) },
+                                onHover = { hovered = HeroSubject.Title(it) },
+                                showLabels = settings.showPosterLabels
+                            )
+                            else -> ContinueWatchingRow(
+                                newEpisodes, cwActions, onHover = { hovered = HeroSubject.Resume(it) }, title = tr("New episodes"),
+                                badge = { it.airedBadge() }
+                            )
+                        }
                         is com.fetch.desktop.home.HomeRowRef.Collection -> collectionById[ref.id]?.let { collection ->
                             CollectionRowView(collection, onOpen = { state.navigate(Screen.Folder(collection.id, it.id)) }, onHover = { heroFolder = it })
                         }
@@ -294,7 +352,7 @@ private fun HomeContent(state: AppState) {
                             MediaRowView(
                                 title = tr("Because you watched %1\$s", row.seed.name),
                                 subtitle = null,
-                                items = row.items.filter { state.allowed(it) && !(settings.hideUnreleased && com.fetch.desktop.isUnreleased(it)) },
+                                items = row.items.filter { state.allowed(it) && state.titleVisibility.onHome(it) && !(settings.hideUnreleased && com.fetch.desktop.isUnreleased(it)) },
                                 loading = false,
                                 error = null,
                                 onOpen = { state.navigate(Screen.Detail(it)) },
@@ -303,8 +361,10 @@ private fun HomeContent(state: AppState) {
                             )
                         }
                         is com.fetch.desktop.home.HomeRowRef.Catalog -> catalogByKey[ref.key]?.let { row ->
+                            val chart = state.isChart(row.ordered.tvKey)
                             CatalogRowView(
-                                state.homeRowItems(row),
+                                state.homeRowItems(row).let { if (chart) it.copy(items = com.fetch.tv.data.home.HomeChartMemory.topTen(it.items)) else it },
+                                ranked = chart,
                                 onOpen = { state.navigate(Screen.Detail(it)) },
                                 onHover = {
                                     hovered = HeroSubject.Title(it)

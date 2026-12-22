@@ -1,5 +1,6 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.data.website.device.DeviceHomeRows
 import com.fetch.tv.core.sync.SyncedLayoutSettings
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.ContinueWatchingCardStyle
@@ -44,12 +45,37 @@ class HomeRowChoice(
     val key: String,
     /** The row's name as Home shows it: the name the profile gave it, else its own. */
     val name: String,
-    /** What it is, in English for the screen to translate: the catalog's type ("Movie"), or "Folder row" for a collection. */
+    /**
+     * What it is, in English for the screen to translate: the catalog's type ("Movie"), "Folder
+     * row" for a collection, or what a built-in row holds. A built-in row's [name] is English too.
+     */
     val kind: String,
-    /** The catalog's addon; null for a collection. */
+    /** The catalog's addon; null for a collection or a built-in row. */
     val addonName: String?,
     val shown: Boolean,
+    /** Live now, Watchlist or New episodes ([DeviceHomeRows]). */
+    val builtIn: Boolean = false,
+    /** Pinned to the top of Home. */
+    val pinned: Boolean = false,
+    /** Whether it can be pinned: a folder shown above the catalogs already is on top. */
+    val canPin: Boolean = true,
+    val canMoveUp: Boolean = false,
+    val canMoveDown: Boolean = false,
 )
+
+/**
+ * One place in Home, top to bottom ([FetchKit.homeSections]): a [row], a [collection], a built-in
+ * row ([key] is its [HomeSectionKeys] name), or [HomeSectionKeys.SUGGESTIONS], where the rows with
+ * no place in the layout (YouTube, "Because you watched") go.
+ */
+class HomeSection(val key: String, val row: CatalogRow? = null, val collection: CollectionSummary? = null)
+
+object HomeSectionKeys {
+    val LIVE_NOW = DeviceHomeRows.LIVE_NOW
+    val WATCHLIST = DeviceHomeRows.WATCHLIST
+    val NEW_EPISODES = DeviceHomeRows.NEW_EPISODES
+    val SUGGESTIONS = "suggestions"
+}
 
 /** [LayoutSummary.continueWatchingCardStyle]'s values, as the Android TV stores them. */
 object ContinueWatchingCardStyles {
@@ -123,7 +149,32 @@ class SyncedSettingSummary(
     val on: Boolean,
     val value: String,
     val options: List<SettingOptionSummary>,
-    val available: Boolean
+    val available: Boolean,
+    /** What the values are where an option has no label: "language", "seconds", "hours" or "percent". */
+    val unit: String? = null
 )
 
 class SettingOptionSummary(val value: String, val label: String)
+
+/** A group of the Best match rules ([RankingRuleSummary]). */
+class RankingSectionSummary(val title: String, val rules: List<RankingRuleSummary>)
+
+/**
+ * One Best match rule as a row (shared [com.fetch.tv.core.streams.ranking.RankingRuleRows]):
+ * [kind] is "toggle", "choice", "multi" (several, in order when [ordered]) or "text" (names).
+ * [title], [subtitle] and labels are the Android TV's English, to translate.
+ */
+class RankingRuleSummary internal constructor(private val row: com.fetch.tv.core.streams.ranking.RankingRuleRows.Row) {
+    val id: String get() = row.id
+    val kind: String get() = row.kind.name.lowercase()
+    val title: String get() = row.title
+    val subtitle: String? get() = row.subtitle
+    val on: Boolean get() = row.on
+    val values: List<String> get() = row.values
+    val ordered: Boolean get() = row.ordered
+    val available: Boolean get() = row.available
+    val options: List<RankingOptionSummary> = row.options.map { RankingOptionSummary(it.value, it.label, it.language) }
+}
+
+/** One of a rule's choices; [language] is the tag to name in the app's language, for a language. */
+class RankingOptionSummary(val value: String, val label: String, val language: String?)

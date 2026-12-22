@@ -170,7 +170,6 @@
   "Hide watched": "Fshih të shikuarat",
   "Higher resolution than this Apple TV shows": "Rezolucion më i lartë se ç'shfaq ky Apple TV",
   "Highest rated": "Më të vlerësuarat",
-  "Hold Select on an addon’s catalog to move it up or down.": "Mbani shtypur Select mbi katalogun e një shtojce për ta lëvizur lart ose poshtë.",
   "Home rows": "Rreshtat e Kreut",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Rreshtat e Kreut ruhen në faqen Fetch: çifto këtë Apple TV për t'i zgjedhur.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Sa të pritet për transmetimet, katalogët dhe detajet e çdo shtojce përpara se të hiqet dorë",
@@ -491,5 +490,13 @@
   "Channel number": "Numri i kanalit",
   "Next channel": "Kanali tjetër",
   "Previous channel": "Kanali i mëparshëm",
-  "No guide": "Nuk ka guidë"
+  "No guide": "Nuk ka guidë",
+  "Hold Select on a row to pin or move it.": "Mbani shtypur Select mbi një rresht për ta fiksuar ose lëvizur.",
+  "Reconnecting to %@…": "Po rilidhet me %@…",
+  "Black": "E zezë",
+  "Light gray": "Gri e çelët",
+  "Green": "E gjelbër",
+  "Magenta": "Magenta",
+  "Red": "E kuqe",
+  "Orange": "Portokalli"
 }

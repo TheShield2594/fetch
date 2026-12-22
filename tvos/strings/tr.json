@@ -170,7 +170,6 @@
   "Hide watched": "İzlenenleri gizle",
   "Higher resolution than this Apple TV shows": "Bu Apple TV'nin gösterebildiğinden yüksek çözünürlük",
   "Highest rated": "En yüksek puanlı",
-  "Hold Select on an addon’s catalog to move it up or down.": "Bir eklentinin kataloğunu yukarı veya aşağı taşımak için üzerinde Seç’i basılı tutun.",
   "Home rows": "Ana Sayfa satırları",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Ana Sayfa satırları Fetch web sitesinde tutulur: seçmek için bu Apple TV'yi eşleştir.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Her eklentinin yayınları, katalogları ve ayrıntıları için vazgeçmeden önce ne kadar bekleneceği",
@@ -491,5 +490,13 @@
   "Channel number": "Kanal numarası",
   "Next channel": "Sonraki kanal",
   "Previous channel": "Önceki kanal",
-  "No guide": "Rehber yok"
+  "No guide": "Rehber yok",
+  "Hold Select on a row to pin or move it.": "Bir satırı sabitlemek veya taşımak için üzerinde Seç’i basılı tutun.",
+  "Reconnecting to %@…": "%@ kanalına yeniden bağlanılıyor…",
+  "Black": "Siyah",
+  "Light gray": "Açık gri",
+  "Green": "Yeşil",
+  "Magenta": "Macenta",
+  "Red": "Kırmızı",
+  "Orange": "Turuncu"
 }

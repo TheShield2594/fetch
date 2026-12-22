@@ -26,7 +26,7 @@ class HomeLayoutTest {
     @Test
     fun `pinned catalogs still lead`() {
         val order = listOf("collection_x", "a", "b", "c")
-        assertEquals(listOf("c", "collection_x", "a", "b"), HomeLayout.middle(listOf("c", "a", "b"), listOf("x"), order, pinnedCatalogs = listOf("c")))
+        assertEquals(listOf("c", "collection_x", "a", "b"), HomeLayout.middle(catalogs, listOf("x"), order, pins = listOf("addon_movie_c"), aliases = mapOf("addon_movie_c" to "c")))
     }
 
     @Test
@@ -53,7 +53,7 @@ class HomeLayoutTest {
             serverFilters = listOf("f"),
             servers = listOf("s"),
             order = emptyList(),
-            pinnedCatalogs = emptyList(),
+            pins = emptyList(),
             hidden = setOf("collection_h"),
             followAddonsOrder = false,
             kids = false
@@ -73,12 +73,40 @@ class HomeLayoutTest {
             serverFilters = emptyList(),
             servers = emptyList(),
             order = emptyList(),
-            pinnedCatalogs = emptyList(),
+            pins = emptyList(),
             hidden = emptySet(),
             followAddonsOrder = false,
             kids = true
         )
         assertEquals((1..6).map { "c$it" }, rows.map { it.key })
+    }
+
+    @Test
+    fun `built-in rows go first until placed, and pins lead whatever they are`() {
+        val builtIns = listOf(HomeLayout.WATCHLIST, HomeLayout.NEW_EPISODES)
+        fun middle(order: List<String>, pins: List<String> = emptyList()) =
+            HomeLayout.middle(catalogs, listOf("x"), order, pins, followAddonsOrder = true, builtIns = builtIns)
+        assertEquals(builtIns + listOf("a", "b", "c", "collection_x"), middle(emptyList()))
+        assertEquals(
+            listOf(HomeLayout.NEW_EPISODES, "a", HomeLayout.WATCHLIST, "b", "c", "collection_x"),
+            middle(listOf("a", HomeLayout.WATCHLIST, "b", "c", "collection_x"))
+        )
+        assertEquals(
+            listOf("collection_x", HomeLayout.WATCHLIST, HomeLayout.NEW_EPISODES, "a", "b", "c"),
+            middle(emptyList(), pins = listOf("gone", "collection_x", HomeLayout.WATCHLIST))
+        )
+        val rows = HomeLayout.rows(
+            catalogs = catalogs, collections = emptyList(), becauseYouWatched = emptyList(), serverFilters = emptyList(), servers = emptyList(),
+            order = emptyList(), pins = emptyList(), hidden = setOf(HomeLayout.WATCHLIST), followAddonsOrder = true, kids = false, builtIns = builtIns
+        )
+        assertEquals(HomeRowRef.BuiltIn(HomeLayout.NEW_EPISODES), rows.first())
+        assertEquals(4, rows.size)
+    }
+
+    @Test
+    fun `moving a row passes the pinned ones by`() {
+        val all = listOf("a", "p", "b", "c")
+        assertEquals(listOf("b", "p", "a", "c"), HomeLayout.moveAmong(all, all - "p", "a", 1))
     }
 
     @Test

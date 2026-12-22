@@ -19,6 +19,11 @@ data class DesktopProfile(
     val pinHash: String? = null,
     /** Limits, set from the main profile, as on TV. */
     val limits: ProfileLimits = ProfileLimits(),
+    /**
+     * A kids profile's rules from the Fetch website (daily time, bedtime, approved titles…), set
+     * there or on a TV. They apply on top of [limits]; null when the website holds none.
+     */
+    val kidsRules: com.fetch.tv.core.parental.KidsRules? = null,
     /** Locked on the Fetch website (set on another device) with no PIN here yet; checked online. */
     val serverLocked: Boolean = false,
     /** The TV's avatar id, such as a bundled one (`fetch:fox`); null shows the initial. */

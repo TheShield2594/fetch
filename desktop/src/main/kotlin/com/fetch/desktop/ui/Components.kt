@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
@@ -470,8 +471,9 @@ fun CatalogRowView(
     title: String = row.title,
     subtitle: String? = row.addon.displayName,
     showLabels: Boolean = true,
+    ranked: Boolean = false,
     onSeeAll: (() -> Unit)? = null
-) = MediaRowView(title, subtitle, row.items, row.loading, row.error, onOpen, onHover, showLabels, onSeeAll)
+) = MediaRowView(title, subtitle, row.items, row.loading, row.error, onOpen, onHover, showLabels, ranked, onSeeAll)
 
 /** A titled row of posters from anywhere: an addon catalog, or a media server library. */
 @Composable
@@ -484,6 +486,8 @@ fun MediaRowView(
     onOpen: (MetaPreview) -> Unit,
     onHover: (MetaPreview) -> Unit = {},
     showLabels: Boolean = true,
+    /** Each title's place, drawn large beside it (a Top 10 chart). */
+    ranked: Boolean = false,
     /** Opens the whole catalog as a grid ("See all", as on TV). */
     onSeeAll: (() -> Unit)? = null
 ) {
@@ -553,8 +557,14 @@ fun MediaRowView(
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                         modifier = Modifier.arrowKeyRow()
                     ) {
-                        items(items, key = { it.id }) { item ->
-                            PosterCard(item, onClick = { onOpen(item) }, onHover = onHover, shape = shape, showLabels = showLabels)
+                        itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                            if (!ranked) PosterCard(item, onClick = { onOpen(item) }, onHover = onHover, shape = shape, showLabels = showLabels)
+                            else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(Modifier.height(style.size(shape).height), contentAlignment = Alignment.BottomCenter) {
+                                    Text("${index + 1}", fontSize = (style.size(shape).height.value * 0.45f).sp, fontWeight = FontWeight.Black, color = FetchPalette.TextMuted, maxLines = 1, softWrap = false)
+                                }
+                                PosterCard(item, onClick = { onOpen(item) }, onHover = onHover, shape = shape, showLabels = showLabels)
+                            }
                         }
                     }
                 }

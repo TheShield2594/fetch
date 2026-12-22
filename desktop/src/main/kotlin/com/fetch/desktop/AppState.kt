@@ -17,6 +17,10 @@ import androidx.compose.runtime.setValue
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.desktop.data.AddonStore
+import com.fetch.desktop.data.DesktopBackup
+import com.fetch.desktop.data.RestoreReport
+import com.fetch.tv.data.backup.BackupProfile
+import com.fetch.tv.data.backup.TvBackupFormat
 import com.fetch.desktop.data.DesktopProfile
 import com.fetch.desktop.data.DesktopSettings
 import com.fetch.desktop.data.addonsDir
@@ -28,6 +32,7 @@ import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
 import com.fetch.desktop.data.ProfileWriteGate
+import com.fetch.tv.data.history.NextUpHiding
 import com.fetch.tv.data.history.WatchHistory
 import com.fetch.tv.data.history.episodeTag
 import com.fetch.desktop.data.libraryFile
@@ -70,6 +75,7 @@ import com.fetch.desktop.player.embedded.LibMpv
 import com.fetch.desktop.skip.SkipPlanner
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.transformWhile
 import com.fetch.desktop.playback.DesktopAutoPlaySelection
 import com.fetch.desktop.playback.NextEpisodeRules
@@ -131,6 +137,7 @@ enum class SettingsPage(val id: SettingsPageId) {
     SKIP_SEGMENTS(SettingsPageId.SKIP_SEGMENTS),
     ADDONS(SettingsPageId.ADDONS),
     MEDIA_SERVERS(SettingsPageId.MEDIA_SERVERS),
+    LIVE_TV(SettingsPageId.LIVE_TV),
     /** Sources › Metadata: TMDB and MDBList, each a page of its own. */
     METADATA(SettingsPageId.METADATA),
     TMDB(SettingsPageId.TMDB),
@@ -171,7 +178,13 @@ sealed interface Screen {
     data object Home : Screen
     data object Search : Screen
     data object Discover : Screen
+    /** The channels of live-TV addons and media servers, with a guide. */
+    data object LiveTv : Screen
     data object Library : Screen
+    /** Upcoming and recent episodes of the shows this profile follows (from the Library). */
+    data object Calendar : Screen
+    /** Watch statistics and the year in review (from the Library). */
+    data object Stats : Screen
     data class Settings(val page: SettingsPage = SettingsPage.PLAYER) : Screen
     /**
      * [autoPlay] starts the best match as soon as the sources are in (Play on the home hero or a
@@ -335,6 +348,35 @@ class AppState(
 
     val discover = DiscoverState(scope, client) { key -> updateSettings { it.copy(discoverCatalog = key) } }
 
+    /** Whether this profile may have Live TV: channels carry no ratings, so not with limits. */
+    val liveTvAllowed: Boolean get() = !limits.isRestricted && kidsRules == null
+
+    private val guideHttp by lazy {
+        okhttp3.OkHttpClient.Builder().connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS).readTimeout(30, java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+
+    /** Live TV: its channels, guide, reminders and Home's Live now row. */
+    val liveTv by lazy {
+        com.fetch.desktop.livetv.LiveTvState(
+            scope,
+            com.fetch.desktop.livetv.LiveTvRepository(
+                scope, client, servers,
+                addons = { activeAddons },
+                xmltvUrls = { settings.layout.liveTv.xmltvUrls.orEmpty() },
+                openGuide = { url ->
+                    val response = guideHttp.newCall(okhttp3.Request.Builder().url(url).build()).execute()
+                    if (!response.isSuccessful) response.use { error("HTTP ${it.code}") }
+                    requireNotNull(response.body) { "Empty guide" }.byteStream()
+                }
+            ),
+            com.fetch.desktop.livetv.liveTvDeviceFile(profileDir(profile)),
+            prefs = { settings.layout.liveTv },
+            editPrefs = { edit -> updateSettings { it.copy(layout = it.layout.copy(liveTv = edit(it.layout.liveTv))) } },
+            allowed = { liveTvAllowed },
+            write = { profileWrites.run(it) }
+        )
+    }
+
     /** The catalog a row's "See all" is showing. */
     val seeAll = DiscoverState(scope, client) {}
 
@@ -398,6 +440,10 @@ class AppState(
 
     val limits: ProfileLimits get() = profiles.profiles.firstOrNull { it.id == profile.id }?.limits ?: profile.limits
 
+    /** The website's rules for this profile when it is a kids profile there; they apply on top of [limits]. */
+    val kidsRules: com.fetch.tv.core.parental.KidsRules?
+        get() = profiles.profiles.firstOrNull { it.id == profile.id }.let { (it ?: profile).kidsRules }
+
     /**
      * Ratings from TMDB for titles whose addon gives none, as the TV app resolves them. Only
      * looked up while this profile has a rating limit.
@@ -422,47 +468,60 @@ class AppState(
 
     /**
      * Whether this profile may see [preview]: never when a parent hid it, always when they allowed
-     * it, otherwise by its rating (the addon's, else TMDB's).
+     * it, only then in "Approved titles only" mode, otherwise by its rating (the addon's, else TMDB's).
      */
-    fun allowed(preview: MetaPreview): Boolean {
-        val lists = titleLists
-        if (lists.isHidden(preview.id, preview.imdbId, preview.apiType)) return false
-        if (limits.maxRating == null || lists.isAllowed(preview.id, preview.imdbId, preview.apiType)) return true
-        val (rating, country) = ratingOf(preview.imdbId ?: preview.id, preview.apiType, preview.ageRating, preview.country)
-        return Parental.allows(limits, rating, country)
-    }
+    fun allowed(preview: MetaPreview): Boolean = allowed(null, preview)
 
     fun allowed(meta: Meta?, preview: MetaPreview): Boolean {
-        val lists = titleLists
         val imdb = meta?.imdbId ?: preview.imdbId
-        if (lists.isHidden(preview.id, imdb, preview.apiType)) return false
-        if (limits.maxRating == null || lists.isAllowed(preview.id, imdb, preview.apiType)) return true
-        val (rating, country) = ratingOf(
-            meta?.imdbId ?: preview.imdbId ?: preview.id,
-            preview.apiType,
-            meta?.ageRating ?: preview.ageRating,
-            meta?.country ?: preview.country
-        )
-        return Parental.allows(limits, rating, country)
+        return Parental.mayShow(limits, titleLists, kidsRules, preview.id, imdb, preview.apiType) {
+            val (rating, country) = ratingOf(
+                imdb ?: preview.id,
+                preview.apiType,
+                meta?.ageRating ?: preview.ageRating,
+                meta?.country ?: preview.country
+            )
+            Parental.allows(limits, rating, country)
+        }
     }
 
     private fun currentBlock(): ScreenTimeBlock? {
         screenTime = Parental.today(screenTime, LocalDate.now())
-        return Parental.block(limits, screenTime, LocalDateTime.now())
+        return Parental.block(limits, screenTime, LocalDateTime.now(), kidsRules)
     }
 
     /** "More time (parent)": extra minutes today, or no limit for the rest of it. */
     fun addScreenTime(minutes: Int?) {
-        val today = Parental.today(screenTime, LocalDate.now())
-        screenTime = if (minutes == null) today.copy(unlimited = true) else today.copy(extraMinutes = today.extraMinutes + minutes)
+        screenTime = Parental.withMoreTime(Parental.today(screenTime, LocalDate.now()), minutes, System.currentTimeMillis())
         profileWrites.run { runCatching { screenTimeStore.save(screenTime) } }
         screenTimeBlock = null
     }
+
+    /**
+     * The parent PIN in front of Settings on a limited profile, as on TV: asked while the main
+     * profile has one, then not again until Settings closes.
+     */
+    val parentGate = com.fetch.tv.core.parental.ParentPinGate(System::currentTimeMillis)
+
+    /** Whether Settings is behind the main profile's PIN here. */
+    val settingsGuarded: Boolean
+        get() = com.fetch.tv.core.parental.ParentPinGate.guarded(profile.id, limits.isRestricted, profiles.primary.isLocked)
 
     private fun countWatched(deltaMs: Long) {
         if (deltaMs <= 0) return
         screenTime = Parental.today(screenTime, LocalDate.now()).let { it.copy(watchedMs = it.watchedMs + deltaMs) }
         profileWrites.run { runCatching { screenTimeStore.save(screenTime) } }
+        // "Stop right away at the limit": what's playing ends now. Without it, it may finish.
+        if (kidsRules?.hardStop == true && screenTimeBlock == null) currentBlock()?.let {
+            screenTimeBlock = it
+            stopAllPlayback()
+        }
+    }
+
+    /** Closes the built-in player and mpv's windows; each saves its position as it ends. */
+    private fun stopAllPlayback() {
+        closePlayer()
+        externalPlayers.toList().forEach { runCatching { it.destroy() } }
     }
 
     /** The Movie Database: title page details, More like this, collections, people, studios. */
@@ -505,7 +564,8 @@ class AppState(
         animeIdPreference = { settings.tracking.animeId },
         mdbList = { mdbListTracker },
         website = { websiteTracking },
-        onSignedOut = { dropUnusedRemoteProgress() }
+        onSignedOut = { dropUnusedRemoteProgress() },
+        outboxFile = com.fetch.desktop.tracking.trackerOutboxFile(profileDir(profile))
     )
 
     /** MDBList: the account's lists (Settings › MDBList) and ratings on title pages and the Home hero. */
@@ -995,7 +1055,14 @@ class AppState(
                 if (settings.checkForUpdates) updates.check(beta = settings.betaUpdates, notify = true)
             }
         }
+        scope.launch { liveTv.watchReminders() }
+        // A media server added, removed or switched, or limits set: Live TV's sources with it.
+        scope.launch {
+            androidx.compose.runtime.snapshotFlow { servers.enabled.map { it.id } to liveTvAllowed }.collect { liveTv.refreshSources() }
+        }
         syncAccount()
+        // Tracker writes that didn't get through last time.
+        tracking.outbox?.drain()
         // Trakt and Simkl: now, then every few minutes while Fetch runs (the website polls on its own).
         scope.launch {
             syncTracking()
@@ -1267,12 +1334,14 @@ class AppState(
             }
         }
         if (after.rankingRules != before.rankingRules) rerankSources()
-        if (!applyingFromServer && (after.catalogOrder != before.catalogOrder || after.pinnedCatalogs != before.pinnedCatalogs ||
+        if (!applyingFromServer && (after.catalogOrder != before.catalogOrder ||
                 after.disabledCatalogs != before.disabledCatalogs || after.hideUnreleased != before.hideUnreleased ||
                 after.layout.homeOrder != before.layout.homeOrder)) {
             pushHomeCatalogs()
         }
         if (!applyingFromServer) queueSettingsPush(before)
+        // One restored or played on another device brings its card back here.
+        if (applyingFromServer && after.nextUpDismissals != before.nextUpDismissals) returnUndismissed()
         // A new watch progress source (here or synced from another device) refills Continue Watching.
         if (after.tracking.watchProgressSource != before.tracking.watchProgressSource) {
             dropUnusedRemoteProgress()
@@ -1378,7 +1447,14 @@ class AppState(
                 val from = if (source.id == profile.id) settings else settingsFile(profileDir(source)).load().migrated()
                 // Written whole: the copy replaces [target]'s settings there as it did here.
                 settingsBaseMutex.withLock {
-                    val result = web.pushSharedSettings(target.id, from.toRemoteSharedSettings()) ?: return@launch
+                    // What each profile hid and pinned is its own, as in the copy on this computer.
+                    val copied = from.toRemoteSharedSettings().let { all ->
+                        all.copy(
+                            hiddenTitles = null, nextUpDismissals = null,
+                            layoutValues = all.layoutValues?.minus("layout_settings/pinned_home_catalog_keys")
+                        )
+                    }
+                    val result = web.pushSharedSettings(target.id, copied) ?: return@launch
                     val store = if (target.id == profile.id) settingsBase else {
                         com.fetch.desktop.sync.SharedSettingsBaseStore(File(profileDir(target), SETTINGS_BASE_FILE))
                     }
@@ -1389,6 +1465,141 @@ class AppState(
             } catch (e: Exception) {
                 message = "Settings copied on this computer, but the Fetch website didn't take them: ${e.message}"
             }
+        }
+    }
+
+    // --- Backup and restore (the TV's file; DesktopBackup) ---
+
+    /** Every profile's backup as the file's text, and the names of those left out for want of a PIN. */
+    fun exportBackup(includeAddons: Boolean): Pair<String, List<String>> {
+        val (included, left) = profiles.profiles.partition { DesktopBackup.mayUse(it, profile, profiles.primary) }
+        val document = TvBackupFormat.write(
+            included.map { DesktopBackup.toBackup(it, backupDataOf(it)) }, includeAddons, left.map { it.name }, System.currentTimeMillis()
+        )
+        return document.toString() to left.map { it.name }
+    }
+
+    private fun backupDataOf(target: DesktopProfile): DesktopBackup.ProfileData {
+        val open = target.id == profile.id
+        val dir = profileDir(target)
+        val addonStore = AddonStore(File(addonsDir(target), "addons.json"))
+        return DesktopBackup.ProfileData(
+            settings = if (open) settings else settingsFile(dir).load().migrated(),
+            badges = if (open) badges.settings else StreamBadgesState(scope, File(dir, "stream-badges.json")).settings,
+            progress = if (open) progress else progressFile(dir).load(),
+            library = if (open) library.toList() else libraryFile(dir).load().items,
+            addons = addonStore.load(),
+            disabledAddons = addonStore.loadDisabled(),
+            titleLists = profiles.titleLists.listsFor(target.id)
+        )
+    }
+
+    /**
+     * Restores a backup's [text], from a TV or a computer: the main profile into the main one, the
+     * others into the profile of the same name, or a new one while there's room. Settings (and
+     * addons, when it has them) become the backup's; the library, watch progress and watched marks
+     * are added to what's here ([TvBackupFormat.mergeProgress]). Throws with the message to show
+     * when it isn't a backup.
+     */
+    suspend fun restoreBackup(text: String): RestoreReport {
+        val document = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+            ?: throw IllegalArgumentException(TvBackupFormat.NOT_A_BACKUP)
+        val contents = TvBackupFormat.read(document)
+        var report = RestoreReport(unreadable = contents.unreadable)
+        val used = mutableSetOf<Int>()
+        for (backedUp in contents.profiles) {
+            val name = backedUp.name.ifBlank { if (backedUp.isPrimary) profiles.primary.name else "Profile" }
+            val free = profiles.profiles.filter { it.id !in used }
+            val existing = if (backedUp.isPrimary) free.firstOrNull { it.isPrimary }
+            else free.firstOrNull { backedUp.name.isNotBlank() && it.name.trim().equals(backedUp.name, ignoreCase = true) }
+            if (existing != null) used += existing.id
+            if (existing != null && !DesktopBackup.mayUse(existing, profile, profiles.primary)) {
+                report = report.copy(skipped = report.skipped + name)
+                continue
+            }
+            val target = existing ?: profiles.add(
+                name, colorHex = backedUp.avatarColorHex ?: profiles.file.nextColor(),
+                usesPrimaryAddons = backedUp.usesPrimaryAddons != false, avatarId = backedUp.avatarId
+            )
+            if (target == null) {
+                report = report.copy(skipped = report.skipped + name)
+                continue
+            }
+            used += target.id
+            val settingsSaved = restoreInto(target, backedUp)
+            report = report.copy(
+                restored = if (existing != null) report.restored + name else report.restored,
+                added = if (existing == null) report.added + name else report.added,
+                needPin = if (backedUp.hadPin && !target.isLocked) report.needPin + name else report.needPin,
+                settingsNotSaved = if (settingsSaved) report.settingsNotSaved else report.settingsNotSaved + name
+            )
+        }
+        return report
+    }
+
+    /** False when [target]'s settings couldn't go to the Fetch website this computer is paired with. */
+    private suspend fun restoreInto(target: DesktopProfile, backedUp: BackupProfile): Boolean {
+        val open = target.id == profile.id
+        val dir = profileDir(target)
+        // Limits first: a kids profile never comes back without them.
+        if (!target.isPrimary) {
+            val limited = DesktopBackup.withParental(target, backedUp.parental)
+            if (limited.kidsRules != target.kidsRules) profiles.update(target.copy(kidsRules = limited.kidsRules))
+            if (limited.limits != target.limits) profiles.setLimits(limited, limited.limits)
+            profiles.titleLists.setLists(
+                target.id,
+                DesktopBackup.withTitleLists(profiles.titleLists.listsFor(target.id), backedUp.parental, withAllowed = target.kidsRules == null)
+            )
+        }
+        if (open) {
+            saveProgress(TvBackupFormat.mergeProgress(progress, backedUp.progress))
+            val items = DesktopBackup.mergeLibrary(library.toList(), backedUp.library)
+            library.addAll(items.drop(library.size))
+            profileWrites.run { libraryStore.save(LibraryFile(library.toList())) }
+        } else {
+            progressFile(dir).let { it.save(TvBackupFormat.mergeProgress(it.load(), backedUp.progress)) }
+            libraryFile(dir).let { it.save(LibraryFile(DesktopBackup.mergeLibrary(it.load().items, backedUp.library))) }
+        }
+        // A profile on the main profile's addons has none of its own to restore.
+        val addonList = backedUp.addons
+        if (addonList != null && (target.isPrimary || !target.usesPrimaryAddons)) {
+            val (urls, disabled) = DesktopBackup.addonList(addonList)
+            val file = File(addonsDir(target), "addons.json")
+            if (addonsDir(target) == addonsDir(profile)) {
+                val removed = store.load().toSet() - urls.toSet()
+                profileWrites.run { store.save(urls, disabled) }
+                pushAddonsToServer(removed)
+                reloadAddons()
+            } else {
+                AddonStore(file).save(urls, disabled)
+            }
+        }
+        val features = backedUp.settings?.takeIf { it.isNotEmpty() } ?: return true
+        val shared = com.fetch.desktop.sync.SyncSettingsBlob.sharedSettings(JsonObject(mapOf("features" to features)))
+        if (open) {
+            // Sent to the website like any change made here.
+            val badgesBefore = badges.settings
+            updateSettings { shared.applyTo(it) }
+            shared.streamBadges?.let(badges::applyRemote)
+            if (badges.settings != badgesBefore) queueBadgesPush(badgesBefore)
+            return true
+        }
+        settingsFile(dir).let { file -> file.save(shared.applyTo(file.load().migrated())) }
+        shared.streamBadges?.let(StreamBadgesState(scope, File(dir, "stream-badges.json"))::applyRemote)
+        val web = websiteSync ?: return true
+        // Written whole, or the website's older settings would come back when that profile opens.
+        return try {
+            settingsBaseMutex.withLock {
+                val result = web.pushSharedSettings(target.id, shared) ?: return@withLock false
+                settingsBaseScope(result.profileId)?.let {
+                    saveSettingsBase(com.fetch.desktop.sync.SharedSettingsBaseStore(File(dir, SETTINGS_BASE_FILE)), it, result.base)
+                }
+                true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -1584,6 +1795,7 @@ class AppState(
         pushAddonsToServer(removed = setOf(addon.baseUrl))
         rows.removeAll { it.addon.baseUrl == addon.baseUrl }
         discover.setAddons(activeAddons, settings.discoverCatalog)
+        liveTv.refreshSources()
     }
 
     /** The addon's own settings page, for addons that say they're configurable. */
@@ -1634,30 +1846,68 @@ class AppState(
 
     private fun addonsChanged() {
         reloadRows()
+        liveTv.refreshSources()
         discover.setAddons(activeAddons, settings.discoverCatalog)
     }
 
     // --- Home ---
 
-    /** The rows Home shows: pinned catalogs first in pin order, then the rest, minus disabled ones. */
+    private var visibilityCache: Triple<kotlinx.serialization.json.JsonObject, ProgressFile, com.fetch.desktop.home.TitleVisibility>? = null
+
+    /** The titles this profile's suggestions leave out ("Not interested", "Hide watched titles"). */
+    val titleVisibility: com.fetch.desktop.home.TitleVisibility
+        get() {
+            val hidden = settings.hiddenTitles
+            val file = progress
+            visibilityCache?.takeIf { it.first === hidden && it.second === file }?.let { return it.third }
+            return com.fetch.desktop.home.TitleVisibility(com.fetch.tv.data.hidden.HiddenTitles.read(hidden), file)
+                .also { visibilityCache = Triple(hidden, file, it) }
+        }
+
+    /** May [preview] be suggested: allowed for this profile, and not a title it isn't interested in. */
+    fun suggestible(preview: MetaPreview): Boolean = allowed(preview) && !titleVisibility.isNotInterested(preview)
+
+    /** "Not interested": [preview] stops being suggested, on every device of this profile. */
+    fun hideTitle(preview: MetaPreview) = withImdbId(preview) { item ->
+        val title = com.fetch.tv.data.hidden.HiddenTitle(
+            // Both ids it can come back under: the one it has here, and its IMDb id.
+            ids = listOfNotNull(item.id, item.imdbId, preview.id).filter { it.isNotBlank() }.distinct(),
+            type = item.apiType, name = item.name, poster = item.poster, hiddenAt = System.currentTimeMillis()
+        )
+        updateSettings { it.copy(hiddenTitles = com.fetch.tv.data.hidden.HiddenTitles.hide(it.hiddenTitles, title)) }
+        messageWithAction(tr("“%1\$s” won’t be suggested again. Restore it in Settings", item.name), tr("Undo")) { restoreTitle(title) }
+    }
+
+    fun restoreTitle(title: com.fetch.tv.data.hidden.HiddenTitle) =
+        updateSettings { it.copy(hiddenTitles = com.fetch.tv.data.hidden.HiddenTitles.restore(it.hiddenTitles, title)) }
+
+    fun setHideWatched(hide: Boolean) =
+        updateSettings { it.copy(hiddenTitles = com.fetch.tv.data.hidden.HiddenTitles.withHideWatched(it.hiddenTitles, hide)) }
+
+    /** The catalogs Home shows in their order, minus disabled ones. Pins, folders and built-in rows are placed by HomeLayout. */
     val homeRows: List<CatalogRow>
         get() {
             val visible = rows.filter { !com.fetch.desktop.addons.HomeCatalogOrder.isDisabled(settings, it.ordered) }
-            // Pinned rows first, then the catalog order (synced with the TV), then the rest in addon
-            // order. "Follow addons order" keeps addon order (pins still lead). Collections are
-            // placed among these by Layout's Home order (HomeLayout).
-            val ordered = if (settings.layout.followAddonsOrder) {
-                visible.filter { it.key in settings.pinnedCatalogs }.sortedBy { settings.pinnedCatalogs.indexOf(it.key) } +
-                    visible.filter { it.key !in settings.pinnedCatalogs }
-            } else com.fetch.desktop.addons.HomeCatalogOrder.ordered(visible, settings, { it.key }, { it.ordered.tvKey })
+            // The catalog order (synced with the TV), then the rest in addon order. "Follow addons
+            // order" keeps addon order.
+            val ordered = if (settings.layout.followAddonsOrder) visible
+            else com.fetch.desktop.addons.HomeCatalogOrder.ordered(visible, settings) { it.ordered.tvKey }
             // A rating limit hides what it rules out, as on TV, and so does "Hide unreleased".
             val hideUnreleased = settings.hideUnreleased
-            if (limits.maxRating == null && titleLists.hidden.isEmpty() && !hideUnreleased) return ordered
-            return ordered.map { row -> row.copy(items = row.items.filter { allowed(it) && !(hideUnreleased && isUnreleased(it)) }) }
+            val visibility = titleVisibility
+            if (limits.maxRating == null && kidsRules?.approvedTitlesOnly != true && titleLists.hidden.isEmpty() && !hideUnreleased && !visibility.filtersHome) return ordered
+            return ordered.map { row -> row.copy(items = row.items.filter { allowed(it) && !(hideUnreleased && isUnreleased(it)) && visibility.onHome(it) }) }
+                // "Approved titles only" empties most catalogs: the approved titles have rows of their own.
+                .filter { kidsRules?.approvedTitlesOnly != true || it.items.isNotEmpty() }
         }
 
-    fun setCatalogPinned(key: String, pinned: Boolean) = updateSettings { s ->
-        s.copy(pinnedCatalogs = if (pinned) (s.pinnedCatalogs - key) + key else s.pinnedCatalogs - key)
+    /** Pins the Home row [tvKey] (a catalog's TV key, a collection's or a built-in row's) to the top, or lets it go. */
+    fun setRowPinned(tvKey: String, pinned: Boolean) =
+        updateSettings { com.fetch.desktop.addons.HomeCatalogOrder.setPinned(it, tvKey, pinned) }
+
+    /** Shows the catalog [tvKey] as a Top 10 chart, or as a plain row. */
+    fun setCatalogChart(tvKey: String, chart: Boolean) = updateSettings { s ->
+        s.copy(chartCatalogs = if (chart) (s.chartCatalogs - tvKey) + tvKey else s.chartCatalogs - tvKey)
     }
 
     fun setCatalogEnabled(key: String, enabled: Boolean) = updateSettings { s ->
@@ -1726,6 +1976,7 @@ class AppState(
         }
         rows.clear()
         rows.addAll(wanted)
+        updateSettings { com.fetch.desktop.addons.HomeCatalogOrder.withSyncedPins(it, wanted.map(CatalogRow::ordered)) }
         val generation = ++rowsGeneration
         wanted.forEach { row ->
             scope.launch {
@@ -1841,7 +2092,11 @@ class AppState(
             com.fetch.desktop.tracking.withinWindow(
                 com.fetch.desktop.parental.visibleProgress(progress, titleLists),
                 settings.tracking.continueWatchingDays, System.currentTimeMillis()
-            ),
+            ).let { file ->
+                val dismissals = nextUpDismissals
+                val today = LocalDate.now().toKotlinLocalDate()
+                file.copy(entries = file.entries.filterNot { NextUpHiding.hides(dismissals, it, today) })
+            },
             LocalDate.now().toKotlinLocalDate(), settings.showUnairedNextUp, settings.continueWatchingSort
         )
 
@@ -1888,6 +2143,7 @@ class AppState(
             )
             saveProgress(WatchHistory.refreshShow(progress, target, System.currentTimeMillis(), fromFurthest = settings.nextUpFromFurthest))
         }
+        returnUndismissed()
     }
 
     /** The saved position for this title, when it is in progress or has a next episode waiting. */
@@ -1902,13 +2158,63 @@ class AppState(
         navigate(Screen.Detail(entry.toPreview(), autoPlay = play && !isUpcoming(entry), videoId = entry.videoId))
     }
 
+    // --- Shows hidden from Next Up (synced; watch-sync.md) ---
+
+    /** Shows removed from Continue Watching whose Next Up stays hidden, on every device of this profile. */
+    val nextUpDismissals: com.fetch.tv.data.local.NextUpDismissals
+        get() = com.fetch.tv.data.local.NextUpDismissals.fromStored(settings.nextUpDismissals.values.toSet())
+
+    private fun clearNextUpDismissal(contentId: String) {
+        val id = contentId.trim()
+        if (id in settings.nextUpDismissals) updateSettings { it.copy(nextUpDismissals = it.nextUpDismissals - id, nextUpDismissedHere = it.nextUpDismissedHere - contentId) }
+    }
+
+    /** Settings › Layout › Hidden from Up Next: brings a show's Next Up back, here and on the profile's other devices. */
+    fun restoreNextUp(contentId: String) {
+        updateSettings { it.copy(nextUpDismissals = it.nextUpDismissals - contentId.trim()) }
+        returnUndismissed()
+    }
+
+    /** Next Up cards removed here come back once their dismissal is gone or no longer holds (the episode aired). */
+    private fun returnUndismissed() {
+        val back = NextUpHiding.returning(settings.nextUpDismissedHere, progress, nextUpDismissals, LocalDate.now().toKotlinLocalDate())
+        if (back.isEmpty()) return
+        saveProgress(back.fold(progress) { held, id -> WatchHistory.unhideNextUp(held, id) })
+        updateSettings { it.copy(nextUpDismissedHere = it.nextUpDismissedHere - back) }
+    }
+
     fun removeFromContinueWatching(entry: ProgressEntry) {
+        // The synced dismissal keeps the show's Next Up off the profile's other devices too.
+        NextUpHiding.dismissalOf(entry, LocalDate.now().toKotlinLocalDate(), System.currentTimeMillis())?.let { dismissal ->
+            updateSettings {
+                it.copy(
+                    nextUpDismissals = it.nextUpDismissals + (dismissal.contentId.trim() to dismissal.encode()),
+                    nextUpDismissedHere = it.nextUpDismissedHere + entry.contentId
+                )
+            }
+        }
+        val before = progress.entries.filter { it.contentId == entry.contentId }
         saveProgress(WatchHistory.hide(progress, entry.contentId, System.currentTimeMillis()))
-        // MDBList's resume point goes too, as on TV, so the next sync doesn't bring it back.
-        if (entry.source == "mdblist") scope.launch { mdbListTracker.clear(entry) }
-        // As does the website's, while it keeps them.
-        if (websiteKeepsProgress) tracking.forgetPosition(entry.contentId, null, null)
-        message = "Removed ${entry.name} from Continue Watching"
+        // The website's and every connected tracker's resume points go too, as on TV, so the next
+        // sync doesn't bring the title back; they wait out the Undo first.
+        val removals = tracking.forgetPositions(entry.contentId, entry.contentType, CW_REMOVAL_UNDO_MS)
+        val removedAt = System.currentTimeMillis()
+        messageWithAction("Removed ${entry.name} from Continue Watching", "Undo") {
+            // Too late once the trackers have been told: the title is gone there.
+            if (System.currentTimeMillis() - removedAt >= CW_REMOVAL_UNDO_MS) return@messageWithAction
+            tracking.keepPositions(removals)
+            clearNextUpDismissal(entry.contentId)
+            saveProgress(WatchHistory.unhide(progress, entry.contentId, before))
+        }
+        // The button goes when its time is up.
+        val action = messageAction
+        scope.launch {
+            delay(CW_REMOVAL_UNDO_MS)
+            if (messageAction === action && action != null) {
+                messageAction = null
+                message = null
+            }
+        }
     }
 
     fun startFromBeginning(entry: ProgressEntry) {
@@ -1949,6 +2255,8 @@ class AppState(
         videos: List<Video>,
         watched: Boolean,
         episodes: List<Video> = detailMeta?.takeIf { it.id == preview.id }?.videos.orEmpty(),
+        /** Tells the trackers even when it's already so here, as the Calendar (which shows the website's marks) needs. */
+        resend: Boolean = false,
         /** "Mark as watched on…": when, instead of now. Only used for marking watched. */
         whenWatched: com.fetch.tv.core.util.WatchedWhen? = null
     ) {
@@ -1964,10 +2272,11 @@ class AppState(
         )
         val targets = if (videos.isEmpty()) listOf(base) else videos.map { base.copy(video = it) }
         val ids = targets.map { it.videoId }
-        val changed = ids.filter { (it in watchedSet) != watched }
+        val changed = if (resend) ids else ids.filter { (it in watchedSet) != watched }
         if (changed.isEmpty()) return
         val now = System.currentTimeMillis()
         saveProgress(WatchHistory.setWatched(progress, base, ids, watched, now))
+        if (watched) clearNextUpDismissal(preview.id)
         // Each one at its own time where that is its release date: an episode's own air date
         // (never the series' premiere — an undated episode falls back to now), or the film's,
         // from the open detail page or else the preview, as the menu that offered it read it.
@@ -1985,10 +2294,23 @@ class AppState(
             }
             tracking.setWatched(target, watched, time)
         }
+        // Your media servers' copies say played too, as on TV.
+        servers.mirrorWatched(preview.apiType, targets.map { it.videoId }.filter { it in changed }, watched)
         message = when {
             videos.size > 1 -> "Marked ${videos.size} episodes ${if (watched) "watched" else "unwatched"}"
             videos.size == 1 -> "Marked ${episodeTag(videos[0].season, videos[0].episode) ?: "episode"} ${if (watched) "watched" else "unwatched"}"
             else -> "Marked ${preview.name} ${if (watched) "watched" else "unwatched"}"
+        }
+    }
+
+    /** A server title's played marks are its server's: opening it takes them here, without sending them back. */
+    private fun takeServerPlayedState(preview: MetaPreview) {
+        scope.launch {
+            val states = servers.playedStates(preview.id) ?: return@launch
+            val played = states.filterValues { it }.keys.filter { it !in watchedSet }
+            val unplayed = states.filterValues { !it }.keys.filter { it in watchedSet }
+            if (played.isEmpty() && unplayed.isEmpty()) return@launch
+            saveProgress(progress.copy(watched = progress.watched.filter { it !in unplayed } + played))
         }
     }
 
@@ -2014,6 +2336,23 @@ class AppState(
             }
             setWatched(preview, episodes, watched, meta?.videos.orEmpty())
         }
+    }
+
+    /** The Calendar's and Watch statistics' data. */
+    val insights = com.fetch.desktop.insights.InsightsState(this, scope)
+
+    /** Marks a calendar entry watched, or not. False when no addon lists its episode. */
+    suspend fun setCalendarWatched(entry: com.fetch.tv.data.website.api.WebsiteCalendarEntry, watched: Boolean): Boolean {
+        val type = if (entry.isMovie) "movie" else "series"
+        val meta = runCatching { withContext(Dispatchers.IO) { client.meta(activeAddons, type, entry.seriesImdbId) } }.getOrNull()
+        val preview = com.fetch.desktop.data.LibraryEntry(id = entry.seriesImdbId, type = type, name = entry.seriesName, poster = entry.poster, addedAt = 0).toPreview()
+        val videos = if (entry.isMovie) {
+            emptyList()
+        } else {
+            listOf(meta?.videos.orEmpty().firstOrNull { it.season == entry.season && it.episode == entry.episode } ?: return false)
+        }
+        setWatched(preview, videos, watched, meta?.videos.orEmpty(), resend = true)
+        return true
     }
 
     /** Saves a change made on this computer. */
@@ -2186,6 +2525,7 @@ class AppState(
             if (current is Screen.Detail && current.preview.id == preview.id) {
                 detailMeta = meta
                 detailLoading = false
+                if (isServer) takeServerPlayedState(preview)
                 // Look up sources straight away so the Play button can name what it will start:
                 // the movie, or for a series the episode asked for, the one in Continue Watching,
                 // or the first.
@@ -2544,6 +2884,13 @@ class AppState(
         /** Set when [stream] is Reuse Last Link's cached link: when that was saved. */
         reusedSavedAtMs: Long? = null
     ): Boolean {
+        // A channel opened from a title page, or tried again: nothing to resume, track or finish.
+        if (target.video == null && liveTv.repository.isLiveChannel(target.contentType, target.videoId)) {
+            val channel = playerSession?.channel?.takeIf { it.videoId == target.videoId } ?: liveTv.lineup?.channels?.firstOrNull { it.videoId == target.videoId }
+                ?: com.fetch.tv.domain.livetv.LiveChannel("", target.videoId, target.contentType, target.name, logo = target.logo ?: target.poster)
+            playChannel(channel, picked = stream, builtIn = builtIn)
+            return true
+        }
         // False when a screen-time limit refuses it; true once it's on its way (or the player is asked).
         currentBlock()?.let {
             screenTimeBlock = it
@@ -2637,6 +2984,245 @@ class AppState(
             }
         }
         return true
+    }
+
+    // --- Live TV ---
+
+    private val liveStreams = com.fetch.tv.core.livetv.LiveStreamMemory()
+
+    /**
+     * Plays [channel]; Channel up and down step through [among]. [picked] is a source chosen by
+     * hand. Watching a channel isn't watching a title: nothing is resumed, scrobbled or kept in
+     * Continue Watching, and nothing follows it. Screen time counts.
+     */
+    fun playChannel(
+        channel: com.fetch.tv.domain.livetv.LiveChannel,
+        among: List<com.fetch.tv.domain.livetv.LiveChannel>? = null,
+        picked: Stream? = null,
+        builtIn: Boolean? = null
+    ) {
+        currentBlock()?.let {
+            screenTimeBlock = it
+            return
+        }
+        if (builtIn == null && settings.player.askPlayer && playerSession == null && LibMpv.available) {
+            playerChoice = { choice ->
+                playerChoice = null
+                if (choice != null) playChannel(channel, among, picked, choice)
+            }
+            return
+        }
+        liveTv.tuned(channel, among)
+        launchJob?.cancel()
+        launchJob = scope.launch {
+            val useBuiltIn = LibMpv.available && (builtIn ?: (settings.player.builtInPlayer || playerSession != null))
+            val session = if (useBuiltIn) obtainPlayerSession() else null
+            if (closing) return@launch
+            val opened = java.util.concurrent.ConcurrentHashMap.newKeySet<ServerStream>()
+            try {
+                if (session != null) tuneIn(session, channel, picked, opened) else openChannelWindow(channel, picked, opened)
+            } finally {
+                // A server keeps a tuner for each stream it opened, played or not, until told.
+                opened.forEach { stream -> servers.report(stream, positionMs = 0, finished = false)?.let { endingWork += it } }
+            }
+        }
+    }
+
+    /** The sidebar's Live TV: the guide, playing the last channel over it when that's chosen. */
+    fun openLiveTv() {
+        val opening = screen != Screen.LiveTv
+        openSection(Screen.LiveTv)
+        if (!opening || settings.layout.liveTv.startOnLastChannel != true || playerSession != null) return
+        val last = liveTv.device.lastChannel?.channel ?: return
+        if (liveTv.sources.any { it.key == last.sourceKey }) playChannel(last)
+    }
+
+    /** Plays a media server's recording, as any file of its own. */
+    fun playRecording(recording: com.fetch.desktop.livetv.LiveRecording) {
+        scope.launch {
+            val stream = servers.streamsForItem(recording.videoId).firstOrNull(ExternalPlayer::canPlay)
+            if (stream == null) {
+                message = tr("No source is playing %1\$s right now.", recording.recording.name)
+                return@launch
+            }
+            launchPlayback(
+                stream, recording.recording.name,
+                PlaybackTarget(
+                    contentId = recording.videoId, contentType = "movie", name = recording.recording.name,
+                    poster = recording.recording.image, backdrop = null, logo = null, video = null
+                )
+            )
+        }
+    }
+
+    /** The next or the previous channel of the ones [playChannel] was given. */
+    fun stepChannel(delta: Int) {
+        val lineup = liveTv.lineup ?: return
+        lineup.step(delta)?.takeIf { it.key != lineup.currentKey }?.let { playChannel(it, builtIn = true) }
+    }
+
+    /** Back to the channel watched before this one. */
+    fun lastChannel() {
+        liveTv.lineup?.previous?.let { playChannel(it, builtIn = true) }
+    }
+
+    /** [channel]'s streams as its sources answer: its own server, or the addons and servers. */
+    private fun channelStreams(channel: com.fetch.tv.domain.livetv.LiveChannel, opened: MutableSet<ServerStream>): kotlinx.coroutines.flow.Flow<List<Stream>> =
+        kotlinx.coroutines.flow.flow {
+            if (ServerItemRef.isServerId(channel.videoId)) {
+                emit(servers.streamsForItem(channel.videoId).onEach { stream -> servers.serverStream(stream)?.let { opened += it } })
+            } else {
+                client.streamsAsAnswered(activeAddons, channel.type, channel.videoId, timeoutMs = addonRequestTimeoutMs).collect { emit(it.streams) }
+            }
+        }
+
+    private fun rememberedStream(channel: com.fetch.tv.domain.livetv.LiveChannel): Stream? = linkCache.validLink(
+        com.fetch.tv.core.livetv.LiveStreamMemory.cacheKey(channel.type, channel.videoId),
+        (com.fetch.tv.core.livetv.LiveStreamMemory.MAX_AGE_MS / 3_600_000).toInt()
+    )?.toStream()
+
+    /** Remembers the stream that shows a picture on [channel], to try first next time. */
+    private fun rememberStream(channel: com.fetch.tv.domain.livetv.LiveChannel, stream: Stream) {
+        val url = stream.getStreamUrl() ?: return
+        if (stream.serverTarget != null || !com.fetch.tv.core.livetv.LiveStreamMemory.canRemember(url)) return
+        scope.launch(Dispatchers.IO) {
+            linkCache.saveLink(com.fetch.tv.core.livetv.LiveStreamMemory.cacheKey(channel.type, channel.videoId), stream)
+        }
+    }
+
+    /** Plays [channel] in the built-in player until it is left, or nothing is left to try. */
+    private suspend fun tuneIn(session: PlayerSession, channel: com.fetch.tv.domain.livetv.LiveChannel, picked: Stream?, opened: MutableSet<ServerStream>) {
+        val sameChannel = session.channel?.key == channel.key
+        session.title = channel.name
+        session.channel = channel
+        session.target = channelTarget(channel)
+        session.segments = emptyList()
+        if (!sameChannel) session.sources = emptyList()
+        session.addonSubtitles = emptyList()
+        session.nextEpisode = null
+        session.resumedFromSec = null
+        session.description = channel.description
+        session.cast = emptyList()
+        session.upNextAt = null
+        session.creditsOfLoad = null
+        session.tuning = true
+        val options = MpvArgs.build(settings.player, emptyList())
+        val tuner = com.fetch.desktop.livetv.LiveTuner(
+            memory = liveStreams,
+            play = { stream, timeout -> playLiveStream(session, channel, stream, options, timeout) },
+            urlOf = ExternalPlayer::playableUrl,
+            onRememberedFailed = { stream ->
+                val url = stream.getStreamUrl()
+                scope.launch(Dispatchers.IO) {
+                    linkCache.forgetLink(com.fetch.tv.core.livetv.LiveStreamMemory.cacheKey(channel.type, channel.videoId), url)
+                }
+            }
+        )
+        tuner.run(picked, rememberedStream(channel), channelStreams(channel, opened))
+        if (playerSession !== session || session.channel?.key != channel.key) return
+        session.tuning = false
+        if (session.mpv.failure == null) {
+            session.mpv.fail(com.fetch.desktop.player.PlaybackFailure.of(com.fetch.desktop.player.PlaybackErrorKind.NEVER_STARTED))
+        }
+    }
+
+    private fun channelTarget(channel: com.fetch.tv.domain.livetv.LiveChannel) =
+        PlaybackTarget(contentId = channel.videoId, contentType = channel.type, name = channel.name, poster = channel.logo, backdrop = null, logo = null, video = null)
+
+    /** One try at [stream] for [channel]: ends when the file does, never starts in time, or stops loading. */
+    private suspend fun playLiveStream(
+        session: PlayerSession,
+        channel: com.fetch.tv.domain.livetv.LiveChannel,
+        stream: Stream,
+        options: List<String>,
+        startTimeoutMs: Long
+    ): com.fetch.desktop.livetv.LiveTuner.Played = coroutineScope {
+        val url = ExternalPlayer.playableUrl(stream) ?: return@coroutineScope com.fetch.desktop.livetv.LiveTuner.Played(started = false, playedMs = 0)
+        val mpv = session.mpv
+        session.stream = stream
+        session.tuning = true
+        val load = ++session.loads
+        reportRefusedMpvOptions(mpv.load(url, channel.name, null, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty()))
+        val serverStream = servers.serverStream(stream)
+        val loadedAt = System.currentTimeMillis()
+        var startedAt = 0L
+        session.watchdog.reset(loadedAt)
+        val watcher = launch {
+            var ticks = 0
+            while (session.loads == load) {
+                delay(LIVE_POLL_MS)
+                val nowMs = System.currentTimeMillis()
+                if (mpv.playbackStarted && startedAt == 0L) {
+                    startedAt = nowMs
+                    session.tuning = false
+                    rememberStream(channel, stream)
+                    serverStream?.let { servers.reportPlaying(it, 0, com.fetch.tv.data.mediaserver.client.ServerPlayEvent.START) }
+                }
+                if (startedAt == 0L && nowMs - loadedAt >= startTimeoutMs) mpv.stop()
+                val verdict = session.watchdog.step(
+                    com.fetch.desktop.player.PlaybackWatchdog.Sample(
+                        nowMs, started = mpv.playbackStarted, pausedForCache = mpv.pausedForCache, userPaused = mpv.paused,
+                        cacheSec = mpv.property("demuxer-cache-time")?.toDoubleOrNull()
+                    )
+                )
+                if (verdict != com.fetch.desktop.player.PlaybackWatchdog.Verdict.OK) mpv.stop()
+                if (startedAt != 0L && !mpv.paused && !mpv.pausedForCache && ++ticks % LIVE_TICKS_PER_SAVE == 0) {
+                    countWatched(LIVE_POLL_MS * LIVE_TICKS_PER_SAVE)
+                    serverStream?.let { servers.reportPlaying(it, nowMs - startedAt, com.fetch.tv.data.mediaserver.client.ServerPlayEvent.PROGRESS) }
+                }
+            }
+        }
+        playbackFollowers++
+        try {
+            mpv.follow { }
+        } finally {
+            playbackFollowers--
+            watcher.cancel()
+        }
+        // It dropped: what follows is another try, not an error to show.
+        session.tuning = true
+        com.fetch.desktop.livetv.LiveTuner.Played(
+            started = startedAt != 0L || mpv.playbackStarted,
+            playedMs = if (startedAt == 0L) 0 else System.currentTimeMillis() - startedAt
+        )
+    }
+
+    /** Plays [channel] in mpv's own window: the last stream, or the first that can play. */
+    private suspend fun openChannelWindow(channel: com.fetch.tv.domain.livetv.LiveChannel, picked: Stream?, opened: MutableSet<ServerStream>) {
+        message = tr("Loading %1\$s…", channel.name)
+        val stream = (picked ?: rememberedStream(channel))?.takeIf(ExternalPlayer::canPlay) ?: channelStreams(channel, opened)
+            .transformWhile { streams ->
+                val playable = streams.firstOrNull(ExternalPlayer::canPlay)
+                if (playable != null) emit(playable)
+                playable == null
+            }.firstOrNull()
+        if (stream == null) {
+            message = tr("No source is playing %1\$s right now.", channel.name)
+            return
+        }
+        when (val result = ExternalPlayer.play(stream, channel.name, start = null, options = MpvArgs.build(settings.player, emptyList()))) {
+            is ExternalPlayer.Result.Failed -> result.link?.let(::reportMissingMpv) ?: run { message = result.message }
+            is ExternalPlayer.Result.Started -> {
+                message = "Opening in ${result.player}"
+                val process = result.process ?: return
+                externalPlayers += process
+                playbackFollowers++
+                val openedAt = System.currentTimeMillis()
+                var counted = 0L
+                try {
+                    while (process.isAlive) {
+                        delay(10_000)
+                        val played = System.currentTimeMillis() - openedAt
+                        if (counted == 0L && process.isAlive) rememberStream(channel, stream)
+                        countWatched(played - counted)
+                        counted = played
+                    }
+                } finally {
+                    externalPlayers -= process
+                    playbackFollowers--
+                }
+            }
+        }
     }
 
     /** The launch getting a stream ready to play; replaced by the next one (#754). */
@@ -2796,6 +3382,7 @@ class AppState(
             var scrobbled = false
             var linkSaved = false
             var lastPosition: Double? = null
+            var toldServerAt = 0L
             val ending = withContext(Dispatchers.IO) {
                 run(
                     { position -> skipper()?.at(position)?.let { MpvProgress.Seek(it.targetSec, "Skipped ${it.displayLabel}") } }
@@ -2807,6 +3394,14 @@ class AppState(
                             if (played in 0.0..30.0) countWatched((played * 1000).toLong())
                         }
                         lastPosition = sample.positionSec
+                        // The media server lists this computer as playing it, and keeps the position.
+                        val sampledAt = System.currentTimeMillis()
+                        if (serverStream != null && sampledAt - toldServerAt >= SERVER_REPORT_MS) {
+                            val event = if (toldServerAt == 0L) com.fetch.tv.data.mediaserver.client.ServerPlayEvent.START
+                            else com.fetch.tv.data.mediaserver.client.ServerPlayEvent.PROGRESS
+                            toldServerAt = sampledAt
+                            servers.reportPlaying(serverStream, (sample.positionSec * 1000).toLong(), event)
+                        }
                         // It plays: now it's the link Reuse Last Link replays.
                         if (!linkSaved) {
                             linkSaved = true
@@ -2933,6 +3528,10 @@ class AppState(
             updateSettings { it.copy(player = it.player.copy(volume = volume, muted = muted)) }
         }
         extras.playerClosed()
+        if (session.channel != null) {
+            launchJob?.cancel()
+            liveTv.stopped()
+        }
         session.mpv.stop()
         scope.launch {
             // The stop ends the file's follow, which hands the last position to Continue Watching;
@@ -3019,6 +3618,9 @@ class AppState(
         session.autoSkip = settings.player.autoSkip
         session.skipButton = settings.player.skipButton
         session.target = target
+        session.channel = null
+        session.tuning = false
+        liveTv.stopped()
         session.stream = original
         if (alternatives.isNotEmpty() || !sameTitle) session.sources = alternatives
         if (!sameTitle) session.addonSubtitles = null
@@ -3194,11 +3796,16 @@ class AppState(
         mpv.position.takeIf { mpv.playbackStarted && it > 5 }?.toLong()?.toString()
 
     /** Whether the error screen can retry: the player plays a title's source (not a trailer or YouTube). */
-    fun canRecoverPlayback(session: PlayerSession): Boolean = session.target != null && session.stream != null && session.youTube == null
+    fun canRecoverPlayback(session: PlayerSession): Boolean =
+        session.channel != null || (session.target != null && session.stream != null && session.youTube == null)
 
     /** The error screen's Retry: the same source again, from where it stopped. */
     fun retryPlayback() {
         val session = playerSession ?: return
+        session.channel?.let {
+            session.panel = null
+            return playChannel(it, picked = session.stream, builtIn = true)
+        }
         val target = session.target ?: return
         val stream = session.stream ?: return
         session.panel = null
@@ -3419,6 +4026,7 @@ class AppState(
      * when it's Instant; [complete] waits for every addon (the player's Sources panel).
      */
     private suspend fun streamsFor(type: String, videoId: String, name: String, complete: Boolean = false): List<Stream> = coroutineScope {
+        if (ServerItemRef.isServerId(videoId)) return@coroutineScope servers.streamsForItem(videoId)
         val own = async { servers.streams(type, videoId, name, null) }
         val wait = settings.addonTimeoutSeconds
         val collected = mutableListOf<Stream>()
@@ -3527,6 +4135,7 @@ class AppState(
     private fun recordProgress(target: PlaybackTarget, sample: MpvProgress.Sample, creditsStartMs: Long?, movedOn: Boolean) {
         val positionMs = (sample.positionSec * 1000).toLong()
         val durationMs = (sample.durationSec * 1000).toLong()
+        val before = progress
         saveProgress(
             WatchHistory.record(
                 progress,
@@ -3539,6 +4148,8 @@ class AppState(
                 movedOn = movedOn
             )
         )
+        // Playing a show brings its Next Up back, on every device.
+        if (progress != before) clearNextUpDismissal(target.contentId)
         // The website keeps the exact second when it is the watch progress source, as on TV.
         if (websiteKeepsProgress) tracking.savePosition(target, positionMs, durationMs)
     }
@@ -3587,7 +4198,7 @@ class AppState(
 
     /** Starts [video]'s next episode as Up Next does: the autoplay cap, limits and "Are you still watching?" first. */
     private suspend fun continueToNext(target: PlaybackTarget, video: Video, countdown: Boolean): Boolean {
-        limits.autoplayCap?.let { cap ->
+        Parental.strictest(limits.autoplayCap, kidsRules?.autoplayEpisodeCap)?.let { cap ->
             if (autoplayRun >= cap) {
                 message = "Up Next stopped after $cap ${if (cap == 1) "episode" else "episodes"} in a row"
                 return false
@@ -3760,9 +4371,16 @@ class AppState(
         const val SEARCH_DEBOUNCE_MS = 350L
         const val MAX_RECENT_SEARCHES = 10
         const val FILTER_ROW_PAGE = 40
+        /** How long Undo shows after "Remove from Continue Watching", as on TV. */
+        const val CW_REMOVAL_UNDO_MS = 6_000L
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L
         /** How often Trakt and Simkl are synced while Fetch runs. */
         const val TRACKING_SYNC_INTERVAL_MS = 15 * 60 * 1000L
+        /** How often a playing channel is looked at, and how many looks between saves of its screen time. */
+        const val LIVE_POLL_MS = 500L
+        const val LIVE_TICKS_PER_SAVE = 20
+        /** At most this often a media server hears where playback is, as on the TV. */
+        const val SERVER_REPORT_MS = 10_000L
         const val UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000L
         /** In each profile's folder, beside `synced-keys.json`. */
         const val SETTINGS_BASE_FILE = "synced-settings.json"

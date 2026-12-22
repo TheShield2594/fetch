@@ -71,6 +71,7 @@ internal fun LayoutPage(state: AppState) {
     // One section per subject (#894): Continue Watching, the hero, posters, trailers and the
     // detail page follow.
     LayoutExtrasSections(state)
+    HiddenTitlesSection(state)
     SettingsSection("Navigation") {
         SettingsSegmented(
             "Discover location",

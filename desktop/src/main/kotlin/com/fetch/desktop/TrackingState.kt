@@ -5,7 +5,12 @@ import com.fetch.tv.data.tracking.DeviceCode
 import com.fetch.tv.data.tracking.RemoteListItem
 import com.fetch.tv.data.tracking.RemotePlayback
 import com.fetch.tv.data.tracking.RemoteWatched
+import com.fetch.tv.data.tracking.OutboxEntry
+import com.fetch.tv.data.tracking.OutboxKind
+import com.fetch.tv.data.tracking.OutboxOutcome
 import com.fetch.tv.data.tracking.ScrobbleAction
+import com.fetch.tv.data.website.api.WebsiteWatchTracker
+import com.fetch.desktop.tracking.TrackerOutbox
 import com.fetch.tv.data.tracking.TokenPoll
 import com.fetch.tv.data.tracking.TrackedItem
 import com.fetch.tv.data.tracking.TrackingAuthException
@@ -78,7 +83,8 @@ class TrackingState(
     /** The paired Fetch website, a tracking service too as on TV: scrobbles, history and resume points. */
     private val website: () -> com.fetch.desktop.website.FetchWebsiteTracker? = { null },
     /** A service was disconnected, by the user or because it refused the sign-in. */
-    private val onSignedOut: (TrackingService) -> Unit = {}
+    private val onSignedOut: (TrackingService) -> Unit = {},
+    outboxFile: com.fetch.desktop.data.JsonFile<List<OutboxEntry>>? = null
 ) {
     var accounts: TrackingAccounts by mutableStateOf(store.load())
         private set
@@ -279,12 +285,18 @@ class TrackingState(
      */
     fun scrobble(target: PlaybackTarget, action: ScrobbleAction, percent: Float): List<Job> {
         val jobs = mutableListOf<Job>()
-        mdbList()?.takeIf { it.connected }?.let { tracker -> jobs += scope.launch { tracker.scrobble(target, action, percent) } }
+        val at = System.currentTimeMillis()
+        val finished = action == ScrobbleAction.STOP && percent >= WATCHED_PERCENT
+        mdbList()?.takeIf { it.connected }?.let { tracker ->
+            val account = tracker.accountId
+            jobs += scope.launch { heard(MDBLIST, account, target, tracker.scrobble(target, action, percent), finished, at) }
+        }
         website()?.takeIf { it.paired }?.let { tracker -> jobs += scope.launch { tracker.scrobble(target, action, percent) } }
         val item = trackedItem(target) ?: return jobs
         connected.forEach { service ->
+            val account = account(service)?.userName
             jobs += scope.launch {
-                runCatching {
+                val sent = attempt {
                     withTokens(service) { tokens ->
                         when (service) {
                             TrackingService.TRAKT -> trakt.scrobble(tokens, action, item, percent)
@@ -292,25 +304,128 @@ class TrackingState(
                         }
                     }
                 }
+                heard(service.key, account, target, sent, finished, at)
             }
         }
         return jobs
     }
 
+    /** After a scrobble: one that got through tries what waits; a finish that didn't waits too. */
+    private fun heard(provider: String, account: String?, target: PlaybackTarget, sent: Boolean, finished: Boolean, at: Long) {
+        if (sent) outbox?.drain() else if (finished) outbox?.keep(playEntry(provider, account, target, at))
+    }
+
+    /** Whether [block]'s request got through; null from it means the service has signed the profile out. */
+    private suspend fun attempt(block: suspend () -> Any?): Boolean = try {
+        block() != null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    // --- Writes that wait (the outbox) ---
+
+    /** What didn't get through, kept on disk; none when this profile has no folder (tests). */
+    val outbox: TrackerOutbox? = outboxFile?.let { file -> TrackerOutbox(file, scope, send = ::sendWaiting) }
+
+    private fun playEntry(provider: String, account: String?, target: PlaybackTarget, at: Long) = OutboxEntry(
+        id = WebsiteWatchTracker.newClientWriteId(),
+        provider = provider,
+        kind = OutboxKind.PLAY,
+        contentId = target.contentId,
+        contentType = target.contentType,
+        imdbId = trackedItem(target)?.imdbId,
+        videoId = target.video?.id,
+        season = target.video?.season,
+        episode = target.video?.episode,
+        title = target.name,
+        atMs = at,
+        account = account,
+        keptAtMs = System.currentTimeMillis()
+    )
+
+    /**
+     * Sends one waiting write: a service that isn't signed in now waits, and one signed in to
+     * another account than the write was made for never gets it.
+     */
+    private suspend fun sendWaiting(entry: OutboxEntry): OutboxOutcome {
+        fun otherAccount(now: String?) = entry.account != null && now != null && entry.account != now
+        if (entry.provider == WEBSITE) {
+            // Only removals wait here: its finishes and marks wait in its tracker (watch-sync.md).
+            val tracker = website()?.takeIf { it.paired } ?: return OutboxOutcome.WAITING
+            return when (tracker.forgetPosition(entry.contentId, null, null, beforeMs = entry.atMs, forProfileId = entry.account)) {
+                true -> OutboxOutcome.SENT
+                false -> OutboxOutcome.DROPPED
+                null -> OutboxOutcome.FAILED
+            }
+        }
+        if (entry.provider == MDBLIST) {
+            val tracker = mdbList()?.takeIf { it.connected } ?: return OutboxOutcome.WAITING
+            if (otherAccount(tracker.accountId)) return OutboxOutcome.DROPPED
+            val sent = when (entry.kind) {
+                OutboxKind.PLAY -> tracker.recordPlay(entry)
+                OutboxKind.FORGET -> tracker.forget(entry.contentId, entry.atMs)
+            }
+            return if (sent) OutboxOutcome.SENT else OutboxOutcome.FAILED
+        }
+        val service = TrackingService.entries.firstOrNull { it.key == entry.provider } ?: return OutboxOutcome.DROPPED
+        val signedIn = account(service) ?: return OutboxOutcome.WAITING
+        if (otherAccount(signedIn.userName)) return OutboxOutcome.DROPPED
+        val imdb = entry.imdbId ?: return OutboxOutcome.DROPPED
+        val done = withTokens(service) { tokens ->
+            when (entry.kind) {
+                OutboxKind.PLAY -> {
+                    val item = TrackedItem(imdb, if (entry.contentType == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES, entry.season, entry.episode, entry.title)
+                    when (service) {
+                        TrackingService.TRAKT -> trakt.addToHistory(tokens, item, entry.atMs)
+                        TrackingService.SIMKL -> simkl.addToHistory(tokens, item, entry.atMs)
+                    }
+                }
+                OutboxKind.FORGET -> {
+                    val points = when (service) {
+                        TrackingService.TRAKT -> trakt.playback(tokens)
+                        TrackingService.SIMKL -> simkl.playback(tokens)
+                    }
+                    // A point saved since, by watching the title again, stays.
+                    points.filter { it.item.imdbId == imdb && it.pausedAtEpochMs <= entry.atMs + FORGET_CLOCK_SKEW_MS }
+                        .mapNotNull { it.playbackId }.distinct()
+                        .forEach { id ->
+                            when (service) {
+                                TrackingService.TRAKT -> trakt.deletePlayback(tokens, id)
+                                TrackingService.SIMKL -> simkl.deletePlayback(tokens, id)
+                            }
+                        }
+                }
+            }
+        }
+        return if (done != null) OutboxOutcome.SENT else OutboxOutcome.WAITING
+    }
+
     // --- Watched history ---
 
-    /** Marks [target] (a movie or one episode) watched or unwatched on every connected service and the Fetch website. */
     /**
-     * Marks [target] watched or unwatched on every connected service, watched at [time] or now.
-     * Only the Fetch website can record an unknown date; the others get [WatchTime.atMs] as given.
+     * Marks [target] (a movie or one episode) watched or unwatched on every connected service and
+     * the Fetch website, watched at [time] or now. Only the website can record an unknown date;
+     * the others get [WatchTime.atMs] as given. A mark Trakt, Simkl or MDBList doesn't take waits
+     * in the [outbox]; an unmark takes back one still waiting.
      */
     fun setWatched(target: PlaybackTarget, watched: Boolean, time: WatchTime? = null) {
-        mdbList()?.takeIf { it.connected }?.let { tracker -> scope.launch { tracker.setWatched(target, watched, time?.atMs) } }
+        val at = time?.atMs ?: System.currentTimeMillis()
+        fun settle(provider: String, account: String?, sent: Boolean) {
+            if (!sent && watched) outbox?.keep(playEntry(provider, account, target, at))
+        }
+        if (!watched) outbox?.drop { with(TrackerOutbox) { it.isPlayOf(it.provider, target.contentId, target.video?.season, target.video?.episode) } }
+        mdbList()?.takeIf { it.connected }?.let { tracker ->
+            val account = tracker.accountId
+            scope.launch { settle(MDBLIST, account, tracker.setWatched(target, watched, time?.atMs)) }
+        }
         website()?.takeIf { it.paired }?.let { tracker -> scope.launch { tracker.setWatched(target, watched, time) } }
         val item = trackedItem(target) ?: return
         connected.forEach { service ->
+            val account = account(service)?.userName
             scope.launch {
-                runCatching {
+                val sent = attempt {
                     withTokens(service) { tokens ->
                         when (service) {
                             TrackingService.TRAKT -> if (watched) trakt.addToHistory(tokens, item, time?.atMs) else trakt.removeFromHistory(tokens, item)
@@ -318,6 +433,7 @@ class TrackingState(
                         }
                     }
                 }
+                settle(service.key, account, sent)
             }
         }
     }
@@ -332,9 +448,32 @@ class TrackingState(
         website()?.takeIf { it.paired }?.savePosition(target, positionMs, durationMs)
     }
 
-    /** Drops the Fetch website's resume points for a title leaving Continue Watching. */
-    fun forgetPosition(contentId: String, season: Int?, episode: Int?) {
-        website()?.takeIf { it.paired }?.let { tracker -> scope.launch { tracker.forgetPosition(contentId, season, episode) } }
+    /**
+     * [contentId] was removed from Continue Watching: its resume points, every episode's, leave the
+     * paired website and every connected service, as the TV's `removeProgress` does. Kept in the
+     * [outbox] first, so closing Fetch can't lose them, and sent after [undoMs]. Returns what
+     * [keepPositions] takes to undo it.
+     */
+    fun forgetPositions(contentId: String, contentType: String, undoMs: Long): Set<String> {
+        val box = outbox ?: return emptySet()
+        val at = System.currentTimeMillis()
+        val imdb = contentId.takeIf { it.startsWith("tt") }
+        val providers = buildList {
+            website()?.takeIf { it.paired }?.let { add(WEBSITE to it.websiteProfileId) }
+            mdbList()?.takeIf { it.connected }?.let { add(MDBLIST to it.accountId) }
+            if (imdb != null) connected.forEach { add(it.key to account(it)?.userName) }
+        }
+        return providers.map { (provider, account) ->
+            OutboxEntry(
+                id = WebsiteWatchTracker.newClientWriteId(), provider = provider, kind = OutboxKind.FORGET,
+                contentId = contentId, contentType = contentType, imdbId = imdb, atMs = at, account = account
+            ).also { box.holdFor(it, undoMs) }.id
+        }.toSet()
+    }
+
+    /** Undo for [forgetPositions]: those removals aren't sent. */
+    fun keepPositions(removals: Set<String>) {
+        outbox?.drop { it.id in removals }
     }
 
     // --- Watchlist ---
@@ -435,7 +574,18 @@ class TrackingState(
         return TrackingSnapshot(playback, watched, lists, synced)
     }
 
+    private val TrackingService.key: String get() = name.lowercase()
+
     companion object {
+        private const val MDBLIST = "mdblist"
+        private const val WEBSITE = com.fetch.tv.data.website.FETCH_WEBSITE_PROVIDER_STORAGE_ID
+
+        /** A stop at or past this is a finish the services record as watched (watch-sync.md's trackers' line). */
+        private const val WATCHED_PERCENT = 80f
+
+        /** The website's own tolerance for a client's clock (15 min). */
+        private const val FORGET_CLOCK_SKEW_MS = 15 * 60_000L
+
         // Shared with the Apple TV (com.fetch.tv.data.tracking.TrackingProgress).
         fun trackedItem(target: PlaybackTarget): TrackedItem? = com.fetch.tv.data.tracking.trackedItem(target)
 

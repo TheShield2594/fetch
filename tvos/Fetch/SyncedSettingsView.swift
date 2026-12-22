@@ -2,11 +2,12 @@ import FetchShared
 import SwiftUI
 
 /// A page of the profile's synced settings, as the Android TV's Layout, Details, TMDB, MDBList,
-/// Anime Skip and Tracking pages have them: each change is saved to the Fetch website, and the
+/// Anime Skip, Tracking and Playback pages have them: each change is saved to the Fetch website, and the
 /// other apps follow it. Without a website the change is kept on this Apple TV (Tracking isn't
 /// offered then), as the Android TV keeps its settings until it pairs.
 struct SyncedSettingsView: View {
-    /// The kit's page: "home", "details", "tmdb", "mdblist", "animeskip" or "tracking".
+    /// The kit's page: "home", "details", "tmdb", "mdblist", "animeskip", "tracking", "player",
+    /// "subtitles" or "streams".
     let page: String
     let title: LocalizedStringKey
     @EnvironmentObject private var store: AddonStore
@@ -29,6 +30,13 @@ struct SyncedSettingsView: View {
                     if page == "mdblist" && section.title == "Ratings" {
                         Text("The first 3 ratings that are on and available show in the hero. Hold Select on a rating to move it up or down.")
                     }
+                }
+            }
+            if page == "home" {
+                Section {
+                    NavigationLink("Hidden from Up Next") { HiddenNextUpView() }
+                } footer: {
+                    Text("Shows you removed from Continue Watching. Ones removed from this version on come back on their own when you watch more or a new episode airs; ones removed before need Restore.")
                 }
             }
             if page == "tmdb", let first = sections.first?.rows.first, first.isToggle, !first.on {
@@ -91,11 +99,27 @@ struct SyncedSettingsView: View {
                 save { try await store.kit.setSynced(feature: row.feature, key: row.key, choice: value) }
             })) {
                 ForEach(row.options, id: \.value) { option in
-                    Text(verbatim: tr(option.label)).tag(option.value)
+                    Text(verbatim: Self.name(option, unit: row.unit)).tag(option.value)
                 }
             } label: {
                 label(row)
             }
+        }
+    }
+
+    /// A choice's name: the Android TV's label, or a language, time or percentage in the app's language.
+    private static func name(_ option: SettingOptionSummary, unit: String?) -> String {
+        guard option.label.isEmpty else { return tr(option.label) }
+        switch unit {
+        case "language": return AudioLanguages.name(option.value)
+        case "seconds": return tr("%@ s", option.value)
+        case "percent": return option.value + "%"
+        case "hours":
+            let formatter = DateComponentsFormatter()
+            formatter.unitsStyle = .full
+            formatter.allowedUnits = [.day, .hour]
+            return formatter.string(from: (Double(option.value) ?? 0) * 3600) ?? option.value
+        default: return option.value
         }
     }
 

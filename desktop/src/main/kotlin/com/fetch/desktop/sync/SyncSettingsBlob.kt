@@ -1,5 +1,8 @@
 package com.fetch.desktop.sync
 
+import com.fetch.tv.core.sync.PendingNextUpDismissals
+import com.fetch.tv.core.sync.SyncedNextUpDismissals
+import com.fetch.tv.data.hidden.HiddenTitles
 import com.fetch.tv.core.parental.CertificationLevel
 import com.fetch.tv.core.streams.StreamBadgeRules
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
@@ -130,6 +133,10 @@ object SyncSettingsBlob {
                 val (feature, key) = com.fetch.desktop.data.LayoutSync.split(id)
                 ((features?.get(feature) as? JsonObject)?.get(key) as? JsonObject)?.let { id to it }
             }.toMap().takeIf { it.isNotEmpty() },
+            hiddenTitles = (features?.get(HiddenTitles.FEATURE) as? JsonObject)?.let { feature ->
+                feature.keys.filter(HiddenTitles::isKnownKey).mapNotNull { key -> (feature[key] as? JsonObject)?.let { key to it } }.toMap()
+            },
+            nextUpDismissals = nextUpDismissals(blob),
             streamBadges = RemoteStreamBadges(
                 rules = string(STREAM_BADGES, BADGE_RULES_KEY)?.let { raw ->
                     runCatching { badgeJson.decodeFromString(StreamBadgeRules.serializer(), raw).normalized() }.getOrNull()
@@ -145,7 +152,14 @@ object SyncSettingsBlob {
     }
 
     /** [blob] (or a new one) with every non-null field of [settings] set, and everything else kept. */
-    fun withSharedSettings(blob: JsonObject?, settings: RemoteSharedSettings): JsonObject = withEntries(blob, edits(settings))
+    fun withSharedSettings(blob: JsonObject?, settings: RemoteSharedSettings): JsonObject =
+        PendingNextUpDismissals(settings.nextUpDismissals.orEmpty()).applyTo(withEntries(blob, edits(settings)))
+
+    /** The shows [blob] has removed from Next Up, by id; null when it says nothing of them. */
+    private fun nextUpDismissals(blob: JsonObject?): Map<String, String>? {
+        if (entry(blob?.get(FEATURES) as? JsonObject, SyncedNextUpDismissals.FEATURE, SyncedNextUpDismissals.KEY) == null) return null
+        return SyncedNextUpDismissals.from(blob).byContentId.mapValues { it.value.encode() }
+    }
 
     /**
      * The shared settings [blob] holds, as this computer would write them: what a sync agreed on,
@@ -177,6 +191,20 @@ object SyncSettingsBlob {
      * document included); keys left to [remote] keep their old base until the next pull.
      */
     fun mergeSharedSettings(remote: JsonObject?, settings: RemoteSharedSettings, base: JsonObject?): SharedSettingsMerge {
+        val merged = mergeEntries(remote, settings, base)
+        // One list for every show: merged show by show, so one removed on a TV meanwhile stays.
+        val agreed = nextUpDismissals(base).orEmpty()
+        val there = nextUpDismissals(remote).orEmpty()
+        val changed = settings.nextUpDismissals.orEmpty().filter { (id, entry) -> entry != agreed[id] }
+        val writes = changed.filter { (id, entry) -> entry != there[id] }
+        return SharedSettingsMerge(
+            PendingNextUpDismissals(writes).applyTo(merged.blob),
+            PendingNextUpDismissals(changed).applyTo(merged.base),
+            changed = merged.changed || writes.isNotEmpty()
+        )
+    }
+
+    private fun mergeEntries(remote: JsonObject?, settings: RemoteSharedSettings, base: JsonObject?): SharedSettingsMerge {
         val local = edits(settings)
         if (base == null) {
             return SharedSettingsMerge(withEntries(remote, local), withEntries(null, local), changed = local.isNotEmpty())
@@ -304,6 +332,8 @@ object SyncSettingsBlob {
                 set(feature, key, entry)
             }
         }
+        // A null entry removes its key: a title brought back, or "Hide watched" off.
+        settings.hiddenTitles?.forEach { (key, entry) -> edits += Triple(HiddenTitles.FEATURE, key, entry) }
         settings.trackingStrings?.forEach { (key, value) -> if (key in TRACKING_STRINGS) set(TRACKING, key, stringValue(value)) }
         settings.trackingInts?.forEach { (key, value) -> if (key in TRACKING_INTS) set(TRACKING, key, intValue(value)) }
         settings.trackingFlags?.forEach { (key, value) -> if (key in TRACKING_FLAGS) set(TRACKING, key, booleanValue(value)) }

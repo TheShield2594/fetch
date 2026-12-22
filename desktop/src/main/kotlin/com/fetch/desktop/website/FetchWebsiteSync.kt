@@ -620,7 +620,7 @@ object FetchWebsiteMappings {
         return merged.map { profile ->
             val theirs = bySlot[profile.id] ?: return@map profile
             val pinHash = if (theirs.hasPin) profile.pinHash else null
-            profile.copy(pinHash = pinHash, serverLocked = theirs.hasPin && pinHash == null, limits = limits(profile.limits, theirs.parental))
+            profile.copy(pinHash = pinHash, serverLocked = theirs.hasPin && pinHash == null, limits = limits(profile.limits, theirs.parental), kidsRules = kidsRules(theirs.parental))
         }
     }
 
@@ -633,6 +633,10 @@ object FetchWebsiteMappings {
         val level = parental.maxRating?.let { CertificationLevel.fromName(it) ?: CertificationLevel.ALL_AGES }
         return local.copy(maxRating = level?.name, allowUnrated = level == null || parental.allowUnrated, kidsProfile = parental.isKidsProfile)
     }
+
+    /** A kids profile's rules: the website's, or the TV's defaults until one is set. None on any other profile. */
+    fun kidsRules(parental: WebsiteParental): com.fetch.tv.core.parental.KidsRules? =
+        if (parental.isKidsProfile) parental.kidsRules ?: com.fetch.tv.core.parental.KidsRules.Default else null
 
     /** What is sent for a profile edited here (the TV's `toWebsiteBody`). Never a PIN: the website checks those. */
     fun toWebsiteBody(profile: RemoteProfile, limits: ProfileLimits): JsonObject = buildJsonObject {
@@ -741,6 +745,8 @@ object FetchWebsiteMappings {
 
     private const val ADDON_PREFIX = "addon:"
     private const val COLLECTION_PREFIX = "collection:"
+    private const val BUILT_IN_PREFIX = "builtin:"
+    private const val APP_BUILT_IN_PREFIX = "builtin_"
 
     /** `encodeURIComponent`, so a key built here is the same string the website builds. */
     fun encodeUriComponent(value: String): String {
@@ -757,14 +763,32 @@ object FetchWebsiteMappings {
         return out.toString()
     }
 
-    fun rowKey(item: SyncCatalogItem): String = if (item.isCollection) {
+    fun rowKey(item: SyncCatalogItem): String = if (item.builtIn.isNotEmpty()) {
+        BUILT_IN_PREFIX + item.builtIn.removePrefix(APP_BUILT_IN_PREFIX)
+    } else if (item.isCollection) {
         COLLECTION_PREFIX + encodeUriComponent(item.collectionId)
     } else {
         ADDON_PREFIX + listOf(item.addonId, item.type, item.catalogId).joinToString(":") { encodeUriComponent(it) }
     }
 
     /** Rows the apps have their own entry for. Everything else on the website is the website's to place. */
-    private fun isAppRow(key: String): Boolean = key.startsWith(ADDON_PREFIX) || key.startsWith(COLLECTION_PREFIX)
+    private fun isAppRow(key: String): Boolean =
+        key.startsWith(ADDON_PREFIX) || key.startsWith(COLLECTION_PREFIX) || builtInOf(key) != null
+
+    /** The built-in row a `builtin:` key names. Null for Continue Watching and one a newer Fetch has: the website's to place. */
+    private fun builtInOf(key: String): String? =
+        if (!key.startsWith(BUILT_IN_PREFIX)) null
+        else (APP_BUILT_IN_PREFIX + key.removePrefix(BUILT_IN_PREFIX)).takeIf { it in com.fetch.desktop.home.HomeLayout.BUILT_INS }
+
+    /** [payload]'s rows as the website holds them. A built-in row goes only to a website that lists it ([remote]), as on TV. */
+    private fun appRows(payload: SyncHomeCatalogPayload, remote: List<WebsiteHomeRow>): List<WebsiteHomeRow> {
+        val known = remote.mapTo(HashSet()) { it.key }
+        return payload.items.sortedBy { it.order }.mapNotNull { item ->
+            val key = rowKey(item)
+            if (item.builtIn.isNotEmpty() && key !in known) return@mapNotNull null
+            WebsiteHomeRow(key = key, hidden = !item.enabled, title = item.customTitle.takeIf { it.isNotBlank() })
+        }
+    }
 
     /**
      * The layout to send: this computer's rows in its order, with the rows only the website knows
@@ -773,15 +797,13 @@ object FetchWebsiteMappings {
      * throw away where its rows sat, as on TV.
      */
     fun toWebsiteRows(payload: SyncHomeCatalogPayload, remote: List<WebsiteHomeRow>, installedAddonIds: Set<String>): List<WebsiteHomeRow> {
-        val ours = payload.items.sortedBy { it.order }.map { item ->
-            WebsiteHomeRow(key = rowKey(item), hidden = !item.enabled, title = item.customTitle.takeIf { it.isNotBlank() })
-        }
+        val ours = appRows(payload, remote)
         val sentKeys = ours.mapTo(HashSet()) { it.key }
         val result = ours.toMutableList()
         remote.forEachIndexed { index, row ->
             val keep = !isAppRow(row.key) ||
-                (row.key !in sentKeys && addonIdOf(row.key)?.let { it in installedAddonIds } == true)
-            if (keep) result.add(index.coerceAtMost(result.size), row.copy(source = null, defaultTitle = null))
+                (row.key !in sentKeys && (builtInOf(row.key) != null || addonIdOf(row.key)?.let { it in installedAddonIds } == true))
+            if (keep) result.add(index.coerceAtMost(result.size), row.copy(source = null, defaultTitle = null, placed = true))
         }
         return result
     }
@@ -799,7 +821,7 @@ object FetchWebsiteMappings {
         installedAddonIds: Set<String>
     ): List<WebsiteHomeRow> = FetchWebsiteListMerge.merge(
         base = normalizedRows(base),
-        local = toWebsiteRows(payload, emptyList(), installedAddonIds),
+        local = appRows(payload, remote),
         remote = normalizedRows(remote),
         key = { it.key },
         mergeEntry = { was, ours, theirs ->
@@ -808,7 +830,7 @@ object FetchWebsiteMappings {
                 title = FetchWebsiteListMerge.pick(was?.title, ours.title, theirs.title, was != null)
             )
         },
-        keepUnsent = { row -> !isAppRow(row.key) || addonIdOf(row.key)?.let { it in installedAddonIds } == true }
+        keepUnsent = { row -> !isAppRow(row.key) || builtInOf(row.key) != null || addonIdOf(row.key)?.let { it in installedAddonIds } == true }
     )
 
     /**
@@ -817,7 +839,7 @@ object FetchWebsiteMappings {
      */
     fun normalizedRows(rows: List<WebsiteHomeRow>): List<WebsiteHomeRow> = rows.map { row ->
         val title = row.title?.trim()?.takeIf { it.isNotEmpty() && it != row.defaultTitle }
-        row.copy(title = title, source = null, defaultTitle = null)
+        row.copy(title = title, source = null, defaultTitle = null, placed = true)
     }
 
     /** The addon id an `addon:` row key names, decoded; null for any other row. */
@@ -828,12 +850,13 @@ object FetchWebsiteMappings {
     }
 
     /**
-     * The website's layout as the TV's payload. Only addon catalogs and collections become items;
+     * The website's layout as the TV's payload. Only addon catalogs, collections and the built-in
+     * rows someone has arranged become items;
      * a catalog row takes the name it was given on the website or another device ([remoteCustomTitle]).
      */
     fun fromWebsiteRows(rows: List<WebsiteHomeRow>, local: SyncHomeCatalogPayload): SyncHomeCatalogPayload {
         val localByKey = local.items.associateBy { rowKey(it) }
-        val items = rows.filter { isAppRow(it.key) }.mapNotNull { row -> itemFor(row, localByKey[row.key]) }
+        val items = rows.filter { isAppRow(it.key) && (it.placed || builtInOf(it.key) == null) }.mapNotNull { row -> itemFor(row, localByKey[row.key]) }
             .mapIndexed { index, item -> item.copy(order = index) }
         return local.copy(items = items)
     }
@@ -854,6 +877,7 @@ object FetchWebsiteMappings {
         // Only catalog rows are renamed; a Home folder keeps the name it has as a folder.
         val title = if (row.key.startsWith(ADDON_PREFIX)) remoteCustomTitle(row) else null
         if (local != null) return local.copy(enabled = enabled, customTitle = title ?: local.customTitle)
+        builtInOf(row.key)?.let { return SyncCatalogItem(addonId = "", type = "", catalogId = "", enabled = enabled, builtIn = it) }
         if (row.key.startsWith(COLLECTION_PREFIX)) {
             val id = decode(row.key.removePrefix(COLLECTION_PREFIX)) ?: return null
             return SyncCatalogItem(addonId = "", type = "", catalogId = "", enabled = enabled, isCollection = true, collectionId = id)

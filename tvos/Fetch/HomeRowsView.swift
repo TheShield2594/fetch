@@ -1,9 +1,9 @@
 import FetchShared
 import SwiftUI
 
-/// Settings › Home rows: which of Home's rows show, as the Android TV's Home rows list. Each
-/// choice is saved to the profile's Home layout on the Fetch website, which the Android TV and
-/// the website follow too.
+/// Settings › Home rows: which of Home's rows show, their order and the ones pinned to the top, as
+/// the Android TV's Customise Home. Each choice is saved to the profile on the Fetch website, which
+/// the Android TV and the website follow too.
 struct HomeRowsView: View {
     @EnvironmentObject private var store: AddonStore
     @State private var rows: [HomeRowChoice]?
@@ -22,15 +22,22 @@ struct HomeRowsView: View {
                         ForEach(rows, id: \.key) { row in
                             Toggle(isOn: Binding(get: { row.shown }, set: { save(row, shown: $0) })) {
                                 VStack(alignment: .leading, spacing: 6) {
-                                    Text(verbatim: row.name)
+                                    Text(verbatim: row.builtIn ? tr(row.name) : row.name)
                                     Text(verbatim: detail(row)).font(.caption).foregroundStyle(.secondary)
+                                    if row.pinned {
+                                        Text("Pinned to the top of Home").font(.caption).foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                             .disabled(saving != nil)
                             .contextMenu {
-                                // The addons' catalogs move among themselves, as the Android TV's catalog order.
-                                if row.addonName != nil && !followsAddons {
+                                if row.canPin {
+                                    Button(row.pinned ? tr("Unpin") : tr("Pin to top")) { togglePin(row) }
+                                }
+                                if row.canMoveUp {
                                     Button("Move up") { move(row, by: -1) }
+                                }
+                                if row.canMoveDown {
                                     Button("Move down") { move(row, by: 1) }
                                 }
                             }
@@ -38,7 +45,7 @@ struct HomeRowsView: View {
                     } footer: {
                         Text("Rows turned off stay off Home on every device of this profile, and on the Fetch website.")
                             + Text(verbatim: " ")
-                            + Text("Hold Select on an addon’s catalog to move it up or down.")
+                            + Text("Hold Select on a row to pin or move it.")
                     }
                 }
             } else if let error {
@@ -72,16 +79,21 @@ struct HomeRowsView: View {
         }
     }
 
-    private var followsAddons: Bool { store.kit.homeRowsFollowAddons() }
-
     private func move(_ row: HomeRowChoice, by offset: Int32) {
+        change(row) { completion in store.kit.moveHomeRow(key: row.key, by: offset, completion: completion) }
+    }
+
+    private func togglePin(_ row: HomeRowChoice) {
+        change(row) { completion in store.kit.toggleHomeRowPin(key: row.key, completion: completion) }
+    }
+
+    /// Saves one change to [row]; the kit answers the rows as they are then.
+    private func change(_ row: HomeRowChoice, _ start: @escaping (@escaping ([HomeRowChoice]?, String?) -> Void) -> FetchShared.FetchRequest) {
         guard saving == nil else { return }
         saving = row.key
         Task {
             do {
-                rows = try await store.kit.bridge { completion in
-                    store.kit.moveHomeRow(key: row.key, by: offset, completion: completion)
-                }
+                rows = try await store.kit.bridge(start)
                 store.homeRowsChanged()
             } catch is CancellationError {
             } catch {

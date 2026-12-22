@@ -1,5 +1,7 @@
 package com.fetch.desktop.sync
 
+import com.fetch.tv.data.hidden.HiddenTitles
+import kotlinx.serialization.json.JsonObject
 import com.fetch.desktop.data.DesktopSettings
 import com.fetch.desktop.skip.SegmentType
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
@@ -67,6 +69,12 @@ fun RemoteSharedSettings.applyTo(settings: DesktopSettings): DesktopSettings {
     }
     tmdbLanguage?.takeIf { it.isNotBlank() }?.let { tmdb = tmdb.copy(language = it) }
     layoutValues?.let { s = s.copy(layout = com.fetch.desktop.data.LayoutSync.apply(it, s.layout)) }
+    hiddenTitles?.let { titles ->
+        // Keys this version doesn't know stay as they are.
+        val others = s.hiddenTitles.filterKeys { !HiddenTitles.isKnownKey(it) }
+        s = s.copy(hiddenTitles = HiddenTitles.trimmed(JsonObject(others + titles.mapNotNull { (k, v) -> v?.let { k to it } })))
+    }
+    nextUpDismissals?.let { shows -> s = s.copy(nextUpDismissals = shows.mapNotNull { (id, entry) -> entry?.let { id to it } }.toMap()) }
     s = s.copy(player = player, tmdb = tmdb, mdblist = applyMdbList(s.mdblist), tracking = applyTracking(s.tracking))
     autoPlay?.let { s = AutoPlaySync.apply(it, s) }
     autoPlayAddons?.let { s = s.copy(autoPlay = s.autoPlay.copy(allowedAddons = it)) }
@@ -170,6 +178,8 @@ fun DesktopSettings.toRemoteSharedSettings(remote: RemoteSharedSettings? = null)
         autoPlayAddons = autoPlay.allowedAddons,
         episodeQueue = AutoPlaySync.queueOf(this),
         layoutValues = com.fetch.desktop.data.LayoutSync.encode(layout),
+        hiddenTitles = hiddenTitles.mapNotNull { (key, entry) -> (entry as? JsonObject)?.takeIf { HiddenTitles.isKnownKey(key) }?.let { key to it } }.toMap(),
+        nextUpDismissals = nextUpDismissals,
         trackingStrings = mapOf(
             "library_source_mode" to tracking.librarySource,
             "watch_progress_source" to tracking.watchProgressSource,

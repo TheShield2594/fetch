@@ -14,6 +14,7 @@ struct SettingsSearchView: View {
         case ambient, theme, appIcon, check, playback, skipMarkers, layout, details, tmdb, mdbListRatings, animeSkip, tracking
         case homeRows, homeFolders, phone, filterRows, licenses, website, profile, hiddenTitles, mediaServers, liveTv
         case trakt, simkl, mdbList, aniList, mal, advanced, importHistory
+        case playerInterface, subtitles, streams, ranking
     }
 
     /// Each page with its English title, and the English settings on it.
@@ -27,12 +28,22 @@ struct SettingsSearchView: View {
             "Are You Still Watching?", "Episode Threshold", "Next episode threshold mode", "Threshold percentage", "Threshold minutes",
             "Post-play recommendations", "Movie recommendation timing", "Show the pick on the Play button", "Check what’s ready in the background",
             "Auto stream selection", "Best match", "Auto-play first source", "Auto-play regex match", "Regex pattern", "Allowed addons",
-            "Stream selection timeout", "Start without waiting for every addon", "Player interface", "Skip back", "Skip forward",
+            "Stream selection timeout", "Start without waiting for every addon", "Skip back", "Skip forward",
             "Hide controls after", "Keep the seek time up for", "Audio", "Preferred audio language", "Secondary audio language",
             "Night mode", "Number of channels",
         ]),
+        (.playerInterface, "Player interface", []),
+        (.subtitles, "Subtitles", []),
+        (.streams, "Streams", []),
+        (.ranking, "Stream ranking", [
+            "Preferred quality", "Preferred video codec", "Prefer HDR", "Preferred file size", "Preferred audio languages", "Preferred audio formats",
+            "Preferred release groups", "Preferred keywords", "Preferred addons", "Prefer cached debrid results", "Prefer my own library",
+            "Never auto-play CAM or telesync", "Skip Dolby Vision", "Skip HDR", "Skip 3D", "Skip audio languages", "Skip release types",
+            "Skip audio formats", "Skip release groups", "Skip keywords", "Maximum quality", "Maximum file size", "Minimum file size",
+            "Only these audio languages", "Results to keep", "Results per resolution",
+        ]),
         (.skipMarkers, "Skip markers", ["IntroDB"]),
-        (.layout, "Layout", []),
+        (.layout, "Layout", ["Hidden from Up Next"]),
         (.details, "Details", []),
         (.tmdb, "TMDB", ["TMDB API key"]),
         (.mdbListRatings, "MDBList ratings", ["API key"]),
@@ -63,6 +74,7 @@ struct SettingsSearchView: View {
     /// Pages with a setting from the kit's synced pages, by the kit's page name.
     private static let kitPages: [Page: String] = [
         .layout: "home", .details: "details", .tmdb: "tmdb", .mdbListRatings: "mdblist", .animeSkip: "animeskip", .tracking: "tracking",
+        .playerInterface: "player", .subtitles: "subtitles", .streams: "streams",
     ]
 
     /// Whether [page] is on Settings for this profile and Apple TV now.
@@ -136,6 +148,10 @@ struct SettingsSearchView: View {
         case .appIcon: AppIconView()
         case .check: CheckEverythingView()
         case .playback: PlaybackSettingsView()
+        case .playerInterface: SyncedSettingsView(page: "player", title: "Player interface")
+        case .subtitles: SyncedSettingsView(page: "subtitles", title: "Subtitles")
+        case .streams: SyncedSettingsView(page: "streams", title: "Streams")
+        case .ranking: RankingRulesView()
         case .skipMarkers: SkipMarkerSettingsView()
         case .advanced: AdvancedSettingsView()
         case .importHistory: ImportView()

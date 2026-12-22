@@ -77,6 +77,13 @@ data class RemoteSharedSettings(
      * (`{"type":…,"value":…}`) by `feature/key`; only the ones present.
      */
     val layoutValues: Map<String, JsonObject>? = null,
+    /** `hidden_titles`: "Not interested" titles and "Hide watched", by key. A null value, only in a diff, is a key to remove. */
+    val hiddenTitles: Map<String, JsonObject?>? = null,
+    /**
+     * `trakt_settings.dismissed_next_up_keys`, by show ([com.fetch.tv.core.sync.SyncedNextUpDismissals]).
+     * A null value, only in a diff, is a show brought back.
+     */
+    val nextUpDismissals: Map<String, String?>? = null,
     /** `stream_badge_settings`: the badge packs and how badges show ([RemoteStreamBadges]). */
     val streamBadges: RemoteStreamBadges? = null,
     /** `trakt_settings` strings by key (`library_source_mode`, `watch_progress_source`, …); only the ones present. */

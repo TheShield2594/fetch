@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.livetv
 
 import com.fetch.tv.R
 import com.fetch.tv.core.livetv.LiveTvChannel
+import com.fetch.tv.core.livetv.LiveTvGuideSearch
 import com.fetch.tv.core.livetv.LiveTvProgram
 import com.fetch.tv.core.livetv.LiveTvSourceException
 import com.fetch.tv.data.mediaserver.ServerException

@@ -266,7 +266,9 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     // Held ←/→ scrub faster (#764).
     val scrub = remember { com.fetch.desktop.playback.ScrubRamp() }
     val sleepPrompt = state.sleepTimer.promptSecondsLeft
-    val live = com.fetch.desktop.playback.LivePlayback.isLive(mpv.duration, mpv.playbackStarted, session.target?.contentType)
+    val live = com.fetch.desktop.playback.LivePlayback.isLive(mpv.duration, mpv.playbackStarted, session.target?.contentType) ||
+        session.channel != null
+    val channelEntry = remember(session) { ChannelEntry() }
     val canSeek = com.fetch.desktop.playback.LivePlayback.canSeek(live, mpv.seekable, mpv.duration)
     // "Start in fullscreen", as mpv's own window does with --fs (#761).
     LaunchedEffect(fullscreen) { if (state.settings.player.fullscreen) fullscreen.enter() }
@@ -373,6 +375,10 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                     PlayerKeyAction.PAUSE -> if (!mpv.paused) controls.togglePause()
                     PlayerKeyAction.STOP -> leave()
                     PlayerKeyAction.NEXT_EPISODE -> if (session.nextEpisode != null) state.playNextNow() else return@onKeyEvent false
+                    PlayerKeyAction.CHANNEL_UP, PlayerKeyAction.CHANNEL_DOWN -> {
+                        if (session.channel == null) return@onKeyEvent false
+                        state.stepChannel(if (press.action == PlayerKeyAction.CHANNEL_UP) 1 else -1)
+                    }
                     PlayerKeyAction.MEDIA_FAST_FORWARD -> if (canSeek) seekBy(10.0)
                     PlayerKeyAction.MEDIA_REWIND -> if (canSeek) seekBy(-10.0)
                     PlayerKeyAction.SEEK_BACK -> if (canSeek) seekBy(scrub.press(false, System.currentTimeMillis()))
@@ -388,7 +394,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         mpv.runCommand("frame-step")
                         toast.show(tr("Next frame"))
                     }
-                    PlayerKeyAction.SEEK_PERCENT -> if (canSeek) seekTo(PlayerKeys.percentTarget(press.tenths, mpv.duration), "${press.tenths * 10}%")
+                    PlayerKeyAction.SEEK_PERCENT -> if (session.channel != null) channelEntry.digit(press.tenths) else if (canSeek) seekTo(PlayerKeys.percentTarget(press.tenths, mpv.duration), "${press.tenths * 10}%")
                     PlayerKeyAction.SEEK_START -> if (canSeek) seekTo(0.0, tr("Start"))
                     PlayerKeyAction.SEEK_END -> if (canSeek) seekTo(PlayerKeys.endTarget(mpv.duration), tr("End"))
                     PlayerKeyAction.VOLUME_UP -> volumeBy(5)
@@ -404,9 +410,9 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         mpv.changeSubtitleDelay(to)
                         toast.show(tr("Subtitle delay %1\$s s", "%+.1f".format(java.util.Locale.ROOT, to)))
                     }
-                    PlayerKeyAction.SPEED_DOWN -> speed(previousSpeed(controls.speed))
-                    PlayerKeyAction.SPEED_UP -> speed(nextSpeed(controls.speed))
-                    PlayerKeyAction.SPEED_RESET -> speed(1.0)
+                    PlayerKeyAction.SPEED_DOWN -> if (!live) speed(previousSpeed(controls.speed))
+                    PlayerKeyAction.SPEED_UP -> if (!live) speed(nextSpeed(controls.speed))
+                    PlayerKeyAction.SPEED_RESET -> if (session.channel != null) state.lastChannel() else speed(1.0)
                     PlayerKeyAction.HOLD_FAST -> if (!live && heldSpeed == null) {
                         heldSpeed = controls.speed
                         controls.changeSpeed(PlayerKeys.HOLD_SPEED)
@@ -532,6 +538,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
 
         // Skip intro / recap / credits (the TV's wording and timing), stats overlay, live subtitle style and audio extras.
         PlayerExtrasLayer(state, session, controlsShown)
+        LiveChannelLayer(state, session, channelEntry, controlsShown)
 
         AnimatedVisibility(controlsShown, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
@@ -643,7 +650,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         if (!live) ValueMenu(tr("Speed"), speedLabel(controls.speed), Speeds.map { it to speedLabel(it) }, controls.speed) { controls.changeSpeed(it) }
                         ValueMenu(tr("Picture"), tr(session.fit.label), VideoFit.entries.map { it to tr(it.label) }, session.fit) { state.setFit(it) }
                         YouTubePlayerButtons(session)
-                        PlayerPanel.entries.filter { panelAvailable(session, it) }.forEach { panel ->
+                        PlayerPanel.entries.filter { panelAvailable(state, session, it) }.forEach { panel ->
                             SecondaryButton(panel.label, onClick = {
                                 session.panel = if (session.panel == panel) null else panel
                             })
@@ -682,7 +689,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
             StillWatchingOverlay(prompt.label, onContinue = { state.answerStillWatching(true) }, onStop = { state.answerStillWatching(false) })
         }
         // What went wrong and the ways out (#764): over everything but the side panels' Sources.
-        mpv.failure?.takeIf { session.panel == null }?.let { failure ->
+        mpv.failure?.takeIf { session.panel == null && !session.tuning }?.let { failure ->
             PlayerErrorOverlay(state, session, failure, onClose = ::leave)
         }
         if (helpOpen) ShortcutHelpOverlay(onClose = { helpOpen = false })
@@ -726,9 +733,10 @@ private fun previousSpeed(current: Double) = Speeds.lastOrNull { it < current - 
 private fun nextSpeed(current: Double) = Speeds.firstOrNull { it > current + 0.001 } ?: Speeds.last()
 internal fun speedLabel(speed: Double) = if (speed == 1.0) "Normal" else "${"%.2f".format(java.util.Locale.ROOT, speed).trimEnd('0').trimEnd('.')}×"
 
-private fun panelAvailable(session: PlayerSession, panel: PlayerPanel): Boolean = when (panel) {
+internal fun panelAvailable(state: AppState, session: PlayerSession, panel: PlayerPanel): Boolean = when (panel) {
     PlayerPanel.EPISODES -> session.target?.episodes?.any { it.season != null } == true
     PlayerPanel.SOURCES -> session.target != null
+    PlayerPanel.CHANNELS -> session.channel != null && (state.liveTv.lineup?.channels?.size ?: 0) > 1
     else -> true
 }
 

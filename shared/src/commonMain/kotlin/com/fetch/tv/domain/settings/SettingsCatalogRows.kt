@@ -20,6 +20,8 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(PROFILES, "profile_section_startup"),
     both(PROFILES, "profile_remember_last_profile", "start-up", "profile picker", "who's watching", section = "profile_section_startup"),
     both(PROFILES, "parental_lock_profiles_title", "pin", "lock", "parental", "limits", section = "locks"),
+    desktop(PROFILES, "save_a_backup", "backup", "export", "file", section = "backup"),
+    desktop(PROFILES, "restore_a_backup", "backup", "import", "file", section = "backup"),
 
     // PLAYBACK_BASICS
     tv(PLAYBACK_BASICS, "essential_playback_header_title"),
@@ -260,11 +262,11 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
 
     // LIVE_TV (#1692)
     tv(LIVE_TV, "live_tv_title", "iptv", "channels"),
-    tv(LIVE_TV, "layout_live_tv", "sidebar"),
-    tv(LIVE_TV, "live_tv_start_last_title", "last channel", "start", "resume"),
-    tv(LIVE_TV, "live_tv_teams_title", "teams", "sports", "games", "live now"),
+    both(LIVE_TV, "layout_live_tv", "sidebar"),
+    both(LIVE_TV, "live_tv_start_last_title", "last channel", "start", "resume"),
+    both(LIVE_TV, "live_tv_teams_title", "teams", "sports", "games", "live now"),
     // An addon's XMLTV guide (#684); one row per addon, found as one.
-    tv(LIVE_TV, "live_tv_xmltv_title", "xmltv", "epg", "guide", "iptv", "live tv"),
+    both(LIVE_TV, "live_tv_xmltv_title", "xmltv", "epg", "guide", "iptv", "live tv"),
 
     // TMDB
     tv(TMDB, "tmdb_title", essential = ON_TV),
@@ -335,7 +337,9 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
         LAYOUT, "layout_cw_sort_mode", "continue watching", "upcoming row", "streaming style",
         section = "layout_section_continue_watching", essential = ON_BOTH
     ),
-    tv(LAYOUT, "layout_hidden_next_up"),
+    both(LAYOUT, "layout_hidden_next_up", "continue watching", "removed", "restore", section = "layout_section_continue_watching"),
+    desktop(LAYOUT, "hidden_titles_hide_watched", "watched", "hide", "home rows"),
+    desktop(LAYOUT, "hidden_titles_not_interested", "hidden titles", "hide", "restore", "suggestions"),
     both(LAYOUT, "layout_expand_focused_card", "focused poster", "hover", "expand", section = "layout_section_focused"),
     both(LAYOUT, "layout_expand_delay", "focused poster", "delay", "seconds", section = "layout_section_focused"),
     tv(LAYOUT, "layout_autoplay_trailer"),

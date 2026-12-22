@@ -113,7 +113,9 @@ fun ContinueWatchingRow(
     actions: ContinueWatchingActions,
     onHover: (ProgressEntry) -> Unit,
     title: String = tr("Continue Watching"),
-    isReady: (ProgressEntry) -> Boolean = { false }
+    isReady: (ProgressEntry) -> Boolean = { false },
+    /** What each card's corner says instead of its time left or Next Up. */
+    badge: ((ProgressEntry) -> String?)? = null
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
@@ -130,7 +132,7 @@ fun ContinueWatchingRow(
                 modifier = Modifier.arrowKeyRow()
             ) {
                 items(entries, key = { it.contentId }) { entry ->
-                    ContinueCard(entry, actions, onHover, ready = isReady(entry))
+                    ContinueCard(entry, actions, onHover, ready = isReady(entry), badge = badge?.invoke(entry))
                 }
             }
         }
@@ -142,7 +144,8 @@ internal fun ContinueCard(
     entry: ProgressEntry,
     actions: ContinueWatchingActions,
     onHover: (ProgressEntry) -> Unit,
-    ready: Boolean = false
+    ready: Boolean = false,
+    badge: String? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -204,10 +207,10 @@ internal fun ContinueCard(
                     Modifier.fillMaxWidth().height(70.dp).align(Alignment.BottomCenter)
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))))
                 )
-                val badge = if (entry.upNext) entry.nextUpBadge() else remainingLabel(entry)
-                if (badge != null) {
+                val corner = badge ?: if (entry.upNext) entry.nextUpBadge() else remainingLabel(entry)
+                if (corner != null) {
                     Text(
-                        badge,
+                        corner,
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -256,6 +259,16 @@ internal fun ContinueCard(
         }
     }
 }
+
+/** "Aired today", "Aired yesterday" or "Aired Monday", as the TV's New episodes cards say it. */
+internal fun ProgressEntry.airedBadge(today: java.time.LocalDate = java.time.LocalDate.now()): String? =
+    when (val day = com.fetch.tv.data.history.NewEpisodes.airDay(airDate, today.toKotlinLocalDate())) {
+        null -> null
+        com.fetch.tv.data.history.NewEpisodes.AirDay.Today -> tr("Aired today")
+        com.fetch.tv.data.history.NewEpisodes.AirDay.Yesterday -> tr("Aired yesterday")
+        is com.fetch.tv.data.history.NewEpisodes.AirDay.Weekday ->
+            tr("Aired %1\$s", java.time.DayOfWeek.valueOf(day.day.name).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()))
+    }
 
 @Composable
 private fun CardLabels(entry: ProgressEntry, name: String) {

@@ -247,7 +247,7 @@ internal fun PlayerSidePanel(state: AppState, session: PlayerSession, panel: Pla
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp, bottom = 12.dp)) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                items(PlayerPanel.entries.filter { it != PlayerPanel.EPISODES || session.target?.episodes?.any { e -> e.season != null } == true }) { p ->
+                items(PlayerPanel.entries.filter { panelAvailable(state, session, it) }) { p ->
                     PanelTab(tr(p.label), selected = p == panel) { session.panel = p }
                 }
             }
@@ -321,6 +321,7 @@ internal fun PlayerSidePanel(state: AppState, session: PlayerSession, panel: Pla
                             ) { if (!playing) state.switchSource(ranked) }
                         }
                     }
+                    PlayerPanel.CHANNELS -> channelPanelItems(state, session)
                     PlayerPanel.EPISODES -> {
                         val target = session.target
                         val seasons = PlayerPanelRules.seasons(allEpisodes)

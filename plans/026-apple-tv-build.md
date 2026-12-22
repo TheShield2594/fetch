@@ -1124,8 +1124,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
     `youTubeRate`, `youTubeDetails` and `youTubeComments`.
   - Swift: `YouTubePlayerExtras.swift` draws captions in `contentOverlayView` and adds the
     transport bar menu items and the About this video page.
-  - Not yet: quality choice, Up next/autoplay, subscribe, save to playlist, DeArrow, Return
-    YouTube Dislike.
+  - Then (done): Up next and autoplay, subscribe, save to playlist, DeArrow, Return YouTube Dislike.
+    - Shared `DeArrowApi` and `ReturnYouTubeDislikeApi` (`YouTubeCommunityApi.kt`) hold the parsers
+      and requests over `HttpTransport`; the JVM clients keep their caches and use the same parsers.
+    - `youTubeExtras` also gives the subscription and what plays next, from one watch-page read.
+      New: `youTubeSubscribe`, `youTubePlaylists`, `youTubeSetInPlaylist`, `youTubeCreatePlaylist`,
+      `youTubeVotes`. DeArrow names a page before it shows, waiting three seconds at most.
+    - Swift: `YouTubeUpNextView` and `YouTubeSaveView`; the player checks and counts a kids
+      profile's screen time, which it didn't before.
+  - Not yet: quality choice, the queue, the cards' long-press menu.
 - Kept on the device, never synced (#1644), each in Settings › This Apple TV:
   - Ambient Mode (`AmbientMode.swift`): after the profile's idle minutes with no remote input,
     the artwork slideshow from up to three chosen catalogs (else Home's first) or the clock with

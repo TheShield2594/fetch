@@ -409,10 +409,39 @@ extension FetchKit {
         }
     }
 
-    /// Captions, the signed-in channel's rating: what the YouTube player offers beside the video.
-    func loadYouTubeExtras(videoId: String, kids: Bool) async throws -> YouTubeExtrasSummary {
+    /// Captions, the signed-in channel's rating and subscription, what plays next: what the YouTube player offers beside the video.
+    func loadYouTubeExtras(videoId: String, playlistId: String?, playlistIndex: Int32, kids: Bool) async throws -> YouTubeExtrasSummary {
         try await bridge { completion in
-            self.youTubeExtras(videoId: videoId, kids: kids, deviceLanguage: PlayerExtrasModel.deviceLanguage, completion: completion)
+            self.youTubeExtras(videoId: videoId, playlistId: playlistId, playlistIndex: playlistIndex, kids: kids,
+                               deviceLanguage: PlayerExtrasModel.deviceLanguage, completion: completion)
+        }
+    }
+
+    /// Return YouTube Dislike's counts; nil while they're off or unknown.
+    func loadYouTubeVotes(videoId: String) async -> YouTubeVotesSummary? {
+        let votes: [YouTubeVotesSummary]? = try? await bridge { completion in self.youTubeVotes(videoId: videoId, completion: completion) }
+        return votes?.first
+    }
+
+    func subscribeYouTube(videoId: String, subscribed: Bool) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.youTubeSubscribe(videoId: videoId, subscribed: subscribed, completion: completion)
+        }
+    }
+
+    func loadYouTubePlaylists(videoId: String) async throws -> [YouTubePlaylistOptionSummary] {
+        try await bridge { completion in self.youTubePlaylists(videoId: videoId, completion: completion) }
+    }
+
+    func setYouTubeInPlaylist(playlistId: String, videoId: String, inPlaylist: Bool) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.youTubeSetInPlaylist(playlistId: playlistId, videoId: videoId, inPlaylist: inPlaylist, completion: completion)
+        }
+    }
+
+    func createYouTubePlaylist(title: String, videoId: String, privacy: String) async throws {
+        let _: KotlinBoolean = try await bridge { completion in
+            self.youTubeCreatePlaylist(title: title, videoId: videoId, privacy: privacy, completion: completion)
         }
     }
 

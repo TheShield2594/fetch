@@ -5075,13 +5075,44 @@ class FetchKit internal constructor(
     /**
      * What YouTube's player offers beside [videoId]: its caption tracks (translations into the
      * profile's subtitle languages, [deviceLanguage] standing in for "device"), the track to show
-     * at once, and the signed-in channel's rating. Call after [youTubePlay].
+     * at once, the signed-in channel's rating and subscription, and what plays next (the next of
+     * [playlistId], when the card played from one; [playlistIndex] -1 when unknown). Call after
+     * [youTubePlay].
      */
-    fun youTubeExtras(videoId: String, kids: Boolean, deviceLanguage: String, completion: (YouTubeExtrasSummary?, String?) -> Unit): FetchRequest =
+    fun youTubeExtras(
+        videoId: String,
+        playlistId: String?,
+        playlistIndex: Int,
+        kids: Boolean,
+        deviceLanguage: String,
+        completion: (YouTubeExtrasSummary?, String?) -> Unit
+    ): FetchRequest =
         run(completion) {
             val settings = syncedJson() ?: JsonObject(emptyMap())
-            youtube.extras(videoId, kids, SubtitlePreferences.from(settings, deviceLanguage).targets)
+            youtube.extras(
+                videoId, kids, SubtitlePreferences.from(settings, deviceLanguage).targets, playlistId, playlistIndex.takeIf { it >= 0 }
+            )
         }
+
+    /** Subscribes to the channel of [videoId] ([youTubeExtras] asked about it first), or unsubscribes. */
+    fun youTubeSubscribe(videoId: String, subscribed: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.subscribe(videoId, subscribed); true }
+
+    /** The signed-in channel's playlists to save [videoId] to, each saying whether it holds it. */
+    fun youTubePlaylists(videoId: String, completion: (List<YouTubePlaylistOptionSummary>?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.playlists(videoId) }
+
+    /** Saves [videoId] to [playlistId], or takes it out. */
+    fun youTubeSetInPlaylist(playlistId: String, videoId: String, inPlaylist: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.setInPlaylist(playlistId, videoId, inPlaylist); true }
+
+    /** Makes a playlist holding [videoId]; [privacy] is one of [YouTubePrivacies]. */
+    fun youTubeCreatePlaylist(title: String, videoId: String, privacy: String, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) { youtube.createPlaylist(title, videoId, privacy); true }
+
+    /** [videoId]'s like and dislike counts from Return YouTube Dislike: one, or none while they're off or unknown. */
+    fun youTubeVotes(videoId: String, completion: (List<YouTubeVotesSummary>?, String?) -> Unit): FetchRequest =
+        run(completion) { listOfNotNull(youtube.votes(videoId)) }
 
     /** The cues of caption track [trackId] of [videoId], remembered for the next video; null turns captions off. */
     fun youTubeCaptions(videoId: String, trackId: String?, completion: (List<YouTubeCaptionCueSummary>?, String?) -> Unit): FetchRequest =

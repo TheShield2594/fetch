@@ -196,6 +196,11 @@ struct YouTubeVideoCard: View {
     let video: YouTubeVideoSummary
     var portrait = false
     let action: () -> Void
+    /// Takes the focus when it appears, as the end card's next video does.
+    var takesFocus = false
+    var onFocus: () -> Void = {}
+
+    @FocusState private var focused: Bool
 
     var body: some View {
         let size = portrait ? CGSize(width: 220, height: 390) : CGSize(width: 400, height: 225)
@@ -221,6 +226,11 @@ struct YouTubeVideoCard: View {
                 .frame(width: size.width, height: size.height)
             }
             .buttonStyle(.card)
+            .focused($focused)
+            .onAppear { if takesFocus { focused = true } }
+            .onChange(of: focused) { _, now in
+                if now { onFocus() }
+            }
             Text(verbatim: video.title).font(.caption).lineLimit(2).frame(width: size.width, alignment: .leading)
             if let line = [video.channelName, video.detail].compactMap({ $0 }).joined(separator: " · ").nilIfEmpty {
                 Text(verbatim: line).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
@@ -326,7 +336,7 @@ struct YouTubeKidsView: View {
         }
         .task { await load() }
         .fullScreenCover(item: $playing) { video in
-            YouTubePlayerView(video: video, kids: true)
+            YouTubePlayerView(video: video, kids: true, kidsFeed: videos)
         }
     }
 
@@ -354,34 +364,78 @@ struct YouTubeKidsView: View {
 
 /// A YouTube video full screen in Apple's player, as the trailer plays: from where the profile
 /// stopped (or YouTube's own progress), skipping SponsorBlock's segments, and saying where it got
-/// to every few seconds (the profile's resume point, and YouTube's watch history).
+/// to every few seconds (the profile's resume point, and YouTube's watch history). At its end the
+/// next video is offered, and plays by itself while autoplay is on. A kids profile's screen time
+/// counts it, and ends it, as any title.
 struct YouTubePlayerView: View {
+    /// The video opened; [current] once another plays after it.
     let video: YouTubeVideoSummary
     let kids: Bool
+    /// The YouTube Kids tab it was opened from, which plays on in order.
+    var kidsFeed: [YouTubeVideoSummary] = []
 
     @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
     @State private var playback: YouTubePlaybackSummary?
     @State private var failure: String?
     @State private var extras: YouTubeExtrasModel?
+    @State private var current: YouTubeVideoSummary?
+    /// Goes up with each video started, so it loads afresh.
+    @State private var attempt = 0
+    /// Videos autoplay started in a row, since one was picked by hand.
+    @State private var autoplayed = 0
+    @State private var ended = false
+    @State private var blocked: ScreenTimeBlock?
+
+    private var playing: YouTubeVideoSummary { current ?? video }
 
     var body: some View {
+        let playing = self.playing
         ZStack {
             Color.black.ignoresSafeArea()
                 .ambientSuspended()
-            if let playback, let link = playback.url, let url = URL(string: link) {
+            if let blocked {
+                ScreenTimeLimitView(block: blocked, onExit: { dismiss() }, onGranted: {
+                    self.blocked = nil
+                    // The end card is still there to pick from; anything else starts again where it stopped.
+                    if !ended { attempt += 1 }
+                })
+            } else if ended, let extras {
+                let autoplay = store.kit.youTubeSettings().autoplay
+                YouTubeUpNextView(
+                    next: extras.next,
+                    related: extras.related,
+                    playlistTitle: extras.playlistTitle,
+                    autoplay: autoplay,
+                    asks: autoplay && extras.next != nil && !store.kit.mayAutoplay(inARow: Int32(autoplayed)),
+                    onPlay: { next, automatic in play(next, automatic: automatic) },
+                    onClose: { dismiss() }
+                )
+            } else if let playback, let link = playback.url, let url = URL(string: link) {
                 YouTubeSurface(
                     url: url,
-                    title: video.title,
+                    title: playing.title,
                     startMs: playback.startMs,
                     segments: playback.segments,
                     extras: extras,
                     kit: store.kit,
                     onProgress: { position, duration in
-                        store.kit.youTubeReport(videoId: video.videoId, positionMs: position, durationMs: duration)
+                        store.kit.youTubeReport(videoId: playing.videoId, positionMs: position, durationMs: duration)
+                        store.kit.recordScreenTime(positionMs: position)
+                        // A kids profile set to stop at its limit stops now, not at the end of the video.
+                        if store.kit.screenTimeHardStop, let block = store.kit.screenTimeBlock() {
+                            blocked = block
+                            self.playback = nil
+                        }
                     },
-                    onEnded: { dismiss() }
+                    onStopped: { position, duration in
+                        store.kit.youTubeReport(videoId: playing.videoId, positionMs: position, durationMs: duration)
+                        store.kit.recordScreenTime(positionMs: position)
+                        store.kit.screenTimeStopped()
+                    },
+                    onEnded: { finished() }
                 )
+                .id(attempt)
                 .ignoresSafeArea()
             } else if let failure {
                 VStack(spacing: 30) {
@@ -393,19 +447,59 @@ struct YouTubePlayerView: View {
                 ProgressView()
             }
         }
-        .task {
-            do {
-                let found = try await store.kit.loadYouTubePlayback(video, kids: kids)
-                if found.url == nil { failure = found.error ?? "This video can't be played." }
-                if found.url != nil { extras = YouTubeExtrasModel(videoId: video.videoId, kids: kids, kit: store.kit) }
-                playback = found
-                await extras?.load()
-            } catch is CancellationError {
-                return
-            } catch {
-                failure = error.localizedDescription
-            }
+        .task(id: attempt) { await start() }
+    }
+
+    private func start() async {
+        let starting = playing
+        playback = nil
+        extras = nil
+        failure = nil
+        ended = false
+        if let block = store.kit.screenTimeBlock() {
+            blocked = block
+            return
         }
+        do {
+            let found = try await store.kit.loadYouTubePlayback(starting, kids: kids)
+            guard !Task.isCancelled else { return }
+            // Finding the stream takes a while: Play just before bedtime can be ready after it.
+            if let block = store.kit.screenTimeBlock() {
+                blocked = block
+                return
+            }
+            if found.url == nil {
+                failure = found.error ?? "This video can't be played."
+            } else {
+                extras = YouTubeExtrasModel(video: starting, kids: kids, kidsFeed: kidsFeed, kit: store.kit)
+            }
+            playback = found
+            await extras?.load()
+        } catch is CancellationError {
+            return
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func play(_ next: YouTubeVideoSummary, automatic: Bool) {
+        autoplayed = automatic ? autoplayed + 1 : 0
+        current = next
+        attempt += 1
+    }
+
+    /// The video played to its end: the end card, or back to the page when there's nothing to offer.
+    private func finished() {
+        if SleepTimer.shared.hasExpired {
+            SleepTimer.shared.set(nil)
+            dismiss()
+            return
+        }
+        guard let extras, extras.next != nil || !extras.related.isEmpty else {
+            dismiss()
+            return
+        }
+        ended = true
     }
 }
 
@@ -417,6 +511,8 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
     let extras: YouTubeExtrasModel?
     let kit: FetchKit
     let onProgress: (Int64, Int64) -> Void
+    /// Where it stopped, as it closes.
+    let onStopped: (Int64, Int64) -> Void
     let onEnded: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -456,13 +552,14 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
             onEnded()
         }
         coordinator.player = player
-        coordinator.onProgress = onProgress
+        coordinator.onStopped = onStopped
         if let extras { attach(extras, to: controller, coordinator: coordinator) }
         player.play()
         return controller
     }
 
-    /// Captions over the picture, and the transport bar's Captions, Like, Dislike and About this video.
+    /// Captions over the picture, and the transport bar's Captions, Like, Dislike, Subscribe, Save to playlist
+    /// and About this video.
     private func attach(_ extras: YouTubeExtrasModel, to controller: AVPlayerViewController, coordinator: Coordinator) {
         guard let overlay = controller.contentOverlayView, let player = controller.player else { return }
         let captions = YouTubeCaptionOverlay(in: overlay)
@@ -473,21 +570,27 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
             }
         }
         let kit = kit
+        let title = title
         let refresh = { [weak controller, weak extras] in
             guard let controller, let extras else { return }
             // The time observer doesn't fire while paused: a track change, Off or a note shows now.
             let now = controller.player?.currentTime().seconds ?? 0
             captions.show(extras.note ?? extras.caption(at: Int64((now.isFinite ? now : 0) * 1000)))
-            controller.transportBarCustomMenuItems = extras.menuItems { [weak controller] in
+            // A page over the paused video, which plays on when it closes.
+            let present = { [weak controller] (page: (@escaping () -> Void) -> UIViewController) in
                 guard let controller, controller.presentedViewController == nil else { return }
                 let wasPlaying = controller.player?.timeControlStatus == .playing
                 controller.player?.pause()
-                let about = extras.aboutController(kit: kit) { [weak controller] in
+                let opened = page { [weak controller] in
                     controller?.dismiss(animated: true)
                     if wasPlaying { controller?.player?.play() }
                 }
-                controller.present(about, animated: true)
+                controller.present(opened, animated: true)
             }
+            controller.transportBarCustomMenuItems = extras.menuItems(
+                onSave: { present { extras.saveController(title: title, kit: kit, onClose: $0) } },
+                onAbout: { present { extras.aboutController(kit: kit, onClose: $0) } }
+            )
         }
         coordinator.extrasChanges = extras.objectWillChange
             .receive(on: DispatchQueue.main)
@@ -500,7 +603,7 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
     static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: Coordinator) {
         // Where it stopped, when closed before the end.
         if let player = coordinator.player, let duration = player.currentItem?.duration.seconds, duration.isFinite, duration > 0 {
-            coordinator.onProgress?(Int64(player.currentTime().seconds * 1000), Int64(duration * 1000))
+            coordinator.onStopped?(Int64(player.currentTime().seconds * 1000), Int64(duration * 1000))
         }
         if let observer = coordinator.timeObserver { coordinator.player?.removeTimeObserver(observer) }
         if let observer = coordinator.captionObserver { coordinator.player?.removeTimeObserver(observer) }
@@ -515,7 +618,7 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
         var timeObserver: Any?
         var endObserver: NSObjectProtocol?
         var tick = 0
-        var onProgress: ((Int64, Int64) -> Void)?
+        var onStopped: ((Int64, Int64) -> Void)?
         var captionObserver: Any?
         var captions: YouTubeCaptionOverlay?
         var extrasChanges: AnyCancellable?

@@ -743,18 +743,28 @@ While a video plays, the transport bar (swipe down) has:
   subtitle languages. They are drawn over the picture.
 - **Like** and **Dislike**, while signed in. Choosing the same one again clears it, and a rating
   YouTube refuses is undone.
+- **Subscribe** (or **Subscribed**, to stop) for the video's channel, and **Save to playlist**:
+  your playlists, ticked when they hold the video, and a new private, unlisted or public one.
 - **About this video**: the description, view count and date, then the comments, with more
   loaded as you scroll.
 
-YouTube Kids has captions only. Captions start off. Once you pick a track, the next video starts
+When a video ends, **Up next** offers YouTube's pick (or the playlist's next video) and related
+ones. The pick plays by itself after ten seconds; moving to anything else stops the countdown.
+After as many videos in a row as "Are You Still Watching?" is set to, it asks first. **Auto-play
+next video** in Settings › YouTube turns the countdown off. A kids profile's screen time counts
+YouTube too, and nothing starts once it's used up.
+
+Two more switches there start off, as on the Android TV: **Community titles and thumbnails**
+(DeArrow, asked by the start of the video id's hash) and **Show dislike counts** (Return YouTube
+Dislike, which is told the videos you play; the counts show beside Like and Dislike).
+
+YouTube Kids has captions, and its own tab's next videos at the end. Captions start off. Once you pick a track, the next video starts
 with captions on in that language, as on the Android TV.
 
 Not yet as on the Android TV:
 
 - A quality choice. The stream YouTube gives Apple's player picks its own quality.
-- Up next and autoplay.
-- Subscribing and saving to playlists.
-- DeArrow and Return YouTube Dislike.
+- A queue ("Play next", "Add to queue") and the cards' long-press menu.
 - The subtitle style for captions.
 
 ## Because you watched

@@ -5,11 +5,14 @@ import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.website.device.DeviceFiles
 import com.fetch.tv.data.website.device.DeviceProfile
 import com.fetch.tv.data.website.device.DeviceSecrets
+import com.fetch.tv.data.youtube.DeArrowApi
+import com.fetch.tv.data.youtube.ReturnYouTubeDislikeApi
 import com.fetch.tv.data.youtube.SponsorBlockApi
 import com.fetch.tv.data.youtube.TrailerResult
 import com.fetch.tv.data.youtube.YouTubeAccount
 import com.fetch.tv.data.youtube.YouTubeApiClient
 import com.fetch.tv.data.youtube.YouTubeAuthStorage
+import com.fetch.tv.data.youtube.YouTubeBranding
 import com.fetch.tv.data.youtube.YouTubeBrowseTarget
 import com.fetch.tv.data.youtube.YouTubeCaptionTrack
 import com.fetch.tv.data.youtube.YouTubeCaptions
@@ -23,6 +26,7 @@ import com.fetch.tv.data.youtube.YouTubeLinkKind
 import com.fetch.tv.data.youtube.YouTubeLocale
 import com.fetch.tv.data.youtube.YouTubePage
 import com.fetch.tv.data.youtube.YouTubePlayerInfo
+import com.fetch.tv.data.youtube.YouTubePlaylistPrivacy
 import com.fetch.tv.data.youtube.YouTubeResume
 import com.fetch.tv.data.youtube.YouTubeResumePoint
 import com.fetch.tv.data.youtube.YouTubeStoredAuth
@@ -30,13 +34,17 @@ import com.fetch.tv.data.youtube.YouTubeToken
 import com.fetch.tv.data.youtube.YouTubeTokenPollResult
 import com.fetch.tv.data.youtube.YouTubeTrailers
 import com.fetch.tv.data.youtube.YouTubeVideo
+import com.fetch.tv.data.youtube.YouTubeVideoActions
 import com.fetch.tv.data.youtube.YouTubeWatchSession
+import com.fetch.tv.data.youtube.withBranding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -56,7 +64,11 @@ class YouTubeVideoSummary(
     val watchedPercent: Int,
     val isShort: Boolean,
     val isLive: Boolean,
-    val channelId: String?
+    val channelId: String?,
+    /** The playlist the card plays from, sent back when it plays so Up next continues the list. */
+    val playlistId: String?,
+    /** Where in [playlistId] it sits; -1 when YouTube doesn't say. */
+    val playlistIndex: Int
 )
 
 /** A channel or playlist on a shelf; opens with [FetchKit.youTubeBrowse]. */
@@ -134,7 +146,10 @@ class YouTubeSettingsSummary(
     val showShorts: Boolean,
     val showLive: Boolean,
     val hideWatched: Boolean,
-    val homeRow: Boolean
+    val homeRow: Boolean,
+    val autoplay: Boolean,
+    val deArrow: Boolean,
+    val returnDislike: Boolean
 )
 
 /** The keys [FetchKit.setYouTubeSetting] takes. */
@@ -145,6 +160,9 @@ object YouTubeSettingKeys {
     const val SHOW_LIVE = "show_live"
     const val HIDE_WATCHED = "hide_watched"
     const val HOME_ROW = "home_row"
+    const val AUTOPLAY = "autoplay"
+    const val DEARROW = "dearrow"
+    const val RETURN_DISLIKE = "return_dislike"
 }
 
 /** A part of the video SponsorBlock users marked, skipped as it plays. */
@@ -177,13 +195,42 @@ class YouTubeCaptionCueSummary(val startMs: Long, val endMs: Long, val text: Str
  * What the player offers beside the video: its caption [tracks] in the menu's order, the one to
  * show at once ([defaultTrackId], null for none), and the signed-in channel's rating of it
  * ([likeStatus], one of [YouTubeRatings]; null when there's nothing to rate with, as signed out,
- * in YouTube Kids, or for a video with ratings off).
+ * in YouTube Kids, or for a video with ratings off). [canSubscribe] is false where YouTube shows
+ * no subscribe button, as on the channel's own videos. [next] is what plays after it (the
+ * playlist's next video, or YouTube's pick) and [related] what else to offer, both as the
+ * profile's feed settings filter them; none signed out or in YouTube Kids, whose own feed gives them.
  */
 class YouTubeExtrasSummary(
     val tracks: List<YouTubeCaptionTrackSummary>,
     val defaultTrackId: String?,
-    val likeStatus: String?
+    val likeStatus: String?,
+    val canSubscribe: Boolean,
+    val subscribed: Boolean,
+    val channelName: String?,
+    val next: YouTubeVideoSummary?,
+    val related: List<YouTubeVideoSummary>,
+    /** The playlist [next] continues, when it does. */
+    val playlistTitle: String?
 )
+
+/** Like and dislike counts, as Return YouTube Dislike estimates them. */
+class YouTubeVotesSummary(val likes: Long, val dislikes: Long)
+
+/** One of the signed-in channel's playlists, in YouTube's "Save" list. */
+class YouTubePlaylistOptionSummary(val id: String, val title: String, val containsVideo: Boolean)
+
+/** Who can see a playlist [FetchKit.youTubeCreatePlaylist] makes. */
+object YouTubePrivacies {
+    const val PRIVATE = "private"
+    const val UNLISTED = "unlisted"
+    const val PUBLIC = "public"
+
+    internal fun of(key: String): YouTubePlaylistPrivacy = when (key) {
+        PUBLIC -> YouTubePlaylistPrivacy.PUBLIC
+        UNLISTED -> YouTubePlaylistPrivacy.UNLISTED
+        else -> YouTubePlaylistPrivacy.PRIVATE
+    }
+}
 
 object YouTubeRatings {
     const val LIKE = "like"
@@ -262,6 +309,10 @@ internal data class YouTubeProfileSettings(
     val hideWatched: Boolean = false,
     // Off until turned on, as on the Android TV (DEFAULT_HOME_ROW_ENABLED).
     val homeRow: Boolean = false,
+    // As the Android TV's defaults: Up next plays on, the two community services are asked for.
+    val autoplay: Boolean = true,
+    val deArrow: Boolean = false,
+    val returnDislike: Boolean = false,
     // Captions start off, and once picked come back in that language, as on the Android TV.
     val captionsOn: Boolean = false,
     val captionLanguage: String? = null,
@@ -363,6 +414,10 @@ internal class YouTubeKit(
     // The player response asked for once per playback: history, captions. Main thread only.
     private val playerInfos = LinkedHashMap<String, Deferred<YouTubePlayerInfo?>>()
     private val captionTracks = LinkedHashMap<String, List<YouTubeCaptionTrack>>()
+    // The subscribe button's params and state for the latest videos, by video. Main thread only.
+    private val videoActions = LinkedHashMap<String, YouTubeVideoActions>()
+    // DeArrow's answers, a video without any as null, so none is asked twice. Main thread only.
+    private val brandings = LinkedHashMap<String, YouTubeBranding?>()
 
     private fun settingsPath(at: Int = slot()) = DeviceProfile.folderOf(at) + SETTINGS_FILE
 
@@ -377,7 +432,10 @@ internal class YouTubeKit(
     fun summary(): YouTubeSettingsSummary {
         val s = settings()
         val a = auth.load(slot())
-        return YouTubeSettingsSummary(a.signedIn, a.accountName, s.sponsorBlock, s.watchHistory, s.showShorts, s.showLive, s.hideWatched, s.homeRow)
+        return YouTubeSettingsSummary(
+            a.signedIn, a.accountName, s.sponsorBlock, s.watchHistory, s.showShorts, s.showLive, s.hideWatched, s.homeRow,
+            s.autoplay, s.deArrow, s.returnDislike
+        )
     }
 
     fun set(key: String, on: Boolean) {
@@ -390,6 +448,9 @@ internal class YouTubeKit(
                 YouTubeSettingKeys.SHOW_LIVE -> s.copy(showLive = on)
                 YouTubeSettingKeys.HIDE_WATCHED -> s.copy(hideWatched = on)
                 YouTubeSettingKeys.HOME_ROW -> s.copy(homeRow = on)
+                YouTubeSettingKeys.AUTOPLAY -> s.copy(autoplay = on)
+                YouTubeSettingKeys.DEARROW -> s.copy(deArrow = on)
+                YouTubeSettingKeys.RETURN_DISLIKE -> s.copy(returnDislike = on)
                 else -> error("Unknown YouTube setting $key")
             }
         )
@@ -495,16 +556,16 @@ internal class YouTubeKit(
     suspend fun feed(key: String, query: String?): YouTubePageSummary {
         val feed = YouTubeFeeds.of(key)
         if (feed != YouTubeFeed.SEARCH) requireSignedIn()
-        return settings().filter.apply(client.loadFeed(feed, query), feed).toSummary()
+        return settings().filter.apply(client.loadFeed(feed, query), feed).branded().toSummary()
     }
 
     suspend fun more(key: String, token: String): YouTubePageSummary {
         val feed = YouTubeFeeds.of(key)
-        return settings().filter.apply(client.loadMore(feed, token), feed).toSummary()
+        return settings().filter.apply(client.loadMore(feed, token), feed).branded().toSummary()
     }
 
     suspend fun browse(browseId: String, params: String?): YouTubePageSummary =
-        settings().filter.apply(client.loadBrowse(YouTubeBrowseTarget(browseId, params)), YouTubeFeed.HOME).toSummary()
+        settings().filter.apply(client.loadBrowse(YouTubeBrowseTarget(browseId, params)), YouTubeFeed.HOME).branded().toSummary()
 
     /**
      * The newest videos of the profile's subscriptions, for Home's "YouTube subscriptions" row, as
@@ -513,7 +574,49 @@ internal class YouTubeKit(
     suspend fun homeRow(): List<YouTubeVideoSummary> {
         if (!settings().homeRow || !auth.load(slot()).signedIn) return emptyList()
         val page = settings().filter.apply(client.loadFeed(YouTubeFeed.SUBSCRIPTIONS), YouTubeFeed.SUBSCRIPTIONS)
-        return page.shelves.flatMap { it.videos }.take(HOME_ROW_SIZE).map { it.toSummary() }
+        return branded(page.shelves.flatMap { it.videos }.take(HOME_ROW_SIZE)).map { it.toSummary() }
+    }
+
+    /**
+     * With DeArrow on, [videos] with its community titles and thumbnails. The page waits for them
+     * [BRANDING_WAIT_MS] at most: a video whose answer is late keeps YouTube's own.
+     */
+    suspend fun branded(videos: List<YouTubeVideo>): List<YouTubeVideo> {
+        if (!settings().deArrow || videos.isEmpty()) return videos
+        val asked = videos.map { it.videoId }.distinct().filter { it !in brandings }
+        if (asked.isNotEmpty()) {
+            withTimeoutOrNull(BRANDING_WAIT_MS) {
+                val limit = Semaphore(BRANDING_PARALLEL)
+                coroutineScope {
+                    asked.forEach { id ->
+                        launch {
+                            try {
+                                val found = limit.withPermit { DeArrowApi.branding(http, id) }
+                                brandings[id] = found
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                // Not kept, so the video is asked again next time.
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val branded = videos.map { it.withBranding(brandings[it.videoId]) }
+        while (brandings.size > BRANDINGS_KEPT) brandings.remove(brandings.keys.first())
+        return branded
+    }
+
+    private suspend fun YouTubePage.branded(): YouTubePage {
+        if (!settings().deArrow) return this
+        val byId = branded(shelves.flatMap { it.videos }).associateBy { it.videoId }
+        return copy(shelves = shelves.map { shelf ->
+            shelf.copy(videos = shelf.videos.map { video ->
+                val branded = byId[video.videoId] ?: return@map video
+                video.copy(title = branded.title, thumbnailUrl = branded.thumbnailUrl)
+            })
+        })
     }
 
     suspend fun kidsHome(): YouTubeKidsSummary {
@@ -590,25 +693,102 @@ internal class YouTubeKit(
     /**
      * [videoId]'s caption tracks (translations offered into the last caption language picked
      * here and the profile's subtitle languages, [subtitleLanguages]), the one to show while
-     * captions are on, and the signed-in channel's rating, as the Android TV's player has them.
+     * captions are on, the signed-in channel's rating and subscription, and what plays next, as
+     * the Android TV's player has them. From a playlist ([playlistId], [playlistIndex]), next is
+     * the list's next video.
      */
-    suspend fun extras(videoId: String, kids: Boolean, subtitleLanguages: List<String>): YouTubeExtrasSummary = coroutineScope {
+    suspend fun extras(
+        videoId: String,
+        kids: Boolean,
+        subtitleLanguages: List<String>,
+        playlistId: String? = null,
+        playlistIndex: Int? = null
+    ): YouTubeExtrasSummary = coroutineScope {
         val settings = settings()
         val signedIn = auth.load(slot()).signedIn
-        // Not part of YouTube Kids, and only a signed-in channel can rate.
-        val rating = if (!kids && signedIn) async { runCatching { client.loadWatchNext(videoId).actions?.likeStatus }.getOrNull() } else null
+        // Not part of YouTube Kids, and only a signed-in channel can rate or subscribe.
+        val watchNext = if (kids || !signedIn) null else async {
+            try {
+                val found = settings.filter.apply(client.loadWatchNext(videoId, playlistId, playlistIndex))
+                val branded = branded(listOfNotNull(found.next) + found.related)
+                if (found.next == null) found.copy(related = branded) else found.copy(next = branded.first(), related = branded.drop(1))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
         val languages = listOfNotNull(settings.captionLanguage) + subtitleLanguages
         // The signed-in answer's, else asked signed out (signed out, YouTube Kids, or it failed).
         val captions = playerInfo(videoId, kids).await()?.captions ?: client.loadSignedOutCaptions(videoId)
         val tracks = YouTubeCaptions.tracks(listOf(captions), translateInto = languages.distinct())
         captionTracks[videoId] = tracks
         if (captionTracks.size > PLAYER_INFO_KEPT) captionTracks.remove(captionTracks.keys.first { it != videoId })
+        val next = watchNext?.await()
+        val actions = next?.actions
+        if (actions != null) videoActions[videoId] = actions
+        if (videoActions.size > PLAYER_INFO_KEPT) videoActions.remove(videoActions.keys.first { it != videoId })
         val default = if (settings.captionsOn) YouTubeCaptions.pickDefault(tracks, languages) else null
         YouTubeExtrasSummary(
             YouTubeCaptions.menuOrder(tracks).map { YouTubeCaptionTrackSummary(it.id, it.languageCode, it.name, it.isAutoGenerated, it.isTranslated) },
             default?.id,
-            rating?.await()?.let(YouTubeRatings::of)
+            actions?.likeStatus?.let(YouTubeRatings::of),
+            canSubscribe = actions?.subscribed != null && actions.channelId != null,
+            subscribed = actions?.subscribed == true,
+            channelName = actions?.channelName,
+            next = next?.next?.toSummary(),
+            related = next?.related.orEmpty().filter { it.videoId != next?.next?.videoId }.take(RELATED_SHOWN).map { it.toSummary() },
+            playlistTitle = next?.playlist?.let { list -> list.title.takeIf { list.playlistId == next.next?.playlistId } }
         )
+    }
+
+    /** Subscribes the signed-in channel to [videoId]'s ([extras] asked about it first), or unsubscribes; fails when YouTube refuses. */
+    suspend fun subscribe(videoId: String, subscribed: Boolean) {
+        requireSignedIn()
+        val actions = videoActions[videoId] ?: error(ACTION_FAILED)
+        val channelId = actions.channelId ?: error(ACTION_FAILED)
+        refusedAsText { client.setSubscribed(channelId, subscribed, if (subscribed) actions.subscribeParams else actions.unsubscribeParams) }
+    }
+
+    /** YouTube's "Save" list for [videoId]: the channel's playlists, Watch later first. */
+    suspend fun playlists(videoId: String): List<YouTubePlaylistOptionSummary> {
+        requireSignedIn()
+        return try {
+            client.loadPlaylistOptions(videoId).map { YouTubePlaylistOptionSummary(it.playlistId, it.title, it.containsVideo) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error(PLAYLISTS_FAILED)
+        }
+    }
+
+    /** Adds [videoId] to [playlistId], or takes it out; fails when YouTube refuses. */
+    suspend fun setInPlaylist(playlistId: String, videoId: String, inPlaylist: Boolean) {
+        requireSignedIn()
+        refusedAsText { client.setInPlaylist(playlistId, videoId, inPlaylist) }
+    }
+
+    /** Makes a playlist named [title] holding [videoId]; [privacy] is one of [YouTubePrivacies]. */
+    suspend fun createPlaylist(title: String, videoId: String, privacy: String) {
+        requireSignedIn()
+        val name = title.trim().ifEmpty { error(ACTION_FAILED) }
+        refusedAsText { client.createPlaylist(name, videoId, YouTubePrivacies.of(privacy)) }
+    }
+
+    /** [videoId]'s like and dislike counts; null while they're off, or when there are none. */
+    suspend fun votes(videoId: String): YouTubeVotesSummary? {
+        if (!settings().returnDislike) return null
+        return ReturnYouTubeDislikeApi.votes(http, videoId)?.let { YouTubeVotesSummary(it.likes, it.dislikes) }
+    }
+
+    private suspend fun refusedAsText(send: suspend () -> Unit) {
+        try {
+            send()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error(ACTION_FAILED)
+        }
     }
 
     /**
@@ -685,16 +865,22 @@ internal class YouTubeKit(
         const val SIGNED_OUT = "Sign in to YouTube in Settings › YouTube"
         const val PLAYER_INFO_KEPT = 4
         const val CAPTION_TIMEOUT_MS = 15_000L
+        const val RELATED_SHOWN = 8
+        const val BRANDING_WAIT_MS = 3_000L
+        const val BRANDING_PARALLEL = 6
+        const val BRANDINGS_KEPT = 500
         // The Android TV's wording.
         const val CAPTIONS_FAILED = "These captions couldn’t be loaded. Try another track."
         const val ACTION_FAILED = "YouTube didn’t accept that. Try again."
+        const val PLAYLISTS_FAILED = "Couldn’t load your playlists. Try again later."
         const val DETAILS_FAILED = "Couldn't load the description"
         const val COMMENTS_FAILED = "No comments"
     }
 }
 
 internal fun YouTubeVideo.toSummary() = YouTubeVideoSummary(
-    videoId, title, channelName, detail, thumbnailUrl, duration, watchedPercent ?: -1, isShort, isLive, channelId
+    videoId, title, channelName, detail, thumbnailUrl, duration, watchedPercent ?: -1, isShort, isLive, channelId,
+    playlistId, playlistIndex ?: -1
 )
 
 internal fun YouTubeLink.toSummary() = YouTubeLinkSummary(

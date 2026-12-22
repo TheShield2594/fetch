@@ -19,17 +19,15 @@ import { registerHttpCaching } from "./lib/http-cache.js";
 import { registerAuthGate } from "./lib/auth-gate.js";
 import { registerAppVersionGate } from "./lib/app-version-gate.js";
 import { verifySchemaMatchesImage } from "./lib/schema-check.js";
-import { getAiRecommendations, isAiConfigured, listAiOwners } from "./lib/ai.js";
-import { aiRecsCacheClear } from "./lib/cache.js";
+import { refreshDueAiRecommendations } from "./lib/ai.js";
 import { listTraktProfiles, pollTraktHistory, syncTraktPlayback, syncTraktWatchlist } from "./lib/trakt-client.js";
 import { listSimklProfiles, syncSimkl } from "./lib/simkl.js";
 import { listMdbListProfiles, syncMdbList } from "./lib/mdblist.js";
 import { listOtherLinkedProfiles, syncProfileListLinks } from "./lib/list-links.js";
 import { listAllMediaServerConnections, syncMediaServer } from "./lib/media-servers.js";
-import { accountOfOwner, adoptLegacyAiConfig } from "./lib/integration-owner.js";
+import { adoptLegacyAiConfig } from "./lib/integration-owner.js";
 import { ensureDefaultWatchlist } from "./lib/watchlist.js";
 import { ensureDefaultCollection } from "./lib/collection.js";
-import { getDefaultProfileId } from "./lib/profile.js";
 import { encryptStoredSecrets } from "./lib/secret-migration.js";
 import { credentialsUnreadableAlert, sendAdminAlert } from "./lib/admin-alerts.js";
 import { checkUpcomingEpisodesAndNotify } from "./lib/notify-episodes.js";
@@ -592,28 +590,13 @@ const start = async () => {
     );
   }
 
-  // Every account with its own AI provider, for its first profile.
-  const refreshAiRecommendations = async () => {
-    const owners = await listAiOwners();
-    if (owners.length === 0) return;
-    aiRecsCacheClear();
-    for (const owner of owners) {
-      if (!(await isAiConfigured(owner))) continue;
-      const profileId = await getDefaultProfileId(accountOfOwner(owner));
-      await Promise.allSettled([
-        getAiRecommendations("movie", 15, profileId),
-        getAiRecommendations("series", 15, profileId),
-      ]);
-    }
-  };
-
   if (AI_REFRESH_INTERVAL_SEC > 0) {
     registerSchedule(["ai-recommendations"], everyInterval({
       ...scheduler,
       label: "AI recommendations refresh",
       intervalMs: AI_REFRESH_INTERVAL_SEC * 1000,
       startAfterMs: DEFERRED_FIRST_RUN_MS,
-      tick: ({ runJob }) => runJob("ai-recommendations", refreshAiRecommendations),
+      tick: ({ runJob }) => runJob("ai-recommendations", refreshDueAiRecommendations),
     }));
   } else {
     app.log.info(

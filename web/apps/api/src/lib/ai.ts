@@ -18,6 +18,7 @@ import {
   accountOfOwner,
   ownerKvKey,
 } from "./integration-owner.js";
+import { getDefaultProfileId } from "./profile.js";
 import type { OutboundScope } from "./ssrf.js";
 import type { AiProviderConfig, StremioMetaPreview } from "./types.js";
 
@@ -531,5 +532,25 @@ Return ONLY a JSON array, no other text, no markdown:
     if (isTmdbNotConfiguredError(err)) return null;
     logger?.error(err, "AI recommendations generation failed");
     return null;
+  }
+};
+
+/**
+ * The scheduled refresh: for each account with a provider, its first profile's
+ * picks, once a week as Discover says ("refreshes in …"). The job runs more
+ * often than that so an account due today isn't left until next week; until it
+ * is due nothing is sent. Other profiles' picks lapse on their own after
+ * `AI_RECS_TTL_MS` and are made again when that profile next opens Discover.
+ */
+export const refreshDueAiRecommendations = async (): Promise<void> => {
+  for (const owner of await listAiOwners()) {
+    if (!(await shouldRefreshAiRecs(owner))) continue;
+    const profileId = await getDefaultProfileId(accountOfOwner(owner));
+    if (await isKidsProfile(profileId)) continue;
+    aiRecsCacheDeleteForProfiles([profileId]);
+    await Promise.allSettled([
+      getAiRecommendations("movie", 15, profileId),
+      getAiRecommendations("series", 15, profileId),
+    ]);
   }
 };

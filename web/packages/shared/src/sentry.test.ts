@@ -66,6 +66,24 @@ describe("scrubSentryEvent (#636)", () => {
     expect(scrubSentryEvent({ message: "boom" })).toEqual({ message: "boom" });
   });
 
+  it("takes out what was watched, and the request's body", () => {
+    const event = scrubSentryEvent({
+      request: {
+        url: "https://fetch.example/detail/series/tt0903747?q=heat&page=2",
+        query_string: "q=heat&page=2",
+        data: { password: "hunter2" },
+      },
+      transaction: "GET /person/1234",
+      exception: { values: [{ value: "No metadata for tt0903747 (tmdb:1396)" }] },
+      breadcrumbs: [
+        { category: "http", data: { url: "https://api.themoviedb.org/3/movie/603", "http.query": "?api_key=k3y" } },
+      ],
+    });
+    expect(JSON.stringify(event)).not.toMatch(/tt0903747|heat|hunter2|1234|1396|603|k3y/);
+    expect(event.request?.url).toBe("https://fetch.example/detail/series/REDACTED?q=REDACTED&page=2");
+    expect(event.request?.query_string).toBe("q=REDACTED&page=2");
+  });
+
   it("masks a lone breadcrumb", () => {
     expect(scrubSentryBreadcrumb({ data: { url: "/u/a/b?pin=1234" } }).data?.["url"]).toBe("/u/a/REDACTED?pin=REDACTED");
   });

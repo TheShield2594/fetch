@@ -5,6 +5,7 @@ import { healthDotClass, healthSummary, type SectionHealth } from "../components
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { DotSpinner } from "../components/DotSpinner";
+import { AboutSettings } from "../components/settings/AboutSettings";
 import { AccountSettings } from "../components/settings/AccountSettings";
 import { InvitesSettings } from "../components/settings/InvitesSettings";
 import { WebhookSettings } from "../components/settings/WebhookSettings";
@@ -49,9 +50,6 @@ import {
 export { matchesSearch };
 export type { SettingsGroup, SettingsScope } from "./settingsIndex";
 
-declare const __APP_VERSION__: string;
-const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "unknown";
-
 export type SettingsSection = SettingsIndexEntry & {
   icon: ReactNode;
   content: ReactNode;
@@ -62,19 +60,6 @@ export type SettingsSection = SettingsIndexEntry & {
  * them, so old links and bookmarks land where the settings are now.
  */
 export const MOVED_TO_TV = new Set(["devices", "tv-home", "home-folders", "tv-addons", "tv-settings", "tv-overview"]);
-
-function AboutSection() {
-  return (
-    <div className="space-y-2 text-sm text-ink-dim">
-      <p className="text-base font-semibold text-ink">Fetch <span className="font-mono text-accent-text">v{APP_VERSION}</span></p>
-      <p className="text-sm">
-        Fetch is a player for your TV and the website that runs it. This is where your account lives,
-        where you manage the TV and its profiles, and where what you watch, your lists and your history
-        are kept in step with the TV app and with Stremio.
-      </p>
-    </div>
-  );
-}
 
 /** One section made of two parts, each under its own heading. */
 function TwoParts({ first, title, second }: { first: ReactNode; title: string; second: ReactNode }) {
@@ -134,7 +119,7 @@ const SECTION_PARTS: Record<string, { icon: ReactNode; content: ReactNode }> = {
     content: <TwoParts first={<JobStatusSettings />} title="Metadata" second={<MetadataSyncSettings />} />,
   },
   invites: { icon: <UserPlus size={20} />, content: <InvitesSettings /> },
-  about: { icon: <Info size={20} />, content: <AboutSection /> },
+  about: { icon: <Info size={20} />, content: <AboutSettings /> },
 };
 
 export const SETTINGS_SECTIONS: SettingsSection[] = SETTINGS_INDEX.map((entry) => ({ ...entry, ...SECTION_PARTS[entry.id]! }));

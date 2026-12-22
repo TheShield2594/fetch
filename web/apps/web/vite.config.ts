@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import packageJson from "./package.json";
@@ -94,6 +94,28 @@ const inlineThemeInit = {
   },
 };
 
+const LICENSES_FILE = "licenses.txt";
+
+/**
+ * Vite lists the packages in the page's bundle (`build.license`). The service
+ * worker is a build of its own that it doesn't see, so Workbox is added here.
+ */
+const workboxLicense: Plugin = {
+  name: "workbox-license",
+  enforce: "post",
+  generateBundle: {
+    order: "post",
+    handler(_options, bundle) {
+      const licenses = bundle[LICENSES_FILE];
+      if (licenses?.type !== "asset") this.error(`${LICENSES_FILE} was not generated`);
+      const dir = dirname(fileURLToPath(import.meta.resolve("workbox-core/package.json")));
+      const { version, license } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+      const text = readFileSync(join(dir, "LICENSE"), "utf8").trim();
+      licenses.source = `${licenses.source}\n## workbox - ${version} (${license})\n\n${text}\n`;
+    },
+  },
+};
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version)
@@ -101,6 +123,7 @@ export default defineConfig({
   plugins: [
     inlineThemeInit,
     react(),
+    workboxLicense,
     VitePWA({
       registerType: "prompt",
       strategies: "injectManifest",
@@ -188,6 +211,7 @@ export default defineConfig({
     })
   ],
   build: {
+    license: { fileName: LICENSES_FILE },
     rolldownOptions: {
       output: {
         codeSplitting: {

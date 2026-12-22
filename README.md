@@ -199,8 +199,8 @@ python3 scripts/brand/generate_brand.py
 
 ## Privacy
 
-No analytics, no automatic crash reporting, no account. Diagnostic reports exist only in builds
-that configure their own report server, and only after you turn them on. See [PRIVACY.md](PRIVACY.md).
+No analytics, no crash or diagnostic reports, no account. [PRIVACY.md](PRIVACY.md) lists what the apps
+talk to, including what is on from the start; the website has [its own policy](web/PRIVACY.md).
 
 ## Credits and license
 

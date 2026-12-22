@@ -10,7 +10,24 @@ stored on the device (the API keys you type in also go to your own Fetch website
 
 ## What Fetch talks to
 
-Fetch connects to services you add or turn on yourself:
+### On from the start
+
+These are used without you setting anything up:
+
+- **Two addons** a new setup starts with: Cinemeta (`v3-cinemeta.strem.io`), for film and show
+  details, and OpenSubtitles (`opensubtitles-v3.strem.io`), for subtitles. They receive the IDs of
+  the titles you browse or play. Remove or turn them off under Addons.
+- **Skip markers** (IntroDB, AniSkip and, with your own key, Anime-Skip) receive the ID, season and
+  episode of what you play. Turn off "Skip intro" in the playback settings to stop them.
+- **Trailers** on the TV: opening a title asks TMDB (`api.themoviedb.org`) for its trailer, even
+  with TMDB metadata off, and YouTube for the video, without signing you in. "Auto-play trailer"
+  stops trailers starting by themselves; it doesn't stop this lookup.
+
+The update check and episode ratings, below, are also on in builds that have them.
+
+### When you add or turn them on
+
+Fetch also connects to services you add or turn on yourself:
 
 - **Stremio addons** you install. Each addon receives the IDs of the titles you browse or play.
 - **Trakt, Simkl, MDBList** when you sign in to them.
@@ -36,9 +53,8 @@ Fetch connects to services you add or turn on yourself:
 - **Jellyfin / Emby / Plex servers** you connect. Signing in to Plex also talks to plex.tv,
   which approves the sign-in code and lists the servers your account can reach.
 - **Metadata and artwork providers** your addons point to (for example TMDB image hosts),
-  plus optional skip-intro marker services (IntroDB, AniSkip, Anime-Skip) when skip
-  segments are enabled.
-- **YouTube**, only if you sign in to it in Settings (`full` builds). Fetch then reads your
+  plus the skip marker services above.
+- **Your YouTube account**, only if you sign in to it in Settings (`full` builds). Fetch then reads your
   feeds, plays videos, and, unless you turn it off, adds what you watch to your YouTube
   history. Alongside it:
   - **SponsorBlock** (on by default; can be turned off) is asked for a video's sponsor segments
@@ -48,7 +64,8 @@ Fetch connects to services you add or turn on yourself:
 - **YouTube's search suggestions**: typing on the YouTube section's Search tab sends what you
   type to YouTube's suggestion service, signed in or not.
 - **Your Fetch website**, only if you pair with one. Fetch has no hosted backend; sync is
-  off until you pair the TV with a website you run. While paired, the TV and the desktop app
+  off until you pair the TV with a website you run. That website has
+  [its own policy](https://github.com/TheShield2594/fetch/blob/main/web/PRIVACY.md). While paired, the TV and the desktop app
   also keep the API keys you typed into them (MDBList, Anime-Skip, IntroDB, and on a computer
   TMDB) on that website, so your other devices get them: the website stores them encrypted and gives them only to a paired
   device. Trakt and Simkl sign-ins are not sent to it.
@@ -64,9 +81,9 @@ Fetch connects to services you add or turn on yourself:
 - **GitHub Releases** for the in-app update check (`full` builds only). It is an
   anonymous request to `api.github.com` and carries no personal data.
 
-A few features use a service Fetch picks for you. Each is listed here with what it receives:
+A few more features use a service Fetch picks for you. Each is listed here with what it receives:
 
-- **TMDB** (`api.themoviedb.org` and its image hosts), when TMDB metadata is on. It receives
+- **TMDB** (`api.themoviedb.org` and its image hosts), when TMDB metadata is on (and for trailers, above). It receives
   the IDs of the titles you browse, with the app's own API key.
 - **Content warnings** (`api.tiffara.com`), **off by default**. When you turn on Content
   Warnings in Settings, the IMDb ID of each title you play is sent to look up its parents

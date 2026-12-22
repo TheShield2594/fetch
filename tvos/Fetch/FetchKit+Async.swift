@@ -309,6 +309,11 @@ extension FetchKit {
         try await bridge { completion in self.addonSubtitles(contentId: contentId, videoId: videoId, session: session, completion: completion) }
     }
 
+    /// The MDBList account's lists, each saying whether it shows here (Settings › MDBList › Library lists).
+    func loadMdbListLibraryLists() async throws -> [MdbListLibraryListSummary] {
+        try await bridge { completion in self.mdbListLibraryLists(completion: completion) }
+    }
+
     /// Home's MDBList rows: the watchlist, then each list. None while MDBList isn't connected.
     func loadMdbListRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.mdbListRows(completion: completion) }

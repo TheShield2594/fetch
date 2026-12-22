@@ -181,6 +181,10 @@ internal class MdbListShelf(
         lists = lists.filter { (list, _) -> list.writable }.map { (list, items) -> ListChoice(list.id, list.name, items.any { it.matches(item) }) }
     )
 
+    /** Without the lists [hidden] by the profile (their keys), wherever lists show; the watchlist always does. */
+    fun without(hidden: Set<String>): MdbListShelf =
+        if (hidden.isEmpty()) this else MdbListShelf(watchlist, lists.filterNot { (list, _) -> list.key in hidden })
+
     fun list(id: Long): MdbListList? = lists.firstOrNull { (list, _) -> list.id == id && list.writable }?.first
 
     fun withWatchlisted(item: MdbListItem, on: Boolean) = MdbListShelf(watchlist.toggled(item, on), lists)
@@ -193,3 +197,6 @@ internal class MdbListShelf(
         return if (on) listOf(item) + rest else rest
     }
 }
+
+/** One of the account's lists in Settings › MDBList › Library lists: whether Home, the Library and the list buttons show it. */
+class MdbListLibraryListSummary(val key: String, val name: String, val shown: Boolean)

@@ -765,7 +765,8 @@ exists there.
   - The Trakt watchlist and lists cache became `ShelfKeeper`, which MDBList's uses too, and the
     detail page's `ListMembership` and lists sheet serve both.
   - Library › Manage lists creates, renames and deletes the profile's own static lists (see
-    the Library item). Not yet: choosing which lists Home shows.
+    the Library item). Library lists (`mdbListLibraryLists`, `MdbListShelf.without`) hides lists
+    from Home, the Library and the Lists button, in the profile's `mdblist_hidden_lists.json`.
 - [x] **MDBList watch sync** (#1544, item 6). Scrobbles, Mark watched and Continue Watching, as
   the desktop does: the desktop's MDBList sync client and models moved to `:shared`
   (`data/mdblist/sync`, the desktop keeping its names by typealias and its journal cache), and
@@ -1182,8 +1183,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   choice with a unit (a language, seconds, hours, percent) is worded by the app. The player,
   subtitle, ranking and badge readers use `syncedJson`, so these work unpaired as well.
   Shows removed from Continue Watching stay off Next Up on every device (the synced
-  `dismissed_next_up_keys`), restored in Settings › Layout › Hidden from Up Next. Not yet:
-  MDBList's library lists.
+  `dismissed_next_up_keys`), restored in Settings › Layout › Hidden from Up Next.
+  A season's button has the Android TV's season menu (`DetailView.seasonMenu`).
 - Addon Configure: the kit's `addonConfigureUrl` (Stremio `behaviorHints.configurable`) and
   `replaceAddon` (the new link in the old one's place, here and on the website);
   `AddonConfigureView.swift` runs the phone setup server with a `ConfigureTarget`, whose page then

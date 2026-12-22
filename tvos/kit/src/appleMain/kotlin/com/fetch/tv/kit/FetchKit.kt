@@ -897,16 +897,34 @@ class FetchKit internal constructor(
      * that failed, once a minute); changes made here show at once.
      */
     fun mdbListRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
-        val shelf = mdbListShelf.get(force = false) ?: return@run emptyList()
+        val shelf = mdbListShelf.get(force = false)?.without(hiddenMdbLists()) ?: return@run emptyList()
         allowedRows(buildList {
             mdbListRow("watchlist", "MDBList Watchlist", shelf.watchlist)?.let(::add)
             shelf.lists.forEach { (list, items) -> mdbListRow(list.key, "${list.name} · MDBList", items)?.let(::add) }
         })
     }
 
+    private fun hiddenMdbListsPath(slot: Int) = DeviceProfile.folderOf(slot) + MDBLIST_HIDDEN_FILE
+
+    /** The MDBList lists the open profile keeps out of Fetch, by key; on this Apple TV only, as the Android TV keeps its own. */
+    private fun hiddenMdbLists(slot: Int = currentSlot): Set<String> =
+        files.read(hiddenMdbListsPath(slot))?.let { text -> runCatching { Json.decodeFromString<List<String>>(text).toSet() }.getOrNull() }.orEmpty()
+
+    /** The connected account's lists, each saying whether it shows here (all do until hidden). The watchlist always shows, so it isn't one. */
+    fun mdbListLibraryLists(completion: (List<MdbListLibraryListSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val hidden = hiddenMdbLists()
+        mdbListShelf.require().lists.map { (list, _) -> MdbListLibraryListSummary(list.key, list.name, list.key !in hidden) }
+    }
+
+    /** Shows the MDBList list [key] on Home, in the Library and on titles' list buttons, or keeps it out of them. */
+    fun setMdbListLibraryListShown(key: String, shown: Boolean) {
+        val hidden = hiddenMdbLists()
+        files.write(hiddenMdbListsPath(currentSlot), Json.encodeToString((if (shown) hidden - key else hidden + key).toList()))
+    }
+
     /** Whether [id] is on the open profile's MDBList watchlist and each of its own static lists. */
     fun mdbListMembership(type: String, id: String, completion: (ListMembership?, String?) -> Unit): FetchRequest = run(completion) {
-        mdbListShelf.require().membership(mdbListItem(type, id, null))
+        mdbListShelf.require().without(hiddenMdbLists()).membership(mdbListItem(type, id, null))
     }
 
     /** Adds [id] to the open profile's MDBList watchlist, or takes it off ([on] false). */
@@ -915,7 +933,7 @@ class FetchKit internal constructor(
             val item = mdbListItem(type, id, name)
             mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(MdbListList.WATCHLIST, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
                 it.withWatchlisted(item, on)
-            }.membership(item)
+            }.without(hiddenMdbLists()).membership(item)
         }
 
     /** Adds [id] to the profile's MDBList list [listId] (one of its own static lists), or takes it off ([on] false). */
@@ -925,7 +943,7 @@ class FetchKit internal constructor(
             val list = mdbListShelf.require().list(listId) ?: error("That MDBList list can't be changed from here")
             mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(list, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
                 it.withListed(listId, item, on)
-            }.membership(item)
+            }.without(hiddenMdbLists()).membership(item)
         }
 
     private suspend fun <T> orNone(block: suspend () -> List<T>): List<T> = try {
@@ -3867,7 +3885,7 @@ class FetchKit internal constructor(
         }
         val simkl = soon { simklShelf.get(force = false)?.byStatus?.values?.flatten()?.map { it.libraryIds() }.orEmpty() }
         val mdb = soon {
-            mdbListShelf.get(force = false)?.let { shelf ->
+            mdbListShelf.get(force = false)?.without(hiddenMdbLists())?.let { shelf ->
                 (shelf.watchlist + shelf.lists.flatMap { it.second }).mapNotNull { item ->
                     item.imdb?.let { com.fetch.tv.domain.search.LibraryIds(it, if (item.type == "movie") "movie" else "series", tmdbId = item.tmdb?.toInt()) }
                 }
@@ -5873,7 +5891,7 @@ class FetchKit internal constructor(
                     add(LibraryListSummary(LibrarySources.SIMKL, status, SimklStatuses.name(status), watchlist = status == SimklStatuses.PLAN_TO_WATCH))
                 }
             }
-            mdbListShelf.get(force = false)?.let { shelf ->
+            mdbListShelf.get(force = false)?.without(hiddenMdbLists(slot))?.let { shelf ->
                 add(LibraryListSummary(LibrarySources.MDBLIST, LibrarySources.WATCHLIST, "MDBList Watchlist", watchlist = true))
                 shelf.lists.forEach { (list, _) -> add(LibraryListSummary(LibrarySources.MDBLIST, list.key, "${list.name} · MDBList")) }
             }
@@ -9209,6 +9227,7 @@ class FetchKit internal constructor(
         /** The most titles Home's built-in Watchlist row shows (the Android TV's `HOME_WATCHLIST_MAX_ITEMS`). */
         const val HOME_WATCHLIST_MAX = 40
         const val AMBIENT_FILE = "ambient.json"
+        const val MDBLIST_HIDDEN_FILE = "mdblist_hidden_lists.json"
 
         private const val CACHED_CHIP = "Cached"
         /** The Best match preview's notes when the ranking doesn't pick the file (the Android TV's strings). */

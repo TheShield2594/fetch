@@ -147,6 +147,10 @@ Once signed in, as on the Android TV app:
   **Ratings** section of its episodes' IMDb ratings, a season at a time, when the build has the
   ratings services (below) and the profile's synced "Episode ratings" shows them.
 
+- **Season menu:** hold Select on a season for Mark it watched or unwatched, **Mark season as
+  watched on…** (each episode's release date, a day or an unknown date) and **Mark previous seasons
+  as watched**.
+
 - **Parental controls:** a profile's age limit hides titles above it everywhere (Home, search,
   catalogs, lists, Continue Watching, and a title's page). A title's rating is its addon's, else
   TMDB's, with the profile's TMDB key; without a key, or for a title TMDB doesn't rate, it counts
@@ -244,8 +248,7 @@ ratings and Anime Skip each take an API key (or Client ID) typed here: signed in
 the profile on the website, where its other devices read it; without a website it stays on this
 Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
 
-Not yet on Apple TV: MDBList's library lists, and the
-Android TV's settings with no Apple TV page (badge packs, card sizes, the sidebar).
+Not yet on Apple TV: the Android TV's settings with no Apple TV page (badge packs, card sizes, the sidebar).
 
 ## Trakt
 
@@ -316,6 +319,8 @@ While connected:
   services and those it liked; up to 20) as rows, after Trakt's. They're read at most every five
   minutes (a minute after MDBList couldn't be reached). Titles without an IMDb id are left out,
   as addons find titles by it.
+- **Library lists** picks which of those lists show, on Home, in the Library and on the Lists
+  button. Kept per profile on this Apple TV; the watchlist always shows.
 - A title's page has **Watchlist** and **Lists** buttons to add it or take it off; only the
   profile's own static lists can be changed (dynamic, external and liked lists are filled on
   MDBList). With Trakt connected too, the buttons are named for each service.

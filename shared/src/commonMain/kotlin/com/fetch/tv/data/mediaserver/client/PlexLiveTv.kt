@@ -75,6 +75,7 @@ internal object PlexLiveTv {
         // Wide art first, as it fills a card and the hero; a poster is better than nothing (#1676).
         val picture = listOf(item.art, item.grandparentArt, item.thumb, item.grandparentThumb)
             .firstOrNull { !it.isNullOrBlank() }?.let(image)
+        val genres = item.genres.mapNotNull { it.tag?.trim()?.takeIf(String::isNotEmpty) }.distinct()
         item.media.mapNotNull { airing ->
             val channel = airing.channelIdentifier?.takeIf { it in channels } ?: return@mapNotNull null
             val start = airing.beginsAt?.times(1_000L) ?: return@mapNotNull null
@@ -87,6 +88,7 @@ internal object PlexLiveTv {
                 endMs = end,
                 overview = item.summary,
                 episodeTitle = item.title?.takeIf { series != null && it.isNotBlank() && it != series },
+                genres = genres,
                 image = picture
             )
         }
@@ -191,8 +193,13 @@ internal data class PlexGuideItem(
     val thumb: String? = null,
     val grandparentArt: String? = null,
     val grandparentThumb: String? = null,
+    /** The guide's genres ("Sports", "Football"), which Live Now finds games by (#1675). */
+    @SerialName("Genre") val genres: List<PlexGuideTag> = emptyList(),
     @SerialName("Media") val media: List<PlexAiring> = emptyList()
 )
+
+@Serializable
+internal data class PlexGuideTag(val tag: String? = null)
 
 /** One airing: on [channelIdentifier], from [beginsAt] to [endsAt] in epoch seconds. */
 @Serializable

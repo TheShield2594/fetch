@@ -3,6 +3,7 @@ package com.fetch.tv.core.livetv
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** The lineup the player zaps through (#751), set by the guide. */
 object LiveTvZapSession {
@@ -18,7 +19,23 @@ object LiveTvZapSession {
 
     /** The player moved to [channel] of the lineup. */
     fun tuned(channel: LiveTvChannel) {
-        _lineup.value = _lineup.value?.tunedTo(channel)
+        _lineup.update { it?.tunedTo(channel) }
+    }
+
+    /** Adds programmes read since the lineup was handed over (#1688), whichever channel plays now. */
+    fun addPrograms(loaded: List<LiveTvProgram>, nowMs: Long) {
+        _lineup.update { it?.withPrograms(loaded, nowMs) }
+    }
+
+    /**
+     * The rest of the channels around the one playing, for a lineup that started with it alone
+     * (restored, or opened from a reminder). Left as it is when the player has moved on meanwhile.
+     */
+    fun widen(channels: List<LiveTvChannel>, around: LiveTvChannel) {
+        _lineup.update { lineup ->
+            if (lineup == null || lineup.currentKey != around.key || channels.none { it.key == around.key }) lineup
+            else lineup.copy(channels = channels)
+        }
     }
 
     /** The lineup, if what's playing ([videoId]) is its current channel; otherwise there's nothing to zap. */

@@ -167,6 +167,7 @@ fun ModernHomeContent(
     onYouTubeVideoClick: (com.fetch.tv.data.youtube.YouTubeVideo) -> Unit = {},
     /** A Live Now card: the game picked, and the row's games, for Channel Up and Down. */
     onLiveNowClick: (com.fetch.tv.core.livetv.LiveSportsProgram, List<com.fetch.tv.core.livetv.LiveSportsProgram>) -> Unit = { _, _ -> },
+    onLiveLeagueClick: (com.fetch.tv.core.livetv.SportsLeague?) -> Unit = {},
     onItemFocus: (MetaPreview) -> Unit = {},
     onPreloadAdjacentItem: (MetaPreview) -> Unit = {},
     onSaveFocusState: (Int, Int, String?, Map<String, String>, Map<String, Int>, Map<String, String>, Int, Int) -> Unit,
@@ -288,10 +289,13 @@ fun ModernHomeContent(
     // sidebar's focus hand-back went to that row and scrolled back down (or found nothing).
     suspend fun focusFirstRowAtTop(resetRows: Boolean) {
         val firstRow = latestRowsForScrollToTop.value.list.firstOrNull()
-        if (resetRows) focusedItemByRow.keys.toList().forEach { focusedItemByRow[it] = 0 }
+        if (resetRows) {
+            val rows = latestRowsForScrollToTop.value.list.associateBy { it.key }
+            focusedItemByRow.keys.toList().forEach { focusedItemByRow[it] = rows[it]?.firstCardIndex() ?: 0 }
+        }
         focusController.clearCatalogSelection()
         if (firstRow != null) {
-            val index = if (resetRows) 0
+            val index = if (resetRows) firstRow.firstCardIndex()
             else (focusedItemByRow[firstRow.key] ?: 0).coerceIn(0, firstRow.maxFocusIndex())
             focusController.setActive(firstRow.key, index)
             focusedItemByRow[firstRow.key] = index
@@ -521,7 +525,7 @@ fun ModernHomeContent(
                         (item.payload as? ModernPayload.YouTubeVideo)?.focusKey == selection.focusKey
                     }
                 }
-                is ModernPayload.LiveProgram -> true
+                is ModernPayload.LiveProgram, is ModernPayload.LiveLeague -> true
                 is ModernPayload.ContinueWatching -> true
             }
         } ?: false
@@ -547,7 +551,7 @@ fun ModernHomeContent(
 
         carouselRows.list.forEach { row ->
             if (row.items.list.isNotEmpty() && row.key !in focusedItemByRow) {
-                focusedItemByRow[row.key] = 0
+                focusedItemByRow[row.key] = row.firstCardIndex()
             }
         }
 
@@ -1307,6 +1311,7 @@ fun ModernHomeContent(
                 onSeeAllRow = onSeeAllRow,
                 onYouTubeVideoClick = onYouTubeVideoClick,
                 onLiveNowClick = onLiveNowClick,
+                onLiveLeagueClick = onLiveLeagueClick,
                 onLoadMoreCatalog = onLoadMoreCatalog,
                 onContinueWatchingClick = onContinueWatchingLaunch,
                 onContinueWatchingOptions = onContinueWatchingOptionsLambda,

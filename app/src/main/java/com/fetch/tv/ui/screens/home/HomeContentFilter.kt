@@ -90,6 +90,6 @@ internal fun ModernHomePresentationInput.filteredBy(filter: HomeContentFilter): 
         readyWatchlistMovies = if (filter == HomeContentFilter.MOVIES) readyWatchlistMovies else emptyList(),
         youTubeVideos = emptyList(),
         // Games are neither films nor shows: like YouTube, they show only under All.
-        liveNowItems = emptyList()
+        liveNow = LiveNowGames()
     )
 }

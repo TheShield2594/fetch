@@ -94,6 +94,20 @@ object LiveSports {
         return texts.firstNotNullOfOrNull { text -> SportsLeague.entries.firstOrNull { it.regex.containsMatchIn(text) } }
     }
 
+    /** The teams in [text] (#1677), separated by commas or lines, each once. */
+    fun teamsOf(text: String): List<String> =
+        text.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+
+    /**
+     * Finds [teams] in a title: whole words in either case, so "Reds" isn't found in "Redskins".
+     * Null when there are none to look for.
+     */
+    private fun teamRegex(teams: Collection<String>): Regex? =
+        teams.map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let(::wordRegex)
+
+    /** Whether [title] names one of [teams]. */
+    fun namesTeam(title: String, teams: Collection<String>): Boolean = teamRegex(teams)?.containsMatchIn(title) == true
+
     fun isSportsChannelName(name: String): Boolean = SPORTS_CHANNEL.containsMatchIn(name)
 
     /** Whether a catalog genre (#751) is a sports one: "Sports", "⚽ Sport", "US Sports". */
@@ -123,15 +137,18 @@ object LiveSports {
     /**
      * The sports programmes on at [nowMs], one per game: the same title starting at the same time
      * on two channels (a simulcast, or a channel in two genres) shows once, on the first channel.
-     * Favourite channels first, then games with a known league, then in guide order.
+     * Games of favourite [teams] first (#1677), then favourite channels, then games with a known
+     * league, then in guide order.
      */
     fun onNow(
         candidates: List<Candidate>,
         nowMs: Long,
         favourites: Set<String> = emptySet(),
-        max: Int = MAX_ITEMS
+        max: Int = MAX_ITEMS,
+        teams: Collection<String> = emptyList()
     ): List<LiveSportsProgram> {
         val seen = HashSet<String>()
+        val team = teamRegex(teams)
         val found = candidates.mapIndexedNotNull { index, candidate ->
             val program = candidate.program
             if (program.startMs > nowMs || program.endMs <= nowMs) return@mapIndexedNotNull null
@@ -142,6 +159,7 @@ object LiveSports {
         return found
             .sortedWith(
                 compareBy<Triple<Int, Candidate, SportsLeague?>>(
+                    { team?.containsMatchIn(it.second.program.title) != true },
                     { it.second.channel.key !in favourites },
                     { it.third == null },
                     { it.first }
@@ -151,6 +169,40 @@ object LiveSports {
             .take(max.coerceAtLeast(0))
             .map { (_, candidate, league) -> LiveSportsProgram(candidate.channel, candidate.program, league) }
     }
+
+    /**
+     * The games starting after [nowMs] and before [untilMs] (#1679), told apart from other
+     * programmes as [onNow] does and one per game: favourite [teams] first, then by start time,
+     * favourite channels and known leagues.
+     */
+    fun upcoming(
+        candidates: List<Candidate>,
+        nowMs: Long,
+        untilMs: Long,
+        favourites: Set<String> = emptySet(),
+        teams: Collection<String> = emptyList(),
+        max: Int = MAX_ITEMS
+    ): List<LiveSportsProgram> {
+        val seen = HashSet<String>()
+        val team = teamRegex(teams)
+        return candidates
+            .filter { it.program.startMs in (nowMs + 1) until untilMs && isLiveSports(it.program, it.channel, it.inSportsGenre) }
+            .map { LiveSportsProgram(it.channel, it.program, leagueOf(it.program.title, it.program.categories, it.channel.name)) }
+            .sortedWith(
+                compareBy(
+                    { team?.containsMatchIn(it.program.title) != true },
+                    { it.program.startMs },
+                    { it.channel.key !in favourites },
+                    { it.league == null }
+                )
+            )
+            .filter { seen.add(gameKey(it.program)) }
+            .take(max.coerceAtLeast(0))
+    }
+
+    /** The leagues [games] are in, in [SportsLeague]'s order: what the row can be narrowed to (#1678). */
+    fun leaguesIn(games: List<LiveSportsProgram>): List<SportsLeague> =
+        games.mapNotNull { it.league }.distinct().sortedBy { it.ordinal }
 
     /** A programme with the channel it's on, and whether that channel came from a sports genre. */
     data class Candidate(val channel: LiveTvChannel, val program: LiveTvProgram, val inSportsGenre: Boolean = false)

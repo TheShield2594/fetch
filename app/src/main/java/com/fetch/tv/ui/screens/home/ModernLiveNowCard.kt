@@ -39,6 +39,7 @@ import com.fetch.tv.R
 import com.fetch.tv.ui.components.FetchBadge
 import com.fetch.tv.ui.components.FetchBadgeTone
 import com.fetch.tv.ui.components.FetchCardDefaults
+import com.fetch.tv.ui.components.FetchChip
 import com.fetch.tv.ui.components.LightweightCard
 import com.fetch.tv.ui.components.fetchCardProgress
 import com.fetch.tv.ui.theme.FetchTheme
@@ -48,9 +49,41 @@ import kotlinx.coroutines.delay
 /** How often a Live Now card moves its progress bar on. */
 private const val LIVE_NOW_PROGRESS_TICK_MS = 30_000L
 
+/** A league chip at the start of Live Now (#1678). OK narrows the row to it. */
+@Composable
+internal fun ModernLiveLeagueRowItem(
+    payload: ModernPayload.LiveLeague,
+    requester: FocusRequester,
+    isTargetItem: Boolean,
+    cardHeight: Dp,
+    onFocused: () -> Unit,
+    onClick: () -> Unit
+) {
+    var isChipFocused by remember { mutableStateOf(false) }
+    val contentFilterFocused = LocalHomeContentFilterFocused.current
+    LaunchedEffect(isTargetItem) {
+        if (isTargetItem && !isChipFocused && !contentFilterFocused.value) {
+            runCatching { requester.requestFocus() }
+        }
+    }
+    Box(modifier = Modifier.height(cardHeight), contentAlignment = Alignment.Center) {
+        FetchChip(
+            label = payload.label,
+            selected = payload.selected,
+            onClick = onClick,
+            modifier = Modifier.focusRequester(requester),
+            onFocusChanged = { focused ->
+                isChipFocused = focused
+                if (focused) onFocused()
+            }
+        )
+    }
+}
+
 /**
  * A Live Now card: the programme's picture when the guide has one, the channel's logo, a LIVE tag and the league, the game's title, the channel
- * and when it ends, and how far through the broadcast it is. OK tunes to the channel.
+ * and when it ends, and how far through the broadcast it is. OK tunes to the channel. One coming up
+ * (#1679) says when it starts instead of LIVE, and has no progress.
  */
 @Composable
 internal fun ModernLiveNowRowItem(
@@ -92,6 +125,8 @@ internal fun ModernLiveNowRowItem(
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val leagueName = payload.item.league?.shortName
     val liveText = stringResource(R.string.home_row_live_now_tag)
+    val startsText = payload.startsText
+    val timeText = if (startsText == null) payload.endsText else null
     LightweightCard(
         onClick = { onClick(payload) },
         shape = shape,
@@ -100,8 +135,12 @@ internal fun ModernLiveNowRowItem(
         restingBorder = FetchCardDefaults.restingBorder(shape),
         focusedScale = FetchTheme.focus.cardScale,
         focusedShadow = FetchTheme.focus.cardShadow,
-        label = listOfNotNull(program.title, leagueName, payload.channelName, payload.endsText).joinToString(", "),
-        stateDescription = stringResource(R.string.home_row_live_now_progress, (progress * 100).toInt()),
+        label = listOfNotNull(program.title, leagueName, payload.channelName, startsText ?: timeText).joinToString(", "),
+        stateDescription = if (startsText == null) {
+            stringResource(R.string.home_row_live_now_progress, (progress * 100).toInt())
+        } else {
+            null
+        },
         modifier = modifier
             .width(cardWidth)
             .height(cardHeight)
@@ -152,7 +191,7 @@ internal fun ModernLiveNowRowItem(
                     }
                     Spacer(modifier = Modifier.weight(1f))
                     leagueName?.let { FetchBadge(text = it) }
-                    FetchBadge(text = liveText, tone = FetchBadgeTone.Live)
+                    if (startsText == null) FetchBadge(text = liveText, tone = FetchBadgeTone.Live) else FetchBadge(text = startsText)
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
@@ -163,13 +202,13 @@ internal fun ModernLiveNowRowItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = listOf(payload.channelName, payload.endsText).filter { it.isNotBlank() }.joinToString(" · "),
+                    text = listOfNotNull(payload.channelName, timeText).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = FetchTheme.colors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Box(modifier = Modifier.fetchCardProgress(progress, FetchTheme.colors.Error))
+                if (startsText == null) Box(modifier = Modifier.fetchCardProgress(progress, FetchTheme.colors.Error))
             }
         }
     }

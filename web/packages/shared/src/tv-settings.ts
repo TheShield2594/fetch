@@ -445,6 +445,8 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "hero_section_enabled", label: "Show the hero", help: "The large featured title at the top of Home.", defaultValue: tvBoolean(LAYOUT_FEATURE, "hero_section_enabled")},
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "modern_hero_full_screen_backdrop", label: "Full-screen hero backdrop", defaultValue: tvBoolean(LAYOUT_FEATURE, "modern_hero_full_screen_backdrop"), visibleWhen: { key: "hero_section_enabled", oneOf: [true] } },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "sidebar_collapsed_by_default", platforms: TV_ONLY, label: "Collapse the sidebar", help: "Hidden until it has focus.", defaultValue: tvBoolean(LAYOUT_FEATURE, "sidebar_collapsed_by_default")},
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "sidebar_discover_shown", platforms: TV_ONLY, label: "Show Discover in the sidebar", help: "Turn it off for a shorter sidebar.", defaultValue: tvBoolean(LAYOUT_FEATURE, "sidebar_discover_shown")},
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "sidebar_library_shown", platforms: TV_ONLY, label: "Show Library in the sidebar", help: "Turn it off for a shorter sidebar.", defaultValue: tvBoolean(LAYOUT_FEATURE, "sidebar_library_shown")},
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "startup_splash_enabled", platforms: TV_ONLY, label: "Startup splash", help: "The logo and a loading indicator after picking a profile.", defaultValue: tvBoolean(LAYOUT_FEATURE, "startup_splash_enabled")},
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "hide_unreleased_content", label: "Hide unreleased titles", defaultValue: tvBoolean(LAYOUT_FEATURE, "hide_unreleased_content")},
       {
@@ -651,7 +653,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "fast_horizontal_navigation_enabled", platforms: TV_ONLY, label: "Fast horizontal navigation", help: "Quicker D-pad repeat along rows.", defaultValue: tvBoolean(LAYOUT_FEATURE, "fast_horizontal_navigation_enabled"), advanced: true },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "smooth_bring_into_view_enabled", platforms: TV_ONLY, label: "Smooth scrolling to the focused item", defaultValue: tvBoolean(LAYOUT_FEATURE, "smooth_bring_into_view_enabled"), advanced: true },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "follow_addons_order", label: "Order Home rows by addon order", defaultValue: tvBoolean(LAYOUT_FEATURE, "follow_addons_order"), advanced: true },
-      // The TV no longer reads this (Discover is always in its sidebar); the
+      // The TV doesn't read this (it has `sidebar_discover_shown`); the
       // desktop app does, and ignores anything but these two (`SyncMapping.kt`).
       // Only this key is written, never the legacy `search_discover_enabled`.
       {
@@ -660,7 +662,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         key: "discover_location",
         platforms: DESKTOP_ONLY,
         label: "Where Discover goes",
-        help: "The TV always shows Discover in its sidebar.",
+        help: "For the desktop app. The TV has its own switch.",
         options: [
           { value: "IN_SEARCH", label: "In Search" },
           { value: "IN_SIDEBAR", label: "In the sidebar" },

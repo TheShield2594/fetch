@@ -132,7 +132,16 @@ sealed class ModernPayload {
         val item: com.fetch.tv.core.livetv.LiveSportsProgram,
         val channelName: String,
         /** "Ends 4:30 PM", in the TV's own clock format. */
-        val endsText: String
+        val endsText: String,
+        /** "Today 8:00 PM" for a game coming up (#1679); null once it is on. */
+        val startsText: String? = null
+    ) : ModernPayload()
+    /** A chip that narrows Live Now to [league] (#1678); null is all of them. */
+    data class LiveLeague(
+        val focusKey: String,
+        val league: com.fetch.tv.core.livetv.SportsLeague?,
+        val label: String,
+        val selected: Boolean
     ) : ModernPayload()
 }
 
@@ -279,7 +288,8 @@ internal fun ModernCarouselItem.catalogCardMetrics(
     // the global landscape-posters toggle.
     // YouTube thumbnails are 16:9, so their cards stay landscape whatever the poster setting.
     if ((useLandscapePosters && payload !is ModernPayload.CollectionFolder) ||
-        payload is ModernPayload.YouTubeVideo || payload is ModernPayload.LiveProgram
+        payload is ModernPayload.YouTubeVideo || payload is ModernPayload.LiveProgram ||
+        payload is ModernPayload.LiveLeague
     ) {
         return ModernCatalogCardMetrics(
             width = landscapeCardWidth,
@@ -291,7 +301,7 @@ internal fun ModernCarouselItem.catalogCardMetrics(
         is ModernPayload.Catalog -> metaPreview?.posterShape ?: PosterShape.POSTER
         is ModernPayload.CollectionFolder -> payload.posterShape
         is ModernPayload.ContinueWatching -> PosterShape.POSTER
-        is ModernPayload.YouTubeVideo, is ModernPayload.LiveProgram -> PosterShape.LANDSCAPE
+        is ModernPayload.YouTubeVideo, is ModernPayload.LiveProgram, is ModernPayload.LiveLeague -> PosterShape.LANDSCAPE
     }
 
     return when (posterShape) {
@@ -726,7 +736,8 @@ internal fun buildYouTubeVideoItem(video: com.fetch.tv.data.youtube.YouTubeVideo
 internal fun buildLiveNowItem(
     item: com.fetch.tv.core.livetv.LiveSportsProgram,
     endsText: String,
-    liveTag: String
+    liveTag: String,
+    startsText: String? = null
 ): ModernCarouselItem {
     val key = "live_${item.key}"
     val channelName = item.channel.name
@@ -742,18 +753,46 @@ internal fun buildLiveNowItem(
             description = item.program.description,
             contentTypeText = channelName,
             yearText = null,
-            runtimeText = endsText,
+            runtimeText = startsText ?: endsText,
             imdbText = null,
             genres = listOfNotNull(item.league?.shortName).asStable(),
             poster = null,
             backdrop = picture,
             imageUrl = picture,
             frozenBackdropUrl = picture,
-            eyebrowText = listOfNotNull(liveTag, item.league?.shortName).joinToString(" · ")
+            eyebrowText = listOfNotNull(liveTag.takeIf { startsText == null }, item.league?.shortName).joinToString(" · ")
         ),
-        payload = ModernPayload.LiveProgram(focusKey = key, item = item, channelName = channelName, endsText = endsText)
+        payload = ModernPayload.LiveProgram(
+            focusKey = key,
+            item = item,
+            channelName = channelName,
+            endsText = endsText,
+            startsText = startsText
+        )
     )
 }
+
+/** A league chip in front of the Live Now cards (#1678); the hero stays on the first game, [hero]. */
+internal fun buildLiveLeagueItem(
+    league: com.fetch.tv.core.livetv.SportsLeague?,
+    label: String,
+    selected: Boolean,
+    hero: HeroPreview
+): ModernCarouselItem {
+    val key = "live_league_${league?.name ?: "all"}"
+    return ModernCarouselItem(
+        key = key,
+        title = label,
+        subtitle = null,
+        imageUrl = null,
+        heroPreview = hero,
+        payload = ModernPayload.LiveLeague(focusKey = key, league = league, label = label, selected = selected)
+    )
+}
+
+/** Where focus lands in a row it hasn't been in: its first card, past any league chips. */
+internal fun HomeRowModel.firstCardIndex(): Int =
+    items.list.indexOfFirst { it.payload !is ModernPayload.LiveLeague }.coerceAtLeast(0)
 
 /**
  * The hero backdrops in [rows] that are really a channel's logo: small art with its own margins,

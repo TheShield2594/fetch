@@ -75,6 +75,8 @@ internal fun SettingsTextDialog(
     errorMessage: String? = null,
     onValueEdited: () -> Unit = {},
     saving: Boolean = false,
+    /** What the main button says, when saving isn't what it does. */
+    saveLabel: String? = null,
     width: Dp = FetchTheme.sizes.settings.textDialogWidth,
     aboveField: @Composable ColumnScope.(setValue: (String) -> Unit) -> Unit = {}
 ) {
@@ -126,7 +128,7 @@ internal fun SettingsTextDialog(
                 }
             )
             SettingsDialogActionButton(
-                text = stringResource(if (saving) R.string.action_saving else R.string.action_save),
+                text = saveLabel ?: stringResource(if (saving) R.string.action_saving else R.string.action_save),
                 onClick = save,
                 primary = true
             )

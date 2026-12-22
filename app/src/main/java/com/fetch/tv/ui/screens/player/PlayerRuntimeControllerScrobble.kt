@@ -45,7 +45,7 @@ internal fun PlayerRuntimeController.preparePlaybackBeforeStart(
         )
         refreshScrobbleItem()
         if (persistedTrackPreference == null) {
-            contentId?.let { id ->
+            trackPreferenceKey()?.let { id ->
                 val loaded = trackPreferenceDataStore.load(id)?.toTrackPreference()
                 Log.d(
                     PlayerRuntimeController.TAG,

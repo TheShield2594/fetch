@@ -2414,4 +2414,7 @@
     <string name="sources_only_unplayable_series">Ta serija ima samo datoteke, ki jih vaš TV ne more predvajati.</string>
     <string name="sources_action_show_other_options">Prikaži druge možnosti</string>
     <string name="player_link_refreshed_note">Povezava je potekla, zato je Fetch pridobil novo.</string>
+    <string name="layout_sidebar_discover">Pokaži Odkrij v stranski vrstici</string>
+    <string name="layout_sidebar_library">Pokaži Knjižnico v stranski vrstici</string>
+    <string name="layout_sidebar_entry_sub">Izklopite za krajšo stransko vrstico.</string>
 </resources>

@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.fetch.tv.core.livetv.LiveTvSettingsDataStore
 import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.core.sync.backend.SyncBackends
 import com.fetch.tv.data.local.ContinueWatchingEnrichmentCache
@@ -192,7 +193,9 @@ internal val profileSettingsSyncedFeatures: List<String> = listOf(
     TrackPreferenceDataStore.FEATURE,
     EpisodeQueueStore.FEATURE,
     // "Not interested" titles and "Hide watched" (#650): with the website and in backups.
-    HiddenTitlesStore.FEATURE
+    HiddenTitlesStore.FEATURE,
+    // Live TV on or off, guide addresses, favourite channels and teams (#1691).
+    LiveTvSettingsDataStore.FEATURE
 )
 
 /**
@@ -209,7 +212,8 @@ internal val profileSettingsKeysKeptOnDevice: Map<String, Set<String>> = mapOf(
     TraktSettingsDataStore.FEATURE to setOf(
         TraktSettingsDataStore.APPLIED_WATCH_PROGRESS_SOURCE_KEY,
         TraktSettingsDataStore.APPLIED_LIBRARY_SOURCE_MODE_KEY
-    )
+    ),
+    LiveTvSettingsDataStore.FEATURE to LiveTvSettingsDataStore.KEYS_KEPT_ON_DEVICE
 ) + credentialProfileSettingsKeys
 
 /** The old Discover switch, which an import turns into a location instead of keeping. */

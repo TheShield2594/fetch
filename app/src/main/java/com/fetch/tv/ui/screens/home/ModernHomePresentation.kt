@@ -33,7 +33,7 @@ internal data class ModernHomePresentationInput(
     /** The New episodes row's cards (#815); see [newEpisodeItems]. */
     val newEpisodeItems: List<ContinueWatchingItem.NextUp> = emptyList(),
     /** The Live Now row's games, as [HomeLiveNowRow] found them; empty leaves the row out. */
-    val liveNowItems: List<com.fetch.tv.core.livetv.LiveSportsProgram> = emptyList(),
+    val liveNow: LiveNowGames = LiveNowGames(),
     /** Order keys of catalog rows drawn as a Top 10 chart (#815); empty where none may show. */
     val chartRowKeys: Set<String> = emptySet(),
     /** The time New episodes' air days are told against. */
@@ -575,6 +575,9 @@ internal fun buildCarouselRowLookups(carouselRows: List<HomeRowModel>): Carousel
                 is ModernPayload.LiveProgram -> {
                     itemIdentities += "live:${payload.item.key}"
                 }
+                is ModernPayload.LiveLeague -> {
+                    itemIdentities += payload.focusKey
+                }
             }
         }
         itemIdentitiesByRow[row.key] = itemIdentities.asStable()
@@ -607,7 +610,7 @@ internal fun hasBuiltInContent(
 }
 
 internal fun ModernHomePresentationInput.hasBuiltInContent(kind: com.fetch.tv.domain.model.HomeBuiltInRow): Boolean =
-    hasBuiltInContent(kind, watchlistEntries, newEpisodeItems, liveNowItems)
+    hasBuiltInContent(kind, watchlistEntries, newEpisodeItems, liveNow.onNow + liveNow.upcoming)
 
 /** The built-in rows with titles to show, for [HomeUiState.builtInRowsWithContent]. */
 internal fun builtInRowsWithContent(
@@ -620,7 +623,7 @@ internal fun builtInRowsWithContent(
     }
 
 internal fun ModernHomePresentationInput.builtInRowsWithContent(): Set<com.fetch.tv.domain.model.HomeBuiltInRow> =
-    builtInRowsWithContent(watchlistEntries, newEpisodeItems, liveNowItems)
+    builtInRowsWithContent(watchlistEntries, newEpisodeItems, liveNow.onNow + liveNow.upcoming)
 
 /**
  * Whether [this] Home order holds a built-in row with titles ([withContent]): such a row is
@@ -707,27 +710,46 @@ private fun buildNewEpisodesRow(
 
 /**
  * The Live Now row: sports on now on the profile's Live TV channels, each card ending at its
- * slot's end. A game whose slot ended since the games were found is left out here.
+ * slot's end, then the games coming up (#1679). With games of several leagues it starts with a chip
+ * for each (#1678). A game whose slot ended since the games were found is left out here.
  */
 private fun buildLiveNowRow(
     input: ModernHomePresentationInput,
     context: Context
 ): HomeRowModel? {
-    val games = input.liveNowItems.filter { it.program.endMs > input.nowMs }
+    val live = input.liveNow
+    val onNow = live.onNow.filter { it.program.endMs > input.nowMs }
+    val games = onNow + live.upcoming.filter { it.program.endMs > input.nowMs }
     if (games.isEmpty()) return null
     val timeFormat = android.text.format.DateFormat.getTimeFormat(context)
+    val dayFormat = java.text.SimpleDateFormat("EEE", context.resources.configuration.locales[0])
     val liveTag = context.getString(R.string.home_row_live_now_tag)
+    val cards = games.map { game ->
+        val time = timeFormat.format(java.util.Date(game.program.startMs))
+        buildLiveNowItem(
+            item = game,
+            endsText = context.getString(R.string.home_row_live_now_ends, timeFormat.format(java.util.Date(game.program.endMs))),
+            liveTag = liveTag,
+            startsText = when {
+                game.program.startMs <= input.nowMs -> null
+                android.text.format.DateUtils.isToday(game.program.startMs) -> context.getString(R.string.home_row_live_now_today, time)
+                else -> "${dayFormat.format(java.util.Date(game.program.startMs))} $time"
+            }
+        )
+    }
+    val chips = if (live.leagues.isEmpty()) emptyList() else (listOf(null) + live.leagues).map { league ->
+        buildLiveLeagueItem(
+            league = league,
+            label = league?.shortName ?: context.getString(R.string.home_row_live_now_all),
+            selected = league == live.league,
+            hero = cards.first().heroPreview
+        )
+    }
     return HomeRowModel(
         key = MODERN_LIVE_NOW_ROW_KEY,
-        title = context.getString(R.string.home_row_live_now),
+        title = context.getString(if (onNow.isEmpty()) R.string.home_row_live_next else R.string.home_row_live_now),
         globalRowIndex = -1,
-        items = games.map { game ->
-            buildLiveNowItem(
-                item = game,
-                endsText = context.getString(R.string.home_row_live_now_ends, timeFormat.format(java.util.Date(game.program.endMs))),
-                liveTag = liveTag
-            )
-        }.asStable()
+        items = (chips + cards).asStable()
     )
 }
 
@@ -766,7 +788,7 @@ internal fun ModernHomePresentationInput.forSimpleHome(): ModernHomePresentation
     upcomingItems = emptyList(),
     readyWatchlistMovies = emptyList(),
     newEpisodeItems = emptyList(),
-    liveNowItems = emptyList(),
+    liveNow = LiveNowGames(),
     chartRowKeys = emptySet(),
     youTubeVideos = emptyList(),
     simpleHome = true,

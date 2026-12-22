@@ -49,4 +49,49 @@
     <string name="live_tv_offer_body">%1$s ima kanale v živo. TV v živo jih doda v stransko vrstico s sporedom in na začetnem zaslonu prikaže šport v živo, kadar je na sporedu.</string>
     <string name="live_tv_offer_later">Ne zdaj</string>
     <string name="live_tv_offer_turn_on">Vklopi TV v živo</string>
+    <!-- Why a source has no channels (#1692), and finding things in the guide (#1689). -->
+    <string name="live_tv_error_signed_out">Fetch ni več prijavljen v ta strežnik.</string>
+    <string name="live_tv_error_refused">Ta vir aplikaciji Fetch ne dovoli ogleda svojih kanalov.</string>
+    <string name="live_tv_error_gone">Ta vir nima več tega seznama kanalov.</string>
+    <string name="live_tv_error_busy">Ta vir je trenutno zaseden.</string>
+    <string name="live_tv_error_not_responding">Ta vir se ne odziva.</string>
+    <string name="live_tv_error_no_connection">Fetch ne more doseči tega vira.</string>
+    <string name="live_tv_error_generic">Pri tem viru je šlo nekaj narobe.</string>
+    <string name="live_tv_error_advice_sign_in">Znova se prijavite v razdelku Nastavitve › Media servers.</string>
+    <string name="live_tv_error_advice_setup">Preverite, ali je pri vašem ponudniku še nastavljen, ali izberite drug vir.</string>
+    <string name="live_tv_error_advice_wait">Počakajte trenutek in poskusite znova.</string>
+    <string name="live_tv_error_advice_connection">Preverite internetno povezavo tega televizorja in poskusite znova.</string>
+    <string name="live_tv_search">Iskanje</string>
+    <string name="live_tv_search_active">Iskanje: %1$s</string>
+    <string name="live_tv_search_title">Iskanje po vodniku</string>
+    <string name="live_tv_search_subtitle">Kanal, njegova številka ali oddaja. Pustite prazno za prikaz vseh kanalov.</string>
+    <string name="live_tv_search_none">Ni zadetkov za »%1$s«</string>
+    <string name="live_tv_search_none_hint">Preiskana so bila imena kanalov in doslej naloženi vodnik.</string>
+    <string name="live_tv_search_clear">Počisti iskanje</string>
+    <string name="live_tv_earlier">‹ 3 ure</string>
+    <string name="live_tv_now">Zdaj</string>
+    <string name="live_tv_later">3 ure ›</string>
+    <!-- The Channels panel in the player (#1685, #1695). -->
+    <string name="live_tv_panel_loading">Nalaganje kanalov …</string>
+    <string name="live_tv_panel_guide">V vodniku</string>
+    <!-- Settings, Live TV (#1692, #1677, #1695). -->
+    <string name="live_tv_settings_subtitle">Vaši kanali, njihov spored in tekme, ki jih spremljate.</string>
+    <string name="live_tv_start_last_title">Začni z zadnjim kanalom</string>
+    <string name="live_tv_start_last_sub">TV v živo se odpre z nazadnje gledanim kanalom. Tipka Nazaj odpre spored.</string>
+    <string name="live_tv_teams_title">Priljubljene ekipe</string>
+    <string name="live_tv_teams_sub">Njihove tekme so na začetnem zaslonu prve.</string>
+    <string name="live_tv_teams_none">Brez</string>
+    <string name="live_tv_teams_dialog">Ekipe ločite z vejicami in jih zapišite tako kot v sporedu.</string>
+    <string name="live_tv_teams_placeholder">Olimpija, Arsenal</string>
+    <!-- Live now on Home: league chips and games coming up (#1678, #1679). -->
+    <string name="home_row_live_now_all">Vse</string>
+    <string name="home_row_live_now_today">Danes %1$s</string>
+    <string name="home_row_live_next">Prihajajoče tekme</string>
+    <!-- Recording a programme on its media server (#1690). -->
+    <string name="live_tv_record">Posnemi</string>
+    <string name="live_tv_record_cancel">Prekliči snemanje</string>
+    <string name="live_tv_record_series">Posnemi serijo</string>
+    <string name="live_tv_record_series_cancel">Prekliči snemanje serije</string>
+    <string name="live_tv_record_failed">Strežnik tega ni sprejel. Poskusi znova čez trenutek.</string>
+    <string name="live_tv_record_forbidden">Ta račun na strežniku ne sme načrtovati snemanj.</string>
 </resources>

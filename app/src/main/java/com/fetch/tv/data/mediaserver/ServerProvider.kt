@@ -55,8 +55,18 @@ data class ServerLiveProgram(
     /** The server says it's a repeat. */
     val isRepeat: Boolean = false,
     /** A picture of the programme, wide when the server has one (#1676). */
-    val image: String? = null
+    val image: String? = null,
+    /** What the server's DVR knows it by (#1690); null when it can't be recorded. */
+    val recordId: String? = null,
+    /** An episode, whose series the DVR can record too. */
+    val inSeries: Boolean = false
 )
+
+/**
+ * What a server's DVR will record of a programme (#1690): the ids to cancel it by, null for what
+ * isn't set. Both can be set, when a series rule picked this airing.
+ */
+data class ServerLiveSchedule(val recordingId: String? = null, val seriesId: String? = null)
 
 interface ServerProvider {
     val id: String
@@ -147,6 +157,15 @@ interface ServerProvider {
 
     /** Finished Live TV recordings, newest first; each plays like a library item. */
     suspend fun liveTvRecordings(session: ServerSession, limit: Int): List<ServerTitle> = emptyList()
+
+    /** What is set to record of the programme [recordId] (#1690); null when this account can't record. */
+    suspend fun liveTvSchedule(session: ServerSession, recordId: String): ServerLiveSchedule? = null
+
+    /** Records the programme [recordId], or its whole series, with the server's own defaults. */
+    suspend fun recordLiveTv(session: ServerSession, recordId: String, series: Boolean): Unit = unsupported()
+
+    /** Takes back a recording by its id in [ServerLiveSchedule]; one under way stops. */
+    suspend fun cancelLiveTvRecording(session: ServerSession, id: String, series: Boolean): Unit = unsupported()
 
     suspend fun collectionPage(
         session: ServerSession,

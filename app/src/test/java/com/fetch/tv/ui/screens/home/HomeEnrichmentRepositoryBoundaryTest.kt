@@ -227,7 +227,7 @@ class HomeEnrichmentRepositoryBoundaryTest {
                 io.mockk.every { videos } returns kotlinx.coroutines.flow.flowOf(emptyList())
             },
             liveNowRow = mockk(relaxed = true) {
-                io.mockk.every { programs } returns kotlinx.coroutines.flow.flowOf(emptyList())
+                io.mockk.every { games } returns kotlinx.coroutines.flow.flowOf(LiveNowGames())
             },
             connectivityMonitor = mockk(relaxed = true) {
                 io.mockk.every { reach } returns kotlinx.coroutines.flow.flowOf(

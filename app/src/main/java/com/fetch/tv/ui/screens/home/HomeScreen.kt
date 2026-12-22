@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import com.fetch.tv.R
 import com.fetch.tv.data.local.StartupAuthNotice
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.fetch.tv.ui.theme.FetchStatusTones
 
 private const val HOME_STABLE_GATE_TIMEOUT_MS = 5_000L
@@ -569,6 +571,24 @@ private fun ModernHomeRoute(
         .collectAsStateWithLifecycle(initialValue = emptySet())
     val shownReadyKeys = if (uiState.plainHome) emptySet() else readyBestMatchKeys
     val pendingCwRemoval by viewModel.pendingContinueWatchingRemoval.collectAsStateWithLifecycle()
+    val liveGameScope = rememberCoroutineScope()
+    // A game coming up that was opened from Live Now (#1679).
+    val upcomingGame = remember { mutableStateOf<com.fetch.tv.core.livetv.LiveSportsProgram?>(null) }
+    upcomingGame.value?.let { game ->
+        val reminders by remember(viewModel) { viewModel.liveNowRow.reminders }
+            .collectAsStateWithLifecycle(initialValue = emptySet())
+        LiveGameDialog(
+            game = game,
+            reminderSet = com.fetch.tv.core.livetv.LiveTvReminder.keyOf(game.channel.key, game.program.startMs) in reminders,
+            onToggleReminder = { liveGameScope.launch { viewModel.liveNowRow.toggleReminder(game) } },
+            onWatch = {
+                upcomingGame.value = null
+                viewModel.liveNowRow.onPlay(game, listOf(game))
+                onPlayLiveChannel(game.channel)
+            },
+            onDismiss = { upcomingGame.value = null }
+        )
+    }
     val onTrailerPreviewFailed = remember(viewModel) { { url: String -> viewModel.onTrailerPreviewFailed(url) } }
     val heroKidsRules by viewModel.parentalControls.activeKidsRules.collectAsStateWithLifecycle()
     androidx.compose.runtime.CompositionLocalProvider(
@@ -614,11 +634,18 @@ private fun ModernHomeRoute(
                 remember(viewModel, onPlayLiveChannel, gate) {
                     { game: com.fetch.tv.core.livetv.LiveSportsProgram, games: List<com.fetch.tv.core.livetv.LiveSportsProgram> ->
                         gate.runGuarded {
-                            viewModel.liveNowRow.onPlay(game, games)
-                            onPlayLiveChannel(game.channel)
+                            if (game.program.startMs > System.currentTimeMillis()) {
+                                upcomingGame.value = game
+                            } else {
+                                viewModel.liveNowRow.onPlay(game, games)
+                                onPlayLiveChannel(game.channel)
+                            }
                         }
                     }
                 }
+            },
+            onLiveLeagueClick = remember(viewModel, liveGameScope) {
+                { league: com.fetch.tv.core.livetv.SportsLeague? -> liveGameScope.launch { viewModel.liveNowRow.setLeague(league) }; Unit }
             },
             onYouTubeVideoClick = remember(viewModel, onOpenYouTube) {
                 { video: com.fetch.tv.data.youtube.YouTubeVideo ->

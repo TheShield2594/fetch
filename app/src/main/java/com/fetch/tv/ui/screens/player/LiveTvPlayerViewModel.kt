@@ -1,0 +1,120 @@
+package com.fetch.tv.ui.screens.player
+
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.fetch.tv.core.livetv.LiveTvChannel
+import com.fetch.tv.core.livetv.LiveTvChannels
+import com.fetch.tv.core.livetv.LiveTvPlayerGuide
+import com.fetch.tv.core.livetv.LiveTvRepository
+import com.fetch.tv.core.livetv.LiveTvSettingsDataStore
+import com.fetch.tv.core.livetv.LiveTvSource
+import com.fetch.tv.core.livetv.LiveTvZapSession
+import com.fetch.tv.core.util.runSuspendCatching
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** What the Channels panel lists besides the lineup itself (#1695). */
+@Immutable
+data class LiveChannelsPanelState(
+    val sourceKey: String? = null,
+    /** The source's own groups (its genres), when it has any. */
+    val groups: List<String> = emptyList(),
+    /** The group picked in the panel; null is the lineup the player zaps through. */
+    val group: String? = null,
+    /** [group]'s channels; null while they load, or with no group picked. */
+    val channels: List<LiveTvChannel>? = null,
+    val failed: Boolean = false,
+    val favouritesOnly: Boolean = false
+)
+
+/** The Live TV side of the player: its lineup's guide, the last channel, and the Channels panel. */
+@HiltViewModel
+class LiveTvPlayerViewModel @Inject constructor(
+    private val guide: LiveTvPlayerGuide,
+    private val repository: LiveTvRepository,
+    private val settings: LiveTvSettingsDataStore
+) : ViewModel() {
+    private val _panel = MutableStateFlow(LiveChannelsPanelState())
+    val panel: StateFlow<LiveChannelsPanelState> = _panel.asStateFlow()
+
+    val favourites: StateFlow<Set<String>> =
+        settings.favourites.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptySet())
+
+    private var playingJob: Job? = null
+    private var groupJob: Job? = null
+
+    /** [videoId] plays: its lineup is made whole, and once it has stayed on a moment it is the last channel. */
+    fun onPlaying(videoId: String?) {
+        playingJob?.cancel()
+        if (videoId.isNullOrBlank()) return
+        playingJob = viewModelScope.launch {
+            launch { guide.restoreLineup(videoId) }
+            // Channels passed on the way to another aren't what was being watched.
+            delay(LAST_CHANNEL_AFTER_MS)
+            val channel = LiveTvZapSession.lineupFor(videoId)?.current ?: return@launch
+            runSuspendCatching { settings.setLastChannel(channel) }
+        }
+    }
+
+    /** [channels] are on screen: their now and next are read again where they have run out. */
+    fun onShown(channels: List<LiveTvChannel>) {
+        if (channels.isNotEmpty()) viewModelScope.launch { guide.refresh(channels) }
+    }
+
+    /** The panel opens on [channel]'s source, on the lineup the player zaps through. */
+    fun onPanelOpened(channel: LiveTvChannel) {
+        groupJob?.cancel()
+        _panel.update { LiveChannelsPanelState(sourceKey = channel.sourceKey) }
+        viewModelScope.launch {
+            val source = runSuspendCatching { repository.source(channel.sourceKey) }.getOrNull()
+            val groups = (source as? LiveTvSource.AddonCatalog)?.genreOptions.orEmpty()
+            _panel.update { if (it.sourceKey == channel.sourceKey) it.copy(groups = groups) else it }
+        }
+    }
+
+    fun setFavouritesOnly(on: Boolean) = _panel.update { it.copy(favouritesOnly = on) }
+
+    /** Lists [group] of the source in the panel; null goes back to the lineup. */
+    fun selectGroup(group: String?) {
+        groupJob?.cancel()
+        val sourceKey = _panel.value.sourceKey ?: return
+        _panel.update { it.copy(group = group, channels = null, failed = false) }
+        if (group == null) return
+        groupJob = viewModelScope.launch {
+            val channels = runSuspendCatching {
+                repository.source(sourceKey)?.let { repository.channels(it, group) }
+            }.getOrNull()
+            _panel.update { state ->
+                if (state.group != group) state else state.copy(channels = channels.orEmpty(), failed = channels == null)
+            }
+        }
+    }
+
+    fun toggleFavourite(channel: LiveTvChannel) {
+        viewModelScope.launch { runSuspendCatching { settings.toggleFavourite(channel.key) } }
+    }
+
+    /**
+     * [channel] is about to be tuned from the panel. One from a group makes that group the lineup,
+     * so Channel Up and Down go on through it, as they would after tuning from the guide.
+     */
+    fun onTuneFromPanel(channel: LiveTvChannel) {
+        val group = _panel.value.channels?.takeIf { list -> list.any { it.key == channel.key } } ?: return
+        group.forEach { LiveTvChannels.markLive(it.videoId) }
+        LiveTvZapSession.start(group, channel, LiveTvZapSession.lineup.value?.programs.orEmpty())
+    }
+
+    private companion object {
+        const val LAST_CHANNEL_AFTER_MS = 3_000L
+    }
+}

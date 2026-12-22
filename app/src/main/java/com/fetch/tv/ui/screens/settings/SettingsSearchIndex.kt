@@ -25,6 +25,7 @@ internal val tvSettingsPageTitles: Map<SettingsPageId, Int> = mapOf(
     SettingsPageId.ANIME_SKIP to R.string.animeskip_title,
     SettingsPageId.ADDONS to R.string.addon_title,
     SettingsPageId.MEDIA_SERVERS to R.string.settings_media_servers,
+    SettingsPageId.LIVE_TV to R.string.live_tv_title,
     SettingsPageId.METADATA to R.string.layout_detail_group_metadata,
     SettingsPageId.TMDB to R.string.settings_page_tmdb,
     SettingsPageId.MDBLIST to R.string.mdblist_name,

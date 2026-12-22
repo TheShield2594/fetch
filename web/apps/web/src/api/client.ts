@@ -9,6 +9,7 @@
 
 import { ApiContractError } from "@fetch/shared/contracts";
 import { captureException } from "../sentry";
+import { trackLoad } from "../utils/pageSettled";
 import {
   currentIdentity,
   invalidatedCachePrefixes,
@@ -507,12 +508,12 @@ const shareableKey = (path: string, method: string, init?: RequestOptions): stri
 export function request<T>(path: string, init?: RequestOptions): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
   const key = shareableKey(path, method, init);
-  if (key === null) return performRequest<T>(path, init);
+  if (key === null) return trackLoad(performRequest<T>(path, init));
 
   const existing = sharedGets.get(key);
   if (existing) return existing as Promise<T>;
 
-  const pending = performRequest<unknown>(path, init);
+  const pending = trackLoad(performRequest<unknown>(path, init));
   const drop = () => {
     if (sharedGets.get(key) === pending) sharedGets.delete(key);
   };

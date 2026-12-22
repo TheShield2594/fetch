@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { api } from "../api";
 import { useAccount } from "./useAccount";
 import { ProfileContext } from "./useProfile";
+import { whenPageSettled } from "../utils/pageSettled";
 import { timeAgo } from "../utils/timeAgo";
 import {
   combineHealth,
@@ -48,6 +49,13 @@ import {
  * calls on mount, so the status board a reader has deliberately navigated to is
  * always current, while the rail's at-a-glance dots ride along on whatever the
  * last read said.
+ *
+ * ── When it asks ──
+ *
+ * Not until the page that was opened has settled (utils/pageSettled.ts): dots in
+ * the rail are nothing anyone is waiting for, and ten requests beside a page's
+ * own made it wait for them. The Settings page is the exception, whose content
+ * this is: its `refresh()` on mount starts the first load at once.
  */
 export type SettingsHealth = {
   sections: Record<string, SectionHealth>;
@@ -64,6 +72,8 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
   const [epoch, setEpoch] = useState(0);
   // Whether a load has ever landed. Gates `refresh` — see below.
   const settledRef = useRef(false);
+  const [started, setStarted] = useState(false);
+  useEffect(() => whenPageSettled(() => setStarted(true)), []);
 
   const refresh = useCallback(() => {
     /*
@@ -80,6 +90,7 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
      * After that, every refresh is real — which is the case that matters, a
      * reader coming back to the status board later in the session.
      */
+    setStarted(true);
     if (!settledRef.current) return;
     setEpoch((n) => n + 1);
   }, []);
@@ -92,6 +103,7 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
   const profileId = useContext(ProfileContext)?.profile?.id ?? null;
 
   useEffect(() => {
+    if (!started) return;
     let cancelled = false;
 
     // A request that throws — or a client method that isn't there — is the
@@ -147,7 +159,7 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
     })();
 
     return () => { cancelled = true; };
-  }, [epoch, isAdmin, profileId]);
+  }, [started, epoch, isAdmin, profileId]);
 
   const value = useMemo(() => ({ sections, refresh }), [sections, refresh]);
   return <SettingsHealthContext.Provider value={value}>{children}</SettingsHealthContext.Provider>;

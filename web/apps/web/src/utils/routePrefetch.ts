@@ -1,6 +1,7 @@
 import { getCacheScope, isFresh, writeCacheForScope } from "./dataCache";
 import { PAGE_SIZE as HISTORY_PAGE_SIZE } from "../pages/history-paging";
 import { cacheKeys, type AnyCacheKey } from "./cacheKeys";
+import { whenPageSettled } from "./pageSettled";
 
 // Every route but Discover is code-split, so the first visit to one spends
 // a network round trip fetching its chunk *before* the page mounts and can even
@@ -229,9 +230,13 @@ export function schedulePrefetchOnIdle(): void {
   if (idleScheduled) return;
   idleScheduled = true;
   if (!prefetchIsWelcome()) return;
-  onIdle(() => {
-    for (const loader of IDLE_PREFETCH) start(loader);
-  });
+  // Idle alone isn't late enough: the browser is idle while the page's own
+  // chunk and first answers are still on the wire (see pageSettled.ts).
+  whenPageSettled(() =>
+    onIdle(() => {
+      for (const loader of IDLE_PREFETCH) start(loader);
+    })
+  );
 }
 
 /** Test seam — prefetches are process-wide and would otherwise leak between cases. */

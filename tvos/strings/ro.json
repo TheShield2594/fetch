@@ -498,5 +498,6 @@
   "Next channel": "Canalul următor",
   "Previous channel": "Canalul anterior",
   "No guide": "Fără ghid",
-  "Hold Select on a row to pin or move it.": "Țineți apăsat Select pe un rând pentru a-l fixa sau a-l muta."
+  "Hold Select on a row to pin or move it.": "Țineți apăsat Select pe un rând pentru a-l fixa sau a-l muta.",
+  "Reconnecting to %@…": "Se reconectează la %@…"
 }

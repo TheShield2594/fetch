@@ -505,5 +505,6 @@
   "Next channel": "הערוץ הבא",
   "Previous channel": "הערוץ הקודם",
   "No guide": "אין לוח שידורים",
-  "Hold Select on a row to pin or move it.": "החזיקו את Select על שורה כדי להצמיד או להזיז אותה."
+  "Hold Select on a row to pin or move it.": "החזיקו את Select על שורה כדי להצמיד או להזיז אותה.",
+  "Reconnecting to %@…": "מתחבר מחדש אל %@…"
 }

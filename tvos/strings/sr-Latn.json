@@ -498,5 +498,6 @@
   "Next channel": "Sledeći kanal",
   "Previous channel": "Prethodni kanal",
   "No guide": "Nema vodiča",
-  "Hold Select on a row to pin or move it.": "Držite Select na redu da biste ga zakačili ili pomerili."
+  "Hold Select on a row to pin or move it.": "Držite Select na redu da biste ga zakačili ili pomerili.",
+  "Reconnecting to %@…": "Ponovno povezivanje s kanalom %@…"
 }

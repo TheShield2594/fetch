@@ -491,5 +491,6 @@
   "Next channel": "Επόμενο κανάλι",
   "Previous channel": "Προηγούμενο κανάλι",
   "No guide": "Χωρίς οδηγό",
-  "Hold Select on a row to pin or move it.": "Κρατήστε πατημένο το Select σε μια σειρά για να την καρφιτσώσετε ή να τη μετακινήσετε."
+  "Hold Select on a row to pin or move it.": "Κρατήστε πατημένο το Select σε μια σειρά για να την καρφιτσώσετε ή να τη μετακινήσετε.",
+  "Reconnecting to %@…": "Επανασύνδεση με %@…"
 }

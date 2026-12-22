@@ -51,7 +51,7 @@ struct HomeView: View {
     /// Home's built-in Watchlist row (the Android TV's `builtin_watchlist`), on a Home that isn't Simple.
     @State private var builtInWatchlist: [MetaSummary] = []
     /// Home's built-in Live now row (the Android TV's `builtin_live_now`): games on now on Live TV's channels.
-    @State private var liveNow: [LiveSportsSummary] = []
+    @State private var liveNow: LiveNowSummary?
     /// Bumped when a row is turned into a Top 10 chart or back, so Home draws it again.
     @State private var chartsVersion = 0
     /// Pinning a row couldn't be saved.
@@ -93,6 +93,7 @@ struct HomeView: View {
         .alert(tr("Couldn't remove it from Continue Watching. Try again."), isPresented: $store.hideFailed) {
             Button("OK") {}
         }
+        .modifier(LiveTvOffer(ready: onScreen && path.isEmpty && !loading))
         .alert(tr("Couldn’t save. Try again."), isPresented: $pinFailed) {
             Button("OK") {}
         }
@@ -340,8 +341,10 @@ struct HomeView: View {
         } else if let collection = section.collection {
             CollectionRow(collection: collection)
         } else if section.key == HomeSectionKeys.shared.LIVE_NOW {
-            if shown == HomeFilter.shared.ALL, !liveNow.isEmpty {
-                LiveNowRow(games: liveNow, open: openLive)
+            if shown == HomeFilter.shared.ALL, let liveNow, !liveNow.games.isEmpty {
+                LiveNowRow(now: liveNow, open: openLive) { league in
+                    if store.kit.setLiveTvLeague(league: league) { Task { await readLiveNow() } }
+                }
             }
         } else if section.key == HomeSectionKeys.shared.WATCHLIST {
             builtInWatchlistRow(shown: shown)
@@ -361,9 +364,13 @@ struct HomeView: View {
     /// kit reads the guides again every few minutes. Quiet: what was found last stays.
     private func loadLiveNow() async {
         while onScreen, !Task.isCancelled {
-            if let loaded = try? await store.kit.loadLiveNow() { liveNow = loaded }
+            await readLiveNow()
             try? await Task.sleep(nanoseconds: 60_000_000_000)
         }
+    }
+
+    private func readLiveNow() async {
+        if let loaded = try? await store.kit.loadLiveNow() { liveNow = loaded }
     }
 
     /// A game opens its channel as Live TV does, with its source's channels to step through.

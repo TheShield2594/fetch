@@ -505,5 +505,6 @@
   "Next channel": "Następny kanał",
   "Previous channel": "Poprzedni kanał",
   "No guide": "Brak programu",
-  "Hold Select on a row to pin or move it.": "Przytrzymaj Wybierz na wierszu, aby go przypiąć lub przesunąć."
+  "Hold Select on a row to pin or move it.": "Przytrzymaj Wybierz na wierszu, aby go przypiąć lub przesunąć.",
+  "Reconnecting to %@…": "Ponowne łączenie z %@…"
 }

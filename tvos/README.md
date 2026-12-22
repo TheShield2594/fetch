@@ -473,14 +473,24 @@ Turn on Settings › Live TV and, once an addon with live channels is installed 
   guide, when one is set for it in Settings › Live TV (matched by tvg-id or channel name, `.xml`
   or `.xml.gz`), else from the channel's page when its addon lists them there, or from the
   server's own guide. Select a programme for its picture, times and description. Hold Select on a
-  channel or programme to add the channel to your favourites or take it out.
+  channel or programme to add the channel to your favourites or take it out. **Search** finds
+  channels by name, number or a programme still to end, and moves to the first one later on.
+- **Remind me when it starts**, on a programme still to come, prompts you on this Apple TV while
+  Fetch is open; over a player a line says so, and the prompt waits for it to close.
 - **Channel number** goes to a channel by its number, on a pad (the Siri Remote has no number
   keys): the channel's own, or its place in the list when none has one. **Last channel** goes
-  back to the one you watched last.
-- Select plays the channel through its sources, as a title would. A channel keeps no resume point,
+  back to the one you watched last, and **Start on the last channel** (Settings › Live TV) plays
+  it when the tab first opens.
+- Select plays the channel at once: the stream that last played on it, for up to eight seconds,
+  else the first of your sources that answers. Hold Select and choose **Play manually** for the
+  list of sources. A channel that drops is opened again after 1, 2 and 4 seconds, then from its
+  next source. A channel keeps no resume point,
   and isn't added to Continue Watching or sent to the website or your trackers.
 
-Each profile keeps its own choices. As on the Android TV, Live TV isn't offered to a kids profile
+The first time a profile has an addon with live channels, Home offers to turn Live TV on. Each
+profile keeps its own choices, which follow it to its other devices through the website (Live TV on
+or off, favourites, genres, guides, teams, league, starting on the last channel); reminders and the
+last channel stay on this Apple TV. As on the Android TV, Live TV isn't offered to a kids profile
 or one with an age limit (channels carry no rating to check), and a kids profile's channel time
 still counts toward its day. A server's channel is opened on the server (a tuner) when its sources
 list, and closed when you stop playing it or leave its sources without playing (Plex's by ending
@@ -495,9 +505,12 @@ and the player says why. Under the guide, a
 Live TV; one plays from its server like any of its titles, with a resume point.
 
 Home's **Live now** row shows the games on now on your channels, found from their guides by the
-Android TV's rules (`core/livetv/LiveSports.kt`), favourite channels first, while Live TV is on.
+Android TV's rules (`core/livetv/LiveSports.kt`), games of your favourite teams (Settings
+› Live TV) first, then favourite channels, while Live TV is on. With games of two or more leagues,
+buttons under the row narrow it to one.
 Live now, Watchlist and New episodes are turned off, moved and pinned in **Settings › Home rows**
-like any other row, or in the website's Home rows. Not yet: programme reminders (Android TV only).
+like any other row, or in the website's Home rows.
+Not yet, as on the Android TV: games coming up later, and recording a programme on its server.
 
 ## Playing sources
 

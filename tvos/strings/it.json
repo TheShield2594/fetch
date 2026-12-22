@@ -491,5 +491,6 @@
   "Next channel": "Canale successivo",
   "Previous channel": "Canale precedente",
   "No guide": "Nessuna guida",
-  "Hold Select on a row to pin or move it.": "Tieni premuto Seleziona su una riga per fissarla o spostarla."
+  "Hold Select on a row to pin or move it.": "Tieni premuto Seleziona su una riga per fissarla o spostarla.",
+  "Reconnecting to %@…": "Riconnessione a %@…"
 }

@@ -484,5 +484,6 @@
   "Next channel": "次のチャンネル",
   "Previous channel": "前のチャンネル",
   "No guide": "番組表なし",
-  "Hold Select on a row to pin or move it.": "行で選択ボタンを長押しすると、固定または移動できます。"
+  "Hold Select on a row to pin or move it.": "行で選択ボタンを長押しすると、固定または移動できます。",
+  "Reconnecting to %@…": "%@に再接続しています…"
 }

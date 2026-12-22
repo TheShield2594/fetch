@@ -491,5 +491,6 @@
   "Next channel": "अगला चैनल",
   "Previous channel": "पिछला चैनल",
   "No guide": "कोई गाइड नहीं",
-  "Hold Select on a row to pin or move it.": "किसी पंक्ति को पिन करने या ले जाने के लिए उस पर सिलेक्ट दबाकर रखें।"
+  "Hold Select on a row to pin or move it.": "किसी पंक्ति को पिन करने या ले जाने के लिए उस पर सिलेक्ट दबाकर रखें।",
+  "Reconnecting to %@…": "%@ से फिर से कनेक्ट हो रहा है…"
 }

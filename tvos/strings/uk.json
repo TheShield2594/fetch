@@ -505,5 +505,6 @@
   "Next channel": "Наступний канал",
   "Previous channel": "Попередній канал",
   "No guide": "Немає програми",
-  "Hold Select on a row to pin or move it.": "Утримуйте «Вибрати» на рядку, щоб закріпити або перемістити його."
+  "Hold Select on a row to pin or move it.": "Утримуйте «Вибрати» на рядку, щоб закріпити або перемістити його.",
+  "Reconnecting to %@…": "Повторне підключення до %@…"
 }

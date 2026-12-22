@@ -491,5 +491,6 @@
   "Next channel": "Kanali tjetër",
   "Previous channel": "Kanali i mëparshëm",
   "No guide": "Nuk ka guidë",
-  "Hold Select on a row to pin or move it.": "Mbani shtypur Select mbi një rresht për ta fiksuar ose lëvizur."
+  "Hold Select on a row to pin or move it.": "Mbani shtypur Select mbi një rresht për ta fiksuar ose lëvizur.",
+  "Reconnecting to %@…": "Po rilidhet me %@…"
 }

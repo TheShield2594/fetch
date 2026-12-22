@@ -169,6 +169,7 @@ struct LiveTvSettingsSection: View {
             Section {
                 Toggle("Live TV", isOn: Binding(get: { store.liveTvEnabled }, set: store.setLiveTvEnabled))
                 if store.liveTvEnabled {
+                    LiveTvChoiceRows()
                     LiveTvGuideRows()
                 }
             } footer: {

@@ -491,5 +491,6 @@
   "Next channel": "Nächster Sender",
   "Previous channel": "Vorheriger Sender",
   "No guide": "Kein Programm verfügbar",
-  "Hold Select on a row to pin or move it.": "Halten Sie Auswählen auf einer Zeile gedrückt, um sie anzuheften oder zu verschieben."
+  "Hold Select on a row to pin or move it.": "Halten Sie Auswählen auf einer Zeile gedrückt, um sie anzuheften oder zu verschieben.",
+  "Reconnecting to %@…": "Verbindung zu %@ wird wiederhergestellt …"
 }

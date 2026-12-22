@@ -470,5 +470,6 @@
   "Next channel": "Player menu for a live TV channel: goes to the channel after this one in the list",
   "Previous channel": "Player menu for a live TV channel: goes to the channel before this one in the list",
   "No guide": "Live TV guide: in place of the programmes, for a channel that has none listed",
-  "Hold Select on a row to pin or move it.": "Settings › Home rows: footer; 'Select' is the remote's Select button"
+  "Hold Select on a row to pin or move it.": "Settings › Home rows: footer; 'Select' is the remote's Select button",
+  "Reconnecting to %@…": "Over a black screen while a dropped live channel is opened again; %@ is the channel's name"
 }

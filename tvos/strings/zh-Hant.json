@@ -484,5 +484,6 @@
   "Next channel": "下一個頻道",
   "Previous channel": "上一個頻道",
   "No guide": "無節目表",
-  "Hold Select on a row to pin or move it.": "在某一列上按住選擇鍵可將其置頂或移動。"
+  "Hold Select on a row to pin or move it.": "在某一列上按住選擇鍵可將其置頂或移動。",
+  "Reconnecting to %@…": "正在重新連線至 %@…"
 }

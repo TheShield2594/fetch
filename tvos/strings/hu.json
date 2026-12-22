@@ -491,5 +491,6 @@
   "Next channel": "Következő csatorna",
   "Previous channel": "Előző csatorna",
   "No guide": "Nincs műsorújság",
-  "Hold Select on a row to pin or move it.": "Tartsa lenyomva a Select gombot egy soron a rögzítéséhez vagy mozgatásához."
+  "Hold Select on a row to pin or move it.": "Tartsa lenyomva a Select gombot egy soron a rögzítéséhez vagy mozgatásához.",
+  "Reconnecting to %@…": "Újracsatlakozás: %@…"
 }

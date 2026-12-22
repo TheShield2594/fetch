@@ -505,5 +505,6 @@
   "Next channel": "Naslednji kanal",
   "Previous channel": "Prejšnji kanal",
   "No guide": "Ni sporeda",
-  "Hold Select on a row to pin or move it.": "Pridržite Select na vrstici, da jo pripnete ali premaknete."
+  "Hold Select on a row to pin or move it.": "Pridržite Select na vrstici, da jo pripnete ali premaknete.",
+  "Reconnecting to %@…": "Vnovično povezovanje s kanalom %@…"
 }

@@ -505,5 +505,6 @@
   "Next channel": "Další kanál",
   "Previous channel": "Předchozí kanál",
   "No guide": "Bez programu",
-  "Hold Select on a row to pin or move it.": "Podržením Select na řádku ho připnete nebo přesunete."
+  "Hold Select on a row to pin or move it.": "Podržením Select na řádku ho připnete nebo přesunete.",
+  "Reconnecting to %@…": "Obnovuje se spojení s %@…"
 }

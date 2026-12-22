@@ -491,5 +491,6 @@
   "Next channel": "Следващ канал",
   "Previous channel": "Предишен канал",
   "No guide": "Няма програма",
-  "Hold Select on a row to pin or move it.": "Задръжте Select върху ред, за да го закачите или преместите."
+  "Hold Select on a row to pin or move it.": "Задръжте Select върху ред, за да го закачите или преместите.",
+  "Reconnecting to %@…": "Повторно свързване с %@…"
 }

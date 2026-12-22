@@ -648,6 +648,14 @@ exists there.
   that answers, tries the next when it won't start, and goes back to the channel before when
   nothing plays; episode titles in server guides; Home's Live now row (`FetchKit.liveNow`, over
   the shared `core/livetv/LiveSports.kt`).
+- Live TV, part 8 (parity with #1700): the choices sync as `live_tv_settings` (shared
+  `SyncedLiveTv`; `LiveTvChanges` holds those the website doesn't have yet, and moves what earlier
+  builds kept here only); a channel's last stream first, then the first answer, and reconnects
+  after 1, 2 and 4 s (shared `LiveStreamMemory`, `EpisodePlayback.channelStopped`); reminders
+  (shared `LiveTvReminder`, `LiveReminderHost`), the one-time offer (`LiveTvOffer`), guide search
+  (shared `LiveTvGuideSearch`), favourite teams and leagues in Live now, start on the last channel.
+  Not yet: Live now's games coming up (#1679) and recording a programme (#1690), whose server
+  calls only the Android TV has.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

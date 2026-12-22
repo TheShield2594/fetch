@@ -519,5 +519,6 @@
   "Next channel": "القناة التالية",
   "Previous channel": "القناة السابقة",
   "No guide": "لا يوجد دليل",
-  "Hold Select on a row to pin or move it.": "اضغط مطولاً على زر التحديد فوق صف لتثبيته أو نقله."
+  "Hold Select on a row to pin or move it.": "اضغط مطولاً على زر التحديد فوق صف لتثبيته أو نقله.",
+  "Reconnecting to %@…": "جارٍ إعادة الاتصال بـ %@…"
 }

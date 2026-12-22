@@ -491,5 +491,6 @@
   "Next channel": "அடுத்த சேனல்",
   "Previous channel": "முந்தைய சேனல்",
   "No guide": "வழிகாட்டி இல்லை",
-  "Hold Select on a row to pin or move it.": "ஒரு வரிசையைப் பின் செய்ய அல்லது நகர்த்த அதன் மீது Select-ஐ அழுத்திப் பிடிக்கவும்."
+  "Hold Select on a row to pin or move it.": "ஒரு வரிசையைப் பின் செய்ய அல்லது நகர்த்த அதன் மீது Select-ஐ அழுத்திப் பிடிக்கவும்.",
+  "Reconnecting to %@…": "%@ உடன் மீண்டும் இணைக்கிறது…"
 }

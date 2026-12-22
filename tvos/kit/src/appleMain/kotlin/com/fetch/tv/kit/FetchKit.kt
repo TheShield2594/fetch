@@ -173,6 +173,13 @@ import com.fetch.tv.core.sync.SyncedLayoutSettings
 import com.fetch.tv.core.sync.PendingNextUpDismissals
 import com.fetch.tv.core.sync.SyncedNextUpDismissals
 import com.fetch.tv.core.sync.SyncedHomeRowPins
+import com.fetch.tv.core.sync.LiveTvChanges
+import com.fetch.tv.core.sync.SyncedLiveTv
+import com.fetch.tv.core.livetv.LiveStreamMemory
+import com.fetch.tv.core.livetv.LiveTvGuideSearch
+import com.fetch.tv.core.livetv.LiveTvReminder
+import com.fetch.tv.core.livetv.SportsLeague
+import com.fetch.tv.domain.livetv.LiveGuideWindow
 import com.fetch.tv.data.website.device.HomeRowOrder
 import com.fetch.tv.data.local.NextUpDismissal
 import com.fetch.tv.data.local.NextUpDismissals
@@ -1407,6 +1414,8 @@ class FetchKit internal constructor(
             // The pins of a profile using the main one's addons are the main profile's ([pinSlot]).
             if (pinSlot(slot) != slot) quietly { account.pullLayoutAndSettings(pinSlot(slot)) }
             if (generation != profileGeneration) return@run overtaken(before != after)
+            sendLiveTvChanges(slot)
+            if (generation != profileGeneration) return@run overtaken(before != after)
             // The API keys other devices typed (MDBList's): a website without them, or one that
             // fails here, doesn't fail the sync.
             quietly { account.pullProviderKeys(slot) }
@@ -2007,6 +2016,34 @@ class FetchKit internal constructor(
 
     private fun liveTvPrefs(slot: Int = currentSlot): LiveTvPrefs = LiveTvPrefs.decode(files.read(liveTvPath(slot)))
 
+    /** The open profile's synced Live TV choices, with those made here that its website doesn't have yet. */
+    private fun liveTv(): SyncedLiveTv = SyncedLiveTv.from(liveTvPrefs().changes.applyTo(syncedJson() ?: JsonObject(emptyMap())))
+
+    /**
+     * Changes the open profile's synced Live TV choices: here at once, and on its website, tried
+     * again with each account sync until the website has them. False when they couldn't be kept.
+     */
+    private fun editLiveTv(prefs: (LiveTvPrefs) -> LiveTvPrefs = { it }, change: (LiveTvChanges) -> LiveTvChanges): Boolean {
+        val slot = currentSlot
+        if (!editLiveTvPrefs { kept -> prefs(kept).let { it.copy(changes = change(it.changes)) } }) return false
+        scope.launch { sendLiveTvChanges(slot) }
+        return true
+    }
+
+    private val liveTvLock = Mutex()
+
+    /** Sends [slot]'s Live TV choices its website doesn't have yet; without a website they stay on this Apple TV. */
+    private suspend fun sendLiveTvChanges(slot: Int) = quietly {
+        liveTvLock.withLock {
+            val profileId = account.knownProfileId(slot)
+            val sent = liveTvPrefs(slot).changes
+            if (sent.isEmpty || !account.isPaired) return@withLock
+            if (!account.editSettings(slot) { sent.applyTo(it) } || account.knownProfileId(slot) != profileId) return@withLock
+            val now = liveTvPrefs(slot)
+            files.write(liveTvPath(slot), now.copy(changes = now.changes.after(sent)).encode())
+        }
+    }
+
     /** Changes the open profile's Live TV choices; false when they couldn't be written. */
     private fun editLiveTvPrefs(edit: (LiveTvPrefs) -> LiveTvPrefs): Boolean {
         val path = liveTvPath(currentSlot)
@@ -2025,7 +2062,7 @@ class FetchKit internal constructor(
      * Whether the open profile shows the Live TV tab, as the Android TV's Live TV setting: off
      * until turned on, and the tab also needs a live source ([liveTvSources]).
      */
-    fun liveTvEnabled(): Boolean = liveTvPrefs().enabled
+    fun liveTvEnabled(): Boolean = liveTv().enabled
 
     /**
      * Whether the open profile may have Live TV: not a kids profile or one with an age limit, as
@@ -2034,11 +2071,138 @@ class FetchKit internal constructor(
      */
     fun liveTvAllowed(): Boolean = limits().allowsLiveTv
 
-    fun setLiveTvEnabled(on: Boolean): Boolean = editLiveTvPrefs { it.copy(enabled = on) }
+    fun setLiveTvEnabled(on: Boolean): Boolean = editLiveTv { it.copy(enabled = on) }
+
+    /** "Start on the last channel": Live TV opens playing [liveChannelToStartOn] rather than on the guide. */
+    fun liveTvStartsOnLastChannel(): Boolean = liveTv().startOnLastChannel
+
+    fun setLiveTvStartsOnLastChannel(on: Boolean): Boolean = editLiveTv { it.copy(startOnLastChannel = on) }
+
+    /** The profile's favourite teams, whose games come first in Home's Live now, separated by commas. */
+    fun liveTvTeams(): String = liveTv().teams.joinToString(", ")
+
+    fun setLiveTvTeams(text: String): Boolean = editLiveTv { it.copy(teams = text) }
+
+    /** Narrows Home's Live now to [league] (its short name); null for all. */
+    fun setLiveTvLeague(league: String?): Boolean =
+        editLiveTv { it.copy(league = SportsLeague.entries.firstOrNull { entry -> entry.shortName == league }?.name.orEmpty()) }
+
+    /**
+     * The live-TV addon to offer turning Live TV on for, once per profile on this Apple TV, as on
+     * the Android TV: nobody turned it on or off, and the profile may have it. Null when there is
+     * nothing to offer, or while the website's settings haven't been read.
+     */
+    fun liveTvOffer(): String? {
+        if (!liveTvAllowed() || liveTvPrefs().offered || liveTv().enabledChosen) return null
+        if (account.isPaired && files.read(DeviceProfile.folderOf(currentSlot) + DeviceAccount.SETTINGS) == null) return null
+        return liveCatalogs().firstOrNull()?.first?.displayName
+    }
+
+    /** The offer was answered, whatever the answer: it isn't made again. */
+    fun answerLiveTvOffer(turnOn: Boolean): Boolean =
+        editLiveTv({ it.copy(offered = true) }) { if (turnOn) it.copy(enabled = true) else it }
+
+    // --- Programme reminders, on this Apple TV only ---
+
+    private fun reminders(): List<LiveTvReminder> = LiveTvReminder.decode(liveTvPrefs().reminders)
+
+    private fun editReminders(edit: (List<LiveTvReminder>) -> List<LiveTvReminder>): Boolean = editLiveTvPrefs { prefs ->
+        prefs.copy(reminders = edit(LiveTvReminder.decode(prefs.reminders)).takeIf { it.isNotEmpty() }?.let(LiveTvReminder::encode))
+    }
+
+    /** Whether the programme starting at [startMs] on [channelKey] has a reminder. */
+    fun hasLiveTvReminder(channelKey: String, startMs: Long): Boolean = LiveTvReminder.keyOf(channelKey, startMs).let { key -> reminders().any { it.key == key } }
+
+    /** Sets a reminder for [programme] on [channelKey], or takes it out. False when it couldn't be saved. */
+    fun toggleLiveTvReminder(channelKey: String, programme: LiveProgrammeSummary): Boolean {
+        val channel = liveChannels[channelKey] ?: return false
+        val reminder = LiveTvReminder.of(channel, LiveProgramme(channelKey, programme.title, programme.startMs, programme.endMs))
+        return editReminders { LiveTvReminder.toggled(it, reminder, now()) }
+    }
+
+    /** The reminder whose programme is on now; none while the profile has no Live TV, so it is no way in. */
+    fun dueLiveTvReminder(): LiveReminderSummary? {
+        if (!liveTvAllowed() || !liveTvEnabled()) return null
+        return LiveTvReminder.due(reminders(), now())?.let { LiveReminderSummary(it.key, it.title, it.channelName, it.startMs, it.endMs) }
+    }
+
+    /** Reminder [key] was answered: it doesn't show again. Its channel, ready to play, to [watch] it. */
+    fun answerLiveTvReminder(key: String, watch: Boolean): LiveChannelSummary? {
+        val reminder = reminders().firstOrNull { it.key == key }
+        editReminders { list -> LiveTvReminder.upcoming(list, now()).filterNot { it.key == key } }
+        if (!watch || reminder == null || !liveTvAllowed()) return null
+        return known(reminder.channel)
+    }
+
+    /** [channel], playable before its source is listed: as listed since, else as it was kept. */
+    private fun known(channel: LiveChannel): LiveChannelSummary =
+        (liveChannels[channel.key] ?: listed(profileGeneration, listOf(channel)).single()).toSummary()
+
+    // --- What this Apple TV last played on Live TV ---
+
+    /** Channel [channelKey] started playing: "Start on the last channel" opens it next. */
+    fun liveChannelStarted(channelKey: String) {
+        val channel = liveChannels[channelKey] ?: return
+        editLiveTvPrefs { it.copy(lastChannel = LiveLastChannel.of(channel)) }
+    }
+
+    /** The channel Live TV opens playing: the last one, while the profile starts on it and its source is still there. */
+    fun liveChannelToStartOn(): LiveChannelSummary? {
+        if (!liveTvAllowed() || !liveTvStartsOnLastChannel()) return null
+        val last = liveTvPrefs().lastChannel?.channel ?: return null
+        if (liveTvSources().none { it.key == last.sourceKey }) return null
+        return known(last)
+    }
+
+    /** The source last picked in the guide on this Apple TV. */
+    fun liveTvLastSource(): String? = liveTvPrefs().lastSource
+
+    fun setLiveTvLastSource(sourceKey: String): Boolean = editLiveTvPrefs { it.copy(lastSource = sourceKey) }
+
+    private val liveStreams = LiveStreamMemory()
+
+    /**
+     * The stream that last played on channel [videoId], to try before asking its sources, for
+     * [liveStartTimeoutMs] ([LiveStreamMemory]). Null when there is none worth trying, or its
+     * addon is gone. A media server opens a stream per viewing, so its channels have none.
+     */
+    fun rememberedLiveSource(type: String, videoId: String): StreamSummary? {
+        if (ServerItemRef.isServerId(videoId)) return null
+        val link = linkMemory().validLink(LiveStreamMemory.cacheKey(type, videoId), LIVE_LINK_HOURS, now()) ?: return null
+        val addonId = link.addonId?.takeIf(installed::containsKey) ?: return null
+        if (!liveStreams.worthTrying(link.url)) return null
+        return link.toStream().toSummary(badgeMatcher.filtersFor(badgeSettings().rules), addonId)
+    }
+
+    val liveStartTimeoutMs: Long get() = LiveStreamMemory.START_TIMEOUT_MS
+
+    /** [source] plays on channel [videoId]: kept as the one to try first. */
+    fun liveSourceStarted(type: String, videoId: String, source: StreamSummary) {
+        val stream = source.stream ?: return
+        val url = source.url ?: return
+        liveStreams.played(url)
+        if (ServerItemRef.isServerId(videoId) || !LiveStreamMemory.canRemember(url)) return
+        saveLinkMemory(currentSlot) { it.withLink(LiveStreamMemory.cacheKey(type, videoId), stream, now(), null, source.addonId) }
+    }
+
+    /** [url], the stream tried first on channel [videoId], didn't play. */
+    fun liveSourceFailed(type: String, videoId: String, url: String) {
+        liveStreams.failed(url)
+        saveLinkMemory(currentSlot) { it.withoutLink(LiveStreamMemory.cacheKey(type, videoId), url) }
+    }
+
+    /**
+     * How long to wait before opening a dropped channel again, after [tries] tries in a row; -1
+     * when they are used up.
+     */
+    fun liveReconnectDelayMs(tries: Int): Long = LiveStreamMemory.RECONNECT_DELAYS_MS.getOrNull(tries) ?: -1L
+
+    /** Whether a dropped channel's address can be opened again; a media server's stream is asked for anew. */
+    fun reopensLiveSource(videoId: String): Boolean = !ServerItemRef.isServerId(videoId)
 
     /** The open profile's addons with live channels, each with the XMLTV guide set for it. */
     fun liveTvGuideAddons(): List<LiveTvGuideAddonSummary> {
-        val urls = liveTvPrefs().xmltvUrls
+        val urls = liveTv().xmltvUrls
         return liveCatalogs().map { it.first }.distinctBy { it.baseUrl }.map { addon ->
             LiveTvGuideAddonSummary(addon.baseUrl, addon.name, urls[addon.baseUrl])
         }
@@ -2051,9 +2215,7 @@ class FetchKit internal constructor(
     fun setLiveTvGuideUrl(addonBaseUrl: String, url: String): Boolean {
         val value = url.trim()
         if (value.isNotEmpty() && !isValidXmltvUrl(value)) return false
-        val saved = editLiveTvPrefs { prefs ->
-            prefs.copy(xmltvUrls = if (value.isEmpty()) prefs.xmltvUrls - addonBaseUrl else prefs.xmltvUrls + (addonBaseUrl to value))
-        }
+        val saved = editLiveTv { it.copy(xmltvUrls = it.xmltvUrls + (addonBaseUrl to value)) }
         if (saved) {
             xmltvGuides.clear()
             liveProgrammes.clear()
@@ -2203,7 +2365,7 @@ class FetchKit internal constructor(
     fun liveTvFavouriteChannels(sourceKey: String, completion: (LiveChannelList?, String?) -> Unit): FetchRequest = run(completion) {
         val generation = profileGeneration
         val server = liveServer(sourceKey)
-        val wanted = liveTvPrefs().favourites.filter { it.startsWith("$sourceKey|") }.toSet()
+        val wanted = liveTv().favourites.filter { it.startsWith("$sourceKey|") }.toSet()
         if (wanted.isEmpty()) return@run LiveChannelList(emptyList(), false)
         if (server != null) {
             return@run LiveChannelList(listed(generation, serverChannels(server).filter { it.key in wanted }).map { it.toSummary() }, false)
@@ -2327,6 +2489,52 @@ class FetchKit internal constructor(
         programmesOf(channel, at).filter { it.endMs > at }.map { it.toSummary() }
     }
 
+    /**
+     * The [channels] (one source's) that [query] finds by name, number or a programme still to
+     * end, as the Android TV's guide search. A guide that comes whole (a server's, or the addon's
+     * XMLTV file) is read first; one asked for per channel is searched as far as it has loaded.
+     * [windowStart] and [widthMs] are the time shown.
+     */
+    fun searchLiveGuide(
+        channels: List<LiveChannelSummary>,
+        query: String,
+        windowStart: Long,
+        widthMs: Long,
+        completion: (LiveGuideFound?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val at = now()
+        val listed = channels.map { liveChannels[it.key] ?: it.toChannel() }
+        quietly { readWholeGuide(listed, at) }
+        val programmes = listed.associate { it.key to liveProgrammes[it.key]?.first.orEmpty() }
+        withContext(guideDispatcher) {
+            val found = LiveTvGuideSearch.channels(listed, programmes, query, LiveGuideWindow.startFor(at))
+            val window = LiveTvGuideSearch.windowFor(found, programmes, query, windowStart, at, widthMs)
+            LiveGuideFound(found.map { it.toSummary() }, window?.let(::LiveGuideTime))
+        }
+    }
+
+    /** Reads the guide of [channels] when their source gives it whole; nothing for one asked for per channel. */
+    private suspend fun readWholeGuide(channels: List<LiveChannel>, at: Long) {
+        val source = channels.firstOrNull()?.sourceKey ?: return
+        if (source.startsWith(LIVE_SERVER_PREFIX)) {
+            for (read in 0 until LIVE_NOW_SERVER_READS) {
+                val missing = channels.firstOrNull { fresh(it.key, at) == null } ?: break
+                serverProgrammes(missing, at)
+                if (fresh(missing.key, at) == null) break
+            }
+            return
+        }
+        val owner = liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == source }?.first ?: return
+        val guide = liveTv().xmltvUrls[owner.baseUrl]?.let { xmltvGuide(it, at) } ?: return
+        val missing = channels.filter { fresh(it.key, at) == null }
+        val read = withContext(guideDispatcher) {
+            missing.mapNotNull { channel ->
+                guide.match(channel.tvgId, channel.videoId, channel.name)?.let { id -> channel.key to guide.programmesFor(id).map { it.toProgramme(channel.key) } }
+            }
+        }
+        read.forEach { (key, programmes) -> liveProgrammes[key] = programmes to at }
+    }
+
     /** [channel]'s guide, from what was read in the last half hour or its source: a server, an XMLTV file, or its meta. */
     private suspend fun programmesOf(channel: LiveChannel, at: Long): List<LiveProgramme> {
         val channelKey = channel.key
@@ -2335,7 +2543,7 @@ class FetchKit internal constructor(
         val owner = liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == channel.sourceKey }?.first
             ?: return emptyList()
         // The addon's XMLTV guide first, as on the Android TV; a channel it doesn't name falls back to the meta.
-        liveTvPrefs().xmltvUrls[owner.baseUrl]?.let { url -> xmltvGuide(url, at) }?.let { guide ->
+        liveTv().xmltvUrls[owner.baseUrl]?.let { url -> xmltvGuide(url, at) }?.let { guide ->
             guide.match(channel.tvgId, channel.videoId, channel.name)?.let { id ->
                 return guide.programmesFor(id).map { it.toProgramme(channelKey) }.also { liveProgrammes[channelKey] = it to at }
             }
@@ -2465,16 +2673,18 @@ class FetchKit internal constructor(
 
     /** What the look is read with: another profile, source or guide file looks again. */
     private fun liveNowOwner(): String =
-        (listOf(profileGeneration.toString()) + liveTvSources().map { it.key } + liveTvPrefs().xmltvUrls.map { "${it.key}=${it.value}" }).joinToString("\n")
+        (listOf(profileGeneration.toString()) + liveTvSources().map { it.key } + liveTv().xmltvUrls.map { "${it.key}=${it.value}" }).joinToString("\n")
 
     /**
      * Home's Live now row (the Android TV's `builtin_live_now`): the games being played now on
-     * the profile's channels, found from their guides ([LiveSports]), favourite channels first.
+     * the profile's channels, found from their guides ([LiveSports]): those of its favourite teams
+     * first, then favourite channels; narrowed to the league picked while it has a game on.
      * The guides are looked at again after [LIVE_NOW_TTL_MS]; between looks a game that ended
      * leaves. Quiet: a source that fails or is slow is left out.
      */
-    fun liveNow(completion: (List<LiveSportsSummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!showsLiveNow()) return@run emptyList()
+    fun liveNow(completion: (LiveNowSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val none = LiveNowSummary(emptyList(), emptyList(), null)
+        if (!showsLiveNow()) return@run none
         val generation = profileGeneration
         val at = now()
         val candidates = liveNowLock.withLock {
@@ -2482,9 +2692,18 @@ class FetchKit internal constructor(
             val kept = liveNowLook?.takeIf { it.owner == owner && at - it.at in 0 until LIVE_NOW_TTL_MS }
             (kept ?: lookForLiveNow(owner, at).also { if (generation == profileGeneration) liveNowLook = it }).candidates
         }
-        if (generation != profileGeneration || !showsLiveNow()) return@run emptyList()
-        val favourites = liveTvPrefs().favourites.toSet()
-        withContext(guideDispatcher) { LiveSports.onNow(candidates, at, favourites) }.map { it.toSummary() }
+        if (generation != profileGeneration || !showsLiveNow()) return@run none
+        val chosen = liveTv()
+        val games = withContext(guideDispatcher) {
+            LiveSports.onNow(candidates, at, chosen.favourites, max = Int.MAX_VALUE, teams = chosen.teams)
+        }
+        val leagues = LiveSports.leaguesIn(games).takeIf { it.size > 1 }.orEmpty()
+        val league = chosen.league?.takeIf { it in leagues }
+        LiveNowSummary(
+            games.filter { league == null || it.league == league }.take(LiveSports.MAX_ITEMS).map { it.toSummary() },
+            leagues.map { it.shortName },
+            league?.shortName
+        )
     }
 
     /**
@@ -2544,7 +2763,7 @@ class FetchKit internal constructor(
         at: Long
     ): Pair<List<LiveChannel>, List<LiveSports.Candidate>>? {
         val sourceKey = LiveTvAddons.sourceKey(addon, catalog)
-        val url = liveTvPrefs().xmltvUrls[addon.baseUrl]
+        val url = liveTv().xmltvUrls[addon.baseUrl]
         if (url == null && !LiveTvAddons.servesMeta(addon, catalog.apiType)) return null
         val sports = LinkedHashMap<String, LiveChannel>()
         for (genre in LiveTvAddons.genres(catalog).filter(LiveSports::isSportsGenre).take(LIVE_NOW_MAX_SPORTS_GENRES)) {
@@ -2589,27 +2808,22 @@ class FetchKit internal constructor(
     }
 
     /** The open profile's favourite channels, by key. */
-    fun liveTvFavourites(): List<String> = liveTvPrefs().favourites
+    fun liveTvFavourites(): List<String> = liveTv().favourites.toList()
 
     /** Adds [channelKey] to the favourites, or takes it out. False when it couldn't be saved. */
-    fun toggleLiveTvFavourite(channelKey: String): Boolean = editLiveTvPrefs { prefs ->
-        if (channelKey in prefs.favourites) {
-            prefs.copy(favourites = prefs.favourites - channelKey, favouriteGenres = prefs.favouriteGenres - channelKey)
-        } else {
-            val genre = liveChannelGenres[channelKey]
-            prefs.copy(
-                favourites = prefs.favourites + channelKey,
-                favouriteGenres = if (genre == null) prefs.favouriteGenres else prefs.favouriteGenres + (channelKey to genre)
-            )
-        }
+    fun toggleLiveTvFavourite(channelKey: String): Boolean {
+        val adding = channelKey !in liveTv().favourites
+        val genre = liveChannelGenres[channelKey].takeIf { adding }
+        return editLiveTv({ prefs ->
+            prefs.copy(favouriteGenres = if (genre == null) prefs.favouriteGenres - channelKey else prefs.favouriteGenres + (channelKey to genre))
+        }) { it.copy(favourites = it.favourites + (channelKey to adding)) }
     }
 
     /** The genre last picked for [sourceKey]; null for All, or none picked yet. */
-    fun liveTvGenre(sourceKey: String): String? = liveTvPrefs().genres[sourceKey]
+    fun liveTvGenre(sourceKey: String): String? = liveTv().genres[sourceKey]
 
-    fun setLiveTvGenre(sourceKey: String, genre: String?): Boolean = editLiveTvPrefs { prefs ->
-        prefs.copy(genres = if (genre.isNullOrBlank()) prefs.genres - sourceKey else prefs.genres + (sourceKey to genre))
-    }
+    fun setLiveTvGenre(sourceKey: String, genre: String?): Boolean =
+        editLiveTv { it.copy(genres = it.genres + (sourceKey to genre.orEmpty())) }
 
     /**
      * Whether [id] of [type], playing [videoId], is a live channel. Playing one isn't watching a
@@ -8893,6 +9107,8 @@ class FetchKit internal constructor(
 
         const val LIVE_SOURCE_GONE = "This source is no longer available."
         const val LIVE_SERVER_PREFIX = "server:"
+        /** A channel's last stream is tried first for this long after it played. */
+        const val LIVE_LINK_HOURS = (LiveStreamMemory.MAX_AGE_MS / 3_600_000).toInt()
         /** What a server channel is opened as, as on the Android TV. */
         const val LIVE_TYPE = "tv"
         const val LIVE_SERVER_GUIDE_MS = 6 * 60 * 60 * 1000L

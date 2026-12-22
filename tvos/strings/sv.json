@@ -491,5 +491,6 @@
   "Next channel": "Nästa kanal",
   "Previous channel": "Föregående kanal",
   "No guide": "Ingen programguide",
-  "Hold Select on a row to pin or move it.": "Håll ned Välj på en rad för att fästa eller flytta den."
+  "Hold Select on a row to pin or move it.": "Håll ned Välj på en rad för att fästa eller flytta den.",
+  "Reconnecting to %@…": "Återansluter till %@…"
 }

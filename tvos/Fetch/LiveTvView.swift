@@ -5,8 +5,8 @@ import SwiftUI
 /// `tv` catalogs) and of its media servers, one source at a time, narrowed by the catalog's
 /// genres or to the profile's favourites, each with its programmes across the time shown.
 /// Selecting a channel lists its sources, a programme says what it is; hold OK on either to make
-/// the channel a favourite. A channel can also be asked for by number, and the last one watched
-/// is one press away. Playing a channel isn't watching a title: it leaves no resume point and
+/// the channel a favourite. A channel can also be asked for by number or searched for, and the
+/// last one watched is one press away, or plays as the tab opens ("Start on the last channel"). Playing a channel isn't watching a title: it leaves no resume point and
 /// isn't scrobbled.
 struct LiveTvView: View {
     @EnvironmentObject private var store: AddonStore
@@ -29,6 +29,15 @@ struct LiveTvView: View {
     @State private var enteringNumber = false
     /// The channel to play once the details or the number pad has closed.
     @State private var pending: LiveChannelSummary?
+    /// What the guide is searched for; empty shows every channel.
+    @State private var query = ""
+    @State private var searching = false
+    /// The channels [query] finds, by key; nil until they're looked up.
+    @State private var found: Set<String>?
+    /// The channel to play once the guide has loaded ("Start on the last channel").
+    @State private var startOn: LiveChannelSummary?
+    /// Goes up when a reminder is set or taken out, so the guide draws its bells again.
+    @State private var remindersVersion = 0
 
     /// What the guide lists: every channel, the favourites, or one of the catalog's genres.
     enum LiveFilter: Hashable {
@@ -78,9 +87,17 @@ struct LiveTvView: View {
                     pending = choice.channel
                     showing = nil
                 },
-                toggleFavourite: { toggle(choice.channel) }
+                toggleFavourite: { toggle(choice.channel) },
+                remindersChanged: { remindersVersion += 1 }
             )
         }
+        .fullScreenCover(isPresented: $searching) {
+            LiveGuideSearch(query: query) { text in
+                query = text
+                searching = false
+            }
+        }
+        .task(id: searchKey) { await search() }
         .fullScreenCover(isPresented: $enteringNumber, onDismiss: playPending) {
             LiveNumberEntry(find: { store.kit.liveChannelByNumber(channels: channels, entry: $0) }) { channel in
                 pending = channel
@@ -128,6 +145,16 @@ struct LiveTvView: View {
                     Label(tr("Last channel") + " · " + last.channel.name, systemImage: "arrow.uturn.backward").lineLimit(1)
                 }
             }
+            if !channels.isEmpty || !query.isEmpty {
+                Button {
+                    searching = true
+                } label: {
+                    Label(query.isEmpty ? tr("Search") : tr("Search: %@", query), systemImage: "magnifyingglass").lineLimit(1)
+                }
+            }
+            if !query.isEmpty {
+                Button("Clear search") { query = "" }
+            }
             if !channels.isEmpty {
                 Button {
                     enteringNumber = true
@@ -140,7 +167,8 @@ struct LiveTvView: View {
 
     @ViewBuilder
     private var channelList: some View {
-        let shown = filter == .favourites ? channels.filter { favourites.contains($0.key) } : channels
+        let listed = filter == .favourites ? channels.filter { favourites.contains($0.key) } : channels
+        let shown = query.isEmpty ? listed : listed.filter { found?.contains($0.key) == true }
         if loading && channels.isEmpty {
             ProgressView().frame(maxWidth: .infinity).padding(60)
         } else if let error {
@@ -149,6 +177,15 @@ struct LiveTvView: View {
                 MessageView(message: error) { Task { await load() } }
             }
             .frame(maxWidth: .infinity)
+        } else if !query.isEmpty, found == nil {
+            ProgressView().frame(maxWidth: .infinity).padding(60)
+        } else if !query.isEmpty, shown.isEmpty {
+            VStack(spacing: 12) {
+                Text(tr("Nothing found for “%@”", query)).font(.title3)
+                Text("Fetch looked through the channel names and the guide loaded so far.").foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(60)
         } else if shown.isEmpty {
             Text(filter == .favourites ? tr("No favourites yet. Hold OK on a channel to add it.") : tr("This source has no channels right now."))
                 .foregroundStyle(.secondary)
@@ -163,7 +200,9 @@ struct LiveTvView: View {
                             number: numbers[channel.key],
                             favourite: favourites.contains(channel.key),
                             windowStart: windowStart,
+                            remindersVersion: remindersVersion,
                             play: { play(channel) },
+                            choose: { choose(channel) },
                             open: { showing = LiveProgrammeChoice(channel: channel, programme: $0) },
                             move: { windowStart = GuideWindow.moved(windowStart, slots: $0) },
                             toggleFavourite: { toggle(channel) }
@@ -208,18 +247,53 @@ struct LiveTvView: View {
         }
     }
 
+    /// What a search is of: another query or other channels look again.
+    private var searchKey: String {
+        let first: String = channels.first?.key ?? ""
+        return "\(query)-\(sourceKey)-\(channels.count)-\(first)"
+    }
+
     private var source: LiveTvSourceSummary? { sources.first { $0.key == sourceKey } }
 
     private func start() {
         sources = store.kit.liveTvSources()
         favourites = Set(store.kit.liveTvFavourites())
-        if source == nil {
-            pick(source: sources.first?.key ?? "")
+        // Once for each profile while the app runs: Back from the channel is the guide.
+        if store.liveTvOpenedSlot != store.currentSlot {
+            store.liveTvOpenedSlot = store.currentSlot
+            startOn = path.isEmpty ? store.kit.liveChannelToStartOn() : nil
         }
+        if let startOn, let own = sources.first(where: { startOn.key.hasPrefix($0.key + "|") }), own.key != sourceKey {
+            pick(source: own.key)
+        } else if source == nil {
+            let last = store.kit.liveTvLastSource()
+            pick(source: (sources.first { $0.key == last } ?? sources.first)?.key ?? "")
+        }
+    }
+
+    /// Plays the last channel once its source's channels are listed (or couldn't be), to step through.
+    private func startOnLastChannel() {
+        guard let channel = startOn else { return }
+        startOn = nil
+        guard path.isEmpty, store.tab == .liveTv else { return }
+        play(channel, from: channels.contains { $0.key == channel.key } ? channels : [channel])
+    }
+
+    /// Looks [query] up in the channels' names and their guide, and moves the time shown to a
+    /// programme it finds later on.
+    private func search() async {
+        found = nil
+        guard !query.isEmpty, !channels.isEmpty else { return }
+        let asked = query
+        let result = try? await store.kit.findInLiveGuide(channels, query: asked, windowStart: windowStart, widthMs: GuideWindow.widthMs)
+        guard !Task.isCancelled, asked == query else { return }
+        found = Set((result?.channels ?? []).map(\.key))
+        if let start = result?.windowStart { windowStart = GuideWindow.moved(start.ms, slots: 0) }
     }
 
     /// A source opens on the genre last picked for it, as on the Android TV.
     private func pick(source key: String) {
+        if !key.isEmpty, key != sourceKey, !sourceKey.isEmpty { _ = store.kit.setLiveTvLastSource(sourceKey: key) }
         sourceKey = key
         let saved = store.kit.liveTvGenre(sourceKey: key)
         let option = sources.first { $0.key == key }
@@ -265,11 +339,13 @@ struct LiveTvView: View {
             channels = list.channels
             numbers = store.kit.liveChannelNumbers(channels: list.channels)
             widened = list.genreWidened
+            startOnLastChannel()
         } catch is CancellationError {
             return
         } catch {
             channels = []
             self.error = error.localizedDescription
+            startOnLastChannel()
         }
     }
 
@@ -279,6 +355,13 @@ struct LiveTvView: View {
         guard let meta = store.kit.liveChannelPage(channelKey: channel.key) else { return }
         store.liveLineup = lineup ?? channels
         path.append(Route.sources(meta, videoId: channel.videoId, title: channel.name))
+    }
+
+    /// "Play manually": the channel's sources to pick from.
+    private func choose(_ channel: LiveChannelSummary) {
+        guard let meta = store.kit.liveChannelPage(channelKey: channel.key) else { return }
+        store.liveLineup = channels
+        path.append(Route.channelSources(meta, videoId: channel.videoId, title: channel.name))
     }
 
     private func playPending() {
@@ -333,7 +416,11 @@ enum GuideWindow {
     static func width(_ length: Int64) -> CGFloat { timelineWidth * CGFloat(length) / CGFloat(widthMs) }
 
     static func times(_ programme: LiveProgrammeSummary) -> String {
-        tr("%@–%@", clock.string(from: date(programme.startMs)), clock.string(from: date(programme.endMs)))
+        times(from: programme.startMs, to: programme.endMs)
+    }
+
+    static func times(from start: Int64, to end: Int64) -> String {
+        tr("%@–%@", clock.string(from: date(start)), clock.string(from: date(end)))
     }
 
     static let clock: DateFormatter = {
@@ -410,7 +497,10 @@ private struct LiveGuideRow: View {
     let number: String?
     let favourite: Bool
     let windowStart: Int64
+    /// Moves on when a reminder is set or taken out.
+    let remindersVersion: Int
     let play: () -> Void
+    let choose: () -> Void
     let open: (LiveProgrammeSummary) -> Void
     /// Moves the window by that many half hours.
     let move: (Int) -> Void
@@ -470,7 +560,10 @@ private struct LiveGuideRow: View {
             .frame(width: GuideWindow.channelWidth, height: GuideWindow.rowHeight)
         }
         .buttonStyle(.card)
-        .contextMenu { favouriteButton }
+        .contextMenu {
+            favouriteButton
+            Button("Play manually", action: choose)
+        }
     }
 
     @ViewBuilder
@@ -504,11 +597,15 @@ private struct LiveGuideRow: View {
     private func programmeCell(_ programme: LiveProgrammeSummary, width: CGFloat) -> some View {
         let now = GuideWindow.ms(clockNow)
         let onNow = programme.startMs <= now && now < programme.endMs
+        let reminder = remindersVersion >= 0 && store.kit.hasLiveTvReminder(channelKey: channel.key, startMs: programme.startMs)
         return Button { open(programme) } label: {
             VStack(alignment: .leading, spacing: 4) {
                 // Too short to read: the details say what it is.
                 if width > 70 {
-                    Text(verbatim: programme.title).font(.caption).bold(onNow).lineLimit(1)
+                    HStack(spacing: 8) {
+                        if reminder { Image(systemName: "bell.fill").font(.caption2) }
+                        Text(verbatim: programme.title).font(.caption).bold(onNow).lineLimit(1)
+                    }
                     Text(verbatim: GuideWindow.times(programme)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -545,7 +642,10 @@ private struct LiveProgrammeView: View {
     let favourite: Bool
     let watch: () -> Void
     let toggleFavourite: () -> Void
+    let remindersChanged: () -> Void
+    @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
+    @State private var reminder = false
 
     var body: some View {
         let programme = choice.programme
@@ -570,6 +670,17 @@ private struct LiveProgrammeView: View {
                 if let overview = programme.overview, !overview.isEmpty {
                     Text(verbatim: overview).lineLimit(10)
                 }
+                if start > Date() {
+                    // The prompt shows on this Apple TV while Fetch is open.
+                    Button {
+                        if store.kit.toggleLiveTvReminder(channelKey: choice.channel.key, programme: programme) {
+                            reminder.toggle()
+                            remindersChanged()
+                        }
+                    } label: {
+                        Label(tr(reminder ? "Remove reminder" : "Remind me when it starts"), systemImage: reminder ? "bell.slash" : "bell")
+                    }
+                }
                 Button(tr("Watch %@ now", choice.channel.name), action: watch)
                 Button(action: toggleFavourite) {
                     Label(tr(favourite ? "Remove from favourites" : "Add to favourites"), systemImage: favourite ? "star.slash" : "star")
@@ -579,7 +690,38 @@ private struct LiveProgrammeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(100)
+        .onAppear { reminder = store.kit.hasLiveTvReminder(channelKey: choice.channel.key, startMs: programme.startMs) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(.regularMaterial)
+    }
+}
+
+/// What to search the guide for; an empty search shows every channel again.
+private struct LiveGuideSearch: View {
+    let onSearch: (String) -> Void
+    @State private var text: String
+    @Environment(\.dismiss) private var dismiss
+
+    init(query: String, onSearch: @escaping (String) -> Void) {
+        self.onSearch = onSearch
+        _text = State(initialValue: query)
+    }
+
+    var body: some View {
+        VStack(spacing: 40) {
+            Text("Search the guide").font(.title2.bold())
+            Text("A channel, its number or a programme. Leave it empty to show every channel.").foregroundStyle(.secondary)
+            TextField(tr("Search"), text: $text)
+                .autocorrectionDisabled()
+                .frame(width: 900)
+                .onSubmit { onSearch(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            HStack(spacing: 30) {
+                Button("Search") { onSearch(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                Button("Cancel") { dismiss() }
+            }
+        }
+        .padding(60)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.regularMaterial)
     }
 }
@@ -629,12 +771,30 @@ private struct LiveNumberEntry: View {
 /// Home's Live now row (the Android TV's `builtin_live_now`): the games being played now on the
 /// profile's channels, each with its picture (or the channel's logo), league, and how far on it is.
 struct LiveNowRow: View {
-    let games: [LiveSportsSummary]
+    let now: LiveNowSummary
     let open: (LiveSportsSummary) -> Void
+    /// Narrows the row to a league, by its short name; nil for all.
+    let pick: (String?) -> Void
 
     var body: some View {
-        PosterRow(title: tr("Live now"), items: games) { game in
-            LiveNowCard(game: game) { open(game) }
+        VStack(alignment: .leading, spacing: 16) {
+            PosterRow(title: tr("Live now"), items: now.games) { game in
+                LiveNowCard(game: game) { open(game) }
+            }
+            if !now.leagues.isEmpty {
+                HStack(spacing: 20) {
+                    leagueButton(tr("All"), league: nil)
+                    ForEach(now.leagues, id: \.self) { league in
+                        leagueButton(league, league: league)
+                    }
+                }
+            }
+        }
+    }
+
+    private func leagueButton(_ title: String, league: String?) -> some View {
+        Button { pick(league) } label: {
+            Text(verbatim: title).font(.caption).bold(now.league == league)
         }
     }
 }

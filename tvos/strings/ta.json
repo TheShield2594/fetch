@@ -170,7 +170,6 @@
   "Hide watched": "பார்த்தவற்றை மறை",
   "Higher resolution than this Apple TV shows": "இந்த Apple TV காட்டுவதை விட அதிகத் தெளிவுத்திறன்",
   "Highest rated": "அதிக மதிப்பீடு",
-  "Hold Select on an addon’s catalog to move it up or down.": "ஒரு செருகுநிரலின் பட்டியலை மேலே அல்லது கீழே நகர்த்த அதில் Select ஐ அழுத்திப் பிடிக்கவும்.",
   "Home rows": "முகப்பு வரிசைகள்",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "முகப்பு வரிசைகள் Fetch இணையதளத்தில் வைக்கப்படுகின்றன: அவற்றைத் தேர்ந்தெடுக்க இந்த Apple TV-ஐ இணைக்கவும்.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "ஒவ்வொரு செருகுநிரலின் ஸ்ட்ரீம்கள், பட்டியல்கள், விவரங்களுக்குக் கைவிடும் முன் எவ்வளவு நேரம் காத்திருக்க வேண்டும்",
@@ -491,5 +490,7 @@
   "Channel number": "சேனல் எண்",
   "Next channel": "அடுத்த சேனல்",
   "Previous channel": "முந்தைய சேனல்",
-  "No guide": "வழிகாட்டி இல்லை"
+  "No guide": "வழிகாட்டி இல்லை",
+  "Hold Select on a row to pin or move it.": "ஒரு வரிசையைப் பின் செய்ய அல்லது நகர்த்த அதன் மீது Select-ஐ அழுத்திப் பிடிக்கவும்.",
+  "Reconnecting to %@…": "%@ உடன் மீண்டும் இணைக்கிறது…"
 }

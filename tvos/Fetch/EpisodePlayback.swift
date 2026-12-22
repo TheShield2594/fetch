@@ -31,6 +31,14 @@ struct EpisodePlayback: View {
     @State private var finding: EpisodeSummary?
     /// The Live TV channel whose source is being found, after a channel change in the player.
     @State private var tuning: LiveChannelSummary?
+    /// The channel in [tuning] dropped and is being opened again, rather than changed to.
+    @State private var reconnecting = false
+    /// Times in a row the channel playing dropped and was opened again.
+    @State private var drops = 0
+    /// The [Playing] whose channel shows a picture, by id.
+    @State private var liveOn: String?
+    /// Reminders already said over the player.
+    @State private var reminded: Set<String> = []
     /// Why the channel asked for couldn't play, said once the one before is back.
     @State private var couldNotTune: String?
     /// What the failure is about, when not the next episode: the channel that couldn't be tuned.
@@ -62,7 +70,9 @@ struct EpisodePlayback: View {
         var reusedSavedAtMs: Int64 = 0
 
         /// Another source of the same video is another player.
-        var id: String { videoId + "|" + (stream.url ?? "") }
+        var id: String { Self.id(videoId: videoId, stream: stream) }
+
+        static func id(videoId: String, stream: StreamSummary) -> String { videoId + "|" + (stream.url ?? "") }
     }
 
     var body: some View {
@@ -93,7 +103,7 @@ struct EpisodePlayback: View {
             } else if let tuning {
                 VStack(spacing: 24) {
                     ProgressView()
-                    Text(tr("Finding a source for %@…", tuning.name)).font(.title3)
+                    Text(reconnecting ? tr("Reconnecting to %@…", tuning.name) : tr("Finding a source for %@…", tuning.name)).font(.title3)
                 }
             } else if let blocked {
                 ScreenTimeLimitView(block: blocked, onExit: { dismiss() }) {
@@ -133,6 +143,17 @@ struct EpisodePlayback: View {
                 } else {
                     start()
                 }
+            }
+        }
+        // A programme with a reminder starting while something else plays is said over it; the
+        // prompt to watch it waits for the player to close ([LiveReminderHost]).
+        .task {
+            while !Task.isCancelled {
+                if let due = store.kit.dueLiveTvReminder(), !reminded.contains(due.key), let playing {
+                    reminded.insert(due.key)
+                    playing.extras.show(note: tr("%@ has started", due.title) + " · " + due.channelName)
+                }
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
             }
         }
     }
@@ -223,6 +244,8 @@ struct EpisodePlayback: View {
         // The point this player opens at, read once: progress saved while it loads (a zero
         // before the seek to it lands) can't move it, here or for a source switch.
         let live = isLive
+        let id = Playing.id(videoId: videoId, stream: stream)
+        let tuned = tuned ?? (live ? Tuned(channel: channel(videoId: videoId, title: title), previous: stream, back: nil) : nil)
         let startAt = resumeAt ?? (live ? nil : store.kit.resumePoint(videoId: videoId))
         let extras = PlayerExtrasModel(
             kit: store.kit, type: meta.type, contentId: meta.id, videoId: videoId,
@@ -245,7 +268,16 @@ struct EpisodePlayback: View {
         }
         if live {
             // It played: Last channel goes back to it from the next one.
-            extras.liveStarted = { store.liveStarted(videoId: videoId) }
+            extras.liveStarted = {
+                store.liveStarted(videoId: videoId)
+                store.kit.liveSourceStarted(type: meta.type, videoId: videoId, source: stream)
+                liveOn = id
+                // A channel that plays on for a while isn't dropping any more.
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: Self.stableNanoseconds)
+                    if playing?.id == id, liveOn == id { drops = 0 }
+                }
+            }
             let last = store.lastLiveChannel(besides: videoId)
             extras.lastChannel = last?.channel
             if last != nil || !extras.channels.isEmpty {
@@ -260,12 +292,16 @@ struct EpisodePlayback: View {
         }
         if let tuned {
             extras.recoverFromFailure = { started, manual in
-                // Stopped after playing: the error says so, with the next source on its button.
-                guard !started || manual else { return false }
-                playing = nil
-                Task { await tune(tuned.failing(stream.url)) }
+                if manual {
+                    playing = nil
+                    Task { await tune(tuned.failing(stream.url)) }
+                } else {
+                    channelStopped(tuned, stream: stream, started: started)
+                }
                 return true
             }
+            // A channel has no end: one that ends has dropped.
+            extras.liveEnded = { channelStopped(tuned, stream: stream, started: true) }
         }
         extras.close = { dismiss() }
         extras.switchSource = { source, position in
@@ -329,7 +365,69 @@ struct EpisodePlayback: View {
             }
         }
         finding = nil
+        liveOn = nil
         playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras, resumeAt: startAt, reusedSavedAtMs: reusedSavedAtMs)
+        // The channel's last stream has a few seconds to show a picture before its sources are
+        // asked: live addresses often carry a token that has run out.
+        if live, let tuned, drops == 0, let url = stream.url, store.kit.rememberedLiveSource(type: meta.type, videoId: videoId)?.url == url {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: UInt64(store.kit.liveStartTimeoutMs) * 1_000_000)
+                if playing?.id == id, liveOn != id { channelStopped(tuned, stream: stream, started: false) }
+            }
+        }
+    }
+
+    /// How long a channel plays before its drops are forgotten.
+    private static let stableNanoseconds: UInt64 = 30_000_000_000
+
+    /// The channel [videoId] as Live TV listed it, else as this page opened it (from Search).
+    private func channel(videoId: String, title: String) -> LiveChannelSummary {
+        store.liveChannel(videoId: videoId)
+            ?? LiveChannelSummary(key: "|" + videoId, videoId: videoId, type: meta.type, name: title, number: nil, logo: nil, overview: nil)
+    }
+
+    /// The channel's stream ended, failed or never showed a picture. One that was playing is
+    /// opened again after 1, 2 and then 4 seconds, as on the Android TV; then, or when it never
+    /// started, its next source is tried.
+    private func channelStopped(_ asked: Tuned, stream: StreamSummary, started: Bool) {
+        let wait = store.kit.liveReconnectDelayMs(tries: Int32(drops))
+        guard started || drops > 0, wait >= 0 else {
+            if let url = stream.url { store.kit.liveSourceFailed(type: meta.type, videoId: asked.channel.videoId, url: url) }
+            drops = 0
+            playing = nil
+            Task { await tune(asked.failing(stream.url)) }
+            return
+        }
+        drops += 1
+        reconnecting = true
+        tuning = asked.channel
+        playing = nil
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000)
+            guard reconnecting, tuning?.key == asked.channel.key else { return }
+            reconnecting = false
+            // A media server closed its stream with the player: it is asked for another.
+            guard store.kit.reopensLiveSource(videoId: asked.channel.videoId) else {
+                await tune(asked)
+                return
+            }
+            tuning = nil
+            if stopsForTimer() { return }
+            if let block = store.kit.screenTimeBlock() {
+                afterGrant = { Task { await tune(asked) } }
+                blocked = block
+                return
+            }
+            open(videoId: asked.channel.videoId, title: asked.channel.name, stream: stream, tuned: asked)
+        }
+    }
+
+    /// The sleep timer ran out while nothing played: stops here.
+    private func stopsForTimer() -> Bool {
+        guard SleepTimer.shared.hasExpired else { return false }
+        SleepTimer.shared.set(nil)
+        dismiss()
+        return true
     }
 
     /// Most sources tried on their own after failures in a row, before the error shows.
@@ -462,31 +560,34 @@ struct EpisodePlayback: View {
     /// Changes from the channel [videoId], playing from [stream], to [channel].
     private func change(to channel: LiveChannelSummary, from videoId: String, after stream: StreamSummary) {
         couldNotTune = nil
+        drops = 0
         Task { await tune(Tuned(channel: channel, previous: stream, back: store.liveChannel(videoId: videoId))) }
     }
 
     /// Closes the channel's player (its stream is let go), then plays the channel asked for from
-    /// the first source that comes in, as the Android TV's Channel Up and Down tune, without
-    /// waiting on slower addons. After a source failed, from the next one Best match would take.
+    /// the stream that last played on it, else the first source that comes in, as the Android
+    /// TV's Channel Up and Down tune, without waiting on slower addons. After a source failed,
+    /// from the next one Best match would take.
     /// A channel nothing plays goes back to the one before, saying so.
     private func tune(_ asked: Tuned) async {
         let channel = asked.channel
+        reconnecting = false
         tuning = channel
         playing = nil
         var answers: [AddonStreams] = []
         var found: StreamSummary?
-        if asked.failedUrls.count < Self.channelTries {
+        if asked.failedUrls.isEmpty { found = store.kit.rememberedLiveSource(type: channel.type, videoId: channel.videoId) }
+        if found == nil, asked.failedUrls.count < Self.channelTries {
             for await answer in store.kit.sources(type: channel.type, videoId: channel.videoId) {
                 guard tuning?.key == channel.key else { return }
                 answers.append(answer)
-                guard asked.failedUrls.isEmpty else { continue }
-                if let first = store.kit.nextEpisodeSource(answers: answers, previous: asked.previous), first.url != nil {
+                let first: StreamSummary? = asked.failedUrls.isEmpty
+                    ? store.kit.nextEpisodeSource(answers: answers, previous: asked.previous)
+                    : store.kit.sourceAfterFailure(answers: answers, failedUrls: asked.failedUrls)
+                if let first, first.url != nil {
                     found = first
                     break
                 }
-            }
-            if !asked.failedUrls.isEmpty {
-                found = store.kit.sourceAfterFailure(answers: answers, failedUrls: asked.failedUrls)
             }
         }
         guard tuning?.key == channel.key else { return }

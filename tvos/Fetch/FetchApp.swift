@@ -75,6 +75,8 @@ struct FetchApp: App {
                     .modifier(ProfileTheme(look: store.theme))
                     // While someone helps from the Fetch website, a line says so on every tab.
                     .overlay(alignment: .top) { HelperBanner() }
+                    // "It has started", for a programme with a reminder.
+                    .modifier(LiveReminderHost())
                     // The profile's Ambient Mode, over every tab once the remote sits idle.
                     .overlay { AmbientModeHost() }
                 }
@@ -130,6 +132,8 @@ enum Route: Hashable {
     /// A studio's or network's titles on TMDB ([kind] "company" or "network").
     case company(kind: String, id: Int, name: String)
     case sources(MetaDetail, videoId: String, title: String)
+    /// A live channel's sources to pick from ("Play manually"), which it otherwise never shows.
+    case channelSources(MetaDetail, videoId: String, title: String)
     /// A cast page: TMDB's id for the person (0 when the addon gave only the name).
     case person(id: Int, name: String)
     /// A collection's folder.
@@ -174,6 +178,8 @@ private struct RouteView: View {
             CompanyView(kind: kind, id: id, name: name)
         case .sources(let meta, let videoId, let title):
             SourcesView(meta: meta, videoId: videoId, title: title)
+        case .channelSources(let meta, let videoId, let title):
+            SourcesView(meta: meta, videoId: videoId, title: title, manual: true)
         case .person(let id, let name):
             PersonView(tmdbId: id, name: name)
         case .folder(let folder):

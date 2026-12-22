@@ -67,13 +67,13 @@ Once signed in, as on the Android TV app:
   Addons tab offers **Enter <main profile>'s PIN** to sync it; the main profile still asks for its
   PIN on the profile picker after.
 - **Home** follows the profile's Home layout from the website: row order, names and hidden rows.
-  **Settings › Home rows** lists Home's rows (the addons' catalogs and the profile's Home
-  folders) with a switch for each, as the Android TV's Home rows list: a row turned off is hidden
-  on the profile's Home layout on the website, so it stays off Home on the Android TV and the
-  website too, and one hidden there shows as off here. Holding Select on an addon's catalog
-  moves it up or down among the catalogs, on the same layout (unless the profile follows its
-  addons' order); folders and the website's own rows keep their places. Pinning a catalog above
-  the others, which the Android TV keeps on the device, isn't here yet.
+  **Settings › Home rows** lists every row (the addons' catalogs, the profile's Home folders and
+  the built-in Live now, Watchlist and New episodes) with a switch for each, as the Android TV's
+  Customise Home: a row turned off stays off Home on the Android TV and the website too, and one
+  hidden there shows as off here. Hold Select on a row to move it up or down, or to pin it to the
+  top of Home on every device of the profile (also under Hold Select on a row's **View all** on
+  Home). While the profile follows its addons' order, folders and built-in rows move past a whole
+  addon's catalogs at a time and the catalogs stay.
   **View all** under an addon's row pages through the whole catalog, and its **Genre** menu
   narrows it to one of the genres the addon declares, as the Android TV's See all. **Year**,
   **Rating**, **Sort** and **Hide watched** narrow and reorder the titles loaded so far.
@@ -135,7 +135,8 @@ Once signed in, as on the Android TV app:
 - **Built-in rows:** Home shows the Android TV's **Watchlist** (your watchlist, newest first:
   Trakt's, else MDBList's, else the website's; left out while that Trakt or MDBList watchlist has
   its own row) and **New episodes** (shows you follow with an episode out in the last week that
-  you haven't watched, saying when it aired; Select plays it) ahead of the catalogs. Hold Select on
+  you haven't watched, saying when it aired; Select plays it) ahead of the catalogs until you
+  move them in **Settings › Home rows**. Hold Select on
   a catalog row's View all and choose **Show as a Top 10 chart** to show its first ten titles with
   their places; the button under the chart turns it back. Kept per profile on this Apple TV, as the
   Android TV keeps them (the website's Home layout doesn't carry them); a kids profile has them only
@@ -243,7 +244,7 @@ ratings and Anime Skip each take an API key (or Client ID) typed here: signed in
 the profile on the website, where its other devices read it; without a website it stays on this
 Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
 
-Not yet on Apple TV: restoring shows hidden from Up Next, MDBList's library lists, and the
+Not yet on Apple TV: MDBList's library lists, and the
 Android TV's settings with no Apple TV page (stream ranking and badges, card sizes, the sidebar).
 
 ## Trakt
@@ -472,14 +473,24 @@ Turn on Settings › Live TV and, once an addon with live channels is installed 
   guide, when one is set for it in Settings › Live TV (matched by tvg-id or channel name, `.xml`
   or `.xml.gz`), else from the channel's page when its addon lists them there, or from the
   server's own guide. Select a programme for its picture, times and description. Hold Select on a
-  channel or programme to add the channel to your favourites or take it out.
+  channel or programme to add the channel to your favourites or take it out. **Search** finds
+  channels by name, number or a programme still to end, and moves to the first one later on.
+- **Remind me when it starts**, on a programme still to come, prompts you on this Apple TV while
+  Fetch is open; over a player a line says so, and the prompt waits for it to close.
 - **Channel number** goes to a channel by its number, on a pad (the Siri Remote has no number
   keys): the channel's own, or its place in the list when none has one. **Last channel** goes
-  back to the one you watched last.
-- Select plays the channel through its sources, as a title would. A channel keeps no resume point,
+  back to the one you watched last, and **Start on the last channel** (Settings › Live TV) plays
+  it when the tab first opens.
+- Select plays the channel at once: the stream that last played on it, for up to eight seconds,
+  else the first of your sources that answers. Hold Select and choose **Play manually** for the
+  list of sources. A channel that drops is opened again after 1, 2 and 4 seconds, then from its
+  next source. A channel keeps no resume point,
   and isn't added to Continue Watching or sent to the website or your trackers.
 
-Each profile keeps its own choices. As on the Android TV, Live TV isn't offered to a kids profile
+The first time a profile has an addon with live channels, Home offers to turn Live TV on. Each
+profile keeps its own choices, which follow it to its other devices through the website (Live TV on
+or off, favourites, genres, guides, teams, league, starting on the last channel); reminders and the
+last channel stay on this Apple TV. As on the Android TV, Live TV isn't offered to a kids profile
 or one with an age limit (channels carry no rating to check), and a kids profile's channel time
 still counts toward its day. A server's channel is opened on the server (a tuner) when its sources
 list, and closed when you stop playing it or leave its sources without playing (Plex's by ending
@@ -494,10 +505,12 @@ and the player says why. Under the guide, a
 Live TV; one plays from its server like any of its titles, with a resume point.
 
 Home's **Live now** row shows the games on now on your channels, found from their guides by the
-Android TV's rules (`core/livetv/LiveSports.kt`), favourite channels first, while Live TV is on.
-Hiding Live now, Watchlist or New episodes in the website's Home rows hides it here too. Not yet:
-moving them, as this app keeps those rows in a fixed place above the catalogs, and programme
-reminders (Android TV only).
+Android TV's rules (`core/livetv/LiveSports.kt`), games of your favourite teams (Settings
+› Live TV) first, then favourite channels, while Live TV is on. With games of two or more leagues,
+buttons under the row narrow it to one.
+Live now, Watchlist and New episodes are turned off, moved and pinned in **Settings › Home rows**
+like any other row, or in the website's Home rows.
+Not yet, as on the Android TV: games coming up later, and recording a programme on its server.
 
 ## Playing sources
 

@@ -163,7 +163,6 @@
   "Hide watched": "隱藏已看過",
   "Higher resolution than this Apple TV shows": "解析度高於這台 Apple TV 可顯示的範圍",
   "Highest rated": "評分最高",
-  "Hold Select on an addon’s catalog to move it up or down.": "在附加元件的目錄上按住選擇鍵可將其上移或下移。",
   "Home rows": "首頁列",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "首頁列儲存在 Fetch 網站上：請配對這台 Apple TV 以選擇它們。",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "放棄前等待每個附加元件的串流、目錄和詳細資訊的時間",
@@ -484,5 +483,7 @@
   "Channel number": "頻道號碼",
   "Next channel": "下一個頻道",
   "Previous channel": "上一個頻道",
-  "No guide": "無節目表"
+  "No guide": "無節目表",
+  "Hold Select on a row to pin or move it.": "在某一列上按住選擇鍵可將其置頂或移動。",
+  "Reconnecting to %@…": "正在重新連線至 %@…"
 }

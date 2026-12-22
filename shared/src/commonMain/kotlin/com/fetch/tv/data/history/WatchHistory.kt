@@ -242,6 +242,10 @@ object WatchHistory {
     fun clearPosition(file: ProgressFile, contentId: String): ProgressFile =
         file.copy(entries = file.entries.filter { it.contentId != contentId })
 
+    /** A Next Up card removed with [hide] shows again: its dismissal was undone or no longer holds. */
+    fun unhideNextUp(file: ProgressFile, contentId: String): ProgressFile =
+        file.copy(entries = file.entries.map { if (it.contentId == contentId && it.upNext) it.copy(hidden = false) else it })
+
     /** Seconds to resume [videoId] from, or null to start at the beginning. */
     fun resumeSeconds(file: ProgressFile, videoId: String): Long? {
         val entry = file.entries.firstOrNull { it.videoId == videoId && !it.upNext } ?: return null

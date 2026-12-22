@@ -170,7 +170,6 @@
   "Hide watched": "Απόκρυψη όσων έχετε δει",
   "Higher resolution than this Apple TV shows": "Υψηλότερη ανάλυση από όση δείχνει αυτό το Apple TV",
   "Highest rated": "Με την υψηλότερη βαθμολογία",
-  "Hold Select on an addon’s catalog to move it up or down.": "Κρατήστε πατημένο το Select σε κατάλογο πρόσθετου για να τον μετακινήσετε πάνω ή κάτω.",
   "Home rows": "Σειρές αρχικής",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Οι σειρές της Αρχικής φυλάσσονται στον ιστότοπο Fetch: κάντε σύζευξη αυτού του Apple TV για να τις επιλέξετε.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Πόση ώρα αναμονής για τις ροές, τους καταλόγους και τις λεπτομέρειες κάθε πρόσθετου πριν την εγκατάλειψη",
@@ -491,5 +490,7 @@
   "Channel number": "Αριθμός καναλιού",
   "Next channel": "Επόμενο κανάλι",
   "Previous channel": "Προηγούμενο κανάλι",
-  "No guide": "Χωρίς οδηγό"
+  "No guide": "Χωρίς οδηγό",
+  "Hold Select on a row to pin or move it.": "Κρατήστε πατημένο το Select σε μια σειρά για να την καρφιτσώσετε ή να τη μετακινήσετε.",
+  "Reconnecting to %@…": "Επανασύνδεση με %@…"
 }

@@ -440,8 +440,15 @@ extension FetchKit {
         try await bridge { completion in self.liveTvFavouriteChannels(sourceKey: sourceKey, completion: completion) }
     }
 
+    /// The channels [query] finds in the guide, and where the time shown goes to show them.
+    func findInLiveGuide(_ channels: [LiveChannelSummary], query: String, windowStart: Int64, widthMs: Int64) async throws -> LiveGuideFound {
+        try await bridge { completion in
+            self.searchLiveGuide(channels: channels, query: query, windowStart: windowStart, widthMs: widthMs, completion: completion)
+        }
+    }
+
     /// Home's Live now row: the games on now on the profile's channels; empty when there are none.
-    func loadLiveNow() async throws -> [LiveSportsSummary] {
+    func loadLiveNow() async throws -> LiveNowSummary {
         try await bridge { completion in self.liveNow(completion: completion) }
     }
 

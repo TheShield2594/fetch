@@ -202,7 +202,7 @@ class LiveTvServersTest {
 
     private fun liveNow(scope: TestScope, kit: FetchKit): List<LiveSportsSummary> {
         var found: List<LiveSportsSummary>? = null
-        kit.liveNow { result, error -> assertNull(error); found = result }
+        kit.liveNow { result, error -> assertNull(error); found = result?.games }
         scope.testScheduler.advanceUntilIdle()
         return found!!
     }

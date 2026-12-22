@@ -222,7 +222,17 @@ saved since the last read goes too) and on Trakt, Simkl and MDBList when connect
 (`DELETE sync/playback/{id}`; MDBList's playback removal). One that can't go now (unreachable, a
 server error) is kept in the outbox above and sent again; a retry removes only points dated up to
 15 minutes (the clock skew) after the removal, so a point saved since by watching the title again
-stays. A website removal kept for one website profile is dropped once another has the slot. Importing either list on the Apple TV
+stays. A website removal kept for one website profile is dropped once another has the slot.
+Removing a show's card there also writes the TV's Next Up dismissal
+(`trakt_settings.dismissed_next_up_keys`, by the shared `NextUpDismissals` and
+`SyncedNextUpDismissals`), so the show stays off Next Up on the profile's other devices, and one
+written on the TV hides the show's Next Up here. The TV's rules hold: a dismissal hides a Next Up
+card only, never something part watched; a later episode offered, the dismissed unaired episode
+airing, playing the show or marking it watched, or Settings › Layout › Hidden from Up Next brings
+it back. The Apple TV's progress doesn't keep the episode a card came from, so its dismissals
+carry no seed and it never brings a show back for a moved seed alone (the later episode that
+follows from one does). A dismissal or restore the website doesn't have yet counts at once, is
+kept on disk and is sent again with each watch-state read. Importing either list on the Apple TV
 (`FetchKit.importAniList`, `importMal`), as the TV's import into its local marks does, only adds
 watched marks (`mal:<id>:<episode>`) to the profile on that Apple TV, never resume points, Next
 Up or anything on the website.
@@ -415,6 +425,9 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
   read on the Apple TV with `shared/.../core/sync/SyncedLayoutSettings.kt`, and its shuffle cards,
   `shared/src/commonMain/kotlin/com/fetch/tv/data/history/ShuffleContinueWatching.kt` (with the
   Apple TV's `tvos/kit/.../Shuffle.kt`)
+- Next Up dismissals: `shared/src/commonMain/kotlin/com/fetch/tv/data/local/NextUpDismissals.kt`
+  (the TV's rules), and for the Apple TV `shared/.../core/sync/SyncedNextUpDismissals.kt` and
+  `tvos/kit/.../NextUpDismissing.kt` (`FetchKit.hideFromContinueWatching`, `hiddenNextUp`, `restoreNextUp`)
 - The Apple TV title page's Play pick: `shared/src/commonMain/kotlin/com/fetch/tv/data/history/NextToWatch.kt`
   (`FetchKit.nextToWatch`, read by `tvos/Fetch/DetailView.swift`)
 - Desktop and Apple TV: `shared/src/commonMain/kotlin/com/fetch/tv/data/website/api/WebsiteWatchTracker.kt`
@@ -442,7 +455,7 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 ```
 
 ```bash
-./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*' --tests '*WatchHistory*' --tests '*ShuffleContinueWatching*' --tests '*NextToWatch*' --tests '*TrackingOutbox*' --tests '*TraktEpisodeMapping*' --tests '*TraktReadRemap*'
+./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*' --tests '*WatchHistory*' --tests '*NextUpDismissals*' --tests '*ShuffleContinueWatching*' --tests '*NextToWatch*' --tests '*TrackingOutbox*' --tests '*TraktEpisodeMapping*' --tests '*TraktReadRemap*'
 ```
 
 ```bash

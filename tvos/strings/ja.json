@@ -163,7 +163,6 @@
   "Hide watched": "視聴済みを非表示",
   "Higher resolution than this Apple TV shows": "このApple TVで表示できる解像度を超えています",
   "Highest rated": "評価の高い順",
-  "Hold Select on an addon’s catalog to move it up or down.": "アドオンのカタログで選択ボタンを長押しすると上下に移動できます。",
   "Home rows": "ホームの列",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "ホームの列はFetchのWebサイトに保存されています。選ぶには、このApple TVをペアリングしてください。",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "各アドオンのストリーム、カタログ、詳細を諦めるまで待つ時間",
@@ -484,5 +483,7 @@
   "Channel number": "チャンネル番号",
   "Next channel": "次のチャンネル",
   "Previous channel": "前のチャンネル",
-  "No guide": "番組表なし"
+  "No guide": "番組表なし",
+  "Hold Select on a row to pin or move it.": "行で選択ボタンを長押しすると、固定または移動できます。",
+  "Reconnecting to %@…": "%@に再接続しています…"
 }

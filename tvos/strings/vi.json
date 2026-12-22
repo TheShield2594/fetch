@@ -163,7 +163,6 @@
   "Hide watched": "Ẩn nội dung đã xem",
   "Higher resolution than this Apple TV shows": "Độ phân giải cao hơn mức Apple TV này hiển thị",
   "Highest rated": "Đánh giá cao nhất",
-  "Hold Select on an addon’s catalog to move it up or down.": "Giữ nút Chọn trên danh mục của tiện ích để di chuyển nó lên hoặc xuống.",
   "Home rows": "Các hàng ở Trang chủ",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Các hàng ở Trang chủ được lưu trên trang web Fetch: hãy ghép nối Apple TV này để chọn.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Thời gian chờ luồng, danh mục và chi tiết của mỗi tiện ích trước khi bỏ qua",
@@ -484,5 +483,7 @@
   "Channel number": "Số kênh",
   "Next channel": "Kênh tiếp theo",
   "Previous channel": "Kênh trước",
-  "No guide": "Không có lịch phát sóng"
+  "No guide": "Không có lịch phát sóng",
+  "Hold Select on a row to pin or move it.": "Giữ nút Chọn trên một hàng để ghim hoặc di chuyển nó.",
+  "Reconnecting to %@…": "Đang kết nối lại với %@…"
 }

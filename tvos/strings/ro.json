@@ -177,7 +177,6 @@
   "Hide watched": "Ascunde vizionatele",
   "Higher resolution than this Apple TV shows": "Rezoluție mai mare decât afișează acest Apple TV",
   "Highest rated": "Cele mai bine notate",
-  "Hold Select on an addon’s catalog to move it up or down.": "Țineți apăsat Select pe catalogul unui supliment pentru a-l muta în sus sau în jos.",
   "Home rows": "Rânduri pe ecranul principal",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Rândurile din Acasă sunt păstrate pe site-ul Fetch: asociază acest Apple TV pentru a le alege.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Cât să aștepte stream-urile, cataloagele și detaliile fiecărui supliment înainte de a renunța",
@@ -498,5 +497,7 @@
   "Channel number": "Numărul canalului",
   "Next channel": "Canalul următor",
   "Previous channel": "Canalul anterior",
-  "No guide": "Fără ghid"
+  "No guide": "Fără ghid",
+  "Hold Select on a row to pin or move it.": "Țineți apăsat Select pe un rând pentru a-l fixa sau a-l muta.",
+  "Reconnecting to %@…": "Se reconectează la %@…"
 }

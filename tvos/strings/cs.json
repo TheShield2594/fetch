@@ -184,7 +184,6 @@
   "Hide watched": "Skrýt zhlédnuté",
   "Higher resolution than this Apple TV shows": "Vyšší rozlišení, než tato Apple TV zobrazí",
   "Highest rated": "Nejlépe hodnocené",
-  "Hold Select on an addon’s catalog to move it up or down.": "Podržením Select na katalogu doplňku ho posunete nahoru nebo dolů.",
   "Home rows": "Řádky domovské obrazovky",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Řádky Domů jsou uložené na webu Fetch: spárujte tuto Apple TV, abyste je mohli vybrat.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Jak dlouho čekat na streamy, katalogy a podrobnosti každého doplňku, než se vzdá",
@@ -505,5 +504,7 @@
   "Channel number": "Číslo kanálu",
   "Next channel": "Další kanál",
   "Previous channel": "Předchozí kanál",
-  "No guide": "Bez programu"
+  "No guide": "Bez programu",
+  "Hold Select on a row to pin or move it.": "Podržením Select na řádku ho připnete nebo přesunete.",
+  "Reconnecting to %@…": "Obnovuje se spojení s %@…"
 }

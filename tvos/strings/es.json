@@ -170,7 +170,6 @@
   "Hide watched": "Ocultar vistos",
   "Higher resolution than this Apple TV shows": "Resolución mayor de la que muestra este Apple TV",
   "Highest rated": "Mejor valorados",
-  "Hold Select on an addon’s catalog to move it up or down.": "Mantén pulsado Seleccionar sobre el catálogo de un complemento para moverlo arriba o abajo.",
   "Home rows": "Filas de Inicio",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Las filas de Inicio se guardan en la web de Fetch: vincula este Apple TV para elegirlas.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Cuánto esperar las transmisiones, catálogos y detalles de cada complemento antes de abandonarlo",
@@ -491,5 +490,7 @@
   "Channel number": "Número de canal",
   "Next channel": "Canal siguiente",
   "Previous channel": "Canal anterior",
-  "No guide": "Sin guía"
+  "No guide": "Sin guía",
+  "Hold Select on a row to pin or move it.": "Mantén pulsado Seleccionar sobre una fila para fijarla o moverla.",
+  "Reconnecting to %@…": "Reconectando con %@…"
 }

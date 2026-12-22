@@ -184,7 +184,6 @@
   "Hide watched": "Slėpti žiūrėtus",
   "Higher resolution than this Apple TV shows": "Didesnė raiška, nei rodo šis Apple TV",
   "Highest rated": "Geriausiai įvertinti",
-  "Hold Select on an addon’s catalog to move it up or down.": "Laikykite Select ant priedo katalogo, kad perkeltumėte jį aukštyn arba žemyn.",
   "Home rows": "Pradžios ekrano eilutės",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Pradžios ekrano eilutės saugomos Fetch svetainėje: susiekite šį Apple TV, kad galėtumėte jas pasirinkti.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Kiek laukti kiekvieno priedo srautų, katalogų ir informacijos prieš jo atsisakant",
@@ -505,5 +504,7 @@
   "Channel number": "Kanalo numeris",
   "Next channel": "Kitas kanalas",
   "Previous channel": "Ankstesnis kanalas",
-  "No guide": "Programos nėra"
+  "No guide": "Programos nėra",
+  "Hold Select on a row to pin or move it.": "Laikykite Select ant eilutės, kad ją prisegtumėte arba perkeltumėte.",
+  "Reconnecting to %@…": "Iš naujo jungiamasi prie %@…"
 }

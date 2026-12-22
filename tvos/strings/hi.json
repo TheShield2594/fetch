@@ -170,7 +170,6 @@
   "Hide watched": "देखे हुए छिपाएँ",
   "Higher resolution than this Apple TV shows": "यह Apple TV जितना दिखा सकता है, उससे ज़्यादा रिज़ॉल्यूशन",
   "Highest rated": "सबसे ऊँची रेटिंग",
-  "Hold Select on an addon’s catalog to move it up or down.": "किसी ऐडऑन के कैटलॉग को ऊपर या नीचे ले जाने के लिए उस पर Select दबाकर रखें।",
   "Home rows": "होम की पंक्तियाँ",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "होम की पंक्तियाँ Fetch वेबसाइट पर रखी जाती हैं: उन्हें चुनने के लिए इस Apple TV को पेयर करें।",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "हर ऐडऑन की स्ट्रीम, कैटलॉग और विवरण के लिए छोड़ने से पहले कितना इंतज़ार करें",
@@ -491,5 +490,7 @@
   "Channel number": "चैनल नंबर",
   "Next channel": "अगला चैनल",
   "Previous channel": "पिछला चैनल",
-  "No guide": "कोई गाइड नहीं"
+  "No guide": "कोई गाइड नहीं",
+  "Hold Select on a row to pin or move it.": "किसी पंक्ति को पिन करने या ले जाने के लिए उस पर सिलेक्ट दबाकर रखें।",
+  "Reconnecting to %@…": "%@ से फिर से कनेक्ट हो रहा है…"
 }

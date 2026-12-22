@@ -32,7 +32,7 @@ struct SettingsSearchView: View {
             "Night mode", "Number of channels",
         ]),
         (.skipMarkers, "Skip markers", ["IntroDB"]),
-        (.layout, "Layout", []),
+        (.layout, "Layout", ["Hidden from Up Next"]),
         (.details, "Details", []),
         (.tmdb, "TMDB", ["TMDB API key"]),
         (.mdbListRatings, "MDBList ratings", ["API key"]),

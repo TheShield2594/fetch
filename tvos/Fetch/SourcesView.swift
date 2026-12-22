@@ -12,6 +12,10 @@ import SwiftUI
 /// a show's remembered release), "Finding stream source" shows while the addons answer, up to the
 /// profile's wait, then the pick plays and leaving the player goes back to the title's page. "Play
 /// now" starts the best so far and "Show all sources" (or nothing fitting) shows the list.
+///
+/// A live channel plays at once, whatever auto-play is set to for films and shows: the stream that
+/// last played on it, else the first source that comes in. It shows its list only when asked
+/// ([manual]) or when nothing plays.
 struct SourcesView: View {
     let meta: MetaDetail
     let videoId: String
@@ -87,14 +91,28 @@ struct SourcesView: View {
         }
         .task {
             badges = store.kit.badgeDisplay()
-            reusable = store.kit.reusableLink(videoId: videoId)
+            if isLive, !manual {
+                if let last = store.kit.rememberedLiveSource(type: meta.type, videoId: videoId) {
+                    if store.isSimple {
+                        startSimple(last)
+                    } else {
+                        autoPicked = true
+                        select(last)
+                    }
+                    // Its sources are asked for if it doesn't play ([EpisodePlayback]).
+                    if playing != nil { return }
+                } else if !store.isSimple {
+                    autoPlaying = true
+                }
+            }
+            reusable = isLive ? nil : store.kit.reusableLink(videoId: videoId)
             if store.isSimple, let reusable {
                 startSimple(reusable.source, reusedAt: reusable.savedAtMs)
             } else if let reusable, !manual {
                 // "Reuse last link": Play starts it at once, as on the Android TV.
                 autoPicked = true
                 select(reusable.source, reusedAt: reusable.savedAtMs)
-            } else if !store.isSimple, !manual, store.kit.autoPlayActive(contentId: meta.id, videoId: videoId) {
+            } else if !store.isSimple, !manual, !isLive, store.kit.autoPlayActive(contentId: meta.id, videoId: videoId) {
                 autoStartedAt = Date()
                 autoPlaying = true
             }
@@ -102,8 +120,10 @@ struct SourcesView: View {
                 answers.append(answer)
                 // Ranked by the profile's Stream Selection rules, synced from the website.
                 rank()
-                if simpleWaitOver { startSimpleBest() }
+                if simpleWaitOver || (isLive && !manual) { startSimpleBest() }
                 checkAutoPlay()
+                // A media server opens a stream for each source it lists: none once a channel plays.
+                if isLive, playing != nil { return }
             }
             finished = true
             startSimpleBest()
@@ -153,6 +173,8 @@ struct SourcesView: View {
                             resumeAt: fromStart ? ResumePoint(seconds: 0, percent: 0) : nil)
         }
     }
+
+    private var isLive: Bool { store.kit.isLiveChannel(type: meta.type, id: meta.id, videoId: videoId) }
 
     /// A Simple profile's Play while the addons answer, or why nothing can play.
     private var simpleView: some View {
@@ -284,6 +306,16 @@ extension SourcesView {
     /// Play's own pick for the answers so far: plays it, keeps waiting, or shows the list.
     private func checkAutoPlay() {
         guard autoPlaying else { return }
+        if isLive {
+            if let bestPick {
+                autoPlaying = false
+                autoPicked = true
+                select(bestPick.source)
+            } else if finished {
+                autoPlaying = false
+            }
+            return
+        }
         let elapsed = Int64(Date().timeIntervalSince(autoStartedAt) * 1000)
         let decision = store.kit.autoPlayDecision(
             type: meta.type, answers: answers, contentId: meta.id, videoId: videoId,

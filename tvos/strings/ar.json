@@ -198,7 +198,6 @@
   "Hide watched": "إخفاء ما تمت مشاهدته",
   "Higher resolution than this Apple TV shows": "دقة أعلى مما يعرضه Apple TV هذا",
   "Highest rated": "الأعلى تقييمًا",
-  "Hold Select on an addon’s catalog to move it up or down.": "اضغط مطولاً على زر التحديد فوق كتالوج إضافة لنقله لأعلى أو لأسفل.",
   "Home rows": "صفوف الصفحة الرئيسية",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "صفوف الرئيسية محفوظة في موقع Fetch: اقرن Apple TV هذا لاختيارها.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "مدة انتظار مصادر كل إضافة وكتالوجاتها وتفاصيلها قبل التخلي عنها",
@@ -519,5 +518,7 @@
   "Channel number": "رقم القناة",
   "Next channel": "القناة التالية",
   "Previous channel": "القناة السابقة",
-  "No guide": "لا يوجد دليل"
+  "No guide": "لا يوجد دليل",
+  "Hold Select on a row to pin or move it.": "اضغط مطولاً على زر التحديد فوق صف لتثبيته أو نقله.",
+  "Reconnecting to %@…": "جارٍ إعادة الاتصال بـ %@…"
 }

@@ -163,7 +163,6 @@
   "Hide watched": "Sembunyikan yang sudah ditonton",
   "Higher resolution than this Apple TV shows": "Resolusi lebih tinggi daripada yang dapat ditampilkan Apple TV ini",
   "Highest rated": "Rating tertinggi",
-  "Hold Select on an addon’s catalog to move it up or down.": "Tahan Pilih pada katalog add-on untuk memindahkannya ke atas atau ke bawah.",
   "Home rows": "Baris Beranda",
   "Home's rows are kept on the Fetch website: pair this Apple TV to choose them.": "Baris Beranda disimpan di situs web Fetch: tautkan Apple TV ini untuk memilihnya.",
   "How long to wait for each addon’s streams, catalogs and details before giving up on it": "Berapa lama menunggu stream, katalog, dan detail tiap add-on sebelum menyerah",
@@ -484,5 +483,7 @@
   "Channel number": "Nomor saluran",
   "Next channel": "Saluran berikutnya",
   "Previous channel": "Saluran sebelumnya",
-  "No guide": "Tidak ada panduan"
+  "No guide": "Tidak ada panduan",
+  "Hold Select on a row to pin or move it.": "Tahan Pilih pada baris untuk menyematkan atau memindahkannya.",
+  "Reconnecting to %@…": "Menyambungkan kembali ke %@…"
 }

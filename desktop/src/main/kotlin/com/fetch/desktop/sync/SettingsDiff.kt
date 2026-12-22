@@ -33,6 +33,10 @@ fun RemoteSharedSettings.changedFrom(before: RemoteSharedSettings): RemoteShared
         autoPlayAddons = pick(autoPlayAddons, before.autoPlayAddons),
         episodeQueue = pick(episodeQueue, before.episodeQueue),
         layoutValues = layoutValues?.filter { (k, v) -> before.layoutValues?.get(k) != v }?.takeIf { it.isNotEmpty() },
+        hiddenTitles = hiddenTitles?.let { now ->
+            val then = before.hiddenTitles.orEmpty()
+            now.filter { (k, v) -> then[k] != v } + (then.keys - now.keys).associateWith { null }
+        }?.takeIf { it.isNotEmpty() },
         streamBadges = streamBadges?.changedFrom(before.streamBadges),
         trackingStrings = trackingStrings?.filter { (k, v) -> before.trackingStrings?.get(k) != v }?.takeIf { it.isNotEmpty() },
         trackingInts = trackingInts?.filter { (k, v) -> before.trackingInts?.get(k) != v }?.takeIf { it.isNotEmpty() },

@@ -168,7 +168,7 @@ private fun HealthRow(name: String, health: AddonHealth?, enabled: Boolean = tru
 fun CatalogOrderDialog(state: AppState, onDismiss: () -> Unit) {
     val settings = state.settings
     val catalogs = state.rows.filter { it.filter == null }.distinctBy { it.ordered.tvKey }
-    val ordered = HomeCatalogOrder.ordered(catalogs, settings, { it.key }, { it.ordered.tvKey })
+    val ordered = HomeCatalogOrder.ordered(catalogs, settings) { it.ordered.tvKey }
     val all = catalogs.map { it.ordered }
     val confirm = rememberConfirm()
     AlertDialog(

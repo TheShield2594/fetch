@@ -67,7 +67,7 @@ fun DiscoverGrid(
     }
 
     PosterGrid(
-        items = discover.items.filter(state::allowed),
+        items = discover.items.filter { if (singleCatalog) state.allowed(it) && state.titleVisibility.onHome(it) else state.suggestible(it) },
         state = gridState,
         onOpen = open,
         showLabels = state.settings.showPosterLabels,

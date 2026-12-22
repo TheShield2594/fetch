@@ -116,7 +116,7 @@ fun rememberTitleExtras(state: AppState, meta: Meta?, preview: MetaPreview): Tit
 
 /** More like this from [extras] when it has a row, else TMDB's [tmdbRow]. */
 fun LazyListScope.titleExtras(state: AppState, extras: TitleExtras?, tmdbRow: List<MetaPreview>?) {
-    val row = (extras?.moreLikeThis ?: tmdbRow)?.filter(state::allowed)?.takeIf { it.isNotEmpty() }
+    val row = (extras?.moreLikeThis ?: tmdbRow)?.filter(state::suggestible)?.takeIf { it.isNotEmpty() }
     if (row != null) {
         item(key = "more-like-this") {
             MediaRowView(

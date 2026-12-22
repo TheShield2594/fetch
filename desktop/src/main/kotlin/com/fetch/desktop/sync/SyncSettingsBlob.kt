@@ -1,5 +1,6 @@
 package com.fetch.desktop.sync
 
+import com.fetch.tv.data.hidden.HiddenTitles
 import com.fetch.tv.core.parental.CertificationLevel
 import com.fetch.tv.core.streams.StreamBadgeRules
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
@@ -130,6 +131,9 @@ object SyncSettingsBlob {
                 val (feature, key) = com.fetch.desktop.data.LayoutSync.split(id)
                 ((features?.get(feature) as? JsonObject)?.get(key) as? JsonObject)?.let { id to it }
             }.toMap().takeIf { it.isNotEmpty() },
+            hiddenTitles = (features?.get(HiddenTitles.FEATURE) as? JsonObject)?.let { feature ->
+                feature.keys.filter(HiddenTitles::isKnownKey).mapNotNull { key -> (feature[key] as? JsonObject)?.let { key to it } }.toMap()
+            },
             streamBadges = RemoteStreamBadges(
                 rules = string(STREAM_BADGES, BADGE_RULES_KEY)?.let { raw ->
                     runCatching { badgeJson.decodeFromString(StreamBadgeRules.serializer(), raw).normalized() }.getOrNull()
@@ -304,6 +308,8 @@ object SyncSettingsBlob {
                 set(feature, key, entry)
             }
         }
+        // A null entry removes its key: a title brought back, or "Hide watched" off.
+        settings.hiddenTitles?.forEach { (key, entry) -> edits += Triple(HiddenTitles.FEATURE, key, entry) }
         settings.trackingStrings?.forEach { (key, value) -> if (key in TRACKING_STRINGS) set(TRACKING, key, stringValue(value)) }
         settings.trackingInts?.forEach { (key, value) -> if (key in TRACKING_INTS) set(TRACKING, key, intValue(value)) }
         settings.trackingFlags?.forEach { (key, value) -> if (key in TRACKING_FLAGS) set(TRACKING, key, booleanValue(value)) }

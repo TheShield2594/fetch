@@ -182,6 +182,24 @@ class FetchWebsiteSyncTest {
     }
 
     @Test
+    fun `built-in rows go only to a website that lists them, and come from it once arranged`() {
+        fun builtIn(key: String, enabled: Boolean = true) = SyncCatalogItem("", "", "", enabled = enabled, builtIn = key)
+        val payload = SyncHomeCatalogPayload(
+            items = listOf(builtIn("builtin_watchlist", enabled = false), builtIn("builtin_new_episodes"), SyncCatalogItem("com.a", "movie", "top"))
+                .mapIndexed { i, item -> item.copy(order = i) }
+        )
+        val older = listOf(WebsiteHomeRow("builtin:continue_watching"), WebsiteHomeRow("addon:com.a:movie:top"))
+        assertEquals(older, FetchWebsiteMappings.mergeWebsiteRows(older, payload, older, setOf("com.a")))
+        val current = older + WebsiteHomeRow("builtin:watchlist", placed = false)
+        val merged = FetchWebsiteMappings.mergeWebsiteRows(current, payload, current, setOf("com.a"))
+        assertTrue(merged.first { it.key == "builtin:watchlist" }.hidden)
+        assertFalse(merged.any { it.key == "builtin:new_episodes" })
+        assertEquals(listOf("com.a"), FetchWebsiteMappings.fromWebsiteRows(current, payload).items.map { it.addonId })
+        val down = FetchWebsiteMappings.fromWebsiteRows(merged, SyncHomeCatalogPayload()).items.first { it.builtIn.isNotEmpty() }
+        assertEquals("builtin_watchlist" to false, down.builtIn to down.enabled)
+    }
+
+    @Test
     fun `a catalog row renamed on the website or another device is renamed here`() {
         val local = SyncHomeCatalogPayload(items = listOf(SyncCatalogItem("com.a", "movie", "top", customTitle = "Films")))
         val renamed = FetchWebsiteMappings.fromWebsiteRows(

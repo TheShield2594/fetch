@@ -53,6 +53,11 @@ data class LayoutPrefs(
      * places go to the account with the catalog order and come back from it.
      */
     val homeOrder: List<String> = emptyList(),
+    /**
+     * Home rows pinned to the top, in pin order, by the TV's row keys (a catalog's, `collection_<id>`,
+     * `builtin_watchlist`; a filter row's is its own). Synced with the TV; a pin whose row isn't here is kept.
+     */
+    val pinnedHomeRows: List<String> = emptyList(),
     /** Renamed rows, by TV row key. */
     val customCatalogTitles: Map<String, String> = emptyMap(),
     /** IMDb and TMDB ratings on Home (hero and cards). */
@@ -168,6 +173,11 @@ object LayoutSync {
             e.str()?.let { raw -> runCatching { json.decodeFromString(stringList, raw) }.getOrNull() }
                 ?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()
                 ?.let { p.copy(heroCatalogKeys = it) }
+        },
+        Field(LAYOUT, "pinned_home_catalog_keys", "string", { json.encodeToString(stringList, it.pinnedHomeRows) }) { p, e ->
+            e.str()?.let { raw -> runCatching { json.decodeFromString(stringList, raw) }.getOrNull() }
+                ?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()
+                ?.let { p.copy(pinnedHomeRows = it) }
         },
         bool(LAYOUT, "modern_hero_full_screen_backdrop", { it.fullScreenHeroBackdrop }) { copy(fullScreenHeroBackdrop = it) },
         bool(LAYOUT, "follow_addons_order", { it.followAddonsOrder }) { copy(followAddonsOrder = it) },

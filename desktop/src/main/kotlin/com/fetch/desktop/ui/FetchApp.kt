@@ -344,6 +344,7 @@ private class AppPosterActions(private val state: AppState) : PosterActions {
         add(androidx.compose.foundation.ContextMenuItem(if (watched) tr("Mark as unwatched") else tr("Mark as watched")) {
             state.withImdbId(item) { state.setTitleWatched(it, !watched) }
         })
+        add(androidx.compose.foundation.ContextMenuItem(tr("Not interested")) { state.hideTitle(item) })
         addAll(parentalTitleMenu(state, item))
     }
 

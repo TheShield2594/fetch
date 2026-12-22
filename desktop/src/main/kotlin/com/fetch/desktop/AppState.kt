@@ -1325,7 +1325,7 @@ class AppState(
             }
         }
         if (after.rankingRules != before.rankingRules) rerankSources()
-        if (!applyingFromServer && (after.catalogOrder != before.catalogOrder || after.pinnedCatalogs != before.pinnedCatalogs ||
+        if (!applyingFromServer && (after.catalogOrder != before.catalogOrder ||
                 after.disabledCatalogs != before.disabledCatalogs || after.hideUnreleased != before.hideUnreleased ||
                 after.layout.homeOrder != before.layout.homeOrder)) {
             pushHomeCatalogs()
@@ -1699,27 +1699,62 @@ class AppState(
 
     // --- Home ---
 
-    /** The rows Home shows: pinned catalogs first in pin order, then the rest, minus disabled ones. */
+    private var visibilityCache: Triple<kotlinx.serialization.json.JsonObject, ProgressFile, com.fetch.desktop.home.TitleVisibility>? = null
+
+    /** The titles this profile's suggestions leave out ("Not interested", "Hide watched titles"). */
+    val titleVisibility: com.fetch.desktop.home.TitleVisibility
+        get() {
+            val hidden = settings.hiddenTitles
+            val file = progress
+            visibilityCache?.takeIf { it.first === hidden && it.second === file }?.let { return it.third }
+            return com.fetch.desktop.home.TitleVisibility(com.fetch.tv.data.hidden.HiddenTitles.read(hidden), file)
+                .also { visibilityCache = Triple(hidden, file, it) }
+        }
+
+    /** May [preview] be suggested: allowed for this profile, and not a title it isn't interested in. */
+    fun suggestible(preview: MetaPreview): Boolean = allowed(preview) && !titleVisibility.isNotInterested(preview)
+
+    /** "Not interested": [preview] stops being suggested, on every device of this profile. */
+    fun hideTitle(preview: MetaPreview) = withImdbId(preview) { item ->
+        val title = com.fetch.tv.data.hidden.HiddenTitle(
+            // Both ids it can come back under: the one it has here, and its IMDb id.
+            ids = listOfNotNull(item.id, item.imdbId, preview.id).filter { it.isNotBlank() }.distinct(),
+            type = item.apiType, name = item.name, poster = item.poster, hiddenAt = System.currentTimeMillis()
+        )
+        updateSettings { it.copy(hiddenTitles = com.fetch.tv.data.hidden.HiddenTitles.hide(it.hiddenTitles, title)) }
+        messageWithAction(tr("“%1\$s” won’t be suggested again. Restore it in Settings", item.name), tr("Undo")) { restoreTitle(title) }
+    }
+
+    fun restoreTitle(title: com.fetch.tv.data.hidden.HiddenTitle) =
+        updateSettings { it.copy(hiddenTitles = com.fetch.tv.data.hidden.HiddenTitles.restore(it.hiddenTitles, title)) }
+
+    fun setHideWatched(hide: Boolean) =
+        updateSettings { it.copy(hiddenTitles = com.fetch.tv.data.hidden.HiddenTitles.withHideWatched(it.hiddenTitles, hide)) }
+
+    /** The catalogs Home shows in their order, minus disabled ones. Pins, folders and built-in rows are placed by HomeLayout. */
     val homeRows: List<CatalogRow>
         get() {
             val visible = rows.filter { !com.fetch.desktop.addons.HomeCatalogOrder.isDisabled(settings, it.ordered) }
-            // Pinned rows first, then the catalog order (synced with the TV), then the rest in addon
-            // order. "Follow addons order" keeps addon order (pins still lead). Collections are
-            // placed among these by Layout's Home order (HomeLayout).
-            val ordered = if (settings.layout.followAddonsOrder) {
-                visible.filter { it.key in settings.pinnedCatalogs }.sortedBy { settings.pinnedCatalogs.indexOf(it.key) } +
-                    visible.filter { it.key !in settings.pinnedCatalogs }
-            } else com.fetch.desktop.addons.HomeCatalogOrder.ordered(visible, settings, { it.key }, { it.ordered.tvKey })
+            // The catalog order (synced with the TV), then the rest in addon order. "Follow addons
+            // order" keeps addon order.
+            val ordered = if (settings.layout.followAddonsOrder) visible
+            else com.fetch.desktop.addons.HomeCatalogOrder.ordered(visible, settings) { it.ordered.tvKey }
             // A rating limit hides what it rules out, as on TV, and so does "Hide unreleased".
             val hideUnreleased = settings.hideUnreleased
-            if (limits.maxRating == null && kidsRules?.approvedTitlesOnly != true && titleLists.hidden.isEmpty() && !hideUnreleased) return ordered
-            return ordered.map { row -> row.copy(items = row.items.filter { allowed(it) && !(hideUnreleased && isUnreleased(it)) }) }
+            val visibility = titleVisibility
+            if (limits.maxRating == null && kidsRules?.approvedTitlesOnly != true && titleLists.hidden.isEmpty() && !hideUnreleased && !visibility.filtersHome) return ordered
+            return ordered.map { row -> row.copy(items = row.items.filter { allowed(it) && !(hideUnreleased && isUnreleased(it)) && visibility.onHome(it) }) }
                 // "Approved titles only" empties most catalogs: the approved titles have rows of their own.
                 .filter { kidsRules?.approvedTitlesOnly != true || it.items.isNotEmpty() }
         }
 
-    fun setCatalogPinned(key: String, pinned: Boolean) = updateSettings { s ->
-        s.copy(pinnedCatalogs = if (pinned) (s.pinnedCatalogs - key) + key else s.pinnedCatalogs - key)
+    /** Pins the Home row [tvKey] (a catalog's TV key, a collection's or a built-in row's) to the top, or lets it go. */
+    fun setRowPinned(tvKey: String, pinned: Boolean) =
+        updateSettings { com.fetch.desktop.addons.HomeCatalogOrder.setPinned(it, tvKey, pinned) }
+
+    /** Shows the catalog [tvKey] as a Top 10 chart, or as a plain row. */
+    fun setCatalogChart(tvKey: String, chart: Boolean) = updateSettings { s ->
+        s.copy(chartCatalogs = if (chart) (s.chartCatalogs - tvKey) + tvKey else s.chartCatalogs - tvKey)
     }
 
     fun setCatalogEnabled(key: String, enabled: Boolean) = updateSettings { s ->
@@ -1788,6 +1823,7 @@ class AppState(
         }
         rows.clear()
         rows.addAll(wanted)
+        updateSettings { com.fetch.desktop.addons.HomeCatalogOrder.withSyncedPins(it, wanted.map(CatalogRow::ordered)) }
         val generation = ++rowsGeneration
         wanted.forEach { row ->
             scope.launch {

@@ -228,4 +228,24 @@ class SharedSettingsMergeTest {
         assertFalse(merged.changed)
         assertEquals("long", merged.blob["features"]!!.jsonObject["trakt_settings"]!!.jsonObject["continue_watching_days_cap"]!!.jsonObject["type"]!!.jsonPrimitive.content)
     }
+
+    @Test
+    fun `a title hidden here and one hidden on a TV are both kept, and one brought back goes`() {
+        fun title(id: String) = com.fetch.tv.data.hidden.HiddenTitle(listOf(id), "movie", id, hiddenAt = 1)
+        val rules = com.fetch.tv.data.hidden.HiddenTitles
+        val before = com.fetch.desktop.data.DesktopSettings(hiddenTitles = rules.hide(kotlinx.serialization.json.JsonObject(emptyMap()), title("tt1")))
+        val remote = blob(before.toRemoteSharedSettings())
+        val base = SyncSettingsBlob.sharedSlice(remote)
+        val onTv = rules.withFeature(remote, rules.hide(rules.feature(remote), title("tt2")))
+        val after = before.copy(hiddenTitles = rules.withHideWatched(rules.hide(rules.restore(before.hiddenTitles, title("tt1")), title("tt3")), true))
+        val diff = after.toRemoteSharedSettings().changedFrom(before.toRemoteSharedSettings())!!
+        val merged = SyncSettingsBlob.mergeSharedSettings(onTv, diff, base)
+        val read = SyncSettingsBlob.sharedSettings(merged.blob).applyTo(after)
+        val state = rules.read(read.hiddenTitles)
+        assertEquals(setOf("tt2", "tt3"), state.titles.map { it.name }.toSet())
+        assertEquals(true, state.hideWatched)
+        // Nothing left to send, and a website without the feature leaves this computer's as it is.
+        assertEquals(false, SyncSettingsBlob.mergeSharedSettings(merged.blob, after.toRemoteSharedSettings(), merged.base).changed)
+        assertEquals(after.hiddenTitles, SyncSettingsBlob.sharedSettings(blob(RemoteSharedSettings(theme = "DARK"))).applyTo(after).hiddenTitles)
+    }
 }

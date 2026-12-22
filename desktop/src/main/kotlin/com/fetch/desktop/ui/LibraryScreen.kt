@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import com.fetch.desktop.home.libraryProvider
 import com.fetch.desktop.i18n.tr
 import com.fetch.desktop.poster.withCustomPosterUrls
 import com.fetch.desktop.poster.posterPatternFor
@@ -330,13 +331,5 @@ private fun LibraryFilters(view: LibraryView, query: LibraryQuery, onChange: (Li
 }
 
 /** The Library source Settings › Tracking picks, when this profile has it; else Fetch's own. */
-private fun initialLibrarySource(state: AppState): LibrarySource {
-    val wanted = when (state.settings.tracking.library) {
-        com.fetch.desktop.tracking.LibrarySourceOption.LOCAL -> ListProvider.LOCAL
-        com.fetch.desktop.tracking.LibrarySourceOption.TRAKT -> ListProvider.TRAKT
-        com.fetch.desktop.tracking.LibrarySourceOption.SIMKL -> ListProvider.SIMKL
-        com.fetch.desktop.tracking.LibrarySourceOption.MDBLIST -> ListProvider.MDBLIST
-        com.fetch.desktop.tracking.LibrarySourceOption.FETCH_WEBSITE -> ListProvider.FETCH_WEBSITE
-    }
-    return LibrarySource.Lists(wanted).takeIf { wanted in state.lists.providers } ?: LibrarySource.Local
-}
+private fun initialLibrarySource(state: AppState): LibrarySource =
+    LibrarySource.Lists(state.libraryProvider()).takeIf { state.settings.tracking.library.name == it.provider.name } ?: LibrarySource.Local

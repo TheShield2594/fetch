@@ -14,6 +14,8 @@ val desktopSettingsTitles: Map<String, String> = mapOf(
     "live_tv_start_last_title" to "Start on the last channel",
     "live_tv_teams_title" to "Favourite teams",
     "live_tv_xmltv_title" to "XMLTV guide",
+    "hidden_titles_hide_watched" to "Hide watched titles",
+    "hidden_titles_not_interested" to "Not interested",
     "profile_title" to "Profiles",
     "profile_remember_last_profile" to "Remember last profile",
     "parental_lock_profiles_title" to "Lock profiles without limits",

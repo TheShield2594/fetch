@@ -3,6 +3,7 @@ package com.fetch.tv.ui.screens.home
 import com.fetch.tv.core.livetv.LiveSports
 import com.fetch.tv.core.livetv.LiveSportsProgram
 import com.fetch.tv.core.livetv.LiveTvChannel
+import com.fetch.tv.core.livetv.LiveTvChannelListing
 import com.fetch.tv.core.livetv.LiveTvProgram
 import com.fetch.tv.core.livetv.LiveTvRepository
 import com.fetch.tv.core.livetv.LiveTvSource
@@ -53,7 +54,7 @@ class HomeLiveNowRowTest {
         val later = LiveTvProgram(espn.key, "SportsCenter", now + hour, now + 2 * hour)
         val repository = mockk<LiveTvRepository> {
             coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.WHOLE
-            coEvery { channels(source, null) } returns listOf(espn, bbc)
+            coEvery { channelListing(source, null) } returns LiveTvChannelListing(listOf(espn, bbc))
             coEvery { programs(source, any(), any(), any(), any()) } returns listOf(
                 onNow(espn, "NFL: Bears at Packers"), later, onNow(bbc, "EastEnders")
             )
@@ -88,7 +89,7 @@ class HomeLiveNowRowTest {
         val bbc = channel(source, "BBC One")
         val repository = mockk<LiveTvRepository> {
             coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.WHOLE
-            coEvery { channels(source, null) } returns listOf(espn, bbc)
+            coEvery { channelListing(source, null) } returns LiveTvChannelListing(listOf(espn, bbc))
             coEvery { programs(source, any(), any(), any(), any()) } returns listOf(
                 onNow(espn, "NFL: Bears at Packers"),
                 onNow(bbc, "EastEnders")
@@ -109,8 +110,8 @@ class HomeLiveNowRowTest {
         val other = channel(source, "BBC One")
         val repository = mockk<LiveTvRepository> {
             coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.PER_CHANNEL
-            coEvery { channels(source, "Sports") } returns listOf(inGenre)
-            coEvery { channels(source, null) } returns listOf(other) + named
+            coEvery { channelListing(source, "Sports") } returns LiveTvChannelListing(listOf(inGenre))
+            coEvery { channelListing(source, null) } returns LiveTvChannelListing(listOf(other) + named)
             coEvery { programs(source, any(), any(), any(), any()) } returns listOf(onNow(inGenre, "Duke @ UNC"))
         }
 
@@ -118,7 +119,7 @@ class HomeLiveNowRowTest {
 
         val asked = listOf(inGenre) + named.take(LIVE_NOW_MAX_PER_CHANNEL_LOOKUPS - 1)
         coVerify { repository.programs(source, asked, now, now + LIVE_NOW_GUIDE_WINDOW_MS, true) }
-        coVerify(exactly = 0) { repository.channels(source, "News") }
+        coVerify(exactly = 0) { repository.channelListing(source, "News") }
         // The channel came from the sports genre, which lets a bare fixture count.
         assertTrue(candidates.single().inSportsGenre)
     }
@@ -129,13 +130,13 @@ class HomeLiveNowRowTest {
         val sky = channel(source, "Sky Sports 1")
         val repository = mockk<LiveTvRepository> {
             coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.WHOLE
-            coEvery { channels(source, "Sport") } returns listOf(sky)
+            coEvery { channelListing(source, "Sport") } returns LiveTvChannelListing(listOf(sky))
             coEvery { programs(source, any(), any(), any(), any()) } returns emptyList()
         }
 
         liveNowCandidates(repository, listOf(source), now)
 
-        coVerify(exactly = 0) { repository.channels(source, null) }
+        coVerify(exactly = 0) { repository.channelListing(source, null) }
         coVerify { repository.programs(source, listOf(sky), any(), any(), false) }
     }
 
@@ -149,21 +150,21 @@ class HomeLiveNowRowTest {
         val repository = mockk<LiveTvRepository> {
             coEvery { guideKind(none) } returns LiveTvRepository.GuideKind.NONE
             coEvery { guideKind(failing) } returns LiveTvRepository.GuideKind.WHOLE
-            coEvery { channels(failing, null) } throws IllegalStateException("offline")
+            coEvery { channelListing(failing, null) } throws IllegalStateException("offline")
             coEvery { guideKind(slow) } returns LiveTvRepository.GuideKind.WHOLE
-            coEvery { channels(slow, null) } coAnswers {
+            coEvery { channelListing(slow, null) } coAnswers {
                 delay(10 * LIVE_NOW_SOURCE_TIMEOUT_MS)
-                emptyList()
+                LiveTvChannelListing(emptyList())
             }
             coEvery { guideKind(good) } returns LiveTvRepository.GuideKind.WHOLE
-            coEvery { channels(good, null) } returns listOf(goodChannel)
+            coEvery { channelListing(good, null) } returns LiveTvChannelListing(listOf(goodChannel))
             coEvery { programs(good, any(), any(), any(), any()) } returns listOf(onNow(goodChannel, "NBA: Lakers vs. Celtics"))
         }
 
         val candidates = liveNowCandidates(repository, listOf(none, failing, slow, good), now)
 
         assertEquals(listOf("NBA: Lakers vs. Celtics"), candidates.map { it.program.title })
-        coVerify(exactly = 0) { repository.channels(none, any()) }
+        coVerify(exactly = 0) { repository.channelListing(none, any()) }
     }
 
     @Test
@@ -173,8 +174,8 @@ class HomeLiveNowRowTest {
         val espn = channel(source, "ESPN")
         val repository = mockk<LiveTvRepository> {
             coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.PER_CHANNEL
-            coEvery { channels(source, "Sports") } returns listOf(inGenre)
-            coEvery { channels(source, null) } returns listOf(espn)
+            coEvery { channelListing(source, "Sports") } returns LiveTvChannelListing(listOf(inGenre))
+            coEvery { channelListing(source, null) } returns LiveTvChannelListing(listOf(espn))
             coEvery { programs(source, any(), any(), any(), any()) } returnsMany listOf(
                 listOf(onNow(inGenre, "Duke @ UNC")), listOf(onNow(inGenre, "Bears at Packers")), emptyList()
             )
@@ -189,14 +190,14 @@ class HomeLiveNowRowTest {
         assertEquals("Bears at Packers", second.program.title)
         // Kept channels still know they came from the sports genre.
         assertTrue(second.inSportsGenre)
-        coVerify(exactly = 1) { repository.channels(source, "Sports") }
-        coVerify(exactly = 1) { repository.channels(source, null) }
+        coVerify(exactly = 1) { repository.channelListing(source, "Sports") }
+        coVerify(exactly = 1) { repository.channelListing(source, null) }
         coVerify(exactly = 2) { repository.programs(source, listOf(inGenre, espn), any(), any(), true) }
 
         // After the hour they are listed again.
         clock = LIVE_NOW_CHANNELS_TTL_MS
         liveNowCandidates(repository, listOf(source), now, picks = picks)
-        coVerify(exactly = 2) { repository.channels(source, null) }
+        coVerify(exactly = 2) { repository.channelListing(source, null) }
     }
 
     @Test
@@ -207,8 +208,8 @@ class HomeLiveNowRowTest {
         var genreFails = true
         val repository = mockk<LiveTvRepository> {
             coEvery { guideKind(source) } answers { kind }
-            coEvery { channels(source, "Sports") } answers { if (genreFails) error("offline") else listOf(espn) }
-            coEvery { channels(source, null) } returns listOf(espn)
+            coEvery { channelListing(source, "Sports") } answers { if (genreFails) error("offline") else LiveTvChannelListing(listOf(espn)) }
+            coEvery { channelListing(source, null) } returns LiveTvChannelListing(listOf(espn))
             coEvery { programs(source, any(), any(), any(), any()) } returns emptyList()
         }
         val picks = LiveNowChannelPicks { 0L }
@@ -218,21 +219,40 @@ class HomeLiveNowRowTest {
         look()
         genreFails = false
         look()
-        coVerify(exactly = 2) { repository.channels(source, null) }
+        coVerify(exactly = 2) { repository.channelListing(source, null) }
         look()
-        coVerify(exactly = 2) { repository.channels(source, null) }
+        coVerify(exactly = 2) { repository.channelListing(source, null) }
 
         // A guide file was set: every channel is looked up now, not only the sports ones.
         kind = LiveTvRepository.GuideKind.WHOLE
         look()
-        coVerify(exactly = 3) { repository.channels(source, null) }
+        coVerify(exactly = 3) { repository.channelListing(source, null) }
 
         picks.keepOnly(listOf(source))
         look()
-        coVerify(exactly = 3) { repository.channels(source, null) }
+        coVerify(exactly = 3) { repository.channelListing(source, null) }
         picks.keepOnly(emptyList())
         look()
-        coVerify(exactly = 4) { repository.channels(source, null) }
+        coVerify(exactly = 4) { repository.channelListing(source, null) }
+    }
+
+    @Test
+    fun `channels missing a page are used but listed again at the next look`() = runTest {
+        val source = addonSource("iptv")
+        val espn = channel(source, "ESPN")
+        val fox = channel(source, "FOX")
+        val repository = mockk<LiveTvRepository> {
+            coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.WHOLE
+            coEvery { channelListing(source, null) } returnsMany listOf(
+                LiveTvChannelListing(listOf(espn), complete = false), LiveTvChannelListing(listOf(espn, fox))
+            )
+            coEvery { programs(source, any(), any(), any(), any()) } returns emptyList()
+        }
+        val picks = LiveNowChannelPicks { 0L }
+        repeat(3) { liveNowCandidates(repository, listOf(source), now, picks = picks) }
+        coVerify(exactly = 1) { repository.programs(source, listOf(espn), any(), any(), any()) }
+        coVerify(exactly = 2) { repository.programs(source, listOf(espn, fox), any(), any(), any()) }
+        coVerify(exactly = 2) { repository.channelListing(source, null) }
     }
 
     @Test
@@ -241,12 +261,12 @@ class HomeLiveNowRowTest {
         val espn = channel(source, "ESPN")
         val repository = mockk<LiveTvRepository> {
             coEvery { guideKind(source) } returns LiveTvRepository.GuideKind.WHOLE
-            coEvery { channels(source, null) } returns listOf(espn)
+            coEvery { channelListing(source, null) } returns LiveTvChannelListing(listOf(espn))
             coEvery { programs(source, any(), any(), any(), any()) } returns emptyList()
         }
         val picks = LiveNowChannelPicks { 0L }
         repeat(2) { liveNowCandidates(repository, listOf(source), now, picks = picks) }
-        coVerify(exactly = 2) { repository.channels(source, null) }
+        coVerify(exactly = 2) { repository.channelListing(source, null) }
     }
 
     @Test

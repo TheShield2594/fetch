@@ -142,6 +142,8 @@ class StreamScreenViewModel @Inject constructor(
     private val contentLanguage: String? = savedStateHandle.getOptionalString("contentLanguage")
     private val playbackProfileId: Int = savedStateHandle.get<String>("profileId")?.toIntOrNull()
         ?: profileManager.activeProfileId.value
+    /** The player came back from a channel's kept stream that didn't start (#1686). */
+    private val refreshSources: Boolean = savedStateHandle.get<String>("refreshSources")?.toBooleanStrictOrNull() == true
     private val manualSelection: Boolean = savedStateHandle.get<String>("manualSelection")
         ?.toBooleanStrictOrNull()
         ?: false
@@ -259,7 +261,7 @@ class StreamScreenViewModel @Inject constructor(
             }
         }
         loadMissingMetaDetailsIfNeeded()
-        loadStreams()
+        loadStreams(forceRefresh = refreshSources)
     }
 
     private fun SavedStateHandle.getOptionalString(key: String): String? {
@@ -297,7 +299,7 @@ class StreamScreenViewModel @Inject constructor(
     fun onScreenTimeGranted() {
         _uiState.update { it.copy(screenTimeBlock = null) }
         autoPlayHandledForSession = false
-        loadStreams()
+        loadStreams(forceRefresh = refreshSources)
     }
 
     fun onEvent(event: StreamScreenEvent) {
@@ -381,6 +383,10 @@ class StreamScreenViewModel @Inject constructor(
             contentKey = LiveChannelStreams.cacheKey(contentType, videoId),
             maxAgeMs = LiveChannelStreams.MAX_AGE_MS
         )?.takeIf { LiveChannelStreams.worthTrying(it.url) } ?: return false
+        // An addon that was turned off or taken out has no say in what plays.
+        if (remembered.addonName != embeddedStreamGroupName &&
+            addonRepository.getInstalledAddons().first().enabledAddons().none { it.displayName == remembered.addonName }
+        ) return false
         autoPlayHandledForSession = true
         updateUiStateIfChanged {
             it.copy(
@@ -423,7 +429,8 @@ class StreamScreenViewModel @Inject constructor(
         fileIdx = cached.fileIdx,
         sources = cached.sources,
         contentLanguage = cached.contentLanguage ?: contentLanguage,
-        audioDelayMs = cached.audioDelayMs
+        audioDelayMs = cached.audioDelayMs,
+        addonName = cached.addonName
     )
 
     private suspend fun isAllowedForProfile(): Boolean {

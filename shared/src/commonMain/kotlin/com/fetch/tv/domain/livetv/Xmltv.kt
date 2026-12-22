@@ -170,7 +170,7 @@ class XmltvReader(
                 i = end + 1
                 continue
             }
-            val close = text.indexOf("</$name", end + 1)
+            val close = XmltvText.closingTag(text, name, end + 1)
             val closeEnd = if (close < 0) -1 else XmltvText.tagEnd(text, close + 1)
             if (closeEnd < 0) {
                 // An element that never closes is passed over, so it can't hold the rest of the file.
@@ -321,15 +321,16 @@ internal object XmltvText {
         val found = mutableListOf<String>()
         var i = 0
         while (true) {
-            val open = body.indexOf("<$tag", i)
+            val open = body.indexOf('<', i)
             if (open < 0) break
-            val after = open + 1 + tag.length
+            val markup = afterCommentOrCdata(body, open)
+            if (markup >= 0) { i = markup; continue }
             // `<title-extra>` isn't `<title>`.
-            if (after < body.length && body[after] != '>' && body[after] != '/' && !body[after].isWhitespace()) { i = after; continue }
+            if (!body.startsWith(tag, open + 1) || tagName(body, open + 1) != tag) { i = open + 1; continue }
             val end = tagEnd(body, open + 1)
             if (end < 0) break
             if (body[end - 1] == '/') { i = end + 1; continue }
-            val close = body.indexOf("</$tag", end + 1).let { if (it < 0) body.length else it }
+            val close = closingTag(body, tag, end + 1).let { if (it < 0) body.length else it }
             text(body.substring(end + 1, close)).takeIf { it.isNotEmpty() }?.let(found::add)
             i = close + 1
         }
@@ -346,6 +347,7 @@ internal object XmltvText {
                     appendRange(raw, i + 9, end)
                     i = end + 3
                 }
+                raw.startsWith("<!--", i) -> i = after(raw, "-->", i + 4)
                 raw[i] == '<' -> i = tagEnd(raw, i + 1).let { if (it < 0) raw.length else it + 1 }
                 raw[i] == '&' -> {
                     val semi = raw.indexOf(';', i)
@@ -413,14 +415,33 @@ internal object XmltvText {
         while (true) {
             val open = body.indexOf('<', i)
             if (open < 0) break
-            if (body.startsWith("<!--", open)) { i = after(body, "-->", open + 4); continue }
-            if (body.startsWith("<![CDATA[", open)) { i = after(body, "]]>", open + 9); continue }
+            val markup = afterCommentOrCdata(body, open)
+            if (markup >= 0) { i = markup; continue }
             val end = tagEnd(body, open + 1)
             if (end < 0) break
             if (tagName(body, open + 1) == tag) found += attributes(body, open + 1 + tag.length, end)
             i = end + 1
         }
         return found
+    }
+
+    /** Where `</name` starts, from [from], outside comments and CDATA (a description may quote one). -1 when none. */
+    fun closingTag(text: String, name: String, from: Int): Int {
+        var i = from
+        while (true) {
+            val open = text.indexOf('<', i)
+            if (open < 0) return -1
+            if (text.startsWith("/", open + 1) && text.startsWith(name, open + 2)) return open
+            val markup = afterCommentOrCdata(text, open)
+            i = if (markup >= 0) markup else open + 1
+        }
+    }
+
+    /** Where the comment or CDATA section starting at [open] ends (the end of [text] when it doesn't); -1 when it is neither. */
+    private fun afterCommentOrCdata(text: String, open: Int): Int = when {
+        text.startsWith("<!--", open) -> after(text, "-->", open + 4)
+        text.startsWith("<![CDATA[", open) -> after(text, "]]>", open + 9)
+        else -> -1
     }
 
     /** Where the text after [marker] starts, looking from [from]; the end when it never comes. */

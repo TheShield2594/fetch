@@ -38,10 +38,9 @@ internal class GuideUnpacker(private val maxBytes: Long) {
     private val out = ByteArray(64 * 1024)
     private var total = 0L
 
-    /** gzip files put one after the other are one file; how many ended, and what the current one gave. */
+    /** gzip files put one after the other are one file; and how many ended. */
     private var ended = 0
     private var betweenFiles = false
-    private var given = 0L
     private var restIgnored = false
 
     /** The next [length] of [bytes]; [onBytes] is given what they unpack to, in a buffer that is used again. */
@@ -62,7 +61,8 @@ internal class GuideUnpacker(private val maxBytes: Long) {
     /** The file ended; throws when it was cut short. */
     fun finish(onBytes: (ByteArray, Int) -> Unit) {
         if (!decided && first.isNotEmpty()) onBytes(first, first.size)
-        if (stream != null && !restIgnored && !betweenFiles && (ended == 0 || given > 0)) error("The gzip file is cut short")
+        val zipped = stream ?: return
+        if (!restIgnored && !betweenFiles && (ended == 0 || startedAnother(zipped))) error("The gzip file is cut short")
     }
 
     fun close() {
@@ -99,7 +99,6 @@ internal class GuideUnpacker(private val maxBytes: Long) {
                     if (zipped.avail_in == 0u) return
                     inflateReset(zipped.ptr)
                     betweenFiles = false
-                    given = 0
                 }
                 val (result, produced) = out.usePinned { output ->
                     zipped.next_out = output.addressOf(0).reinterpret()
@@ -107,7 +106,6 @@ internal class GuideUnpacker(private val maxBytes: Long) {
                     inflate(zipped.ptr, Z_NO_FLUSH) to out.size - zipped.avail_out.toInt()
                 }
                 if (produced > 0) {
-                    given += produced
                     give(out, produced, onBytes)
                 }
                 when (result) {
@@ -119,7 +117,7 @@ internal class GuideUnpacker(private val maxBytes: Long) {
                     Z_OK, Z_BUF_ERROR -> if (zipped.avail_in == 0u && produced < out.size) return
                     else -> {
                         // What follows a whole file and isn't another is padding.
-                        if (ended == 0 || given > 0) error("The gzip file is broken")
+                        if (ended == 0 || startedAnother(zipped, refused = true)) error("The gzip file is broken")
                         restIgnored = true
                         return
                     }
@@ -127,6 +125,13 @@ internal class GuideUnpacker(private val maxBytes: Long) {
             }
         }
     }
+
+    /**
+     * Whether what follows a whole file is another one, by its first two bytes, and not padding:
+     * zlib takes both to look at them, and goes no further when they are [refused].
+     */
+    private fun startedAnother(zipped: z_stream, refused: Boolean = false): Boolean =
+        zipped.total_in.toLong() >= if (refused) 3L else 2L
 
     private fun give(bytes: ByteArray, length: Int, onBytes: (ByteArray, Int) -> Unit) {
         total += length

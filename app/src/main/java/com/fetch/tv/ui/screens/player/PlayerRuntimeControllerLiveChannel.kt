@@ -69,11 +69,21 @@ internal fun PlayerRuntimeController.rememberLiveStreamThatPlayed() {
         LiveChannelStreams.onRememberedPlayed(url)
     }
     if (!isLiveChannel() || _uiState.value.isServerStream || !LiveChannelStreams.canRemember(url)) return
+    // A stand-in clip known by its address or redirect was refused before it showed a picture.
+    if (url == placeholderStreamUrl || PlaceholderClipPolicy.hasPlaceholderName(url)) return
     val key = liveStreamCacheKey() ?: return
     val name = _uiState.value.currentStreamName?.takeIf { it.isNotBlank() } ?: title
     val headers = currentHeaders
+    val addonName = currentAddonName
+    // The stream's own delay only: the TV's and the viewer's are added when it plays.
+    val audioDelayMs = audioDelayParts.streamMs.takeIf { it != 0 }
     scope.launch {
-        runSuspendCatching { streamLinkCacheDataStore.save(contentKey = key, url = url, streamName = name, headers = headers) }
+        runSuspendCatching {
+            streamLinkCacheDataStore.save(
+                contentKey = key, url = url, streamName = name, headers = headers,
+                audioDelayMs = audioDelayMs, addonName = addonName
+            )
+        }
             .onFailure { Log.w(PlayerRuntimeController.TAG, "Couldn't keep the channel's stream: ${it.message}") }
     }
 }
@@ -107,9 +117,12 @@ internal fun PlayerRuntimeController.giveUpRememberedLiveStream(): Boolean {
     LiveChannelStreams.onRememberedFailed(url)
     val key = liveStreamCacheKey()
     scope.launch {
-        // Forgotten first, or the stream screen would hand the same one straight back.
+        // The stream screen doesn't try it again this time even if it can't be forgotten.
         withContext(NonCancellable) {
-            if (key != null) runSuspendCatching { streamLinkCacheDataStore.remove(key) }
+            if (key != null) {
+                runSuspendCatching { streamLinkCacheDataStore.remove(key) }
+                    .onFailure { Log.w(PlayerRuntimeController.TAG, "Couldn't forget the channel's stream: ${it.message}") }
+            }
         }
         _uiState.update { it.copy(findLiveStreamAgain = true) }
     }

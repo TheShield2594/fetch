@@ -39,43 +39,55 @@ class LiveTvOfferTest {
     private val offer = LiveTvOffer(
         repository = mockk { every { addonSources } returns sources },
         settings = settings,
-        parentalControls = mockk<ParentalControls> { every { activeProfileRestricted } returns restricted }
+        parentalControls = mockk<ParentalControls> { every { profileRestricted(any()) } returns restricted },
+        profileManager = profiles
     )
 
     @Test
     fun `offered once an addon has live channels`() = runTest {
-        assertEquals("IPTV", offer.addonName.first())
+        assertEquals("IPTV", offer.current.first()?.addonName)
         sources.value = emptyList()
-        assertNull(offer.addonName.first())
+        assertNull(offer.current.first())
     }
 
     @Test
     fun `never offered to a limited profile, nor before its limits are read`() = runTest {
         restricted.value = true
-        assertNull(offer.addonName.first())
+        assertNull(offer.current.first())
         restricted.value = null
-        assertNull(offer.addonName.first())
+        assertNull(offer.current.first())
     }
 
     @Test
     fun `turning it on turns on Live TV and ends the offer`() = runTest {
-        offer.turnOn()
+        offer.turnOn(offer.current.first()!!)
         assertTrue(settings.enabled.first())
-        assertNull(offer.addonName.first())
+        assertNull(offer.current.first())
     }
 
     @Test
     fun `turned down, it isn't made again to that profile`() = runTest {
-        offer.answered()
+        offer.answered(offer.current.first()!!)
         assertFalse(settings.enabled.first())
-        assertNull(offer.addonName.first())
+        assertNull(offer.current.first())
         activeProfile.value = 2
-        assertEquals("IPTV", offer.addonName.first())
+        assertEquals("IPTV", offer.current.first()?.addonName)
     }
 
     @Test
     fun `someone who set Live TV themselves is never asked`() = runTest {
         settings.setEnabled(false)
-        assertNull(offer.addonName.first())
+        assertNull(offer.current.first())
+    }
+
+    @Test
+    fun `an answer is the asked profile's, even when another is active by then`() = runTest {
+        val asked = offer.current.first()!!
+        activeProfile.value = 2
+        offer.turnOn(asked)
+        assertFalse(settings.enabled.first())
+        assertEquals(2, offer.current.first()?.profileId)
+        activeProfile.value = 1
+        assertTrue(settings.enabled.first())
     }
 }

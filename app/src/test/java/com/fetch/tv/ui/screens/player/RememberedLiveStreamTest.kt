@@ -40,7 +40,7 @@ class RememberedLiveStreamTest {
         requestIds += id
         return PlayerRuntimeControllerHarness.create(
             controllerScope,
-            mapOf("requestId" to id, "contentType" to type, "contentId" to "ch1", "videoId" to "ch1", "title" to "One")
+            mapOf("requestId" to id, "contentType" to type, "contentId" to "ch1", "videoId" to "ch1", "title" to "One", "addonName" to "IPTV", "audioDelayMs" to "250")
         )
     }
 
@@ -59,8 +59,25 @@ class RememberedLiveStreamTest {
         controller.rememberLiveStreamThatPlayed()
         scope.runCurrent()
         coVerify(exactly = 1) {
-            controller.streamLinkCacheDataStore.save(contentKey = key, url = url, streamName = any(), headers = any())
+            controller.streamLinkCacheDataStore.save(
+                contentKey = key, url = url, streamName = any(), headers = any(), audioDelayMs = 250, addonName = "IPTV"
+            )
         }
+    }
+
+    @Test
+    fun `a clip refused before it showed a picture isn't kept`() {
+        val controller = controller()
+        controller.placeholderStreamUrl = url
+        controller.rememberLiveStreamThatPlayed()
+        scope.runCurrent()
+        assertNothingKept(controller)
+    }
+
+    private fun assertNothingKept(controller: PlayerRuntimeController) = coVerify(exactly = 0) {
+        controller.streamLinkCacheDataStore.save(
+            any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+        )
     }
 
     @Test
@@ -68,7 +85,7 @@ class RememberedLiveStreamTest {
         val controller = controller(type = "movie")
         controller.rememberLiveStreamThatPlayed()
         scope.runCurrent()
-        coVerify(exactly = 0) { controller.streamLinkCacheDataStore.save(any(), any(), any(), any()) }
+        assertNothingKept(controller)
     }
 
     @Test

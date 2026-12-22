@@ -37,24 +37,28 @@ class LiveTvSettingsDataStore @Inject constructor(
     private val enabledKey = booleanPreferencesKey("live_tv_enabled")
     private val xmltvKey = stringPreferencesKey("xmltv_urls")
 
-    private val preferences = profileManager.activeProfileId.flatMapLatest { id ->
-        factory.get(id, FEATURE).data
-            .catch { error -> if (error is IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw error }
-    }
+    private val preferences = profileManager.activeProfileId.flatMapLatest(::preferencesOf)
+
+    private fun preferencesOf(profileId: Int) = factory.get(profileId, FEATURE).data
+        .catch { error -> if (error is IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw error }
 
     val enabled: Flow<Boolean> = preferences.map { it[enabledKey] ?: DEFAULT_ENABLED }
 
     private val offeredKey = booleanPreferencesKey("live_tv_offered")
 
     /**
-     * Whether this profile may still be offered Live TV (#1681): it never turned it on or off
+     * Whether [profileId] may still be offered Live TV (#1681): it never turned it on or off
      * itself, and hasn't answered the offer.
      */
-    val offerPending: Flow<Boolean> = preferences.map { it[enabledKey] == null && it[offeredKey] != true }
+    fun offerPending(profileId: Int): Flow<Boolean> =
+        preferencesOf(profileId).map { it[enabledKey] == null && it[offeredKey] != true }
 
-    /** The offer was answered, whatever the answer: it isn't made to this profile again. */
-    suspend fun setOffered() {
-        factory.get(profileManager.activeProfileId.value, FEATURE).edit { it[offeredKey] = true }
+    /** The offer was answered, whatever the answer: it isn't made to [profileId] again. [turnOn] also turns Live TV on for it. */
+    suspend fun answerOffer(profileId: Int, turnOn: Boolean) {
+        factory.get(profileId, FEATURE).edit {
+            it[offeredKey] = true
+            if (turnOn) it[enabledKey] = true
+        }
     }
 
     /** XMLTV guide addresses by addon base URL; empty when none is set. */

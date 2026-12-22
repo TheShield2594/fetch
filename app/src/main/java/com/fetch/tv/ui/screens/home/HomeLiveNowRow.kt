@@ -169,7 +169,7 @@ internal class LiveNowChannelPicks(private val clock: () -> Long = SystemClock::
     fun clear() = kept.clear()
 }
 
-/** Lists [source]'s channels and picks those to look up; false when one of its genres couldn't be listed. */
+/** Lists [source]'s channels and picks those to look up; false when some of them couldn't be listed. */
 private suspend fun listPicks(
     repository: LiveTvRepository,
     source: LiveTvSource,
@@ -180,11 +180,16 @@ private suspend fun listPicks(
     val sportsGenreChannels = LinkedHashMap<String, LiveTvChannel>()
     var complete = true
     sportsGenres.forEach { genre ->
-        runSuspendCatching { repository.channels(source, genre) }.onFailure { complete = false }.getOrNull().orEmpty()
-            .forEach { sportsGenreChannels.putIfAbsent(it.key, it) }
+        val listing = runSuspendCatching { repository.channelListing(source, genre) }.getOrNull()
+        if (listing?.complete != true) complete = false
+        listing?.channels.orEmpty().forEach { sportsGenreChannels.putIfAbsent(it.key, it) }
     }
     // A catalog that can't list without a genre has no "every channel" to read.
-    val everyChannel = if (addon?.genreRequired == true) emptyList() else repository.channels(source, null)
+    val everyChannel = if (addon?.genreRequired == true) {
+        emptyList()
+    } else {
+        repository.channelListing(source, null).also { if (!it.complete) complete = false }.channels
+    }
     val whole = kind == LiveTvRepository.GuideKind.WHOLE
     val channels = if (whole) {
         (sportsGenreChannels.values + everyChannel).distinctBy { it.key }

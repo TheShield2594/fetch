@@ -156,7 +156,11 @@ class LiveTvRepository @Inject constructor(
      * The channels of [source]. [genre] narrows an addon catalog to one of its
      * [LiveTvSource.AddonCatalog.genreOptions] (#751); null lists it whole.
      */
-    suspend fun channels(source: LiveTvSource, genre: String? = null): List<LiveTvChannel> = when (source) {
+    suspend fun channels(source: LiveTvSource, genre: String? = null): List<LiveTvChannel> =
+        channelListing(source, genre).channels
+
+    /** [channels], and whether that is all of them: a page after the first may have failed. */
+    suspend fun channelListing(source: LiveTvSource, genre: String? = null): LiveTvChannelListing = when (source) {
         is LiveTvSource.AddonCatalog -> addonChannels(source, genre?.takeIf { it.isNotBlank() })
         is LiveTvSource.MediaServer -> serverRepository.call(source.connectionId) { provider, session ->
             provider.liveTvChannels(session)
@@ -170,7 +174,7 @@ class LiveTvRepository @Inject constructor(
                 logo = channel.logo,
                 description = channel.currentProgram?.title
             )
-        }
+        }.let(::LiveTvChannelListing)
     }
 
     /**
@@ -253,7 +257,7 @@ class LiveTvRepository @Inject constructor(
      * channels. Ids are de-duplicated across pages, so the guide's keys stay unique. A failed
      * first page is an error; a failed later page keeps what already loaded.
      */
-    private suspend fun addonChannels(source: LiveTvSource.AddonCatalog, genre: String?): List<LiveTvChannel> {
+    private suspend fun addonChannels(source: LiveTvSource.AddonCatalog, genre: String?): LiveTvChannelListing {
         val addon = source.addon
         val catalog = source.catalog
         val supportsSkip = catalog.extra.any { it.name.equals("skip", ignoreCase = true) }
@@ -276,7 +280,7 @@ class LiveTvRepository @Inject constructor(
             ).first { it !is NetworkResult.Loading }
             val row = when (result) {
                 is NetworkResult.Success -> result.data
-                is NetworkResult.Error -> if (firstPage) throw LiveTvSourceException(result.message, result.code) else break
+                is NetworkResult.Error -> if (firstPage) throw LiveTvSourceException(result.message, result.code) else return LiveTvChannelListing(channels, complete = false)
                 NetworkResult.Loading -> break
             }
             firstPage = false
@@ -287,7 +291,7 @@ class LiveTvRepository @Inject constructor(
             if (!more) break
             skip = row.nextSkip
         }
-        return channels
+        return LiveTvChannelListing(channels)
     }
 
     companion object {
@@ -313,3 +317,6 @@ class LiveTvRepository @Inject constructor(
             }
     }
 }
+
+/** A source's [channels]; not [complete] when some couldn't be listed. */
+class LiveTvChannelListing(val channels: List<LiveTvChannel>, val complete: Boolean = true)

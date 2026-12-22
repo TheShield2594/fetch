@@ -44,7 +44,7 @@ class LiveTvSettingsDataStore @Inject constructor(
 
     val enabled: Flow<Boolean> = preferences.map { it[enabledKey] ?: DEFAULT_ENABLED }
 
-    private val offeredKey = booleanPreferencesKey("live_tv_offered")
+    private val offeredKey = booleanPreferencesKey(OFFERED_KEY)
 
     /**
      * Whether [profileId] may still be offered Live TV (#1681): it never turned it on or off
@@ -88,7 +88,7 @@ class LiveTvSettingsDataStore @Inject constructor(
         }
     }
 
-    private val remindersKey = stringPreferencesKey("live_tv_reminders")
+    private val remindersKey = stringPreferencesKey(REMINDERS_KEY)
 
     /** This profile's programme reminders (#1680), earliest first; ones already past may be among them. */
     val reminders: Flow<List<LiveTvReminder>> = preferences.map { LiveTvReminder.decode(it[remindersKey]) }
@@ -181,6 +181,13 @@ class LiveTvSettingsDataStore @Inject constructor(
         /** What this TV last watched: about this device, so it stays on it. */
         const val LAST_CHANNEL_KEY = "live_tv_last_channel"
         const val LAST_SOURCE_KEY = "live_tv_last_source"
+
+        /** Reminders pop up on the TV they were set on, and each TV makes its own offer. */
+        const val REMINDERS_KEY = "live_tv_reminders"
+        const val OFFERED_KEY = "live_tv_offered"
+
+        /** The rest is the profile's, on every TV it syncs to and in its backups (#1691). */
+        val KEYS_KEPT_ON_DEVICE = setOf(LAST_CHANNEL_KEY, LAST_SOURCE_KEY, REMINDERS_KEY, OFFERED_KEY)
 
         private val json = Json { ignoreUnknownKeys = true }
         private val urlsSerializer = MapSerializer(String.serializer(), String.serializer())

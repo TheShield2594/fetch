@@ -64,6 +64,12 @@ object TvSyncDefaults {
         const val USE_EPISODE_THUMBNAILS_IN_CW: Boolean = true
     }
 
+    /** `live_tv_settings` */
+    object LiveTvSettings {
+        const val LIVE_TV_ENABLED: Boolean = false
+        const val LIVE_TV_START_ON_LAST_CHANNEL: Boolean = false
+    }
+
     /** `mdblist_settings` */
     object MdblistSettings {
         const val MDBLIST_ENABLED: Boolean = false

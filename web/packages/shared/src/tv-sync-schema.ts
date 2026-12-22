@@ -184,6 +184,27 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "use_episode_thumbnails_in_cw": true
       }
     },
+    "live_tv_settings": {
+      "dynamicKeys": true,
+      "keptOnDevice": [
+        "live_tv_last_channel",
+        "live_tv_last_source",
+        "live_tv_offered",
+        "live_tv_reminders"
+      ],
+      "keys": {
+        "live_tv_enabled": "boolean",
+        "live_tv_favourite_teams": "string",
+        "live_tv_favourites": "string_set",
+        "live_tv_league": "string",
+        "live_tv_start_on_last_channel": "boolean",
+        "xmltv_urls": "string"
+      },
+      "defaults": {
+        "live_tv_enabled": false,
+        "live_tv_start_on_last_channel": false
+      }
+    },
     "mdblist_settings": {
       "dynamicKeys": false,
       "keptOnDevice": [

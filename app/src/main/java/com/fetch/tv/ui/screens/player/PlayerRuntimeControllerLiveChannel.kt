@@ -2,7 +2,10 @@ package com.fetch.tv.ui.screens.player
 
 import android.util.Log
 import com.fetch.tv.core.livetv.LiveChannelStreams
+import com.fetch.tv.core.livetv.LiveTvZapSession
 import com.fetch.tv.core.util.runSuspendCatching
+import com.fetch.tv.data.local.PersistedTrackPreference
+import java.security.MessageDigest
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
@@ -12,6 +15,41 @@ import kotlinx.coroutines.withContext
 /** Whether a live channel is playing, as the stream screen decides it: both use one saved stream. */
 internal fun PlayerRuntimeController.isLiveChannel(): Boolean =
     LiveChannelStreams.isChannel(contentType, currentVideoId, currentSeason, currentEpisode)
+
+private const val LIVE_TRACKS_KEY_PREFIX = "live-tv-source:"
+
+/**
+ * What this title's audio and subtitle choices are saved under: its id, or for a channel of the
+ * guide its source, so a language picked on one channel holds on the next (#1688). The source is
+ * hashed, as its key holds the addon's address.
+ */
+internal fun PlayerRuntimeController.trackPreferenceKey(): String? {
+    val sourceKey = if (isLiveChannel()) LiveTvZapSession.lineupFor(currentVideoId)?.current?.sourceKey else null
+    return sourceKey?.let(::liveTrackPreferenceKey) ?: contentId
+}
+
+internal fun liveTrackPreferenceKey(sourceKey: String): String =
+    LIVE_TRACKS_KEY_PREFIX + MessageDigest.getInstance("SHA-256").digest(sourceKey.toByteArray())
+        .take(12).joinToString("") { "%02x".format(it) }
+
+internal fun isLiveTrackPreferenceKey(key: String): Boolean = key.startsWith(LIVE_TRACKS_KEY_PREFIX)
+
+/**
+ * The choice without what belongs to one channel's stream: track ids, which mean another track on
+ * the next channel, and a subtitle file an addon gave for this one.
+ */
+internal fun PersistedTrackPreference.forAnyChannel(): PersistedTrackPreference {
+    val addonSubtitle = subtitleType == "ADDON"
+    return copy(
+        subtitleType = subtitleType.takeUnless { addonSubtitle },
+        subtitleLanguage = subtitleLanguage.takeUnless { addonSubtitle },
+        subtitleTrackId = null,
+        addonSubtitleId = null,
+        addonSubtitleUrl = null,
+        addonSubtitleAddonName = null,
+        audioTrackId = null
+    )
+}
 
 private fun PlayerRuntimeController.liveStreamCacheKey(): String? {
     val type = contentType?.takeIf { it.isNotBlank() } ?: return null

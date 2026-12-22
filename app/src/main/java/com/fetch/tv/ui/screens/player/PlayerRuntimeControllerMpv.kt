@@ -344,8 +344,11 @@ internal fun PlayerRuntimeController.pauseForLifecycle() {
  * position, so [startForLifecycle] can prepare it again, paused, where it was.
  */
 internal fun PlayerRuntimeController.stopForLifecycle() {
-    // Hidden, not just covered by an overlay: coming back waits for the user to press play.
-    resumePlaybackAfterTransientPause = false
+    // Hidden, not just covered by an overlay: coming back waits for the user to press play. A live
+    // channel that was playing goes on by itself instead, at the live edge: there is no place in it
+    // to come back to (#1688). One the viewer paused stays paused where it was.
+    resumePlaybackAfterTransientPause = resumePlaybackAfterTransientPause &&
+        (isLiveForWatchProgress() || isLiveChannel())
     lifecycleStopped = true
     if (isUsingMpvEngine()) {
         stopMpvForLifecycle()
@@ -372,6 +375,7 @@ internal fun PlayerRuntimeController.startForLifecycle() {
     val player = _exoPlayer ?: return
     if (isUsingMpvEngine()) return
     if (player.playbackState == androidx.media3.common.Player.STATE_IDLE) {
+        if (resumePlaybackAfterTransientPause) player.seekToDefaultPosition()
         player.prepare()
     }
 }
@@ -414,7 +418,8 @@ private fun PlayerRuntimeController.startMpvForLifecycle() {
     if (!isUsingMpvEngine() || isReleasingPlayer || currentStreamUrl.isBlank()) return
     if (position > 0L) pendingSeekPosition = position
     // Paused, as ExoPlayer comes back from its stop: pauseForLifecycle set userPausedManually.
-    userPausedManually = true
+    // A live channel that was playing starts playing instead (#1688).
+    userPausedManually = !resumePlaybackAfterTransientPause
     shouldEnforceAutoplayOnFirstReady = false
     initializeMpvPlayer(currentStreamUrl, currentHeaders, allowEngineFailover = false)
 }
@@ -468,11 +473,12 @@ internal fun PlayerRuntimeController.resumeForLifecycle() {
         pendingBackgroundCrashRecovery = false
         val savedPosition = backgroundCrashSavedPositionMs
         backgroundCrashSavedPositionMs = 0L
-        if (savedPosition > 0L) {
+        if (savedPosition > 0L && !resumeTransientPause) {
             pendingSeekPosition = savedPosition
         }
         if (currentStreamUrl.isNotEmpty()) {
-            initializePlayer(currentStreamUrl, currentHeaders, startPaused = true)
+            if (resumeTransientPause) userPausedManually = false
+            initializePlayer(currentStreamUrl, currentHeaders, startPaused = !resumeTransientPause)
         }
         return
     }

@@ -193,6 +193,23 @@ class MdbListAccountState(
         }
     }
 
+    /** Check everything: whether the connection still works, asked of MDBList; null when not connected. */
+    suspend fun check(): com.fetch.desktop.checks.TrackerProbe? {
+        if (!connected) return null
+        return try {
+            when {
+                withAuth { auth -> user(auth) } != null -> com.fetch.desktop.checks.TrackerProbe.OK
+                // Null while still connected: its token couldn't be refreshed just now.
+                connected -> com.fetch.desktop.checks.TrackerProbe.UNREACHABLE
+                else -> com.fetch.desktop.checks.TrackerProbe.SIGNED_OUT
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            com.fetch.desktop.checks.TrackerProbe.UNREACHABLE
+        }
+    }
+
     // --- Library ---
 
     /**

@@ -3,6 +3,8 @@ package com.fetch.desktop.ui
 import com.fetch.desktop.i18n.tr
 import androidx.compose.runtime.Composable
 import com.fetch.desktop.AppState
+import com.fetch.desktop.Screen
+import com.fetch.desktop.SettingsPage
 import com.fetch.desktop.TrackingService
 
 /** Settings › Tracking: connect Trakt and Simkl with a code, as on the TV app. */
@@ -43,6 +45,13 @@ fun TrackingPage(state: AppState, header: Boolean = true) {
         }
     }
     TrackingOptionsSection(state)
+    SettingsSection(null) {
+        SettingsRow(
+            "Import from another source",
+            tr("Copy watched history and resume points from another connected service, or from a Stremio account, into %1\$s, your source of truth.", tr(state.historyImport.target.inSentence)),
+            onClick = { state.navigate(Screen.Settings(SettingsPage.IMPORT)) }
+        ) { Chevron() }
+    }
     tracking.pending?.let { pending -> SignInDialog(pending.service, pending.code.userCode, pending.code.verificationUrl, onCancel = tracking::cancelSignIn) }
 }
 

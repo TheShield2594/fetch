@@ -43,11 +43,16 @@ data class LiveProgramme(
     /** The media server's id for it, to record it by (#1690); null when it can't be recorded. */
     val recordId: String? = null,
     /** It's an episode, so its whole series can be recorded too. */
-    val inSeries: Boolean = false
+    val inSeries: Boolean = false,
+    /** Where it can be watched from its start, once it has begun (#1695); an http(s) address. */
+    val catchUpUrl: String? = null
 )
 
 /** [url] as a picture's address: trimmed, and only when it is an http(s) one, as guides also hold file names. */
-fun guideImageUrl(url: String?): String? = url?.trim()?.takeIf {
+fun guideImageUrl(url: String?): String? = httpAddress(url)
+
+/** [url] trimmed, when it is an http(s) address. */
+internal fun httpAddress(url: String?): String? = url?.trim()?.takeIf {
     it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
 }
 
@@ -59,15 +64,20 @@ object LiveGuideWindow {
     const val SLOT_MS = 30 * 60 * 1000L
     const val WIDTH_MS = 3 * 60 * 60 * 1000L
     const val MAX_AHEAD_MS = 24 * 60 * 60 * 1000L
+    /** How far back a guide with programmes to watch again goes (#1695). */
+    const val CATCH_UP_MS = 24 * 60 * 60 * 1000L
 
     fun startFor(nowMs: Long): Long = nowMs - (nowMs % SLOT_MS)
 
     fun latestStart(nowMs: Long): Long = startFor(nowMs) + MAX_AHEAD_MS - WIDTH_MS
 
-    fun clamp(windowStartMs: Long, nowMs: Long): Long = windowStartMs.coerceIn(startFor(nowMs), latestStart(nowMs))
+    /** [windowStartMs] kept in range; [behindMs] is how far before now it may start. */
+    fun clamp(windowStartMs: Long, nowMs: Long, behindMs: Long = 0L): Long =
+        windowStartMs.coerceIn(startFor(nowMs) - behindMs, latestStart(nowMs))
 
     /** The window moved by [slots] half hours, clamped. */
-    fun shift(windowStartMs: Long, slots: Int, nowMs: Long): Long = clamp(startFor(windowStartMs) + slots * SLOT_MS, nowMs)
+    fun shift(windowStartMs: Long, slots: Int, nowMs: Long, behindMs: Long = 0L): Long =
+        clamp(startFor(windowStartMs) + slots * SLOT_MS, nowMs, behindMs)
 }
 
 /**
@@ -169,7 +179,12 @@ object LiveTvAddons {
                     startMs = start,
                     endMs = end,
                     description = video.overview?.takeIf { it.isNotBlank() },
-                    image = guideImageUrl(video.thumbnail)
+                    image = guideImageUrl(video.thumbnail),
+                    // A programme that has begun with a stream of its own is one to watch again.
+                    // One that needs headers can't be opened by its address alone.
+                    catchUpUrl = video.streams.firstNotNullOfOrNull { stream ->
+                        httpAddress(stream.url).takeIf { stream.behaviorHints?.proxyHeaders == null }
+                    }
                 )
             }
         }

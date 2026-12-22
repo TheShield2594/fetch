@@ -160,6 +160,11 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   website), how many days Continue Watching goes back, More like this from Trakt, TMDB or Simkl,
   Trakt comments on title pages, and which id a Simkl anime opens with (IMDb, MyAnimeList, Kitsu
   or TVDB).
+- **Import from another source** (Settings › Tracking), as on TV: copies the watched history and
+  resume points of the Fetch website, Trakt, Simkl, MDBList, this computer or a Stremio account
+  (signed in with a code, read once and signed out again) into the source of truth: the watch
+  progress source while it is connected, else this computer. It only adds, and a newer resume
+  point is kept.
 - **Trakt and Simkl** (Settings › Tracking): sign in with a code, as on TV. What you play in mpv
   is scrobbled (stopping at 80% or more marks it watched), and Fetch pulls their Continue
   Watching (resumed by percentage), watched history and watchlist (a Library source). Add to
@@ -351,6 +356,12 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   value. Tab works too, with one stop per row. The focused control wears the TV app's focus
   ring, which shows once Tab or an arrow is used and goes at the next click. An open menu starts
   on the current value and typing jumps to the option that starts with it.
+- **Check everything** (Settings › System), as on TV: whether addons, the website, media servers
+  and trackers answer, free disk space, updates and the computer's clock, green or amber, with
+  each amber row opening the page that fixes it, or checking again when there is none.
+- **Stream speed test** (System › Advanced › Network tests): reads the last played link over one
+  connection and shows its speed beside the video's average bitrate. The link is kept only while
+  Fetch runs.
 - **First run**, as on TV: a fresh install opens a wizard (Server, Sources, Metadata,
   Experience), each step skippable, with Fetch website pairing, an addon link field, media
   servers, TMDB, the MDBList key and Trakt or Simkl right on the step. Existing installs skip it;
@@ -518,9 +529,8 @@ Two Kotlin rules now apply across the module boundary:
 ## Next steps
 
 Whatever the owner and friends need next. On the TV and not here yet: people and media servers in
-Search, AniList and MyAnimeList, importing from other apps, Spotlight, remembering
-a show's audio and subtitle tracks, matching Trakt's episode numbering, Check everything, the speed
-test, and scheduling recordings on a media server.
+Search, AniList and MyAnimeList, Spotlight, remembering a show's audio and subtitle tracks, matching
+Trakt's episode numbering, and scheduling recordings on a media server.
 
 Two standing rules:
 

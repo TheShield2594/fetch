@@ -186,9 +186,10 @@ class PlexServerClient(
     }
 
     private fun streamsOf(account: ServerAccount, item: PlexMetadata): List<ServerStream> =
-        item.media.mapNotNull { media ->
-            val part = media.parts.firstOrNull { it.key != null } ?: return@mapNotNull null
+        item.media.mapIndexedNotNull { index, media ->
+            val part = media.parts.firstOrNull { it.key != null } ?: return@mapIndexedNotNull null
             ServerStream(
+                mediaIndex = index,
                 accountId = account.id,
                 itemId = item.ratingKey,
                 mediaSourceId = media.id.toString(),
@@ -366,6 +367,7 @@ class PlexServerClient(
             "/video/:/transcode/universal/start.m3u8",
             mapOf(
                 "path" to "/library/metadata/${stream.itemId}",
+                "mediaIndex" to stream.mediaIndex.toString(),
                 "partIndex" to "0",
                 "protocol" to "hls",
                 "fastSeek" to "1",

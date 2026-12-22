@@ -212,4 +212,20 @@ class XmltvTest {
         endless.feed("<tv><channel id=")
         assertFailsWith<IllegalArgumentException> { repeat(30) { endless.feed("x".repeat(50_000)) } }
     }
+
+    @Test
+    fun `a programme over by now is kept only when it can be watched again`() {
+        fun programme(start: String, stop: String, title: String, catchUp: String?) =
+            """<programme start="$start +0000" stop="$stop +0000" channel="one"${catchUp?.let { " catchup-id=\"$it\"" }.orEmpty()}><title>$title</title></programme>"""
+        val guide = """<tv><channel id="one"><display-name>One</display-name></channel>""" +
+            programme("20261202090000", "20261202100000", "Again", "https://iptv/again.m3u8?a=1&amp;b=2") +
+            programme("20261202090000", "20261202100000", "Number", "12345") +
+            programme("20261202090000", "20261202100000", "Gone", null) +
+            programme("20261130090000", "20261130100000", "Too old", "https://iptv/old.m3u8") +
+            programme("20261202130000", "20261202140000", "Later", null) + "</tv>"
+        val reader = XmltvReader(from, to, catchUpFromMs = from - 24 * 3_600_000L)
+        reader.feed(guide)
+        val kept = reader.finish().programmesFor("one").map { it.toProgramme("k") }
+        assertEquals(listOf("Again" to "https://iptv/again.m3u8?a=1&b=2", "Later" to null), kept.map { it.title to it.catchUpUrl })
+    }
 }

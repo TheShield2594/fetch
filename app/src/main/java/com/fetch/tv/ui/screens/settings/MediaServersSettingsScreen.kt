@@ -25,6 +25,7 @@ import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.data.mediaserver.ServerConnection
 import com.fetch.tv.data.mediaserver.ServerFailure
+import com.fetch.tv.data.mediaserver.ServerQuality
 import com.fetch.tv.data.mediaserver.ServerSignInMethod
 import com.fetch.tv.ui.theme.FetchTheme
 
@@ -37,6 +38,8 @@ internal fun MediaServersSettingsContent(
     viewModel: MediaServersViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val maxBitrateKbps by viewModel.maxBitrateKbps.collectAsStateWithLifecycle()
+    var choosingQuality by remember { mutableStateOf(false) }
     var signIn by remember { mutableStateOf<ServerSignInRequest?>(null) }
     val connections = uiState.connections
     val focusModifier = initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
@@ -89,7 +92,31 @@ internal fun MediaServersSettingsContent(
                 modifier = if (connections.isEmpty() && provider == viewModel.providers.first()) focusModifier else Modifier
             )
         }
+        if (connections.isNotEmpty()) {
+            item(key = "servers_playback_label") { ServerSectionLabel(stringResource(R.string.servers_section_playback)) }
+            item(key = "servers_quality") {
+                SettingsActionRow(
+                    title = stringResource(R.string.media_server_quality),
+                    subtitle = stringResource(R.string.media_server_quality_subtitle),
+                    value = serverQualityLabel(maxBitrateKbps),
+                    onClick = { choosingQuality = true }
+                )
+            }
+        }
+    }
 
+    if (choosingQuality) {
+        SettingsSingleChoiceDialog(
+            title = stringResource(R.string.media_server_quality),
+            subtitle = stringResource(R.string.media_server_quality_subtitle),
+            options = (ServerQuality.LIMITS_KBPS + null).map { SettingsPickerOption(it, serverQualityLabel(it)) },
+            selectedValue = maxBitrateKbps,
+            onOptionSelected = { kbps ->
+                viewModel.setMaxBitrateKbps(kbps)
+                choosingQuality = false
+            },
+            onDismiss = { choosingQuality = false }
+        )
     }
 
     signIn?.let { request ->
@@ -104,6 +131,10 @@ internal fun MediaServersSettingsContent(
         )
     }
 }
+
+@Composable
+private fun serverQualityLabel(kbps: Int?): String =
+    if (kbps == null) stringResource(R.string.media_server_quality_original) else stringResource(R.string.media_server_quality_mbps, kbps / 1000)
 
 @Composable
 internal fun ServerSectionLabel(text: String) {

@@ -18,6 +18,7 @@ import com.fetch.tv.data.local.TmdbSettingsDataStore
 import com.fetch.tv.data.local.TrailerSettingsDataStore
 import com.fetch.tv.data.local.TraktSettingsDataStore
 import com.fetch.tv.data.local.YouTubeSettingsDataStore
+import com.fetch.tv.data.mediaserver.ServerQualityPreferences
 import com.fetch.tv.data.simkl.SimklAnimeIdPreference
 import com.fetch.tv.domain.model.AppFont
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -53,7 +54,8 @@ class SettingsChangedViewModel @Inject constructor(
     youTube: YouTubeSettingsDataStore,
     animeSkip: AnimeSkipSettingsDataStore,
     profiles: ProfileDataStore,
-    addonTimeouts: AddonTimeoutPreferences
+    addonTimeouts: AddonTimeoutPreferences,
+    serverQuality: ServerQualityPreferences
 ) : ViewModel() {
 
     private val sources: List<Flow<Set<SettingsSearchKey>>> = buildList {
@@ -215,6 +217,7 @@ class SettingsChangedViewModel @Inject constructor(
         add(profiles.confirmExitEnabled.changedRow(SettingsSearchKey(advanced, R.string.advanced_confirm_exit), false))
         add(addonTimeouts.skipSlowAddons.changedRow(SettingsSearchKey(advanced, R.string.advanced_skip_slow_addons), false))
         add(addonTimeouts.timeoutSeconds.changedRow(SettingsSearchKey(advanced, R.string.advanced_addon_timeout), AddonTimeoutPreferences.DEFAULT_TIMEOUT_SECONDS))
+        add(serverQuality.maxBitrateKbps.changedRow(SettingsSearchKey(SettingsCategory.MEDIA_SERVERS, R.string.media_server_quality), null))
         add(deviceLocalPlayer.playerStatsHudButtonEnabled.changedRow(SettingsSearchKey(advanced, R.string.advanced_player_stats_hud), false))
     }
 

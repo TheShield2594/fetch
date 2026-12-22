@@ -258,7 +258,7 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(MEDIA_SERVERS, "servers_sign_in_again"),
     tv(MEDIA_SERVERS, "servers_remove"),
     desktop(MEDIA_SERVERS, "libraries", "jellyfin", "emby", "plex", "refresh libraries", "remove server"),
-    desktop(MEDIA_SERVERS, "media_server_quality", "transcode", "bitrate", "mbps", section = "playback"),
+    both(MEDIA_SERVERS, "media_server_quality", "transcode", "bitrate", "mbps", section = "playback"),
 
     // LIVE_TV (#1692)
     tv(LIVE_TV, "live_tv_title", "iptv", "channels"),
@@ -465,9 +465,14 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(TRACKING, "tracking_mdblist_features_title"),
     tv(TRACKING, "mdblist_library_lists"),
     tv(TRACKING, "tracking_import_title"),
+    desktop(TRACKING, "import_from_another_source", "history", "copy", "stremio", "trakt", "simkl", "mdblist", "move", opens = IMPORT),
     tv(TRACKING, "tracking_import_dialog_title"),
     tv(TRACKING, "tracking_import_done_title"),
     tv(TRACKING, "tracking_import_failed_title"),
+
+    // IMPORT
+    desktop(IMPORT, "import", "history", "watched", "resume points", "copy"),
+    desktop(IMPORT, "import_stremio_account", "stremio", "library"),
 
     // YOUTUBE
     tv(YOUTUBE, "youtube_name"),
@@ -502,12 +507,14 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     desktop(YOUTUBE, "sponsorblock_filler", "sponsorblock", "segment", section = "youtube_sponsor_block_categories_title"),
 
     // CHECK_EVERYTHING
-    tv(CHECK_EVERYTHING, "check_everything_title", "problem", "not working", "status", "health", "diagnostics", "troubleshoot"),
-    tv(CHECK_EVERYTHING, "check_sources_title", "addons", "answering"),
-    tv(CHECK_EVERYTHING, "check_sync_title", "website"),
-    tv(CHECK_EVERYTHING, "check_storage_title", "space", "full"),
-    tv(CHECK_EVERYTHING, "check_update_title", "version"),
-    tv(CHECK_EVERYTHING, "check_clock_title", "time", "date"),
+    both(CHECK_EVERYTHING, "check_everything_title", "problem", "not working", "status", "health", "diagnostics", "troubleshoot"),
+    both(CHECK_EVERYTHING, "check_sources_title", "addons", "answering"),
+    both(CHECK_EVERYTHING, "check_sync_title", "website"),
+    desktop(CHECK_EVERYTHING, "check_servers_title", "jellyfin", "emby", "plex", "answering"),
+    desktop(CHECK_EVERYTHING, "check_trackers_title", "trakt", "simkl", "mdblist", "signed out"),
+    both(CHECK_EVERYTHING, "check_storage_title", "space", "full"),
+    both(CHECK_EVERYTHING, "check_update_title", "version"),
+    both(CHECK_EVERYTHING, "check_clock_title", "time", "date"),
     tv(CHECK_EVERYTHING, "help_section_title", "helper", "support", "remote"),
     tv(CHECK_EVERYTHING, "help_get_help", "helper", "code", "support"),
 
@@ -532,9 +539,9 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(ADVANCED, "advanced_confirm_exit", essential = ON_TV),
     tv(ADVANCED, "advanced_player_stats_hud"),
     tv(ADVANCED, "advanced_diagnostics_to_phone", "report a problem", "bug report", "support", "logs", "qr code"),
-    tv(ADVANCED, "advanced_section_network_tests"),
+    both(ADVANCED, "advanced_section_network_tests"),
     tv(ADVANCED, "stream_test_btn_running"),
-    tv(ADVANCED, "stream_test_card_title"),
+    both(ADVANCED, "stream_test_card_title", "speed test", "bandwidth", "buffering", "slow", "mbps", section = "advanced_section_network_tests"),
     tv(ADVANCED, "advanced_section_cache"),
     tv(ADVANCED, "advanced_clear_cw_cache"),
     tv(ADVANCED, "advanced_section_dv_diagnostics"),

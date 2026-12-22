@@ -69,10 +69,10 @@ object TrackingImportSnapshots {
                 episode = point.episode,
                 episodeTitle = null,
                 position = (point.positionSeconds ?: 0L) * 1000L,
-                duration = (point.durationSeconds ?: 0L) * 1000L,
+                // A percentage saved on its own keeps the length but not the place in it.
+                duration = if (point.positionSeconds == null) 0L else (point.durationSeconds ?: 0L) * 1000L,
                 lastWatched = fetchWebsiteTimestamp(point.pausedAt),
-                // The website's progress is 0–1.
-                progressPercent = (point.progress * 100.0).toFloat(),
+                progressPercent = point.progress.toFloat(),
                 source = WatchProgress.SOURCE_REMOTE_PLAYBACK
             )
         }
@@ -107,7 +107,8 @@ object TrackingImportSnapshots {
         }
         val resume = progress.entries
             // Its own points only: those read from a tracker or the website are theirs.
-            .filter { !it.upNext && !it.hidden && it.positionMs > 0 && it.source == null }
+            // One imported earlier may be a percentage without a position.
+            .filter { !it.upNext && !it.hidden && (it.positionMs > 0 || (it.remotePercent ?: 0f) > 0f) && it.source == null }
             .map { it.toWatchProgress().copy(progressPercent = it.remotePercent) }
             .filter { it.isInProgress() }
         return TrackingImportSnapshot(watched = watched, inProgress = resume)

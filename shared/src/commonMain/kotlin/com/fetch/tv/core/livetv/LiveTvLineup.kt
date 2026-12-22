@@ -40,6 +40,9 @@ data class LiveTvLineup(
         return channels.getOrNull(position - 1)
     }
 
+    /** Whether a channel has a number with a point in it, such as 7.1. */
+    val hasSubchannels: Boolean get() = channels.any { it.number?.contains('.') == true }
+
     /** A channel number without leading zeros, "0" for one that is all zeros; null when blank. */
     private fun numberKey(number: String): String? {
         val trimmed = number.trim()

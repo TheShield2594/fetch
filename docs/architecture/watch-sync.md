@@ -333,9 +333,18 @@ next time its own profile is open; and a stop goes through the tracker of the pr
 played, even when another profile opens before it is sent.
 `scrobble` answers whether the write landed: true when the website took it or when it is a failed
 finish kept in the queue, false otherwise (a pause or a stop short of 80% that failed is not kept).
-The player ignores the answer; the Apple TV's import into the website (`FetchKit.writeImport`,
-used by every import source, Stremio's included) counts a resume point as imported only when it
-is true, and as failed otherwise, so the summary never claims a point the website doesn't have.
+The player ignores the answer.
+An import into the website, the Apple TV's (`FetchKit.writeImport`, used by every import source,
+Stremio's included) and the desktop's (`HistoryImportState`, #1704), sends marks through
+`setWatched` with their own time (`dateUnknown` when there is none) and each resume point as a
+`PUT /playback` (`WebsiteWatchTracker.importPosition`). It isn't a pause: `/scrobble/pause` answers
+404 unless the title is playing, and would pause it where it is. A mark counts as imported when the
+website took it or it waits in the queue below, a point only when the website kept it (it answers
+`playback: null` when a finish just recorded stands instead); anything else counts as failed. Neither import starts from a website it couldn't read again, and the desktop's stops
+writing to a tracker whose account changes while it runs, a request sent again after a 401 included.
+Into Trakt, Simkl or MDBList it sends marks up to 50 to a request
+(`TrackerImportTarget`), as those services limit how often they are written to. Every import plans
+by the shared `planTrackingImport`: it only adds, and keeps whichever resume point is newer.
 
 A mark or unmark made by hand (`FetchWebsiteTracker.setWatched`) shows at once and goes into the
 same queue when the website doesn't take it (#1523): a mark with its own time and `dateUnknown`,

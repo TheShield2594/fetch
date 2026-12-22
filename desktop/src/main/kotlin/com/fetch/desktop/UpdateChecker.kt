@@ -43,6 +43,9 @@ class UpdateChecker(
     /** The last result, for Settings › About ("Fetch is up to date"). */
     var status: String? by mutableStateOf(null)
         private set
+    /** The last check didn't get through, for Settings › Check everything. */
+    var failed by mutableStateOf(false)
+        private set
     /** The banner is hidden after "Later" until a still newer version turns up. */
     var dismissed by mutableStateOf(false)
     /** The version the desktop was last told about, so a notification goes out once per version. */
@@ -71,8 +74,10 @@ class UpdateChecker(
                     notifiedVersion = found.version
                     withContext(Dispatchers.IO) { runCatching { notifier(found) } }
                 }
+                failed = false
                 status = if (found == null) "Fetch ${current()} is up to date" else "Fetch ${found.version} is available"
             } catch (e: Exception) {
+                failed = true
                 status = "Couldn't check for updates: ${e.message}"
             } finally {
                 checking = false

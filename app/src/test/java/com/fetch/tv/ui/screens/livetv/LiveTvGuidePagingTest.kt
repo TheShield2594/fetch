@@ -161,4 +161,32 @@ class LiveTvGuidePagingTest {
             assertEquals(start, viewModel.state.value.windowStartMs)
         }
     }
+
+    @Test
+    fun `the guide goes back before now only with programmes to watch again, and a moved window stays`() = runTest {
+        val repository = repository()
+        var catchUp: String? = null
+        coEvery { repository.programs(addonSource, any(), any(), any()) } answers {
+            val from = thirdArg<Long>()
+            secondArg<List<LiveTvChannel>>().map { LiveTvProgram(it.key, "On ${it.name}", from, from + 3_600_000L, catchUpUrl = catchUp) }
+        }
+        withViewModel(repository) { viewModel ->
+            val start = viewModel.state.value.windowStartMs
+            assertFalse(viewModel.onGuidePage(back = true, nowMs = start))
+            assertEquals(0L, viewModel.state.value.behindMs)
+
+            catchUp = "https://iptv/again.m3u8"
+            viewModel.retryGuide()
+            runCurrent()
+            assertEquals(LiveTvGuideWindow.CATCH_UP_MS, viewModel.state.value.behindMs)
+            assertTrue(viewModel.onGuideEdge(left = true, firstBlock = true, lastBlock = false, nowMs = start))
+            runCurrent()
+            assertEquals(start - slot, viewModel.state.value.windowStartMs)
+
+            // The half hour passes: a window moved back stays where it is.
+            viewModel.refreshGuideIfStale(start + slot + 1)
+            runCurrent()
+            assertEquals(start - slot, viewModel.state.value.windowStartMs)
+        }
+    }
 }

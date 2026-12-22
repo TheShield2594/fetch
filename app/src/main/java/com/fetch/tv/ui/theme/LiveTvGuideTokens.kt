@@ -25,6 +25,9 @@ object LiveTvGuideTokens {
     val recordingImageHeight: Dp = 110.dp
     /** The programme's picture in its details dialog (#1676). */
     val programDetailImageHeight: Dp = 160.dp
+    /** The channel number pad (#1719), with keys as tall as a dialog's buttons. */
+    val numberPadWidth: Dp = 420.dp
+    val numberPadKeyHeight: Dp = 48.dp
     val loadingIndicatorSize: Dp = 48.dp
     val loadingAreaHeight: Dp = 200.dp
 

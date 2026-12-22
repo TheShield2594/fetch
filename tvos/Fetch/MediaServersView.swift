@@ -8,6 +8,7 @@ import SwiftUI
 struct MediaServersSection: View {
     @EnvironmentObject private var store: AddonStore
     @State private var adding: ServerKindChoice?
+    @State private var qualityKbps: Int32 = 0
 
     var body: some View {
         Section {
@@ -37,6 +38,23 @@ struct MediaServersSection: View {
                 PlexLinkView { store.refreshMediaServers() }
             case .jellyfin, .emby:
                 MediaServerSignInView(kind: kind) { store.refreshMediaServers() }
+            }
+        }
+        if !store.mediaServers.isEmpty {
+            Section {
+                Picker(selection: Binding(get: { qualityKbps }, set: { kbps in
+                    qualityKbps = kbps
+                    store.kit.chooseMediaServerQuality(kbps: kbps)
+                })) {
+                    ForEach(store.kit.mediaServerQualityOptions.map(\.int32Value), id: \.self) { kbps in
+                        Text(verbatim: kbps == 0 ? tr("Original") : tr("%@ Mbps", String(kbps / 1000))).tag(kbps)
+                    }
+                } label: {
+                    Text("Media server quality")
+                }
+                .onAppear { qualityKbps = store.kit.mediaServerQualityKbps }
+            } footer: {
+                Text("Original plays the file as it is. A limit makes the server transcode, for slow connections.")
             }
         }
     }

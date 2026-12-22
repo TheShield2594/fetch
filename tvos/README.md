@@ -461,8 +461,10 @@ under one browses the rest (a random order is one page, as the server shuffles e
 Each profile keeps its own rows on this Apple TV; they aren't synced, as they point at this
 device's servers and addons.
 
-Not yet on the Apple TV: a lower-quality (transcoded) choice for slow links (the desktop has one;
-the Android TV doesn't). Jellyfin, Emby and Plex live TV is in the Live TV tab (below).
+**Media server quality** (Original, or 20 down to 2 Mbps) has the server transcode a file over the
+limit, for a slow connection, as on the Android TV and the desktop. It is kept on this Apple TV and
+applies to sources listed from then on. A transcode doesn't carry the file's embedded subtitles, and
+live channels aren't limited. Jellyfin, Emby and Plex live TV is in the Live TV tab (below).
 
 ## Live TV
 

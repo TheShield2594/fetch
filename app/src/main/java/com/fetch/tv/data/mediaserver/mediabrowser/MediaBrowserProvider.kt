@@ -25,6 +25,7 @@ import com.fetch.tv.data.mediaserver.ServerPlaybackEventType
 import com.fetch.tv.data.mediaserver.ServerPlaybackRequest
 import com.fetch.tv.data.mediaserver.ServerPlaybackSession
 import com.fetch.tv.data.mediaserver.ServerPlayerCapabilities
+import com.fetch.tv.data.mediaserver.ServerQuality
 import com.fetch.tv.data.mediaserver.ServerProvider
 import com.fetch.tv.data.mediaserver.ServerSeekThumbnails
 import com.fetch.tv.data.mediaserver.ServerSession
@@ -524,7 +525,7 @@ internal abstract class MediaBrowserProvider(
             mediaSourceId = request.target.mediaSourceId,
             audioStreamIndex = request.audioStreamIndex,
             subtitleStreamIndex = request.subtitleStreamIndex,
-            maxStreamingBitrate = MAX_STREAMING_BITRATE,
+            maxStreamingBitrate = request.capabilities.maxStreamingBitrate,
             enableDirectPlay = request.capabilities.allowDirectPlay,
             // A Live TV channel's source has to be opened before it plays; the server ignores
             // this for anything that isn't live (#660).
@@ -565,8 +566,12 @@ internal abstract class MediaBrowserProvider(
         val source = info.mediaSources.firstOrNull { it.id == request.target.mediaSourceId }
             ?: info.mediaSources.firstOrNull { !it.isPlaceholder }
             ?: throw ServerException(ServerFailure.NOT_FOUND)
+        // The server is told the limit and offers a transcode for what is over it; one that still
+        // says the file can play as it is is held to it here.
+        val overLimit = source.transcodingUrl != null &&
+            ServerQuality.isOver(source.bitrate, request.capabilities.maxBitrateKbps)
         val (url, method) = when {
-            source.supportsDirectPlay && request.capabilities.allowDirectPlay -> buildUrl(
+            source.supportsDirectPlay && request.capabilities.allowDirectPlay && !overLimit -> buildUrl(
                 session.apiRoot,
                 "/Videos/${pathSegment(itemId)}/stream",
                 mapOf(
@@ -895,9 +900,13 @@ internal abstract class MediaBrowserProvider(
         ServerMediaKind.MIXED -> "Movie,Series"
     }
 
+    /** What the server may send at most, in bps: "Media server quality", or as good as no limit. */
+    private val ServerPlayerCapabilities.maxStreamingBitrate: Long
+        get() = maxBitrateKbps?.let { it * 1_000L } ?: MAX_STREAMING_BITRATE
+
     private fun deviceProfile(capabilities: ServerPlayerCapabilities) = DeviceProfile(
         name = "Fetch",
-        maxStreamingBitrate = MAX_STREAMING_BITRATE,
+        maxStreamingBitrate = capabilities.maxStreamingBitrate,
         directPlayProfiles = if (capabilities.allowDirectPlay) {
             listOf(DirectPlayProfile())
         } else {

@@ -151,7 +151,10 @@ enum class SettingsPage(val id: SettingsPageId) {
     APPEARANCE(SettingsPageId.APPEARANCE),
     ACCOUNT(SettingsPageId.ACCOUNT),
     TRACKING(SettingsPageId.TRACKING),
+    /** Tracking › Import from another source. */
+    IMPORT(SettingsPageId.IMPORT),
     YOUTUBE(SettingsPageId.YOUTUBE),
+    CHECK_EVERYTHING(SettingsPageId.CHECK_EVERYTHING),
     /** System › Advanced: the Essential / Advanced switch, as on TV. */
     ADVANCED(SettingsPageId.ADVANCED),
     ABOUT(SettingsPageId.ABOUT);
@@ -582,6 +585,18 @@ class AppState(
         mdbListAccount,
         com.fetch.desktop.mdblist.MdbListSyncClient(mdbListHttp),
         com.fetch.desktop.mdblist.mdbListSyncCacheFile(profileDir(profile))
+    )
+
+    /** Tracking › Import from another source: history copied from another service, or a Stremio account. */
+    val historyImport = com.fetch.desktop.tracking.HistoryImportState(
+        scope, tracking, mdbListTracker, websiteTracking,
+        com.fetch.tv.data.stremio.StremioAccountClient(com.fetch.tv.data.remote.http.OkHttpTransport(okhttp3.OkHttpClient())),
+        available = { com.fetch.desktop.ui.availableProgressSources(this) },
+        effectiveSource = { watchProgressSource },
+        progress = { progress },
+        saveProgress = ::saveImportedProgress,
+        episodes = { id -> withContext(Dispatchers.IO) { client.meta(activeAddons, "series", id) }?.videos },
+        onImported = ::syncTracking
     )
 
     val mdbListRatings = com.fetch.desktop.mdblist.MdbListRatingsState(
@@ -1226,6 +1241,59 @@ class AppState(
             if (resume.isNotEmpty()) saveImportedProgress(WatchHistory.mergeRemote(progress, resume, emptySet()))
         }
     }
+
+    /** Settings › Advanced: the speed of the last played stream's server. */
+    val speedTest = com.fetch.desktop.checks.StreamSpeedState(scope)
+
+    /** Settings › Check everything. */
+    val checks = com.fetch.desktop.checks.CheckEverythingState(scope, object : com.fetch.desktop.checks.CheckProbes {
+        private val clock = com.fetch.desktop.checks.ClockReader()
+
+        override suspend fun sources(): List<com.fetch.desktop.checks.ProbeAnswer> {
+            val disabled = store.loadDisabled()
+            val answers = com.fetch.desktop.checks.probeEach(activeAddons, { it.displayName }) { addon ->
+                withContext(Dispatchers.IO) { client.fetchAddon(addon.baseUrl) }
+            }
+            // Those that didn't answer at start-up have no name yet, only their address.
+            val unreachable = unreachableAddons.map { it.first }.filter { it !in disabled }
+            return answers + com.fetch.desktop.checks.probeEach(unreachable, { com.fetch.desktop.ui.displayHost(it) }) { url ->
+                withContext(Dispatchers.IO) { client.fetchAddon(url) }
+            }
+        }
+
+        override suspend fun sync(): com.fetch.desktop.checks.SyncProbe {
+            fun signedOut() = if (website?.file?.signedOutByWebsite == true) com.fetch.desktop.checks.SyncProbe.SIGNED_OUT else com.fetch.desktop.checks.SyncProbe.NOT_SET_UP
+            if (website?.isPaired != true) return signedOut()
+            syncAccount()
+            syncJob?.join()
+            return when {
+                !website.isPaired -> signedOut()
+                accountSyncError != null -> com.fetch.desktop.checks.SyncProbe.UNREACHABLE
+                else -> com.fetch.desktop.checks.SyncProbe.IN_SYNC
+            }
+        }
+
+        override suspend fun servers() = com.fetch.desktop.checks.probeEach(servers.enabled, { it.name }) { servers.probe(it) }
+
+        override suspend fun trackers(): List<Pair<String, com.fetch.desktop.checks.TrackerProbe>> = kotlinx.coroutines.coroutineScope {
+            val unreachable = com.fetch.desktop.checks.TrackerProbe.UNREACHABLE
+            val connected = tracking.connected.map { service ->
+                async { service.label to (withTimeoutOrNull(com.fetch.desktop.checks.PROBE_TIMEOUT_MS) { tracking.check(service) } ?: unreachable) }
+            }
+            val mdblist = if (mdbListAccount.connected) async {
+                com.fetch.desktop.checks.CheckEverythingState.MDBLIST to
+                    (withTimeoutOrNull(com.fetch.desktop.checks.PROBE_TIMEOUT_MS) { mdbListAccount.check() } ?: unreachable)
+            } else null
+            (connected + listOfNotNull(mdblist)).awaitAll()
+        }
+
+        override suspend fun freeBytes(): Long? = withContext(Dispatchers.IO) {
+            // The folder is made on the first save, and a missing path reads as 0.
+            generateSequence(com.fetch.desktop.data.AppDirs.config) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace
+        }
+
+        override suspend fun clock() = clock.read()
+    })
 
     // --- YouTube ---
 
@@ -2969,6 +3037,7 @@ class AppState(
             when (val result = ExternalPlayer.play(played, label, start = resume, options = options)) {
                 is ExternalPlayer.Result.Started -> {
                     message = if (resume != null) "Resuming in ${result.player}" else "Opening in ${result.player}"
+                    rememberForSpeedTest(played, target)
                     followProgress(result, target, serverStream, skipper, segments, link)
                 }
                 is ExternalPlayer.Result.Failed -> {
@@ -3592,6 +3661,12 @@ class AppState(
         return starting.await()
     }
 
+    /** [stream] went to a player: Settings › Advanced's speed test reads that link. */
+    private fun rememberForSpeedTest(stream: Stream, target: PlaybackTarget) {
+        val url = ExternalPlayer.playableUrl(stream)?.takeUnless(ExternalPlayer::isYouTubePage) ?: return
+        speedTest.played(url, stream.behaviorHints?.proxyHeaders?.request.orEmpty(), target.videoId)
+    }
+
     private suspend fun playEmbedded(
         original: Stream,
         stream: Stream,
@@ -3641,6 +3716,7 @@ class AppState(
         extras.startGuide(target)
         val load = ++session.loads
         val refused = session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty())
+        rememberForSpeedTest(stream, target)
         reportRefusedMpvOptions(refused)
         watchForStalls(session, load)
         if (session.loads == 1 && settings.player.videoFit != VideoFit.FIT) setFit(settings.player.videoFit)
@@ -4135,6 +4211,7 @@ class AppState(
     private fun recordProgress(target: PlaybackTarget, sample: MpvProgress.Sample, creditsStartMs: Long?, movedOn: Boolean) {
         val positionMs = (sample.positionSec * 1000).toLong()
         val durationMs = (sample.durationSec * 1000).toLong()
+        speedTest.playedLength(target.videoId, durationMs)
         val before = progress
         saveProgress(
             WatchHistory.record(

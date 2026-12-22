@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Star
 import androidx.tv.material3.Icon
 import androidx.compose.runtime.Composable
@@ -70,6 +71,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.fetch.tv.R
 import com.fetch.tv.core.livetv.LiveTvChannel
+import com.fetch.tv.core.livetv.LiveTvLineup
 import com.fetch.tv.core.livetv.LiveTvProgram
 import com.fetch.tv.core.livetv.LiveTvRecording
 import com.fetch.tv.core.livetv.LiveTvReminder
@@ -104,6 +106,7 @@ private const val VISIBLE_ROWS_DEBOUNCE_MS = 250L
 fun LiveTvScreen(
     onPlayChannel: (LiveTvChannel) -> Unit,
     onPlayRecording: (LiveTvRecording) -> Unit,
+    onPlayCatchUp: (LiveTvChannel, LiveTvProgram) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: LiveTvViewModel = hiltViewModel()
 ) {
@@ -190,6 +193,10 @@ fun LiveTvScreen(
                     onSelectGenre = viewModel::selectGenre,
                     onFavouritesOnly = viewModel::setFavouritesOnly,
                     onSearch = viewModel::search,
+                    onPlayChannel = { channel ->
+                        viewModel.onPlay(channel)
+                        onPlayChannel(channel)
+                    },
                     onNow = viewModel::onGuideNow,
                     onPage = { back -> viewModel.onGuidePage(back) }
                 )
@@ -200,6 +207,7 @@ fun LiveTvScreen(
                         viewModel.onPlay(channel)
                         onPlayChannel(channel)
                     },
+                    onPlayCatchUp = onPlayCatchUp,
                     onRetry = { state.selectedKey?.let(viewModel::select) },
                     onRetryGuide = viewModel::retryGuide,
                     onProgramOpened = viewModel::onProgramOpened,
@@ -229,6 +237,7 @@ private fun GuideFilters(
     onSelectGenre: (String?) -> Unit,
     onFavouritesOnly: (Boolean) -> Unit,
     onSearch: (String) -> Unit,
+    onPlayChannel: (LiveTvChannel) -> Unit,
     onNow: () -> Unit,
     onPage: (back: Boolean) -> Unit
 ) {
@@ -250,7 +259,24 @@ private fun GuideFilters(
             onDismiss = { searching = false }
         )
     }
-    val atNow = state.windowStartMs <= LiveTvGuideWindow.startFor(nowMs)
+    var enteringNumber by remember { mutableStateOf(false) }
+    if (enteringNumber) {
+        // Any channel by its own number; by place, in the list the player is given ([LiveTvViewModel.onPlay]).
+        val lineup = remember(state.channels, state.shownChannels) {
+            val numbered = state.channels.any { !it.number.isNullOrBlank() }
+            LiveTvLineup(if (numbered) state.channels else state.shownChannels, currentKey = "")
+        }
+        LiveChannelNumberDialog(
+            find = remember(lineup) { lineup::byNumber },
+            subchannels = remember(lineup) { lineup.hasSubchannels },
+            onTune = {
+                enteringNumber = false
+                onPlayChannel(it)
+            },
+            onDismiss = { enteringNumber = false }
+        )
+    }
+    val atNow = state.windowStartMs == LiveTvGuideWindow.startFor(nowMs)
     Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
             if (hasGuide) {
@@ -263,6 +289,13 @@ private fun GuideFilters(
                         },
                         selected = state.query.isNotEmpty(),
                         onClick = { searching = true }
+                    )
+                }
+                item(key = "number") {
+                    FetchChip(
+                        label = stringResource(R.string.live_tv_channel_number),
+                        selected = false,
+                        onClick = { enteringNumber = true }
                     )
                 }
                 // All three stay in place at the ends of the guide, so the one just pressed keeps focus.
@@ -326,6 +359,7 @@ private fun LiveTvGuide(
     state: LiveTvUiState,
     nowMs: Long,
     onPlayChannel: (LiveTvChannel) -> Unit,
+    onPlayCatchUp: (LiveTvChannel, LiveTvProgram) -> Unit,
     onRetry: () -> Unit,
     onRetryGuide: () -> Unit,
     onProgramOpened: (LiveTvChannel, LiveTvProgram) -> Unit,
@@ -347,6 +381,12 @@ private fun LiveTvGuide(
             program = program,
             // One left open until it starts has nothing to remind of any more.
             upcoming = program.startMs > nowMs,
+            onWatchFromStart = program.catchUpUrl?.takeIf { program.startMs <= nowMs }?.let {
+                {
+                    detail = null
+                    onPlayCatchUp(channel, program)
+                }
+            },
             reminderSet = LiveTvReminder.keyOf(channel.key, program.startMs) in state.reminders,
             onToggleReminder = { onToggleReminder(channel, program) },
             record = state.record?.takeIf { it.program == program && it.channel.key == channel.key && program.endMs > nowMs },
@@ -438,7 +478,13 @@ private fun LiveTvGuide(
                         reminders = state.reminders,
                         onPlay = { onPlayChannel(channel) },
                         onOpenProgram = { program ->
-                            if (program.startMs > nowMs) detail = channel to program else onPlayChannel(channel)
+                            when {
+                                program.startMs > nowMs -> detail = channel to program
+                                program.endMs > nowMs -> onPlayChannel(channel)
+                                program.catchUpUrl != null -> onPlayCatchUp(channel, program)
+                                // Over, with nothing to watch again: the channel would play something else.
+                                else -> detail = channel to program
+                            }
                         },
                         onShowDetails = { program -> detail = channel to program },
                         onToggleFavourite = { onToggleFavourite(channel) },
@@ -589,6 +635,8 @@ private fun ChannelRow(
                     val live = nowMs in program.startMs until program.endMs
                     val reminderSet = LiveTvReminder.keyOf(channel.key, program.startMs) in reminders
                     val reminderText = stringResource(R.string.live_tv_reminder_set)
+                    val watchAgain = program.catchUpUrl != null && program.startMs <= nowMs
+                    val watchAgainText = stringResource(R.string.live_tv_catch_up)
                     // Keyed by programme, so the focused block keeps focus while the window moves under it.
                     key(program.startMs) {
                         GuideCell(
@@ -604,14 +652,16 @@ private fun ChannelRow(
                                 .semantics {
                                     contentDescription = "${channel.name}, ${program.title}, " +
                                         "${format.format(Date(program.startMs))}–${format.format(Date(program.endMs))}" +
-                                        if (reminderSet) ", $reminderText" else ""
+                                        (if (reminderSet) ", $reminderText" else "") +
+                                        if (watchAgain) ", $watchAgainText" else ""
                                 }
                         ) {
                             ProgramText(
                                 title = program.title,
                                 subtitle = "${format.format(Date(program.startMs))}–${format.format(Date(program.endMs))}",
                                 live = live,
-                                reminderSet = reminderSet
+                                reminderSet = reminderSet,
+                                watchAgain = watchAgain
                             )
                         }
                     }
@@ -682,15 +732,20 @@ private fun rememberGuideTimeFormat(): DateFormat {
 }
 
 @Composable
-private fun ProgramText(title: String, subtitle: String?, live: Boolean, reminderSet: Boolean = false) {
+private fun ProgramText(title: String, subtitle: String?, live: Boolean, reminderSet: Boolean = false, watchAgain: Boolean = false) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
     ) {
-        if (reminderSet) {
+        val mark = when {
+            reminderSet -> Icons.Default.Notifications
+            watchAgain -> Icons.Default.Replay
+            else -> null
+        }
+        if (mark != null) {
             // Named by the cell's own description.
             Icon(
-                imageVector = Icons.Default.Notifications,
+                imageVector = mark,
                 contentDescription = null,
                 tint = FetchTheme.colors.Secondary,
                 modifier = Modifier.size(LiveTvGuideTokens.favouriteIconSize)
@@ -732,6 +787,8 @@ private fun ProgramDetailDialog(
     program: LiveTvProgram,
     /** It hasn't started, so it can be reminded of, and the channel shows something else now. */
     upcoming: Boolean,
+    /** Plays it from its start (#1695); null when it can't be, or hasn't begun. */
+    onWatchFromStart: (() -> Unit)?,
     reminderSet: Boolean,
     onToggleReminder: () -> Unit,
     /** What the server will record of it (#1690); null when it can't be recorded. */
@@ -777,6 +834,11 @@ private fun ProgramDetailDialog(
             )
             DetailButton(onClick = onToggleReminder, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (reminderSet) R.string.live_tv_reminder_remove else R.string.live_tv_remind_me))
+            }
+        }
+        if (onWatchFromStart != null) {
+            DetailButton(onClick = onWatchFromStart, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.live_tv_watch_from_start))
             }
         }
         DetailButton(onClick = onWatch, modifier = Modifier.fillMaxWidth()) {

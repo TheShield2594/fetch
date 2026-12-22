@@ -65,6 +65,9 @@ data class TrackedItem(
     }
 }
 
+/** A movie or episode to add to a service's watched history, watched at [watchedAtMs] (null: now). */
+data class HistoryMark(val item: TrackedItem, val watchedAtMs: Long? = null)
+
 /** Something started and not finished on a service (Continue Watching). */
 data class RemotePlayback(
     val item: TrackedItem,

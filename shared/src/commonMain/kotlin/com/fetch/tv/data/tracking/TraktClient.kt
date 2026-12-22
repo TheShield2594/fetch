@@ -246,6 +246,18 @@ class TraktClient(
     suspend fun addToHistory(tokens: TrackingTokens, item: TrackedItem, watchedAtMs: Long? = null) =
         changeHistory(tokens, item, remove = false, watchedAtMs = watchedAtMs)
 
+    /**
+     * Adds every one of [marks] to the watched history in one request (POST sync/history), for an
+     * import. Answers how many Trakt couldn't add because it doesn't know the title or episode.
+     */
+    suspend fun addAllToHistory(tokens: TrackingTokens, marks: List<HistoryMark>): Int {
+        val known = marks.filter { it.item.imdbId.imdbOrNull() != null && (it.item.isMovie || it.item.isEpisode) }
+        if (known.isEmpty()) return marks.size
+        val body = historyBody(known) { idsObject(it.imdbId.trim()) }
+        val answer = post(base + "sync/history", body, tokens).requireOk(SERVICE, "history update")
+        return marks.size - known.size + historyNotFound(answer.body, known)
+    }
+
     /** Takes a movie or one episode out of the watched history (POST sync/history/remove). */
     suspend fun removeFromHistory(tokens: TrackingTokens, item: TrackedItem) = changeHistory(tokens, item, remove = true)
 

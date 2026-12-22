@@ -7,6 +7,7 @@ import com.fetch.tv.data.mediaserver.ServerException
 import com.fetch.tv.data.mediaserver.ServerFailure
 import com.fetch.tv.data.mediaserver.ServerLinkCode
 import com.fetch.tv.data.mediaserver.ServerProvider
+import com.fetch.tv.data.mediaserver.ServerQualityPreferences
 import com.fetch.tv.data.mediaserver.ServerRepository
 import com.fetch.tv.data.mediaserver.ServerSignIn
 import com.fetch.tv.data.mediaserver.ServersUiState
@@ -42,8 +43,14 @@ data class ServerLinkState(
 
 @HiltViewModel
 class MediaServersViewModel @Inject constructor(
-    private val repository: ServerRepository
+    private val repository: ServerRepository,
+    private val quality: ServerQualityPreferences
 ) : ViewModel() {
+    /** "Media server quality" in kbps; null for Original. */
+    val maxBitrateKbps: StateFlow<Int?> = quality.maxBitrateKbps
+
+    fun setMaxBitrateKbps(kbps: Int?) = quality.setMaxBitrateKbps(kbps)
+
     val uiState: StateFlow<ServersUiState> = repository.uiState
 
     val providers: List<ServerProvider>

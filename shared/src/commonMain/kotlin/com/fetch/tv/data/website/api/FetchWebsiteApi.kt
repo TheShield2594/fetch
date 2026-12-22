@@ -25,6 +25,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 // The Fetch website's API, shared by the desktop and Apple TV apps. The Android app has its own
@@ -566,9 +567,10 @@ class FetchWebsiteClient(
     suspend fun playback(profileId: String, profileToken: String?): List<WebsitePlayback> =
         json.decodeFromString(WebsitePlaybackBody.serializer(), authedText("playback?limit=200", profileId = profileId, profileToken = profileToken)).playback
 
-    /** Saves where playback is now; a resume point, never a watch. */
-    suspend fun putPlayback(profileId: String, profileToken: String?, body: JsonObject) {
-        authedText("playback", "PUT", body.toString(), profileId = profileId, profileToken = profileToken)
+    /** Saves where playback is now; a resume point, never a watch. False when the website kept a finish just recorded instead. */
+    suspend fun putPlayback(profileId: String, profileToken: String?, body: JsonObject): Boolean {
+        val answer = authedText("playback", "PUT", body.toString(), profileId = profileId, profileToken = profileToken)
+        return runCatching { json.parseToJsonElement(answer).jsonObject["playback"] }.getOrNull() != JsonNull
     }
 
     /** Drops a resume point; one that is already gone (404) counts as dropped. */

@@ -272,6 +272,8 @@ class PlexServerClientTest {
         val url = client.transcodeUrl(account(), stream, 2500)!!.toHttpUrl()
         assertEquals("/video/:/transcode/universal/start.m3u8", url.encodedPath)
         assertEquals("/library/metadata/54", url.queryParameter("path"))
+        assertEquals("0", url.queryParameter("mediaIndex"))
+        assertEquals("1", client.transcodeUrl(account(), stream.copy(mediaIndex = 1), 2500)!!.toHttpUrl().queryParameter("mediaIndex"))
         assertEquals("hls", url.queryParameter("protocol"))
         assertEquals("0", url.queryParameter("directPlay"))
         assertEquals("1", url.queryParameter("directStream"))

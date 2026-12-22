@@ -212,10 +212,15 @@ class LocalLibraryTest {
                 url.endsWith("/api/logout") -> HttpResponse(200, """{"result":{"success":true}}""")
                 url.startsWith("https://fetch.example.com/api") -> when (url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
                     "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"}]}""")
-                    "/playback" -> HttpResponse(200, """{"playback":[]}""")
+                    // The website doesn't take the second film's point: it is lost, not kept to send again.
+                    "/playback" -> when {
+                        request.method != "PUT" -> HttpResponse(200, """{"playback":[]}""")
+                        "tt2" in request.body.orEmpty() -> HttpResponse(503, """{"error":"Unavailable"}""")
+                        else -> HttpResponse(200, "{}")
+                    }
                     "/watch/state" -> HttpResponse(200, """{"movies":[],"episodes":[],"dropped":[]}""")
-                    // The website refuses the second film's pause: it is lost, not kept to send again.
-                    "/scrobble/pause" -> if ("tt2" in request.body.orEmpty()) HttpResponse(503, """{"error":"Unavailable"}""") else HttpResponse(200, "{}")
+                    // Nothing is playing on the website, so it takes no pause.
+                    "/scrobble/pause" -> HttpResponse(404, """{"error":"Not found"}""")
                     else -> HttpResponse(200, "{}")
                 }
                 else -> HttpResponse(404, "")
@@ -237,8 +242,8 @@ class LocalLibraryTest {
 
         assertNull(failure)
         assertEquals(ImportPlaces.FETCH, summary!!.target.id)
-        assertTrue(http.sent.any { it.url.endsWith("/scrobble/pause") && "tt1" in it.body.orEmpty() })
-        assertTrue(http.sent.any { it.url.endsWith("/scrobble/pause") && "tt2" in it.body.orEmpty() })
+        assertTrue(http.sent.any { it.method == "PUT" && it.url.endsWith("/playback") && "tt1" in it.body.orEmpty() })
+        assertTrue(http.sent.any { it.method == "PUT" && it.url.endsWith("/playback") && "tt2" in it.body.orEmpty() })
         assertEquals(1, summary.progressImported)
         assertEquals(1, summary.failed)
     }

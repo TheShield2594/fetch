@@ -195,7 +195,31 @@ class TrackingState(
         TrackingService.SIMKL -> simkl.userName(tokens)
     }
 
+    /** Check everything: whether [service]'s sign-in still works, asked of the service itself; null when not connected. */
+    suspend fun check(service: TrackingService): com.fetch.desktop.checks.TrackerProbe? {
+        if (account(service) == null) return null
+        return try {
+            withTokens(service) { userName(service, it) }?.let { com.fetch.desktop.checks.TrackerProbe.OK }
+                ?: com.fetch.desktop.checks.TrackerProbe.SIGNED_OUT
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            com.fetch.desktop.checks.TrackerProbe.UNREACHABLE
+        }
+    }
+
+    private val connections = java.util.concurrent.ConcurrentHashMap<TrackingService, Int>()
+
+    /** Counts [service]'s sign-ins and sign-outs: the same number is the same account, its tokens refreshed or not. */
+    fun connection(service: TrackingService): Int = connections[service] ?: 0
+
     internal fun setAccount(service: TrackingService, account: TrackingAccount?) {
+        // Before the account itself: whoever holds the new tokens sees the new number.
+        connections.merge(service, 1, Int::plus)
+        replaceAccount(service, account)
+    }
+
+    private fun replaceAccount(service: TrackingService, account: TrackingAccount?) {
         accounts = when (service) {
             TrackingService.TRAKT -> accounts.copy(trakt = account)
             TrackingService.SIMKL -> accounts.copy(simkl = account)
@@ -271,7 +295,7 @@ class TrackingState(
         val current = accounts.trakt ?: return@withLock null
         if (current.tokens != used) return@withLock current.tokens
         try {
-            trakt.refresh(current.tokens).also { setAccount(TrackingService.TRAKT, current.copy(tokens = it)) }
+            trakt.refresh(current.tokens).also { replaceAccount(TrackingService.TRAKT, current.copy(tokens = it)) }
         } catch (_: TrackingAuthException) {
             null
         }

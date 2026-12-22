@@ -15,9 +15,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Coming back to the app with a channel on (#1688): it goes on, live, if it was playing. */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = android.app.Application::class)
 class LiveChannelLifecycleTest {
     private val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher())
     private var state = Player.STATE_READY

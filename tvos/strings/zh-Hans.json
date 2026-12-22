@@ -485,5 +485,11 @@
   "Previous channel": "上一个频道",
   "No guide": "无节目单",
   "Hold Select on a row to pin or move it.": "在某一行上按住选择键可将其置顶或移动。",
-  "Reconnecting to %@…": "正在重新连接 %@…"
+  "Reconnecting to %@…": "正在重新连接 %@…",
+  "Black": "黑色",
+  "Light gray": "浅灰色",
+  "Green": "绿色",
+  "Magenta": "品红色",
+  "Red": "红色",
+  "Orange": "橙色"
 }

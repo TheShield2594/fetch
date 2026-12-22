@@ -520,5 +520,11 @@
   "Previous channel": "القناة السابقة",
   "No guide": "لا يوجد دليل",
   "Hold Select on a row to pin or move it.": "اضغط مطولاً على زر التحديد فوق صف لتثبيته أو نقله.",
-  "Reconnecting to %@…": "جارٍ إعادة الاتصال بـ %@…"
+  "Reconnecting to %@…": "جارٍ إعادة الاتصال بـ %@…",
+  "Black": "أسود",
+  "Light gray": "رمادي فاتح",
+  "Green": "أخضر",
+  "Magenta": "أرجواني",
+  "Red": "أحمر",
+  "Orange": "برتقالي"
 }

@@ -518,8 +518,8 @@ exists there.
     switch, with badges above or below the row. Patterns run on RE2 (2e).
   - A source's menu offers "Prefer this addon" and "Never play <group> releases", saved
     in the profile's rules on the website (`sourceRules`, `addSourceRule`). The rest of the
-    rules and the badge packs can be read but not edited on the Apple TV (edit them on the
-    website).
+    rules are edited in Settings › Playback › Stream ranking (shared `RankingRuleRows`,
+    `RankingRulesView`); the badge packs are read here but edited on the website.
 - [~] **The player.** Two engines; #1543 confirms the choice on a real Apple TV.
   - AVPlayer for HLS and MP4/MOV (by the address); a source it can't open goes to mpv.
   - mpv through MPVKit 1.1.1 (LGPL product), `vo=gpu-next` with Vulkan over MoltenVK into a
@@ -1171,6 +1171,9 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   kit's `DeviceSettingsStore` (`device-settings.json` per profile), read through
   `FetchKit.syncedJson` by layout, TMDB, MDBList, trailers, hero, More like this and Anime Skip;
   Tracking isn't offered unpaired, so the watch-sync rules for an unpaired Apple TV are unchanged.
+  Playback's Player interface, Subtitles and Streams pages are `SyncedSettingRows` pages too; a
+  choice with a unit (a language, seconds, hours, percent) is worded by the app. The player,
+  subtitle, ranking and badge readers use `syncedJson`, so these work unpaired as well.
   Shows removed from Continue Watching stay off Next Up on every device (the synced
   `dismissed_next_up_keys`), restored in Settings › Layout › Hidden from Up Next. Not yet:
   MDBList's library lists.

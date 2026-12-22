@@ -216,6 +216,15 @@ object SyncedPlayerDisplay {
         )
     }
 
+    /** Whether [settings] say anything of how subtitles look. */
+    fun hasSubtitleStyle(settings: JsonObject): Boolean {
+        val player = (settings["features"] as? JsonObject)?.get(PLAYER_FEATURE) as? JsonObject ?: return false
+        return listOf(
+            SUBTITLE_SIZE_KEY, SUBTITLE_BOLD_KEY, SUBTITLE_OUTLINE_KEY, SUBTITLE_OFFSET_KEY, SUBTITLE_TEXT_COLOR_KEY,
+            SUBTITLE_BACKGROUND_COLOR_KEY, SUBTITLE_OUTLINE_COLOR_KEY
+        ).any { it in player }
+    }
+
     /**
      * [settings] with the parts of [style] the Apple TV's player edits written as the Android TV
      * stores them (each value with its type): size, bold, outline, position and the text and

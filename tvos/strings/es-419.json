@@ -492,5 +492,11 @@
   "Previous channel": "Canal anterior",
   "No guide": "Sin guía",
   "Hold Select on a row to pin or move it.": "Mantén presionado Seleccionar sobre una fila para fijarla o moverla.",
-  "Reconnecting to %@…": "Reconectando con %@…"
+  "Reconnecting to %@…": "Reconectando con %@…",
+  "Black": "Negro",
+  "Light gray": "Gris claro",
+  "Green": "Verde",
+  "Magenta": "Magenta",
+  "Red": "Rojo",
+  "Orange": "Naranja"
 }

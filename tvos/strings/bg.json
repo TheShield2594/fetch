@@ -492,5 +492,11 @@
   "Previous channel": "Предишен канал",
   "No guide": "Няма програма",
   "Hold Select on a row to pin or move it.": "Задръжте Select върху ред, за да го закачите или преместите.",
-  "Reconnecting to %@…": "Повторно свързване с %@…"
+  "Reconnecting to %@…": "Повторно свързване с %@…",
+  "Black": "Черно",
+  "Light gray": "Светлосиво",
+  "Green": "Зелено",
+  "Magenta": "Магента",
+  "Red": "Червено",
+  "Orange": "Оранжево"
 }

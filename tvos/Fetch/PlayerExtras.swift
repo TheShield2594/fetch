@@ -403,15 +403,11 @@ final class PlayerExtrasModel: ObservableObject {
         }
     }
 
-    /// Saves the subtitle style: in the profile's settings on the website, or on this Apple TV
+    /// Saves the subtitle style in the profile's settings: on the website, or on this Apple TV
     /// while it isn't signed in. Saves go one at a time, the latest style last, so a slower
     /// earlier one can't land over it; one the website refused says so, and the next change
     /// tries again.
     func saveSubtitleStyle(_ style: SubtitleStyleSummary) {
-        guard kit.isPaired else {
-            DeviceSubtitleStyle.save(style)
-            return
-        }
         unsavedSubtitleStyle = style
         guard !savingSubtitleStyle else { return }
         savingSubtitleStyle = true

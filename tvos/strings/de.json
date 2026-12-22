@@ -492,5 +492,11 @@
   "Previous channel": "Vorheriger Sender",
   "No guide": "Kein Programm verfügbar",
   "Hold Select on a row to pin or move it.": "Halten Sie Auswählen auf einer Zeile gedrückt, um sie anzuheften oder zu verschieben.",
-  "Reconnecting to %@…": "Verbindung zu %@ wird wiederhergestellt …"
+  "Reconnecting to %@…": "Verbindung zu %@ wird wiederhergestellt …",
+  "Black": "Schwarz",
+  "Light gray": "Hellgrau",
+  "Green": "Grün",
+  "Magenta": "Magenta",
+  "Red": "Rot",
+  "Orange": "Orange"
 }

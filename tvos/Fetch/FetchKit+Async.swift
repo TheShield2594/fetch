@@ -109,6 +109,14 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Sets a Best match rule; false when it wasn't saved.
+    func saveRankingRule(id: String, values: [String]) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in
+            self.setRankingRule(id: id, values: values, completion: completion)
+        }
+        return saved.boolValue
+    }
+
     // MARK: Collections editor
 
     func loadEditableCollections() async throws -> [EditableCollection] {
@@ -567,8 +575,7 @@ extension FetchKit {
         return saved.boolValue
     }
 
-    /// Saves the player's subtitle style in the profile's settings on the website; false while
-    /// this Apple TV isn't signed in (it keeps the style itself then).
+    /// Saves the player's subtitle style in the profile's settings; false when it wasn't saved.
     func saveSubtitles(_ style: SubtitleStyleSummary) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in self.saveSubtitleStyle(style: style, completion: completion) }
         return saved.boolValue

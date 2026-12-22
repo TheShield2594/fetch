@@ -20,6 +20,7 @@ import com.fetch.tv.core.streams.inPlainWords
 import com.fetch.tv.core.streams.StreamBadgeSettings
 import com.fetch.tv.core.streams.SyncedStreamBadges
 import com.fetch.tv.core.streams.streamSizeBadgeLabel
+import com.fetch.tv.core.streams.ranking.RankingRuleRows
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import com.fetch.tv.core.streams.ranking.StreamTitleParser
 import com.fetch.tv.core.streams.ranking.SyncedRankingRules
@@ -160,7 +161,6 @@ import com.fetch.tv.data.anime.ANIME_WATCHED_PERCENT
 import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
-import com.fetch.tv.core.player.PlayerDisplaySettings
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.home.BestMatchPick
 import com.fetch.tv.core.home.ReadyRules
@@ -4442,8 +4442,7 @@ class FetchKit internal constructor(
      * what this Apple TV plays. Call it again as each answer comes in.
      */
     fun rankSources(answers: List<AddonStreams>): RankedSources =
-        // Signing out keeps the settings file, so its rules must not outlive the pairing.
-        rankSources(answers, if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules())
+        rankSources(answers, rankingRules())
 
     /**
      * How each source answered a search for [videoId]'s sources so far ([answers]; [finished] once
@@ -4464,9 +4463,7 @@ class FetchKit internal constructor(
     /** How the profile shows badges on the source list: synced from the website, the defaults while unpaired. */
     fun badgeDisplay(): BadgeDisplay = badgeSettings().toDisplay()
 
-    /** Signing out keeps the settings file, so, as with ranking, its badges must not outlive the pairing. */
-    private fun badgeSettings(): StreamBadgeSettings =
-        if (account.isPaired) SyncedStreamBadges.from(account.settings(currentSlot).settings) else StreamBadgeSettings()
+    private fun badgeSettings(): StreamBadgeSettings = syncedJson()?.let { SyncedStreamBadges.from(it) } ?: StreamBadgeSettings()
 
     // --- Player extras: skip segments, Up Next, next-episode autoplay ---
 
@@ -4507,24 +4504,24 @@ class FetchKit internal constructor(
 
     /**
      * The player's display settings: the profile's synced ones (the Android TV's clock, pause
-     * overlay, advisory, loading screen, skip silence, resolution cap and subtitle style), the
-     * Android TV's defaults while unpaired. [deviceSubtitleStyle] is the style this Apple TV keeps
-     * ([SubtitleStyleSummary.encoded]), used while unpaired.
+     * overlay, advisory, loading screen, skip silence, resolution cap and subtitle style), those
+     * kept on this Apple TV while unpaired. [deviceSubtitleStyle] is the style an earlier build
+     * kept here ([SubtitleStyleSummary.encoded]), used while unpaired until the style is changed.
      */
     fun playerDisplay(deviceSubtitleStyle: String?): PlayerDisplaySummary {
-        if (account.isPaired) return PlayerDisplaySummary.of(SyncedPlayerDisplay.from(account.settings(currentSlot).settings))
-        val settings = PlayerDisplaySettings()
+        val synced = syncedJson() ?: JsonObject(emptyMap())
+        val settings = SyncedPlayerDisplay.from(synced)
+        if (account.isPaired || SyncedPlayerDisplay.hasSubtitleStyle(synced)) return PlayerDisplaySummary.of(settings)
         return PlayerDisplaySummary.of(settings, SubtitleStyleSummary.decode(deviceSubtitleStyle)?.style ?: settings.subtitles)
     }
 
     /**
      * Saves the player's subtitle style (size, bold, outline, position, colours) in the profile's
-     * settings on the website, where the Android TV reads it. True once saved; false while this
-     * Apple TV isn't signed in, which keeps the style itself.
+     * settings: on the website, where the Android TV reads it, or on this Apple TV while it isn't
+     * signed in. True once saved.
      */
     fun saveSubtitleStyle(style: SubtitleStyleSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        if (!account.isPaired) return@run false
-        account.editSettings(currentSlot) { settings -> SyncedPlayerDisplay.withSubtitleStyle(settings, style.style) }
+        editSynced { settings -> SyncedPlayerDisplay.withSubtitleStyle(settings, style.style) }
     }
 
     /**
@@ -4553,7 +4550,8 @@ class FetchKit internal constructor(
 
     /**
      * A page of the profile's synced settings for Settings to edit ([SyncedSettingRows.HOME],
-     * [SyncedSettingRows.DETAILS], [SyncedSettingRows.TMDB_PAGE]); empty while unpaired.
+     * [SyncedSettingRows.DETAILS], [SyncedSettingRows.TMDB_PAGE]…): the website's, or those kept on
+     * this Apple TV while unpaired (Tracking isn't offered then).
      */
     fun syncedSettings(page: String): List<SyncedSettingSectionSummary> {
         // Settings › Tracking's sources are the website's: unpaired, the Apple TV follows its defaults (watch-sync.md).
@@ -4578,7 +4576,7 @@ class FetchKit internal constructor(
                         row.feature, row.key, row.title, row.subtitle, isToggle = false, on = false,
                         value = SyncedSettingRows.choice(settings, row),
                         options = SyncedSettingRows.options(settings, row).map { SettingOptionSummary(it.value, it.label) },
-                        available = available
+                        available = available, unit = row.unit?.name?.lowercase()
                     )
                 }
             })
@@ -4728,14 +4726,11 @@ class FetchKit internal constructor(
     }
 
     /**
-     * The profile's subtitle choices for one playback, synced from the website (the Android TV's
-     * defaults while unpaired). [deviceLanguage]: this Apple TV's language, for "Same as the TV".
+     * The profile's subtitle choices for one playback, synced from the website (those kept on this
+     * Apple TV while unpaired). [deviceLanguage]: this Apple TV's language, for "Same as the TV".
      */
     fun subtitleSession(deviceLanguage: String): SubtitleSession = SubtitleSession(
-        SubtitlePreferences.from(
-            if (account.isPaired) account.settings(currentSlot).settings else JsonObject(emptyMap()),
-            deviceLanguage,
-        ),
+        SubtitlePreferences.from(syncedJson() ?: JsonObject(emptyMap()), deviceLanguage),
     )
 
     /**
@@ -5084,7 +5079,7 @@ class FetchKit internal constructor(
      */
     fun youTubeExtras(videoId: String, kids: Boolean, deviceLanguage: String, completion: (YouTubeExtrasSummary?, String?) -> Unit): FetchRequest =
         run(completion) {
-            val settings = if (account.isPaired) account.settings(currentSlot).settings else JsonObject(emptyMap())
+            val settings = syncedJson() ?: JsonObject(emptyMap())
             youtube.extras(videoId, kids, SubtitlePreferences.from(settings, deviceLanguage).targets)
         }
 
@@ -5252,9 +5247,20 @@ class FetchKit internal constructor(
     private val autoPlaySelection = StreamAutoPlaySelection(isPlayable = { it.playableUrl() != null })
     private val nextSources = NextSourceRules(autoPlaySelection)
 
-    /** The profile's Stream Selection rules: synced from the website, the defaults while unpaired. */
-    private fun rankingRules(): StreamRankingRules =
-        if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules()
+    /** The profile's Stream Selection rules: synced from the website, those kept on this Apple TV while unpaired. */
+    private fun rankingRules(): StreamRankingRules = syncedJson()?.let { SyncedRankingRules.from(it) } ?: StreamRankingRules()
+
+    /** The Best match rules for Settings › Playback › Stream ranking, as they are now. */
+    fun rankingRuleSections(): List<RankingSectionSummary> =
+        RankingRuleRows.sections(rankingRules()).map { section -> RankingSectionSummary(section.title, section.rows.map(::RankingRuleSummary)) }
+
+    /** What the rules contradict each other on, in English to translate. */
+    fun rankingConflicts(): List<String> = RankingRuleRows.conflicts(rankingRules())
+
+    /** Sets the rule [id] to [values] ([RankingRuleSummary.values]; "true"/"false" for a switch), where [setSyncedToggle] saves. */
+    fun setRankingRule(id: String, values: List<String>, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editSynced { settings -> SyncedRankingRules.with(settings, RankingRuleRows.with(SyncedRankingRules.from(settings), id, values)) }
+    }
 
     /** [answers]' sources ranked as the shared rules want them, with the summary each came from. */
     private class RankedStreams(val ranked: List<RankedStream>, private val summaries: List<StreamSummary>) {

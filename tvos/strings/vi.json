@@ -485,5 +485,11 @@
   "Previous channel": "Kênh trước",
   "No guide": "Không có lịch phát sóng",
   "Hold Select on a row to pin or move it.": "Giữ nút Chọn trên một hàng để ghim hoặc di chuyển nó.",
-  "Reconnecting to %@…": "Đang kết nối lại với %@…"
+  "Reconnecting to %@…": "Đang kết nối lại với %@…",
+  "Black": "Đen",
+  "Light gray": "Xám nhạt",
+  "Green": "Xanh lá",
+  "Magenta": "Đỏ tươi",
+  "Red": "Đỏ",
+  "Orange": "Cam"
 }

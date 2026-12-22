@@ -492,5 +492,11 @@
   "Previous channel": "Forrige kanal",
   "No guide": "Ingen programoversigt",
   "Hold Select on a row to pin or move it.": "Hold Vælg nede på en række for at fastgøre eller flytte den.",
-  "Reconnecting to %@…": "Genopretter forbindelsen til %@…"
+  "Reconnecting to %@…": "Genopretter forbindelsen til %@…",
+  "Black": "Sort",
+  "Light gray": "Lysegrå",
+  "Green": "Grøn",
+  "Magenta": "Magenta",
+  "Red": "Rød",
+  "Orange": "Orange"
 }

@@ -119,4 +119,62 @@ class SyncedSettingRowsTest {
         val anime = SyncedSettingRows.withToggle(settings("{}"), toggle("animeskip_settings", "animeskip_enabled"), true)
         assertTrue(com.fetch.tv.core.player.SyncedPlayerExtras.from(anime).animeSkipEnabled)
     }
+
+    @Test
+    fun `the player's and subtitles' rows are read as the players read them`() {
+        val player = "player_settings"
+        var stored = settings("""{"features":{"player_settings":{"subtitle_use_system_caption_style":{"type":"boolean","value":true}}}}""")
+        stored = SyncedSettingRows.withToggle(stored, toggle(player, "osd_clock_enabled"), false)
+        stored = SyncedSettingRows.withChoice(stored, choice(player, "pause_overlay_delay_seconds"), "15")
+        stored = SyncedSettingRows.withChoice(stored, choice(player, "adaptive_video_max_height"), "1080")
+        stored = SyncedSettingRows.withChoice(stored, choice(player, "subtitle_vertical_offset"), "-20")
+        assertTrue(SyncedSettingRows.isOn(stored, SyncedSettingRow.Toggle(player, "subtitle_use_system_caption_style", "", null, false)))
+        stored = SyncedSettingRows.withChoice(stored, choice(player, "subtitle_text_color"), 0xFFFF6B6B.toInt().toString())
+        // The app's own style, once changed, is used instead of the system's.
+        assertFalse(SyncedSettingRows.isOn(stored, SyncedSettingRow.Toggle(player, "subtitle_use_system_caption_style", "", null, true)))
+        val display = com.fetch.tv.core.player.SyncedPlayerDisplay.from(stored)
+        assertFalse(display.clock)
+        assertEquals(15, display.pauseOverlayDelaySeconds)
+        assertEquals(1080, display.maxVideoHeight)
+        assertEquals(-20, display.subtitles.verticalOffset)
+        assertEquals(0xFFFF6B6B.toInt(), display.subtitles.textColor)
+
+        stored = SyncedSettingRows.withToggle(stored, toggle(player, "stream_reuse_last_link_enabled"), true)
+        stored = SyncedSettingRows.withChoice(stored, choice(player, "stream_reuse_last_link_cache_hours"), "72")
+        val extras = com.fetch.tv.core.player.SyncedPlayerExtras.from(stored)
+        assertTrue(extras.reuseLastLink)
+        assertEquals(72, extras.reuseLastLinkCacheHours)
+        stored = SyncedSettingRows.withChoice(stored, choice("stream_badge_settings", "stream_badge_placement"), "TOP")
+        assertEquals(com.fetch.tv.core.streams.StreamBadgePlacement.TOP, com.fetch.tv.core.streams.SyncedStreamBadges.from(stored).badgePlacement)
+    }
+
+    @Test
+    fun `a subtitle language that isn't set isn't stored`() {
+        val secondary = choice("player_settings", "subtitle_secondary_language")
+        val set = SyncedSettingRows.withChoice(settings("{}"), secondary, "pt-br")
+        assertEquals("pt-br", com.fetch.tv.core.player.SubtitlePreferences.from(set, "en").secondary)
+        val unset = SyncedSettingRows.withChoice(set, secondary, "")
+        assertEquals(settings("""{"features":{"player_settings":{}}}"""), unset)
+        assertEquals("", SyncedSettingRows.choice(unset, secondary))
+    }
+
+    @Test
+    fun `colours are read signed or unsigned and one of the Android TV's own is Custom`() {
+        val text = choice("player_settings", "subtitle_text_color")
+        fun stored(value: Long) = settings("""{"features":{"player_settings":{"subtitle_text_color":{"type":"int","value":$value}}}}""")
+        assertEquals("-1", SyncedSettingRows.choice(stored(4294967295), text))
+        assertEquals("Custom", SyncedSettingRows.options(stored(0xFF90EE90), text).last().label)
+        assertEquals(0xFFFFFF00.toInt().toString(), SyncedSettingRows.choice(stored(0xFFFFE14D.toInt().toLong()), text))
+    }
+
+    @Test
+    fun `every playback row's default is one of its choices`() {
+        val rows = listOf("player", "subtitles", "streams").flatMap { SyncedSettingRows.page(it) }.flatMap { it.rows }
+        assertEquals(rows.size, rows.map { it.feature to it.key }.toSet().size)
+        for (row in rows.filterIsInstance<SyncedSettingRow.Choice>()) {
+            assertTrue(row.options.any { it.value == row.default }, row.key)
+            // Wording is left to the client only for values with a unit.
+            assertTrue(row.unit != null || row.options.all { it.label.isNotEmpty() }, row.key)
+        }
+    }
 }

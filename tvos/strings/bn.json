@@ -492,5 +492,11 @@
   "Previous channel": "আগের চ্যানেল",
   "No guide": "কোনো গাইড নেই",
   "Hold Select on a row to pin or move it.": "কোনো সারি পিন করতে বা সরাতে সেটির উপর সিলেক্ট চেপে ধরে রাখুন।",
-  "Reconnecting to %@…": "%@-এ আবার সংযোগ করা হচ্ছে…"
+  "Reconnecting to %@…": "%@-এ আবার সংযোগ করা হচ্ছে…",
+  "Black": "কালো",
+  "Light gray": "হালকা ধূসর",
+  "Green": "সবুজ",
+  "Magenta": "ম্যাজেন্টা",
+  "Red": "লাল",
+  "Orange": "কমলা"
 }

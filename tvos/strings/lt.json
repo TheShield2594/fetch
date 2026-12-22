@@ -506,5 +506,11 @@
   "Previous channel": "Ankstesnis kanalas",
   "No guide": "Programos nėra",
   "Hold Select on a row to pin or move it.": "Laikykite Select ant eilutės, kad ją prisegtumėte arba perkeltumėte.",
-  "Reconnecting to %@…": "Iš naujo jungiamasi prie %@…"
+  "Reconnecting to %@…": "Iš naujo jungiamasi prie %@…",
+  "Black": "Juoda",
+  "Light gray": "Šviesiai pilka",
+  "Green": "Žalia",
+  "Magenta": "Purpurinė",
+  "Red": "Raudona",
+  "Orange": "Oranžinė"
 }

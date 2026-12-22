@@ -492,5 +492,11 @@
   "Previous channel": "Előző csatorna",
   "No guide": "Nincs műsorújság",
   "Hold Select on a row to pin or move it.": "Tartsa lenyomva a Select gombot egy soron a rögzítéséhez vagy mozgatásához.",
-  "Reconnecting to %@…": "Újracsatlakozás: %@…"
+  "Reconnecting to %@…": "Újracsatlakozás: %@…",
+  "Black": "Fekete",
+  "Light gray": "Világosszürke",
+  "Green": "Zöld",
+  "Magenta": "Bíbor",
+  "Red": "Piros",
+  "Orange": "Narancssárga"
 }

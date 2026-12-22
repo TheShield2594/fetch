@@ -65,4 +65,19 @@ describe("TagsSection", () => {
     await waitFor(() => expect(suggestions()).toEqual(["comfort", "noir", "rewatch", "cosy"]));
     expect(getTags).toHaveBeenCalledTimes(1);
   });
+
+  it("says when the tags couldn't be loaded, rather than showing none, and retries", async () => {
+    const user = userEvent.setup();
+    getItemTags.mockRejectedValueOnce(new Error("offline"));
+    render(<TagsSection imdbId="tt1" type="movie" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load this title's tags.");
+    await user.type(screen.getByRole("combobox", { name: "Add tag" }), "half");
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText("noir")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // What was being typed is kept.
+    expect(screen.getByRole("combobox", { name: "Add tag" })).toHaveValue("half");
+  });
 });

@@ -889,6 +889,21 @@ describe("ShelfPage", () => {
       expect(screen.getByRole("img", { name: /your rating: 4\.5/i })).toBeInTheDocument();
     });
 
+    it("says when the ratings couldn't be loaded, and sorts by them once a retry works", async () => {
+      getEveryRating.mockRejectedValueOnce(new Error("offline"));
+      renderShelf("/?sort=rating");
+
+      const alert = await screen.findByText(/couldn't load your ratings/i);
+      expect(alert).toBeInTheDocument();
+      getEveryRating.mockImplementation(async (type) => ({
+        ratings: type === "movie" ? [{ imdbId: "tt1", type: "movie", rating: 9, ratedAt: "2026-01-01T00:00:00.000Z" }] : [],
+      }));
+      await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+      await waitFor(() => expect(libraryOrder()[0]).toBe("Bravo"));
+      expect(screen.queryByText(/couldn't load your ratings/i)).not.toBeInTheDocument();
+    });
+
     it("doesn't fetch ratings for the default order", async () => {
       renderShelf();
       await screen.findByText("Alpha");

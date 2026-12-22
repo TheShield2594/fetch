@@ -36,9 +36,3 @@ export function loadMovieReleaseDate(imdbId: string): Promise<string | null> {
     api.getDetailBundle("movie", imdbId).then((b) => b.meta.releaseDate ?? null)
   );
 }
-
-/** Forgets everything — for tests. */
-export function clearReleaseDateCache() {
-  seasonEpisodes.clear();
-  movieDates.clear();
-}

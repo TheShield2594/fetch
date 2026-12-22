@@ -16,6 +16,9 @@ export function TagsSection({
   onError?: (msg: string) => void;
 }) {
   const [tags, setTags] = useState<Tag[]>([]);
+  // A failed read is said, not shown as a title with no tags.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // Every tag on the profile, for the field's suggestions (#1117). Loaded once
   // per panel rather than per title: the set is the profile's, not the title's.
   const [known, setKnown] = useState<string[]>([]);
@@ -37,21 +40,27 @@ export function TagsSection({
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
     // The panel stays mounted when it moves to another title (#1086): the last
     // title's tags, and anything half-typed for it, are not this one's.
     setTags([]);
     setInput("");
+  }, [imdbId, type]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadFailed(false);
     api
       .getItemTags(type, imdbId)
       .then((res) => {
         if (!cancelled) setTags(res.tags);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLoadFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [imdbId, type]);
+  }, [imdbId, type, attempt]);
 
   const addTag = async () => {
     const name = input.trim();
@@ -61,6 +70,7 @@ export function TagsSection({
       await api.assignTag(name, type, imdbId);
       const res = await api.getItemTags(type, imdbId);
       setTags(res.tags);
+      setLoadFailed(false);
       setInput("");
       // A new name made a new tag: suggest it on the next title too.
       setKnown((prev) => (prev.includes(name) ? prev : [...prev, name]));
@@ -90,6 +100,18 @@ export function TagsSection({
           The input's `aria-label` already named it for assistive tech — this is
           for the eye. */}
       <h3 className={`${KICKER} text-ink-mute`}>Tags</h3>
+      {loadFailed && (
+        <p role="alert" className="text-xs text-danger">
+          Couldn't load this title's tags.{" "}
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            className="underline underline-offset-2 hover:no-underline"
+          >
+            Retry
+          </button>
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {tags.map((tag) => (
           <span

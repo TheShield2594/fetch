@@ -235,7 +235,9 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         where: { profileId, seriesImdbId: { in: imdbIds }, type: "episode" },
         _count: { _all: true },
       }),
-      getProfileDocument(profileId, "tv-settings").catch(() => null),
+      // Not caught: without the profile's settings the list would name the wrong
+      // episode and bring dismissed shows back. The page asks again instead.
+      getProfileDocument(profileId, "tv-settings"),
     ]);
     const fromFurthest = nextUpFromFurthestEpisode(tvSettings?.document ?? null);
     // Shows removed from Up Next on the TV stay off it here too.
@@ -461,9 +463,10 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       }
 
       // The same anchor GET /series/progress offers, so the episode marked is
-      // the one the card showed.
+      // the one the card showed. A failed settings read fails the request:
+      // guessing the anchor could mark a different episode as watched.
       const [tvSettings, furthestRow] = await Promise.all([
-        getProfileDocument(profileId, "tv-settings").catch(() => null),
+        getProfileDocument(profileId, "tv-settings"),
         prisma.watchEvent.findFirst({
           where: { profileId, type: "episode", seriesImdbId: imdbId, season: { gt: 0 }, episode: { not: null } },
           orderBy: [{ season: "desc" }, { episode: "desc" }],

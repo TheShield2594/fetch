@@ -91,6 +91,10 @@ or a resume point is never cleared by the watch that finishes it.
    has overtaken (`withoutOvertakenPlayback`), which covers imports.
 6. `/watch/state` reports each title's latest watch. "Date unknown" plays carry the time the
    client chose for ordering; the website's own Up next orders by the same time, so both agree.
+7. **Next Up is never guessed.** `GET /series/progress` and `POST /series/:imdbId/watch-next`
+   (`routes/series.ts`) read the profile's "next up from furthest" setting and Next Up dismissals
+   from its TV settings. When that read fails the request fails: taking the default instead could
+   mark a different episode from the one the card showed, or bring a dismissed show back.
 
 ### TV (app/, shared/)
 
@@ -423,7 +427,7 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
 
 ## Where it lives
 
-- API: `web/apps/api/src/routes/{scrobble,playback,watch}.ts`, `src/lib/{playback,watch-event,series-progress}.ts`
+- API: `web/apps/api/src/routes/{scrobble,playback,watch,series}.ts`, `src/lib/{playback,watch-event,series-progress}.ts`
 - Website: `web/apps/web/src/sw.js`, `src/api/runtime.ts`, `src/pages/{ShelfPage,DiscoverPage}.tsx`,
   `src/hooks/{useRefreshWhileVisible,useRefreshOnReturn}.ts`, `packages/shared/src/api-cache-routes.ts`
 - Shared (TV + desktop): `shared/src/{commonMain,jvmMain}/kotlin/com/fetch/tv/data/website/*`,
@@ -465,7 +469,7 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
 ## Tests that guard it (run all of them after any change here)
 
 ```bash
-cd web/apps/api && npx vitest run src/routes/scrobble.test.ts src/routes/playback.test.ts src/routes/watch.test.ts src/lib/playback.test.ts src/lib/watch-event.test.ts
+cd web/apps/api && npx vitest run src/routes/scrobble.test.ts src/routes/playback.test.ts src/routes/watch.test.ts src/routes/series.test.ts src/lib/playback.test.ts src/lib/watch-event.test.ts
 ```
 
 ```bash

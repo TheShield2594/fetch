@@ -382,6 +382,7 @@ export function ShelfPage() {
   const [lists, setLists] = useCachedState<CatalogList[]>(LISTS_CACHE_KEY, []);
   // Asked for only once the Library is sorted by it: most visits never are.
   const [ratings, setRatings] = useState<ReadonlyMap<string, number> | null>(null);
+  const [ratingsFailed, setRatingsFailed] = useState(false);
   const [progress, setProgress] = useCachedState<SeriesProgress[]>(PROGRESS_CACHE_KEY, []);
   const [playback, setPlayback] = useCachedState<PlaybackProgress[]>(PLAYBACK_CACHE_KEY, []);
   const [checkin, setCheckin] = useCachedState<CheckIn | null>(CHECKIN_CACHE_KEY, null);
@@ -583,22 +584,24 @@ export function ShelfPage() {
   const { markNext, isMarking, markDialog } = useMarkNextEpisode(refreshProgress);
 
   useEffect(() => {
-    if (sort !== "rating" || ratings !== null) return;
+    if (sort !== "rating" || ratings !== null || ratingsFailed) return;
     let cancelled = false;
     // The two kinds a list row can be. Season and episode ratings don't place
     // a title in the Library, so they are not asked for. All of each, a page
     // at a time: the newest 200 left older ratings sorting as unrated (#1103).
-    void Promise.all([
-      api.getEveryRating("movie").catch(() => ({ ratings: [] })),
-      api.getEveryRating("series").catch(() => ({ ratings: [] })),
-    ]).then(([movies, series]) => {
-      if (cancelled) return;
-      setRatings(new Map([...movies.ratings, ...series.ratings].map((r) => [ratingKey(r.type, r.imdbId), r.rating])));
-    });
+    // Either failing is said rather than shown as titles nobody rated.
+    void Promise.all([api.getEveryRating("movie"), api.getEveryRating("series")])
+      .then(([movies, series]) => {
+        if (cancelled) return;
+        setRatings(new Map([...movies.ratings, ...series.ratings].map((r) => [ratingKey(r.type, r.imdbId), r.rating])));
+      })
+      .catch(() => {
+        if (!cancelled) setRatingsFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [sort, ratings]);
+  }, [sort, ratings, ratingsFailed]);
 
   /* ── Continue Watching ── */
 
@@ -747,6 +750,7 @@ export function ShelfPage() {
     if (!wrote) return;
     void load();
     setRatings(null);
+    setRatingsFailed(false);
     // The load doesn't cover the calendar, whose entries carry their own
     // watched flag: a hero leading with a film just logged in the panel would
     // keep offering it. Asked again only while the hero is drawn from it.
@@ -1112,6 +1116,12 @@ export function ShelfPage() {
       />
 
       {error && !failedEmpty && <LoadErrorBanner message={error} onRetry={() => void load()} />}
+      {sort === "rating" && ratingsFailed && (
+        <LoadErrorBanner
+          message="Couldn't load your ratings, so the Library isn't sorted by them."
+          onRetry={() => setRatingsFailed(false)}
+        />
+      )}
 
       <FinishSetupCard />
 

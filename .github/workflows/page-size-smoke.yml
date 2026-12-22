@@ -16,6 +16,7 @@ on:
       - "gradle/libs.versions.toml"
       - "scripts/page-size-smoke.sh"
       - "scripts/rebuild_iamf_natives.sh"
+      - "scripts/rebuild_nextlib_mediainfo.sh"
       - "app/src/androidTest/java/com/fetch/tv/core/nativelibs/**"
       - ".github/workflows/page-size-smoke.yml"
 

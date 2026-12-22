@@ -8,14 +8,14 @@ writing).
 | File                              | Source                                                                 | SHA-256                                                            |
 |-----------------------------------|------------------------------------------------------------------------|--------------------------------------------------------------------|
 | `lib-decoder-av1-release.aar`     | `androidx/media` `libraries/decoder_av1`                               | `e4f929a8132fdd2e9f8f65ad731c5e27f9251eced72aab3138e4520ab0e13e5f` |
-| `lib-decoder-ffmpeg-release.aar`  | `androidx/media` `libraries/decoder_ffmpeg` (decoders below)           | `abd3ca3c4814006808fe500101b1b4d765a891fd470c22622fcd8aafb68eee72` |
+| `lib-decoder-ffmpeg-release.aar`  | `androidx/media` `libraries/decoder_ffmpeg` with the JNI in `ffmpeg-decoder-downmix/`; natives rebuilt from FFmpeg 7.1.6 (`bfc1195`, decoders below) | `d256d4382043c1160977faaefc8a6aa5a3f3efb3c34c8ed1d2bc3c77d715a8e7` |
 | `lib-decoder-iamf-release.aar`    | `androidx/media` 1.8.0 `libraries/decoder_iamf` with `AOMediaCodec/libiamf` `4826ee2`; natives rebuilt for 16 KB pages (#663) | `db3c1dfc3966a8ac518cc6763695a58777a3c1c67853b44b3717befc2fc5bb0b` |
 | `lib-decoder-mpegh-release.aar`   | `androidx/media` `libraries/decoder_mpegh`                             | `e21884ef2f0e88b97a6baa0442d3e63696d64fd6743c30675661501d9079b114` |
 | `nextlib-mediainfo-local.aar`     | Local fork of nextlib's `mediainfo` module, with FFmpeg linked statically | `509e645e0f4232bdd3c6e1b2e4b82c3686140a0355f13656890f3641d8b7fb53` |
 
 The upstream commit each was built from was not recorded when they were added, except the IAMF
-one, whose native libraries were rebuilt with `scripts/rebuild_iamf_natives.sh` (its Java classes
-are the original ones). When you rebuild
+and FFmpeg ones, whose native libraries were rebuilt with `scripts/rebuild_iamf_natives.sh` and
+`scripts/rebuild_ffmpeg_natives.sh` (their Java classes are the original ones). When you rebuild
 one, put the source commit next to it here and update its checksum (`sha256sum app/libs/*.aar`).
 
 `USE_LOCAL_FFMPEG_DECODER=true` builds the FFmpeg extension from `ffmpeg-decoder-downmix/` instead
@@ -29,13 +29,17 @@ The binary FFmpeg extension was built with the following decoders:
 ENABLED_DECODERS=(vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd)
 ```
 
-Complete [build instructions](https://github.com/androidx/media/blob/release/libraries/decoder_ffmpeg/README.md).
-
-To assemble the `.aar`:
+FFmpeg reads whatever file is played, so keep it on the newest release of a series
+[FFmpeg still fixes](https://ffmpeg.org/security.html). To move it, change `FFMPEG_TAG` and
+`FFMPEG_COMMIT` in the script, run it, and update the table above:
 
 ```
-./gradlew :extension-ffmpeg:bundleReleaseAar
+ANDROID_NDK_HOME=/path/to/ndk scripts/rebuild_ffmpeg_natives.sh
 ```
+
+It replaces only the native libraries, and stops if they don't export what the AAR's Java classes
+call. After a change to those classes, build the whole AAR from `ffmpeg-decoder-downmix/` (its README
+says how).
 
 ## 16 KB pages
 

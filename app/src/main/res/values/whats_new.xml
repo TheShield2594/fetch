@@ -6,9 +6,10 @@
          stays hidden, so a release that skips this never repeats the previous one's lines.
          At most three lines, in plain words a household understands: what they can now do or
          what got better, not how. No issue numbers, no feature names from the code. -->
-    <string name="whats_new_version" translatable="false">2.0.0-beta.5</string>
+    <string name="whats_new_version" translatable="false">2.0.0-beta.6</string>
     <string-array name="whats_new_lines">
-        <item>Home folders can show covers you pick, upload or have made on your Fetch website.</item>
-        <item>Ask your Fetch website for display changes in plain words, like “bigger cards, no trailers on focus”, and the TV follows.</item>
+        <item>Live TV has a guide you can search, reminders for programmes, and recordings from your media server.</item>
+        <item>Live sports show on Home, with your favourite teams first.</item>
+        <item>Discover and Library can be hidden from the sidebar.</item>
     </string-array>
 </resources>

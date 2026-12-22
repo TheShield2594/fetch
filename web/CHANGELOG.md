@@ -12,6 +12,8 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+## [2.0.0-beta.6] - 2026-12-22
+
 ### Added
 
 - **The TV's own rows in Home rows (#1683).** Live now, Watchlist and New episodes are now listed with the profile's other Home rows, to move, hide or place with the assistant, and the TV follows. Until a row is placed on the website the TV keeps its own place for it, and an older TV or desktop app keeps the rows as they are.

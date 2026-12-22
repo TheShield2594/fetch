@@ -38,6 +38,7 @@ import { PageFrame, PageHeader } from "../components/PageFrame";
 import { FinishSetupCard } from "../components/setup/FinishSetupCard";
 import { useCachedState } from "../hooks/useCachedState";
 import { allFresh, invalidate } from "../utils/dataCache";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
 import { useToast } from "../hooks/useToast";
 import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
 import { useRefreshWhileVisible, WATCH_STATE_REFRESH_MS } from "../hooks/useRefreshWhileVisible";
@@ -473,6 +474,8 @@ export function ShelfPage() {
   useRefreshOnReturn(() => {
     if (!allFresh(OPENING_LOAD_KEYS)) void load();
   });
+  // Pulled down in the installed app: the same load, asked for by hand.
+  usePullToRefresh(() => load());
 
   /*
    * Left open on screen beside the TV, the Shelf asks for its watch state again
@@ -1324,8 +1327,10 @@ export function ShelfPage() {
               </h2>
               {/* Real controls where a label used to look like one: "31 ·
                   Recently added" read as a sort and wasn't. */}
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="relative block">
+              {/* Two full rows on a phone: find it, then narrow and sort it.
+                  Left to wrap by their own widths they took three ragged ones. */}
+              <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+                <label className="relative block max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[52%]">
                   <span className="sr-only">Filter the library by title</span>
                   <Search
                     aria-hidden="true"
@@ -1343,7 +1348,7 @@ export function ShelfPage() {
                     }}
                     placeholder="Filter by title"
                     autoComplete="off"
-                    className="field-control w-[11rem] rounded-full py-1.5 pl-8 pr-3 text-sm placeholder:text-[var(--text-mute)] [@media(pointer:coarse)]:min-h-11 border border-line-field bg-page-0 text-ink"
+                    className="field-control w-full rounded-full sm:w-[11rem] py-1.5 pl-8 pr-3 text-sm placeholder:text-[var(--text-mute)] [@media(pointer:coarse)]:min-h-11 border border-line-field bg-page-0 text-ink"
                   />
                 </label>
                 <button
@@ -1361,7 +1366,8 @@ export function ShelfPage() {
                     aria-label="Show one list"
                     value={listParam ?? ""}
                     onChange={(e) => setParam("list", e.target.value || null)}
-                    className="max-w-[11rem] rounded-full py-1.5 pl-3 pr-8 text-sm text-ink-dim"
+                    wrapperClassName="max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[34%]"
+                    className="w-full rounded-full py-1.5 pl-3 pr-7 text-sm text-ink-dim sm:w-auto sm:pr-8 sm:max-w-[11rem]"
                   >
                     <option value="">All saved titles</option>
                     {/* Smart lists aren't part of the library (#1277). */}
@@ -1384,7 +1390,7 @@ export function ShelfPage() {
                     aria-pressed={selecting}
                     aria-label="Select"
                     title="Select"
-                    className={`flex h-9 w-9 flex-none items-center justify-center rounded-full border border-line-strong transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] ${
+                    className={`tap-target flex h-9 w-9 flex-none items-center justify-center rounded-full border border-line-strong max-sm:order-last transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] ${
                       selecting ? "bg-accent-500/15 text-accent-text" : "text-ink-dim"
                     }`}
                   >
@@ -1395,7 +1401,8 @@ export function ShelfPage() {
                   aria-label="Sort the library"
                   value={sort}
                   onChange={(e) => setParam("sort", e.target.value === "added" ? null : e.target.value)}
-                  className="rounded-full py-1.5 pl-3 pr-8 text-sm text-ink-dim"
+                  wrapperClassName="max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[34%]"
+                  className="w-full rounded-full py-1.5 pl-3 pr-7 text-sm text-ink-dim sm:w-auto sm:pr-8"
                 >
                   {SHELF_SORTS.map((option) => (
                     <option key={option.value} value={option.value}>

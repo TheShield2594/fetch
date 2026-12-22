@@ -33,7 +33,7 @@ export function SelectField({
 }) {
   return (
     <div className={`relative ${wrapperClassName}`}>
-      <select className={`select-control ${className}`} {...props}>
+      <select className={`select-control text-ellipsis ${className}`} {...props}>
         {children}
       </select>
       <ChevronDown

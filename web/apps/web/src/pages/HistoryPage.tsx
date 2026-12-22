@@ -1,12 +1,15 @@
 import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { CheckSquare, ChevronDown, Clock, Film, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
+import { CheckSquare, ChevronDown, Clock, Film, MoreHorizontal, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
 import { api, type SearchResult, type WatchEvent } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { WatchDateEditor, type WatchDateChange } from "../components/media-detail/WatchDateEditor";
 import { RewatchChip } from "../components/media-detail/RewatchChip";
+import { ActionSheet } from "../components/ActionSheet";
 import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useMediaQuery } from "../hooks/useMediaQuery";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
@@ -313,6 +316,9 @@ export function HistoryPage() {
    */
   const generation = useRef(0);
   const [reloadToken, setReloadToken] = useState(0);
+  const phone = useMediaQuery("(max-width: 639px)");
+  /** The watch whose actions are open in the phone's sheet. */
+  const [sheetEvent, setSheetEvent] = useState<WatchEvent | null>(null);
   const lastReloadTokenRef = useRef(reloadToken);
   /*
    * The title panel logs and deletes watches of its own, opened from a row
@@ -323,6 +329,11 @@ export function HistoryPage() {
    */
   useOnTitleClose(({ wrote }) => {
     if (!wrote) return;
+    setReloadToken((n) => n + 1);
+    setMonthsReload((n) => n + 1);
+  });
+  // Pulled down in the installed app: the first page again, from the server.
+  usePullToRefresh(() => {
     setReloadToken((n) => n + 1);
     setMonthsReload((n) => n + 1);
   });
@@ -697,7 +708,21 @@ export function HistoryPage() {
   // `relative z-10` puts these above the row overlay, which would otherwise
   // take the click. They do not need to stop the event: the overlay is a
   // sibling, so nothing bubbles from here to it.
-  const rowActions = (event: WatchEvent) => (
+  //
+  // On a phone they are one button and a sheet: three 36px buttons a row left
+  // a title 100px, "Break…" at 320.
+  const rowActions = (event: WatchEvent) => phone ? (
+    <button
+      type="button"
+      onClick={() => setSheetEvent(event)}
+      disabled={deletingId === event.id}
+      aria-haspopup="dialog"
+      aria-label={`More for ${watchEventLabel(event)}`}
+      className="relative z-10 -mr-1.5 flex h-11 w-11 flex-none items-center justify-center rounded-full text-ink-mute disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+    >
+      <MoreHorizontal aria-hidden="true" className="h-5 w-5" />
+    </button>
+  ) : (
     <>
       <button
         type="button"
@@ -927,7 +952,9 @@ export function HistoryPage() {
       <div className="space-y-3">
         <PageHeader
           title="History"
-          className="mb-0"
+          // Spaced by the `space-y-3` around it. Not `mb-0`: that wins over the
+          // stack's own margin, and left the filter touching the field below.
+          className=""
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <SegmentedControl
@@ -935,7 +962,7 @@ export function HistoryPage() {
                 options={TYPE_OPTIONS}
                 value={typeFilter}
                 onChange={changeTypeFilter}
-                className="w-60"
+                className="w-[min(15rem,calc(100vw-6rem))]"
               />
               {/* The bulk picker's door (#1132): off while nothing is on
                   screen to pick, and the same button closes what it opened. */}
@@ -959,7 +986,7 @@ export function HistoryPage() {
             server — the list is paged, so neither can be answered from the rows
             that happen to be loaded. */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[12rem] flex-1">
+          <div className="relative min-w-[8rem] flex-1 sm:min-w-[12rem]">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
             <input
               type="search"
@@ -987,7 +1014,7 @@ export function HistoryPage() {
               aria-label="Jump to a month"
               value={month ?? ""}
               onChange={(e) => jumpToMonth(e.target.value || null)}
-              className="h-10 rounded-xl pl-3 text-sm"
+              className="h-10 rounded-xl pl-3 text-sm max-sm:max-w-[8.5rem]"
               wrapperClassName="flex-none"
             >
               <option value="">Latest</option>
@@ -1178,6 +1205,19 @@ export function HistoryPage() {
             Cancel
           </button>
         </div>
+      )}
+
+      {sheetEvent && (
+        <ActionSheet
+          title={watchEventLabel(sheetEvent)}
+          detail={timeOf(sheetEvent) ?? undefined}
+          onClose={() => setSheetEvent(null)}
+          actions={[
+            { icon: Clock, label: "Edit date", onSelect: () => openDateEditor(sheetEvent) },
+            { icon: NotebookPen, label: sheetEvent.note ? "Edit note" : "Add note", onSelect: () => openNoteEditor(sheetEvent) },
+            { icon: Trash2, label: "Remove from history", danger: true, onSelect: () => void handleDelete(sheetEvent) },
+          ]}
+        />
       )}
 
       {hasMore && (

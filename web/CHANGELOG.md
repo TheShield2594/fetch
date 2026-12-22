@@ -12,6 +12,19 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+### Added
+
+- **Pull down to refresh, in the installed app.** On Shelf, Discover, Calendar, History, Stats and Lists, a pull from the top of the page asks for its content again in place. A browser tab keeps its own reload.
+
+### Changed
+
+- **Getting around on a phone.** Tapping the tab you are on goes back to the top, the header names the page once its title has scrolled away, a title's page keeps its name beside the close button, and a phone held sideways starts with the narrow menu.
+- **Room for titles in History on a phone.** Edit date, note and delete are now in one menu on each row.
+
+### Fixed
+
+- **Crowded and cut-off controls on phones.** A title's main button, the Shelf's buttons and Library filters, the search on a list, the Calendar's controls, episode dates and Discover's reasons now fit, down to a 320px screen.
+
 ## [2.0.0-beta.6] - 2026-12-22
 
 ### Added

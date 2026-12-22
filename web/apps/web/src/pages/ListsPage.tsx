@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { api, ApiError, markWatchStateStale, OfflineWriteQueuedError, type CatalogList, type CustomCatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { useIsKidsProfile } from "../hooks/useProfile";
@@ -1069,6 +1070,8 @@ function ListView({
     void loadItems();
     return () => itemsRequestRef.current?.abort();
   }, [loadItems]);
+  // Not while arranging: dragging a poster down from the top is a move.
+  usePullToRefresh(() => loadItems({ quiet: true }), draft === null);
 
   // The title panel is one of the ways out of a list (see the note at the top
   // of this file), and in; a close that wrote reads the items again, quietly
@@ -2081,10 +2084,12 @@ function ListView({
         <p role="alert" className="mb-4 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger">{error}</p>
       )}
 
-      {/* Search and sort on one row, then the mode switches beside them. */}
+      {/* Search and sort on one row, then the mode switches beside them. On a
+          phone the search has a row of its own: sharing one with four controls
+          left it 55px wide, room for a single letter. */}
       {items.length > 0 && !draft && (
-        <div className="mb-4 flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
+        <div className="mb-4 flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <div className="relative min-w-0 flex-1 basis-full sm:basis-0">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
             <input
               value={filterQuery}
@@ -2108,8 +2113,8 @@ function ListView({
             id={sortId}
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
-            wrapperClassName="flex-none"
-            className="rounded-full py-2 pl-3 pr-8 text-sm text-ink-dim"
+            wrapperClassName="min-w-0 flex-1 sm:flex-none"
+            className="w-full rounded-full py-2 pl-3 pr-8 text-sm text-ink-dim sm:w-auto"
           >
             {(Object.entries(SORT_LABELS) as [SortOption, string][]).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
@@ -2585,6 +2590,8 @@ export function ListsPage() {
     else void loadLists(controller.signal);
     return () => controller.abort();
   }, [loadLists, loadShared]);
+  // The index's own; an open list offers its titles instead.
+  usePullToRefresh(() => loadLists(), selectedListId === null);
 
   // "Copy to my Fetch" from a shared list's page (#1258): the copy is made
   // once, then the address drops the request and the copy opens. The ref

@@ -71,7 +71,7 @@ export function DiscoverRail({
           <h2 className={`${SECTION_TITLE} text-ink`}>
             {title}
           </h2>
-          <p className="mt-0.5 truncate text-sm text-ink-dim">
+          <p className="mt-0.5 line-clamp-2 text-sm text-ink-dim [text-wrap:pretty]">
             {reason}
           </p>
         </div>

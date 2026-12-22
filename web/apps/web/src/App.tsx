@@ -56,6 +56,7 @@ import {
   loadTvSetupPage,
   schedulePrefetchOnIdle,
 } from "./utils/routePrefetch";
+import { isStandalone } from "./utils/displayMode";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
 import { paletteShortcutHint } from "./utils/shortcut";
 import { RESUME_SETUP_EVENT, shouldResumeSetup } from "./utils/setupProgress";
@@ -70,6 +71,7 @@ const SHORTCUT_HINT = paletteShortcutHint();
 // The loaders come from routePrefetch so a nav link can warm the very same chunk
 // on hover, before the click that renders it.
 // Shows only until the app is installed or the offer dismissed: off the cold start.
+const PullToRefresh = lazyWithRetry(() => import("./components/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
 const InstallBanner = lazyWithRetry(() => import("./components/InstallBanner").then((m) => ({ default: m.InstallBanner })));
 const ProfileSwitcher = lazyWithRetry(() => loadProfileSwitcher().then((m) => ({ default: m.ProfileSwitcher })));
 const SetupWizard = lazyWithRetry(() => loadSetupWizard().then((m) => ({ default: m.SetupWizard })));
@@ -147,7 +149,7 @@ const ROUTE_TITLES: Record<string, string> = {
 
 const APP_NAME = "Fetch";
 
-function routeTitle(pathname: string): string {
+function routeName(pathname: string): string {
   // React Router matches "/lists/" to the Lists route as readily as "/lists",
   // so an exact lookup below would title it "Page not found" — a real
   // destination announcing itself as a dead link in the tab strip (#1067).
@@ -161,8 +163,11 @@ function routeTitle(pathname: string): string {
       : isHelpPath(normalised)
         ? "shell.app.title.help"
         : "shell.app.title.notFound");
-  return documentTitle(i18n.t(key));
+  return i18n.t(key);
 }
+
+/** The route's tab title: its name and the app's. */
+const routeTitle = (pathname: string): string => documentTitle(routeName(pathname));
 
 /** `/help` and `/help/<session>`: Ask a helper, which needs no profile of the helper's own. */
 function isHelpPath(pathname: string): boolean {
@@ -498,6 +503,12 @@ function AppShell({
   const emptyHeader = onSearchRoute && wideScreen;
   // Drives the nav bar's material — see the header below, and useScrolled.
   const scrolled = useScrolled();
+  // The page's own title has gone under the bar, so the bar says it (phones).
+  const titleScrolled = useScrolled(40);
+  // Only the installed app pulls to refresh: a tab has the browser's reload.
+  // Read once; becoming installed is a fresh document but for Chrome's
+  // install-from-a-tab, which gets the gesture at its next start.
+  const [pullable] = useState(isStandalone);
 
   // Sends anything the service worker took while the connection was down, and
   // says what came of it. Mounted at the shell rather than on the pages that
@@ -725,6 +736,15 @@ function AppShell({
           >
             <BrandMark className="h-8 w-8" />
           </Link>
+          {/* Where you are, once the large title has scrolled away: the bar was
+              an empty strip there. Decoration to assistive tech, which has the
+              page's own h1. */}
+          <span
+            aria-hidden="true"
+            className={`min-w-0 truncate text-headline font-semibold text-ink transition-[opacity,transform] duration-base ease-settle sm:hidden ${titleScrolled ? "" : "translate-y-1.5 opacity-0"}`}
+          >
+            {routeName(location.pathname)}
+          </span>
           <div className="flex-1" aria-hidden={onSearchRoute ? "true" : undefined}>
             {!onSearchRoute && (
               <button
@@ -845,6 +865,12 @@ function AppShell({
           </div>
         </div>
       </main>
+
+      {pullable && (
+        <Suspense fallback={null}>
+          <PullToRefresh />
+        </Suspense>
+      )}
 
       {/* Mobile bottom tab bar */}
       <MobileTabBar pathname={location.pathname} />

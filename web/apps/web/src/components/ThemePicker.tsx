@@ -67,7 +67,7 @@ export function ThemePicker({ layout }: { layout: "cards" | "dots" }) {
     <div
       role="radiogroup"
       aria-label="Theme"
-      className={layout === "cards" ? "grid grid-cols-2 gap-3 sm:grid-cols-3" : "flex flex-wrap gap-2"}
+      className={layout === "cards" ? "grid grid-cols-2 gap-3 sm:grid-cols-3" : "flex justify-between gap-0.5"}
     >
       {OPTIONS.map((theme) => {
         const checked = theme.id === current;

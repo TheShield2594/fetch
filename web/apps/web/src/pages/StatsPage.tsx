@@ -10,6 +10,7 @@ import {
   type WatchPattern,
   type WatchStats,
 } from "../api";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
 import { useCachedState } from "../hooks/useCachedState";
 import { useResource } from "../hooks/useResource";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -240,6 +241,11 @@ export function StatsPage() {
     if (!wrote) return;
     void load();
     reloadSections();
+  });
+
+  usePullToRefresh(() => {
+    reloadSections();
+    return load();
   });
 
   const yearOptions = useMemo(() => {

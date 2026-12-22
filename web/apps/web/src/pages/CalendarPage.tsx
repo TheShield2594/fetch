@@ -12,11 +12,13 @@ import { LoadErrorBanner } from "../components/LoadErrorBanner";
 import { SectionError } from "../components/SectionError";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
+import { SelectField } from "../components/SelectField";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useExitAnimation } from "../hooks/useExitAnimation";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useHistoryParam } from "../hooks/useHistoryParam";
 import { useCachedState } from "../hooks/useCachedState";
@@ -941,6 +943,7 @@ export function CalendarPage() {
 
   const handleSelect = (entry: CalendarEntry) => openTitle(toSearchResult(entry));
   const retry = () => void load(queryDays, queryStart);
+  usePullToRefresh(() => Promise.all([load(queryDays, queryStart, true), view === "agenda" ? loadPast() : null]));
   const monthTitle = monthCursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   // "2–8 Dec", in the reader's own order; with the year once it isn't this one.
   const weekEnd = addDays(weekCursor, 6);
@@ -965,9 +968,14 @@ export function CalendarPage() {
                 to require knowing it lived in Settings (#1128). The feed's
                 address is per-profile, so the link goes to its settings
                 section rather than copying the address here. */}
-            <SegmentedControl label="Calendar view" options={VIEW_OPTIONS} value={view} onChange={setView} className="w-56" />
-            <Link to="/settings?section=calendar-feed" className="btn-secondary btn-sm">
-              <CalendarPlus size={14} /> Subscribe
+            <SegmentedControl label="Calendar view" options={VIEW_OPTIONS} value={view} onChange={setView} className="w-52 sm:w-56" />
+            <Link
+              to="/settings?section=calendar-feed"
+              aria-label="Subscribe"
+              title="Subscribe"
+              className="btn-secondary btn-sm max-sm:w-11 max-sm:px-0"
+            >
+              <CalendarPlus size={14} aria-hidden="true" /> <span className="max-sm:hidden">Subscribe</span>
             </Link>
           </>
         }
@@ -991,9 +999,26 @@ export function CalendarPage() {
           options={TYPE_OPTIONS}
           value={entryFilter}
           onChange={setType}
-          className="w-full sm:w-56"
+          className={compact && view === "agenda" ? "min-w-0 flex-1" : "w-full sm:w-56"}
         />
-        {view === "agenda" && (
+        {/* One row of filters on a phone: a second strip of four pushed the
+            first airing half a screen down for a choice made once. */}
+        {view === "agenda" && compact && (
+          <SelectField
+            aria-label="How far ahead"
+            value={`${agendaDays}`}
+            onChange={(e) => setRange(parseRange(e.target.value))}
+            wrapperClassName="flex-none"
+            className="rounded-xl py-2 pl-3 pr-8 text-sm"
+          >
+            {RANGE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </SelectField>
+        )}
+        {view === "agenda" && !compact && (
           <SegmentedControl
             label="How far ahead"
             options={RANGE_OPTIONS}

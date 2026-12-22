@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react-router";
 import type { WatchEvent } from "../api";
 import { ToastProvider } from "../hooks/useToast";
@@ -874,6 +874,45 @@ describe("HistoryPage Edit date (#1303)", () => {
     expect(updateWatchEvent).toHaveBeenCalledWith(ALIEN.id, { dateUnknown: true });
     expect(await screen.findByText("Server said no")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save date/i })).toBeInTheDocument();
+  });
+});
+
+describe("HistoryPage on a phone", () => {
+  // One button per row and a sheet, where three buttons cut the titles short.
+  beforeEach(() =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+  );
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens a row's actions in a sheet and runs the one chosen once it has closed", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "More for Alien" }));
+    expect(screen.queryByRole("button", { name: /edit date of alien/i })).not.toBeInTheDocument();
+
+    const sheet = screen.getByRole("dialog", { name: "Alien" });
+    await user.click(within(sheet).getByRole("button", { name: "Add note" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /note/i })).toHaveFocus());
+  });
+
+  it("closes on Escape having done nothing", async () => {
+    const user = userEvent.setup();
+    deleteWatchEvent.mockClear();
+    renderPage();
+    const more = await screen.findByRole("button", { name: "More for Solaris" });
+    await user.click(more);
+    expect(screen.getByRole("button", { name: "Edit note" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(more).toHaveFocus();
+    expect(deleteWatchEvent).not.toHaveBeenCalled();
   });
 });
 

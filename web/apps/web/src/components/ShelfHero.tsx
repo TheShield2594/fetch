@@ -37,7 +37,7 @@ const SHELF_HERO_SCRIM =
 
 /** White fills: the one fill legible over a still of any colour. */
 const BUTTON =
-  "pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-transform duration-fast active:scale-[0.97] disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
+  "pointer-events-auto inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-sm max-sm:flex-1 sm:px-5 font-semibold transition-transform duration-fast active:scale-[0.97] disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
 
 export type ShelfHeroAction = {
   /** What the button says on screen — "Mark watched". */

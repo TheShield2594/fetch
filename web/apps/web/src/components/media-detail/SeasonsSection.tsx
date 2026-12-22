@@ -57,7 +57,7 @@ function EpisodeStill({ src, dimmed }: { src: string | null | undefined; dimmed:
   const [failed, setFailed] = useState(false);
   return (
     <div
-      className="aspect-video w-24 flex-none overflow-hidden rounded-md sm:w-28 bg-surface-strong"
+      className="aspect-video w-[4.5rem] flex-none overflow-hidden rounded-md sm:w-28 bg-surface-strong"
     >
       {src && !failed && (
         <img
@@ -1287,7 +1287,7 @@ export function SeasonsSection({
                           key={ep.episodeNumber}
                           ref={isTarget ? targetRowRef : undefined}
                           aria-current={isTarget ? "true" : undefined}
-                          className={`list-row w-full px-4 py-2.5 ${isTarget ? `rounded-xl outline-2 -outline-offset-2 transition-[outline-color] duration-slow ${targetFlash ? "outline-[var(--accent)]" : "outline-transparent"}` : ""}`}
+                          className={`list-row w-full py-2.5 pl-4 pr-3 sm:pr-4 ${isTarget ? `rounded-xl outline-2 -outline-offset-2 transition-[outline-color] duration-slow ${targetFlash ? "outline-[var(--accent)]" : "outline-transparent"}` : ""}`}
                           // Past the number column and its gap, so the hairline
                           // starts under the still rather than under the figure
                           // beside it.

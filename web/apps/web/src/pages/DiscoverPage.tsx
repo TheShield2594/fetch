@@ -24,6 +24,7 @@ import { useCachedState } from "../hooks/useCachedState";
 import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
 import { useRefreshWhileVisible, WATCH_STATE_REFRESH_MS } from "../hooks/useRefreshWhileVisible";
 import { allFresh, getCacheScope, isFresh, readCache } from "../utils/dataCache";
+import { usePullToRefresh } from "../hooks/usePullToRefresh";
 import { useToast } from "../hooks/useToast";
 import { endCheckinOrToast } from "../utils/checkout";
 import { useCheckoutBusy } from "../hooks/useCheckoutBusy";
@@ -642,6 +643,18 @@ export function DiscoverPage() {
     void loadAiSectionIfStale();
     void loadCalendarIfStale();
     if (seedId && becauseSeedId === seedId) void loadBecauseIfStale();
+  });
+
+  // Pulled down in the installed app. The same loads a return makes, asked for
+  // by hand: what plays and what trends always, the slower rails when stale.
+  usePullToRefresh(() => {
+    returnLoad.current?.abort();
+    const controller = new AbortController();
+    returnLoad.current = controller;
+    void loadAnimeIfStale();
+    void loadWatchlistIfStale();
+    void loadCalendarIfStale();
+    return Promise.all([load(controller.signal), loadTrendingMovies(), loadTrendingSeries()]);
   });
 
   /*

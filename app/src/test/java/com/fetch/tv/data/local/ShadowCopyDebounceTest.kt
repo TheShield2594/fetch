@@ -134,18 +134,13 @@ class ShadowCopyDebounceTest {
     }
 
     @Test
-    fun `profile deletion and account reset remove interrupted temp copies`() = kotlinx.coroutines.runBlocking {
+    fun `profile deletion removes its interrupted temp copies`() {
         val factory = ProfileDataStoreFactory(context)
         val profileTemp = File(dataStoreDir, "watch_progress_p3.preferences_pb.bak.tmp").apply { writeText("x") }
         val otherTemp = File(dataStoreDir, "library_p2.preferences_pb.bak.tmp").apply { writeText("x") }
-        val deviceTemp = File(dataStoreDir, "screen_time.preferences_pb.bak.tmp").apply { writeText("x") }
 
         factory.deleteProfileFiles(3)
         assertFalse(profileTemp.exists())
         assertTrue(otherTemp.exists())
-
-        factory.clearProfileScopedData()
-        assertFalse(otherTemp.exists())
-        assertTrue("device-wide stores keep their copies", deviceTemp.exists())
     }
 }

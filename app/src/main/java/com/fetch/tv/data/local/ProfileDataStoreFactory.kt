@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -134,26 +133,6 @@ class ProfileDataStoreFactory @Inject constructor(
         }
     }
 
-    /**
-     * Device-wide stores that live outside this factory and must survive sign-out. Every other
-     * `.preferences_pb` in the datastore directory is treated as profile-scoped and deleted by
-     * [clearProfileScopedData], so a new standalone store has to be added here or it will be
-     * wiped from under its live DataStore.
-     */
-    private val retainedStandaloneDataStoreNames = setOf(
-        "app_onboarding",
-        "auth_session_notice_store",
-        "device_local_player_prefs",
-        "profile_lock_state",
-        "profile_restrictions",
-        "profile_settings",
-        "screen_time",
-        "skip_marker_settings",
-        "tv_channel_prefs",
-        // Updater channel/banner prefs.
-        "update_settings"
-    )
-
     /** Set of DataStore file names that were reset due to corruption during this session. */
     val corruptedFileNames: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -227,48 +206,6 @@ class ProfileDataStoreFactory @Inject constructor(
     }
 
     /**
-     * Clears every profile-scoped store. Every step runs even if an earlier one fails, but a
-     * failed store edit or file deletion is reported by throwing at the end, so the caller
-     * doesn't treat the old account's data as gone when some of it is still on disk.
-     */
-    suspend fun clearProfileScopedData() = withContext(Dispatchers.IO) {
-        val failures = mutableListOf<String>()
-        val cachedStores = synchronized(lock) { cache.toMap() }
-        cachedStores.forEach { (name, scoped) ->
-            runSuspendCatching { scoped.store.edit { it.clear() } }
-                .onFailure { failures += "clear $name: ${it.message}" }
-        }
-        deletedProfileIds.clear()
-        corruptedFileNames.clear()
-
-        val cachedFileNames = cachedStores.keys.mapTo(mutableSetOf()) { "$it$DATASTORE_FILE_SUFFIX" }
-        val dataStoreDir = File(context.filesDir, "datastore")
-        if (dataStoreDir.exists()) {
-            synchronized(shadowCopyLock) {
-                dataStoreDir.listFiles()?.forEach { file ->
-                    if (file.name.endsWith(RESET_MARKER_SUFFIX)) {
-                        if (!file.delete() && file.exists()) failures += "delete ${file.name}"
-                        return@forEach
-                    }
-                    // A temp file left by a copy that was interrupted counts as a shadow copy.
-                    val name = file.name.removeSuffix(SHADOW_COPY_TEMP_SUFFIX)
-                    val isShadowCopy = name.endsWith(SHADOW_COPY_SUFFIX)
-                    val primaryName = name.removeSuffix(SHADOW_COPY_SUFFIX)
-                    if (!isProfileScopedDataStoreFile(primaryName)) return@forEach
-                    // Live stores were cleared above and keep their (now empty) file, but
-                    // their shadow copies still hold the old data and must go too.
-                    if (isShadowCopy || primaryName !in cachedFileNames) {
-                        if (!file.delete() && file.exists()) failures += "delete ${file.name}"
-                    }
-                }
-            }
-        }
-        if (failures.isNotEmpty()) {
-            throw IOException("Profile-scoped data not fully cleared: ${failures.joinToString()}")
-        }
-    }
-
-    /**
      * True when [profileId]'s [featureName] store was reset to empty this session because it was
      * corrupted and had no usable shadow copy. Its emptiness then says nothing about what the
      * user wants, so sync must not send it as "every key removed" (#615). Only meaningful once
@@ -298,12 +235,6 @@ class ProfileDataStoreFactory @Inject constructor(
 
     fun markProfileCreated(profileId: Int) {
         deletedProfileIds.remove(profileId)
-    }
-
-    private fun isProfileScopedDataStoreFile(fileName: String): Boolean {
-        if (!fileName.endsWith(DATASTORE_FILE_SUFFIX)) return false
-        val dataStoreName = fileName.removeSuffix(DATASTORE_FILE_SUFFIX)
-        return dataStoreName !in retainedStandaloneDataStoreNames
     }
 
     private fun createAndCache(fileName: String): ScopedDataStore {

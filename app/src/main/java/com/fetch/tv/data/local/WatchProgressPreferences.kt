@@ -4,9 +4,7 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.longPreferencesKey
 import com.fetch.tv.core.profile.ProfileManager
 import com.google.gson.Gson
 import com.google.gson.JsonElement
@@ -65,9 +63,6 @@ class WatchProgressPreferences @Inject constructor(
     private fun archiveStore(profileId: Int) = factory.get(profileId, WATCH_PROGRESS_ARCHIVE_FEATURE)
 
     private val gson = Gson()
-    private val lastSuccessfulPushMsKey = longPreferencesKey("last_successful_push_ms")
-    private val deltaCursorKey = longPreferencesKey("watch_progress_delta_cursor")
-    private val deltaInitializedKey = booleanPreferencesKey("watch_progress_delta_initialized")
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     private val migratedProfiles: MutableSet<Int> = ConcurrentHashMap.newKeySet()
@@ -178,42 +173,6 @@ class WatchProgressPreferences @Inject constructor(
         entries.get(profileId, KIND, keys).associateBy { it.key }
 
     private fun Map<String, KeyedEntry>.decoded(profileId: Int): Map<String, WatchProgress> = decode(profileId, values.toList())
-
-    /** Persisted timestamp of the last successful push to remote. */
-    suspend fun getLastSuccessfulPushMs(profileId: Int): Long {
-        val prefs = metadataStore(profileId).data.first()
-        return prefs[lastSuccessfulPushMsKey] ?: 0L
-    }
-
-    /**
-     * Advances the stored push point, never lowering it. The comparison happens inside
-     * the edit, so two pushes finishing out of order cannot leave the older one on disk.
-     * Nothing needs to lower it: deleting a profile removes the whole store.
-     */
-    suspend fun advanceLastSuccessfulPushMs(timestampMs: Long, profileId: Int) {
-        metadataStore(profileId).edit { prefs ->
-            val stored = prefs[lastSuccessfulPushMsKey] ?: 0L
-            prefs[lastSuccessfulPushMsKey] = maxOf(stored, timestampMs)
-        }
-    }
-
-    suspend fun getDeltaCursor(profileId: Int): Long {
-        val prefs = metadataStore(profileId).data.first()
-        return prefs[deltaCursorKey] ?: 0L
-    }
-
-    suspend fun isDeltaInitialized(profileId: Int): Boolean {
-        val prefs = metadataStore(profileId).data.first()
-        return prefs[deltaInitializedKey] ?: false
-    }
-
-    suspend fun setDeltaState(cursor: Long, initialized: Boolean = true, profileId: Int) {
-        metadataStore(profileId).edit { prefs ->
-            prefs[deltaCursorKey] = cursor.coerceAtLeast(0L)
-            prefs[deltaInitializedKey] = initialized
-        }
-        Log.d(TAG, "setDeltaState: profile=$profileId cursor=${cursor.coerceAtLeast(0L)} initialized=$initialized")
-    }
 
     /**
      * All watch progress, latest first, one entry per title: for a series its most recently
@@ -542,7 +501,7 @@ class WatchProgressPreferences @Inject constructor(
      */
     suspend fun clearAll(profileId: Int) {
         write(profileId) { entries.clearKind(profileId, KIND) }
-        clearSyncState(profileId)
+        clearLegacyEntries(profileId)
     }
 
     /**
@@ -558,14 +517,12 @@ class WatchProgressPreferences @Inject constructor(
             preserved = local.size
         }
         if (preserved > 0) Log.d(TAG, "clearAllPreservingNonTraktIds: preserved $preserved non-Trakt entries")
-        clearSyncState(profileId)
+        clearLegacyEntries(profileId)
     }
 
-    private suspend fun clearSyncState(profileId: Int) {
+    private suspend fun clearLegacyEntries(profileId: Int) {
         metadataStore(profileId).edit { preferences ->
             preferences.remove(watchProgressEntriesKey)
-            preferences.remove(deltaCursorKey)
-            preferences.remove(deltaInitializedKey)
         }
     }
 

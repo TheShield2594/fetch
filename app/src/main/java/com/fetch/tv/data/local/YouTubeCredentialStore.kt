@@ -38,6 +38,4 @@ class YouTubeCredentialStore @Inject constructor(
     }
 
     override fun removeProfile(profileId: Int) = write(profileId, null)
-
-    override fun clearAllProfiles() = preferences.clear()
 }

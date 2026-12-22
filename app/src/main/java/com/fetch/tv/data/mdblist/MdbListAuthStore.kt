@@ -11,7 +11,6 @@ import kotlinx.serialization.json.Json
 interface MdbListAuthPersistence {
     fun read(profileId: Int): String?
     fun write(profileId: Int, value: String?)
-    fun clear()
 }
 
 class MdbListAuthStore(
@@ -92,13 +91,6 @@ class MdbListAuthStore(
             stored = MdbListStoredAuth()
             publish()
         }
-    }
-
-    override fun clearAllProfiles() = synchronized(lock) {
-        persistence.clear()
-        currentScope = currentScope.copy(generation = currentScope.generation + 1)
-        stored = MdbListStoredAuth()
-        publish()
     }
 
     private fun mutate(

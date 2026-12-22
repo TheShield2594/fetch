@@ -4,8 +4,8 @@ import com.fetch.tv.core.tracking.TrackingExternalIds
 import com.fetch.tv.core.tracking.parseTrackingExternalIds
 import com.fetch.tv.data.mediaserver.ServerCandidate
 import com.fetch.tv.data.mediaserver.ServerItemRef
-import com.fetch.tv.data.mediaserver.ServerLiveChannel
-import com.fetch.tv.data.mediaserver.ServerLiveProgram
+import com.fetch.tv.data.mediaserver.client.ServerLiveChannel
+import com.fetch.tv.data.mediaserver.client.ServerLiveProgram
 import com.fetch.tv.data.mediaserver.ServerMediaKind
 import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
 import com.fetch.tv.data.mediaserver.ServerTitle

@@ -2,6 +2,9 @@ package com.fetch.tv.data.mediaserver
 
 import com.fetch.tv.core.player.Chapter
 import com.fetch.tv.core.tracking.TrackingExternalIds
+import com.fetch.tv.data.mediaserver.client.ServerLiveChannel
+import com.fetch.tv.data.mediaserver.client.ServerLiveProgram
+import com.fetch.tv.data.mediaserver.client.ServerLiveSchedule
 import com.fetch.tv.domain.model.FilterRowFilters
 
 enum class ServerCapability {
@@ -32,41 +35,6 @@ class ServerLinkCode(
     // The id can be a secret (a Quick Connect request's), so it stays out of logs.
     override fun toString(): String = "ServerLinkCode(displayUrl=$displayUrl)"
 }
-
-/** A Live TV channel on a media server (#660). [itemId] plays like any other item. */
-data class ServerLiveChannel(
-    val itemId: String,
-    val name: String,
-    val number: String? = null,
-    val logo: String? = null,
-    val currentProgram: ServerLiveProgram? = null
-)
-
-/** One programme in a server's guide, in epoch milliseconds. */
-data class ServerLiveProgram(
-    val channelItemId: String,
-    val title: String,
-    val startMs: Long,
-    val endMs: Long,
-    val overview: String? = null,
-    val episodeTitle: String? = null,
-    /** The guide's genres, with "Sports" added when the server flags it as sports (Live Now). */
-    val genres: List<String> = emptyList(),
-    /** The server says it's a repeat. */
-    val isRepeat: Boolean = false,
-    /** A picture of the programme, wide when the server has one (#1676). */
-    val image: String? = null,
-    /** What the server's DVR knows it by (#1690); null when it can't be recorded. */
-    val recordId: String? = null,
-    /** An episode, whose series the DVR can record too. */
-    val inSeries: Boolean = false
-)
-
-/**
- * What a server's DVR will record of a programme (#1690): the ids to cancel it by, null for what
- * isn't set. Both can be set, when a series rule picked this airing.
- */
-data class ServerLiveSchedule(val recordingId: String? = null, val seriesId: String? = null)
 
 interface ServerProvider {
     val id: String

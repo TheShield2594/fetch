@@ -763,55 +763,6 @@ internal fun PlayButton(
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-private fun ActionIconButtonPainter(
-    painter: Painter,
-    contentDescription: String,
-    onClick: () -> Unit,
-    onFocused: () -> Unit = {},
-    enabled: Boolean = true,
-    upFocusRequester: FocusRequester = FocusRequester.Cancel
-) {
-    var isFocused by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier
-                .size(FetchTheme.spacing.xxxl)
-                .onFocusChanged { state ->
-                    isFocused = state.isFocused
-                    if (state.isFocused) onFocused()
-                }
-                .focusProperties { up = upFocusRequester },
-            // Focus is white, as everywhere; red stays for the main action.
-            colors = IconButtonDefaults.colors(
-                containerColor = FetchTheme.colors.BackgroundCard,
-                focusedContainerColor = FetchTheme.colors.Highlight,
-                contentColor = FetchTheme.colors.TextPrimary,
-                focusedContentColor = FetchTheme.colors.OnHighlight
-            ),
-            border = IconButtonDefaults.border(
-                focusedBorder = Border(
-                    border = FetchTheme.focusRing.border(),
-                    shape = CircleShape
-                )
-            ),
-            shape = IconButtonDefaults.shape(
-                shape = CircleShape
-            )
-        ) {
-            Icon(
-                painter = painter,
-                contentDescription = contentDescription,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        ActionFocusLabel(text = contentDescription, visible = isFocused)
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
-@Composable
 private fun ActionIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     painter: Painter? = null,

@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fetch.tv.R
 import com.fetch.tv.data.mediaserver.ServerFailure
-import com.fetch.tv.data.mediaserver.ServerLiveSchedule
+import com.fetch.tv.data.mediaserver.client.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.serverFailure
 import com.fetch.tv.domain.livetv.LiveGuideWindow
 import com.fetch.tv.core.livetv.LiveTvChannel

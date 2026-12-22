@@ -41,5 +41,4 @@ interface SimklAuthStorage {
         expectedAccessToken: String? = null
     ): Boolean
     fun removeProfile(profileId: Int)
-    fun clearAllProfiles()
 }

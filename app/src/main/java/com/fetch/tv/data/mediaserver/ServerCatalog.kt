@@ -19,6 +19,7 @@ import com.fetch.tv.data.local.FilterRowsDataStore
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.enabledAddons
 import com.fetch.tv.domain.repository.AddonRepository
+import com.fetch.tv.domain.search.SERVER_BASE_URL_PREFIX
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -350,10 +351,9 @@ class ServerCatalog @Inject constructor(
         private const val COLLECTION_PREFIX = "collection:"
         private const val SEARCH_PREFIX = "search."
         private val SEARCH_KINDS = listOf(ServerMediaKind.MOVIE, ServerMediaKind.SERIES)
-        private const val BASE_URL_PREFIX = "fetch-server://"
         private const val ADDON_ID_PREFIX = "server."
 
-        fun isServerAddon(baseUrl: String?): Boolean = baseUrl?.startsWith(BASE_URL_PREFIX) == true
+        fun isServerAddon(baseUrl: String?): Boolean = baseUrl?.startsWith(SERVER_BASE_URL_PREFIX) == true
 
         fun isServerAddonId(addonId: String?): Boolean = addonId?.startsWith(ADDON_ID_PREFIX) == true
 
@@ -362,11 +362,11 @@ class ServerCatalog @Inject constructor(
 
         /** Keys that stay on this device: server rows and filter rows. */
         fun isServerKey(key: String): Boolean =
-            key.startsWith(ADDON_ID_PREFIX) || key.startsWith(BASE_URL_PREFIX) || isFilterRowKey(key)
+            key.startsWith(ADDON_ID_PREFIX) || key.startsWith(SERVER_BASE_URL_PREFIX) || isFilterRowKey(key)
 
-        fun connectionId(baseUrl: String): String? = baseUrl.takeIf(::isServerAddon)?.removePrefix(BASE_URL_PREFIX)
+        fun connectionId(baseUrl: String): String? = baseUrl.takeIf(::isServerAddon)?.removePrefix(SERVER_BASE_URL_PREFIX)
 
-        fun baseUrl(connectionId: String): String = BASE_URL_PREFIX + connectionId
+        fun baseUrl(connectionId: String): String = SERVER_BASE_URL_PREFIX + connectionId
 
         fun addonId(connectionId: String): String = ADDON_ID_PREFIX + connectionId
 

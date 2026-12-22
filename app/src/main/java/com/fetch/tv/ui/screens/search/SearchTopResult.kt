@@ -33,6 +33,10 @@ import coil3.compose.AsyncImage
 import com.fetch.tv.R
 import com.fetch.tv.core.streams.SpecLine
 import com.fetch.tv.domain.model.MetaPreview
+import com.fetch.tv.domain.search.MergedSearchResult
+import com.fetch.tv.domain.search.SearchResultMerger
+import com.fetch.tv.domain.search.SearchTypeFilter
+import com.fetch.tv.domain.search.addonTypeDisplayName
 import com.fetch.tv.ui.components.FetchBadge
 import com.fetch.tv.ui.components.FetchBadgeTone
 import com.fetch.tv.ui.components.FetchChip
@@ -193,15 +197,6 @@ internal fun SearchTypeFilterRow(
         }
     }
 }
-
-/** Which filters are worth offering for [results] (unfiltered) and a library that [hasLibrary]. */
-internal fun availableTypeFilters(typeKeys: Set<String>, hasLibrary: Boolean): List<SearchTypeFilter> =
-    buildList {
-        add(SearchTypeFilter.ALL)
-        if ("movie" in typeKeys) add(SearchTypeFilter.MOVIES)
-        if ("series" in typeKeys) add(SearchTypeFilter.SERIES)
-        if (hasLibrary) add(SearchTypeFilter.IN_LIBRARY)
-    }
 
 private fun SearchTypeFilter.labelRes(): Int = when (this) {
     SearchTypeFilter.ALL -> R.string.search_filter_all

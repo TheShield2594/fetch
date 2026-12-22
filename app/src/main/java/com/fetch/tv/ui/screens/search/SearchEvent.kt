@@ -1,5 +1,7 @@
 package com.fetch.tv.ui.screens.search
 
+import com.fetch.tv.domain.search.SearchTypeFilter
+
 sealed interface SearchEvent {
     data class QueryChanged(val query: String) : SearchEvent
     /** Narrows the merged results to one type, or to titles in the library. */

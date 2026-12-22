@@ -1,4 +1,3 @@
-import { Sparkles } from "lucide-react";
 import { kindWord, metaRun, PosterCard, PosterCardSkeleton } from "../PosterCard";
 import { CarouselTrack } from "../CarouselTrack";
 import { ScrollArrows } from "../ScrollArrows";
@@ -24,8 +23,8 @@ export function RecommendationsSection({
   if (loading) {
     return (
       <div>
-        <h3 className={`mb-3 flex items-center gap-2 ${KICKER} text-ink-mute`}>
-          <Sparkles className="h-3.5 w-3.5" /> More like this
+        <h3 className={`mb-3 ${KICKER} text-ink-mute`}>
+          More like this
         </h3>
         <div className="flex gap-3 overflow-hidden">
           {[1, 2, 3, 4].map((i) => (
@@ -43,8 +42,8 @@ export function RecommendationsSection({
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <h3 className={`flex items-center gap-2 ${KICKER} text-ink-mute`}>
-          <Sparkles className="h-3.5 w-3.5" /> More like this
+        <h3 className={`${KICKER} text-ink-mute`}>
+          More like this
         </h3>
         {/* The arrows every rail has, at the same size and likewise
             hidden on touch, where a finger swipes the row. */}

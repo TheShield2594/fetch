@@ -639,6 +639,24 @@
   text-wrap: balance;
 }
 
+/* The resume line in dots: twelve characters across, 82 dots by 7, sized by its
+   height so both lines share one dot. */
+.landing-resume {
+  margin: 28px 0 0;
+  display: grid;
+  gap: 20px;
+}
+
+.landing-resume-dots {
+  height: min(60px, calc((100vw - 2 * var(--landing-gutter)) * 7 / 84));
+  width: auto;
+  justify-self: start;
+}
+
+.landing-resume-left {
+  color: var(--text-dim);
+}
+
 /* ── Press Play: the remote beside the copies ────────────────────────────── */
 
 .landing-play {
@@ -871,6 +889,18 @@ button.landing-remote {
   .landing-alt {
     flex-direction: row;
     align-items: center;
+  }
+
+  /* With no address to write to, the tile says who to ask: two lines, so it
+     grows to hold them. */
+  div.landing-alt {
+    height: auto;
+    min-height: 68px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    padding-block: 12px;
   }
 
   /* A link's subtitle is extra on a phone; the unconfigured invite tile's is its only

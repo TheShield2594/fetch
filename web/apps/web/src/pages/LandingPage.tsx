@@ -608,7 +608,7 @@ function Screenshot({
 const PROFILES = [
   { name: "Sam", avatar: "bear" },
   { name: "Jo", avatar: "cat" },
-  { name: "Grandad", avatar: "controller" },
+  { name: "Grandad", avatar: "owl" },
   { name: "Kids", avatar: "cactus", kids: true },
 ] as const;
 
@@ -751,7 +751,19 @@ export function LandingPage({
 
         <PressPlayRow reduced={reduced} />
 
-        <QuietRow time="8:20 PM">Asleep before the credits? It kept the minute.</QuietRow>
+        <Row
+          time="8:20 PM"
+          label="Asleep"
+          line="Twenty minutes in. Somebody turns it off, and Fetch keeps the place."
+          className="landing-row-quiet"
+        >
+          {/* The TV's own resume line, in the display's dots. */}
+          <p className="landing-resume landing-enter">
+            <span className="landing-sr">Resume S2 E5, 38 minutes left</span>
+            <Dots text="RESUME S2 E5" unlit className="landing-resume-dots" />
+            <Dots text="38M LEFT" unlit className="landing-resume-dots landing-resume-left" />
+          </p>
+        </Row>
 
         <Row time="9:47 PM" label="Pick up where you left off" line="The episode you stopped in, with the minutes left on it, first thing on Home.">
           <div className="landing-tiles">

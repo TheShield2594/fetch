@@ -20,9 +20,9 @@ There are no analytics and no ads.
   Account activity (such as failed sign-ins and password changes), with the same details, is
   deleted after 90 days.
 - **"Ask a helper" reports:** when someone presses Get help on a TV, its Check everything
-  report and addon names are sent here. A signed-in person given the code can read them, and
-  change that profile's TV settings and addons, for up to an hour or until the TV stops it.
-  The last report stays in the database until that TV or profile is removed.
+  report and addon names are sent here. A signed-in person given the code can change that
+  profile's TV settings and addons for up to an hour, or until the TV stops it. They can read
+  the report until it is deleted, about a day after that hour is up.
 
 ## Who the server talks to
 

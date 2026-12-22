@@ -63,7 +63,7 @@ import metricsRoutes from "./routes/metrics.js";
 import profilesRoutes from "./routes/profiles.js";
 import devicesRoutes from "./routes/devices.js";
 import helpRoutes from "./routes/help.js";
-import { markHelpChangedReliably } from "./lib/help-session.js";
+import { markHelpChangedReliably, sweepOldHelpSessions } from "./lib/help-session.js";
 import setupShareRoutes from "./routes/setup-shares.js";
 import pairingHubRoutes from "./routes/pairing-hub.js";
 import { servesPairingHub } from "./lib/pairing-hub.js";
@@ -566,6 +566,8 @@ const start = async () => {
           (await sweepExpiredSessions()) + (await sweepExpiredAccessTokens()),
           await sweepOldAccountEvents(),
         ];
+        const helpSessions = await sweepOldHelpSessions();
+        if (helpSessions > 0) app.log.info(`Removed ${helpSessions} ended help sessions and their reports`);
         // Folder covers nobody picked, or no folder has used for a week (#1647).
         const covers = await sweepCoverImages();
         if (covers > 0) app.log.info(`Removed ${covers} unused Home folder covers`);

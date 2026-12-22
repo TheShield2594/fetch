@@ -29,6 +29,7 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ### Fixed
 
+- **"Ask a helper" reports are deleted.** The report a TV sends when someone presses Get help was kept until the TV or profile was removed. It now goes about a day after the session's hour is up.
 - **Error reports no longer say what you had open.** On a server with `SENTRY_DSN` set, title IDs, searches and share codes are taken out of addresses, and clicks and request contents aren't sent.
 - **What a kids profile watches is no longer sent to your AI provider.** Kids profiles get no AI picks, the Home folders assistant leaves out what they watched and rated, and Settings › AI recommendations now says what is sent for everyone else.
 - **Crowded and cut-off controls on phones.** A title's main button, the Shelf's buttons and Library filters, the search on a list, the Calendar's controls, episode dates and Discover's reasons now fit, down to a 320px screen.

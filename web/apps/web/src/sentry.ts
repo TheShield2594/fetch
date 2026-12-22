@@ -1,5 +1,3 @@
-import { scrubBreadcrumb, scrubEvent } from "./sentryScrub";
-
 // Pre-built Docker images bake VITE_* vars in at image-build time, which
 // doesn't work for self-hosters configuring via .env. Mirror the
 // window.__FETCH_API_BASE__ pattern from api.ts: docker-entrypoint.sh
@@ -23,8 +21,8 @@ let sentryPromise: Promise<SentryModule | null> | null = null;
 
 function loadSentry(): Promise<SentryModule | null> {
   if (!dsn) return Promise.resolve(null);
-  sentryPromise ??= import("@sentry/react")
-    .then((mod) => {
+  sentryPromise ??= Promise.all([import("@sentry/react"), import("./sentryScrub")])
+    .then(([mod, { scrubBreadcrumb, scrubEvent }]) => {
       mod.init({
         dsn,
         environment: import.meta.env.MODE,

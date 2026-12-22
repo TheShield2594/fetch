@@ -23,6 +23,7 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 ### Changed
 
 - **Pages open sooner on a phone.** The title panel's code and the integrations' status checks now load after the page you opened, instead of competing with it for the connection.
+- **Smaller downloads.** Over https the website's code is sent with Brotli, about 14% smaller than gzip, and installing the app no longer downloads the link-preview picture or the optional error reporter, about a third of what it fetched.
 - **The TV's Trailers switch no longer needs TMDB metadata on.** The TV looks trailers up either way, so TV settings now always shows it. On a TV with this version, off stops every automatic trailer lookup.
 - **AI picks refresh weekly, as Discover says.** The server remade the first profile's picks, and dropped everyone else's, every day. `AI_REFRESH_INTERVAL_SEC` is now how often it checks whether they are due.
 - **New profile pictures.** All 40 are redrawn as flat white shapes in the style of the Fetch logo, each with a play button hidden in it. Profiles keep the picture they picked; a few of the lighter circles are darker so the white shows.

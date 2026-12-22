@@ -8,9 +8,10 @@ import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { buildImgSrc, renderServeConfig } from "./csp.mjs";
+import { precompress } from "./precompress.mjs";
 import { createWebServer, parseHeaderConfig, parseUpstream } from "./server.mjs";
 
 const INDEX_HTML = "<!doctype html><html><head><title>Fetch</title></head><body><div id=root></div></body></html>";
@@ -248,6 +249,37 @@ describe("caching validators and compression", () => {
     expect(response.headers.vary).toBe("Accept-Encoding");
     expect(gunzipSync(response.body).toString()).toBe(BIG_JS);
     expectSecurityHeaders(response);
+  });
+
+  it("sends the build's Brotli copy to a browser that takes it, and gzip to one that doesn't", async () => {
+    const dist = await mkdtemp(join(tmpdir(), "fetch-web-br-"));
+    try {
+      await mkdir(join(dist, "assets"));
+      await writeFile(join(dist, "assets", "app-abc123.js"), BIG_JS);
+      await writeFile(join(dist, "assets", "tiny-def456.css"), "a{}");
+      await writeFile(join(dist, "index.html"), INDEX_HTML.padEnd(4000));
+      // A copy outside /assets/ is never used: the container rewrites these files.
+      await writeFile(join(dist, "index.html.br"), "stale");
+      expect((await precompress(dist)).files).toBe(1);
+      const base = await listen(createWebServer({ root: dist, headers: HEADERS, log: () => {} }));
+      const get = (path, encoding) => request(base, path, { headers: { "Accept-Encoding": encoding } });
+
+      const br = await get("/assets/app-abc123.js", "gzip, deflate, br");
+      expect(br.headers["content-encoding"]).toBe("br");
+      expect(br.headers.vary).toBe("Accept-Encoding");
+      expect(br.headers["cache-control"]).toContain("immutable");
+      expect(br.headers["content-type"]).toBe("application/javascript; charset=utf-8");
+      expect(Number(br.headers["content-length"])).toBe(br.body.length);
+      expect(brotliDecompressSync(br.body).toString()).toBe(BIG_JS);
+      expectSecurityHeaders(br);
+
+      expect((await get("/assets/app-abc123.js", "gzip")).headers["content-encoding"]).toBe("gzip");
+      expect((await get("/assets/app-abc123.js", "gzip, br;q=0")).headers["content-encoding"]).toBe("gzip");
+      expect((await get("/assets/tiny-def456.css", "br")).headers["content-encoding"]).toBeUndefined();
+      expect((await get("/", "gzip, br")).headers["content-encoding"]).toBe("gzip");
+    } finally {
+      await rm(dist, { recursive: true, force: true });
+    }
   });
 
   it("sends small files, images and clients that don't ask for gzip uncompressed", async () => {

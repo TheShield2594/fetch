@@ -156,7 +156,10 @@ export default defineConfig({
         // would just push ~2.5 MB at every install for no benefit. The install
         // screenshots are the same bargain: Chrome fetches them while showing
         // the install dialog, which is before there is a service worker at all.
-        globIgnores: ["config.js", "splash/**", "screenshots/**"]
+        // The share card's picture is for link crawlers, which never run the
+        // app, and error reporting is opt-in and has nothing to send offline:
+        // together they were a third of what every install downloaded.
+        globIgnores: ["config.js", "splash/**", "screenshots/**", "og.png", "assets/sentry-sdk-*.js"]
       },
       includeAssets: [
         "favicon.ico",
@@ -252,6 +255,9 @@ export default defineConfig({
               test: /[\\/]node_modules[\\/](react|react-dom|react-router|scheduler|cookie|set-cookie-parser)[\\/]/,
               priority: 10,
             },
+            // Named so the service worker's precache can leave it out (see
+            // globIgnores above); src/sentry.ts loads it only with a DSN set.
+            { name: "sentry-sdk", test: /[\\/]node_modules[\\/]@sentry(-internal)?[\\/]/, priority: 5 },
           ],
         },
       },

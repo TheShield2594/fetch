@@ -108,6 +108,16 @@ if (initialKb > BUDGET_KB.initial) {
   problems.push(`cold start is ${fmt(initialKb)} gzipped, over its ${BUDGET_KB.initial} kB budget`);
 }
 
+// What every install downloads for offline use must not include the two files
+// vite.config.ts leaves out: a rename there would put them back unnoticed.
+const worker = readFileSync(join(distDir, "sw.js"), "utf8");
+for (const [name, pattern] of [["the share image", /["'`]\/?og\.png/], ["the Sentry SDK", /assets\/(sentry-sdk|esm)-/]]) {
+  if (pattern.test(worker)) problems.push(`${name} is in the service worker's precache`);
+}
+if (!readdirSync(join(distDir, "assets")).some((file) => file.startsWith("sentry-sdk-"))) {
+  problems.push("no sentry-sdk chunk: the Sentry SDK is in one the precache may include");
+}
+
 console.log(`entry ${base(entry)}: ${fmt(entryKb)} gzip (budget ${BUDGET_KB.entry} kB)`);
 console.log(`cold start, ${files.length} files: ${fmt(initialKb)} gzip (budget ${BUDGET_KB.initial} kB)`);
 for (const file of preloads) console.log(`  preload ${base(file)}: ${fmt(gzipKb(file))}`);

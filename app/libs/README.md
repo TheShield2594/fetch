@@ -7,19 +7,36 @@ writing).
 
 | File                              | Source                                                                 | SHA-256                                                            |
 |-----------------------------------|------------------------------------------------------------------------|--------------------------------------------------------------------|
-| `lib-decoder-av1-release.aar`     | `androidx/media` `libraries/decoder_av1`                               | `e4f929a8132fdd2e9f8f65ad731c5e27f9251eced72aab3138e4520ab0e13e5f` |
-| `lib-decoder-ffmpeg-release.aar`  | `androidx/media` `libraries/decoder_ffmpeg` (decoders below)           | `abd3ca3c4814006808fe500101b1b4d765a891fd470c22622fcd8aafb68eee72` |
+| `lib-decoder-av1-release.aar`     | `androidx/media` 1.8.0 `libraries/decoder_av1` with libgav1 v0.20.0 | `17bda93f821f54560e12b24b14bc0560676a60125e987098a7a0aeae05929474` |
+| `lib-decoder-ffmpeg-release.aar`  | `ffmpeg-decoder-downmix/` in this repo, with FFmpeg 7.0 (decoders below) | `abd3ca3c4814006808fe500101b1b4d765a891fd470c22622fcd8aafb68eee72` |
 | `lib-decoder-iamf-release.aar`    | `androidx/media` 1.8.0 `libraries/decoder_iamf` with `AOMediaCodec/libiamf` `4826ee2`; natives rebuilt for 16 KB pages (#663) | `db3c1dfc3966a8ac518cc6763695a58777a3c1c67853b44b3717befc2fc5bb0b` |
-| `lib-decoder-mpegh-release.aar`   | `androidx/media` `libraries/decoder_mpegh`                             | `e21884ef2f0e88b97a6baa0442d3e63696d64fd6743c30675661501d9079b114` |
+| `lib-decoder-mpegh-release.aar`   | `androidx/media` 1.8.0 `libraries/decoder_mpegh` with Fraunhofer mpeghdec r2.0.0 | `e21884ef2f0e88b97a6baa0442d3e63696d64fd6743c30675661501d9079b114` |
 | `nextlib-mediainfo-local.aar`     | [nextlib](https://github.com/anilbeesetti/nextlib) `v1.9.1-0.11.0` (`302adbf`) `mediainfo`, with FFmpeg 6.0 and mbedTLS 3.4.1 linked statically; see below | `1bdd367cf1bdcbd6e84098b5b76804310d41a078c11309c5b3624db91ba4bef2` |
 
-The upstream commit each was built from was not recorded when they were added, except for two whose
-native libraries were rebuilt from pinned sources (their Java classes are the original ones): IAMF
-with `scripts/rebuild_iamf_natives.sh`, and nextlib with `scripts/rebuild_nextlib_mediainfo.sh`.
-When you rebuild one, put the source commit next to it here and update its checksum (`sha256sum app/libs/*.aar`).
+Every one has a script that builds its native libraries from pinned sources:
+
+| Script | Libraries |
+|---|---|
+| `scripts/rebuild_media3_decoders.sh` | AV1, FFmpeg, MPEG-H |
+| `scripts/rebuild_iamf_natives.sh` | IAMF |
+| `scripts/rebuild_nextlib_mediainfo.sh` | nextlib media info |
+
+The scripts keep the AARs' Java classes, which are those of the sources in the table. When you
+rebuild one, change its pins in the script, and its row and checksum here (`sha256sum app/libs/*.aar`).
 
 `USE_LOCAL_FFMPEG_DECODER=true` builds the FFmpeg extension from `ffmpeg-decoder-downmix/` instead
 of using the prebuilt AAR.
+
+## AV1, FFmpeg and MPEG-H
+
+These were added without their sources recorded (#1728). `scripts/rebuild_media3_decoders.sh` rebuilds
+them and compares the result with the AARs here. Every library came out the same on all four ABIs,
+except for the build ID and the compiler's name, so FFmpeg and MPEG-H are still the original files.
+
+AV1 is the original on three ABIs. The arm64 library was rebuilt with a newer `cpu_features`, v0.10.1:
+with v0.9.0, which gives the original, the decoder was compiled to answer "Neon is not supported" on
+every arm64 device. Don't go back to a `cpu_features` older than v0.10.0. `Av1DecodeTest` decodes a
+clip, but CI's emulators are x86, so run it on an arm64 device after rebuilding.
 
 ## FFmpeg extension
 
@@ -29,13 +46,7 @@ The binary FFmpeg extension was built with the following decoders:
 ENABLED_DECODERS=(vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd)
 ```
 
-Complete [build instructions](https://github.com/androidx/media/blob/release/libraries/decoder_ffmpeg/README.md).
-
-To assemble the `.aar`:
-
-```
-./gradlew :extension-ffmpeg:bundleReleaseAar
-```
+Its Java and JNI source, and how to build it as part of the app, are in `ffmpeg-decoder-downmix/`.
 
 ## nextlib media info
 

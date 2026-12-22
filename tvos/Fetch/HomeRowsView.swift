@@ -88,7 +88,7 @@ struct HomeRowsView: View {
     }
 
     /// Saves one change to [row]; the kit answers the rows as they are then.
-    private func change(_ row: HomeRowChoice, _ start: @escaping (@escaping ([HomeRowChoice]?, String?) -> Void) -> FetchRequest) {
+    private func change(_ row: HomeRowChoice, _ start: @escaping (@escaping ([HomeRowChoice]?, String?) -> Void) -> FetchShared.FetchRequest) {
         guard saving == nil else { return }
         saving = row.key
         Task {

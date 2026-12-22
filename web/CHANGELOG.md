@@ -28,6 +28,7 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 - **Ask a helper no longer shows the helper addon addresses.** They can hold a debrid key, which kept working after the session ended; the helper now sees only each addon's host, and can't read the profile's Home folders. If someone you don't fully trust has helped you before, make a new debrid key.
 - **A helper can't make the server reach your home network.** Addon addresses they add to an admin's profile are now held to what their own account may reach.
+- **Server errors no longer show how the server is built.** An unexpected failure, such as the database being down, used to answer anyone with file paths, source lines and the database's address. It now answers with a plain sentence and a request id; the details are in the API's log under that id.
 
 ### Fixed
 

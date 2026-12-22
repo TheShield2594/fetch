@@ -1,10 +1,11 @@
 import { ItemType, ListItemType, ListKind, type ListSortMode, MetadataType, Prisma } from "@prisma/client";
 import { isListSortMode, listItemOrderBy, MANUAL_ORDER_BY, orderedListItemKeys } from "../lib/list-sort.js";
-import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { backfillMissingMetadata, rememberClientMetadata, syncMetadata, upsertMetadata } from "../lib/metadata.js";
 import { getTmdb } from "../lib/tmdb-client.js";
-import { rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
+import { MdbListError } from "../lib/mdblist.js";
+import { isTmdbNotConfiguredError, rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
 import { mapWithConcurrency } from "../lib/concurrency.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { markDeprecated } from "../lib/deprecation.js";
@@ -473,9 +474,13 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
   // Errors from the service itself (a Trakt outage, an expired MDBList token)
   // are a bad gateway rather than a 500: nothing is wrong with this server.
-  const sendLinkError = (reply: FastifyReply, error: unknown) => {
+  // Only the errors written for a person are passed on: a Trakt or database one
+  // carries request paths, response bodies or this server's own addresses.
+  const sendLinkError = (request: FastifyRequest, reply: FastifyReply, error: unknown) => {
     if (error instanceof ListLinkError) return reply.code(error.status).send({ error: error.message });
-    return reply.code(502).send({ error: error instanceof Error ? error.message : "The service didn't answer" });
+    request.log.warn({ err: error }, "list link request failed");
+    const written = error instanceof MdbListError || isTmdbNotConfiguredError(error);
+    return reply.code(502).send({ error: written ? error.message : "The service didn't answer. Try again in a moment." });
   };
 
   const linkTargetOptions = { schema: { params: providerParamsSchema } };
@@ -483,7 +488,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     try {
       return { lists: await listLinkTargets(requireProfileId(request), request.params.provider, request.log) };
     } catch (error) {
-      return sendLinkError(reply, error);
+      return sendLinkError(request, reply, error);
     }
   });
 
@@ -509,7 +514,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       );
       return { link: summarizeListLink(await prisma.listLink.findUnique({ where: { id: link.id } })), sync };
     } catch (error) {
-      return sendLinkError(reply, error);
+      return sendLinkError(request, reply, error);
     }
   });
 
@@ -531,7 +536,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       const sync = await syncListLink(link, request.log);
       return { link: summarizeListLink(await prisma.listLink.findUnique({ where: { id: link.id } })), sync };
     } catch (error) {
-      return sendLinkError(reply, error);
+      return sendLinkError(request, reply, error);
     }
   });
 

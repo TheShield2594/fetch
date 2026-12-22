@@ -10,6 +10,7 @@ import {
   registerRequestSchemas,
   requestSchemaOptions,
 } from "../request-schema.js";
+import { sendUnhandledError } from "../server-error.js";
 import { isTmdbNotConfiguredError } from "../tmdb-errors.js";
 
 /**
@@ -49,10 +50,10 @@ export const buildRouteApp = async (
   app.addHook("onRequest", async (request) => {
     request.auth = auth;
   });
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler((error, request, reply) => {
     if (isSchemaValidationError(error)) return reply.code(400).send({ error: error.message });
     if (isTmdbNotConfiguredError(error)) return reply.code(503).send({ error: error.message, code: error.code });
-    return reply.send(error);
+    return sendUnhandledError(error, request, reply);
   });
   await app.register(routes);
   await app.ready();

@@ -223,7 +223,9 @@ row genuinely is not found. Another account's profile is a `404` the same way.
 
 - **Errors** are always `{ "error": "<human-readable message>" }`. Some also
   carry a `code` (`body_too_large`, `too_many_rows`) for cases where the fix is
-  a specific config change.
+  a specific config change. A failure nothing expected is a `5xx` with
+  `code: "internal_error"` and a `requestId`: the details are in the API's log
+  under that id, never in the answer.
 - **Rate limits** are 600 requests/minute per signed-in browser, paired device
   or access token (keyed on the credential once it has authenticated), 300/minute
   per IP for everything else, and 1000/minute for the add-on

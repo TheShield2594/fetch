@@ -1,6 +1,7 @@
 // First: fills the public URLs from FETCH_PUBLIC_URL before anything reads them.
 import "./lib/public-url-env.js";
 import { Sentry } from "./lib/sentry.js";
+import { sendUnhandledError } from "./lib/server-error.js";
 import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import compress from "@fastify/compress";
@@ -328,9 +329,7 @@ app.setErrorHandler((error, request, reply) => {
     );
     return reply.code(413).send({ error: bodyTooLargeMessage(MAX_BODY_SIZE_MB), code: "body_too_large" });
   }
-  // Everything else keeps Fastify's default handling (status code, logging and
-  // serialization), which is what re-sending the error delegates to.
-  return reply.send(error);
+  return sendUnhandledError(error, request, reply);
 });
 
 // ─── Error tracking (opt-in via SENTRY_DSN) ───

@@ -121,6 +121,8 @@ declare global {
   }
 }
 
+const PRELOAD_MAX_AGE_MS = 30_000;
+
 /**
  * Claims the response that the inline preload script in index.html started for `path`, if there
  * is one. Each is claimed at most once and removed as it is taken, so a later
@@ -129,7 +131,8 @@ declare global {
  */
 function claimPreloadedResponse(path: string): Promise<Response | null> | null {
   const preloaded = window.__FETCH_PRELOAD__;
-  if (!preloaded) return null;
+  // One nobody claimed while the page opened is no answer for a visit later on.
+  if (!preloaded || performance.now() > PRELOAD_MAX_AGE_MS) return null;
   // Keyed by full URL: a preload sent to another base is not this request.
   const url = `${runtimeConfig.getApiBase()}${path}`;
   const pending = preloaded[url];

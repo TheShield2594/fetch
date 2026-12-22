@@ -5,7 +5,8 @@ import { api, ApiContractError, ApiError, invalidatedCachePrefixes, migrateLegac
 import { finishSsoSignIn } from "./api/sso";
 import { readCache, resetDataCacheForTests, writeCache } from "./utils/dataCache";
 import { first } from "./test/present";
-import { cacheKeys } from "./utils/cacheKeys";
+import { cacheKeys, storageKeys } from "./utils/cacheKeys";
+import { listMembersApi } from "./api/listMembers";
 import { looseCacheKey } from "./test/cacheKeys";
 
 type FetchMock = ReturnType<typeof vi.fn>;
@@ -986,8 +987,11 @@ describe("the index.html preload", () => {
     return script;
   };
 
+  const SHELL = ["/profiles", "/auth/me"];
+
   afterEach(() => {
     delete window.__FETCH_PRELOAD__;
+    window.history.replaceState(null, "", "/");
   });
 
   it("is what the Shelf claims, even with the Shelf's abort signal", async () => {
@@ -1007,7 +1011,7 @@ describe("the index.html preload", () => {
     );
 
     new Function(preloadScript())();
-    expect(fetchMock).toHaveBeenCalledTimes(bodies.length);
+    expect(fetchMock).toHaveBeenCalledTimes(SHELL.length + bodies.length);
 
     // What ShelfPage's `load` asks for.
     const signal = new AbortController().signal;
@@ -1019,12 +1023,89 @@ describe("the index.html preload", () => {
       api.getWatchHistory(1, 0, { signal }),
       api.getPlayback(signal),
       api.getWatchedTitles(signal),
+      api.getProfiles(),
+      api.getMe(),
     ]);
 
     // All answered by the preload: no second request for any.
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(
-      bodies.map(([path]) => `${runtimeConfig.getApiBase()}${path}`),
+      [...SHELL, ...bodies.map(([path]) => path)].map((path) => `${runtimeConfig.getApiBase()}${path}`),
     );
+  });
+
+  const openAt = (address: string) => {
+    window.localStorage.setItem("fetch_session_id", "session-1");
+    window.localStorage.setItem("fetch_profile_id", "p1");
+    window.history.replaceState(null, "", address);
+    fetchMock.mockImplementation(async () => json({ profiles: [], lists: [], metas: [], devices: [], sessions: [] }));
+    new Function(preloadScript())();
+    return fetchMock.mock.calls.map((call) => String(call[0]).slice(runtimeConfig.getApiBase().length));
+  };
+
+  // Each page's own calls, so a changed query there fails here.
+  it.each<[string, () => Promise<unknown>[]]>([
+    ["/lists", () => [api.getLists(undefined, { covers: true }), listMembersApi.getSharedLists(undefined, { covers: true })]],
+    ["/tv", () => [api.getDevices()]],
+    [
+      "/discover",
+      () => [
+        api.getTrending("movie", "week"),
+        api.getTrending("series", "week"),
+        api.getLists(),
+        api.getSeriesProgress(),
+        api.getWatchHistory(20, 0, {}),
+        api.getWatchedTitles(),
+        api.getCheckin(),
+        api.getNowPlaying(),
+      ],
+    ],
+  ])("is what %s claims", async (address, calls) => {
+    const asked = openAt(address);
+    await Promise.all([api.getProfiles(), api.getMe(), ...calls()]);
+    // All answered by the head start: nothing asked twice, and nothing left over.
+    expect(fetchMock).toHaveBeenCalledTimes(asked.length);
+    expect(window.__FETCH_PRELOAD__).toEqual({});
+  });
+
+  it("asks for what Discover's lead needs next, as the page would", async () => {
+    window.localStorage.setItem("fetch_session_id", "session-1");
+    window.localStorage.setItem("fetch_profile_id", "p1");
+    window.history.replaceState(null, "", "/discover");
+    fetchMock.mockImplementation(async (url: string) =>
+      json(
+        url.includes("/watch/history")
+          ? { history: [{ id: "h1", type: "episode", imdbId: "tt2", seriesImdbId: "tt1", watchedAt: "2026-01-01T00:00:00Z" }] }
+          : { lists: [{ id: "c1", kind: "custom" }, { id: "w1", kind: "watchlist" }], metas: [], items: [] }
+      )
+    );
+    new Function(preloadScript())();
+    const asked = () => fetchMock.mock.calls.length;
+    await vi.waitFor(() => expect(asked()).toBe(SHELL.length + 8 + 2));
+
+    // The first answers are still whole for the page to read.
+    expect(await api.getWatchHistory(20, 0, {})).toHaveLength(1);
+    expect((await api.getLists()).lists).toHaveLength(2);
+    await api.getRecommendationsFor("series", "tt1");
+    await api.getListItems("w1");
+    expect(asked()).toBe(SHELL.length + 8 + 2);
+  });
+
+  it("asks for the trending window this profile chose", () => {
+    window.localStorage.setItem(storageKeys.discoverTrendingWindow("p1#0"), "day");
+    expect(openAt("/discover")).toContain("/trending?type=movie&window=day");
+  });
+
+  it("asks only for the shell's on a TV section, and for nothing on a page it doesn't know", () => {
+    expect(openAt("/tv?section=streams")).toEqual(SHELL);
+    fetchMock.mockClear();
+    expect(openAt("/link")).toEqual([]);
+  });
+
+  it("isn't used long after the page opened", async () => {
+    const asked = openAt("/lists").length;
+    vi.spyOn(performance, "now").mockReturnValue(31_000);
+    await api.getLists(undefined, { covers: true });
+    expect(fetchMock).toHaveBeenCalledTimes(asked + 1);
   });
 });
 

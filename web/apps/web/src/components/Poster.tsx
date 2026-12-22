@@ -141,6 +141,13 @@ export function Poster({
   // rendition to ask for, and gets the tint alone.
   const placeholder = sized ? tmdbImageAtWidth(sized, PLACEHOLDER_WIDTH[variant]) : undefined;
 
+  // The page's lead picture is drawn as it arrives, over its blur. Waiting for
+  // `loaded` waits for React too, which on a phone is still busy with the rest
+  // of the page: the picture sat downloaded and invisible for up to a second.
+  // Its alt text stays unseen meanwhile, as the blur already stands in for it.
+  const isLead = eager && variant === "backdrop";
+  const visibility = isLead ? "text-transparent" : `transition-opacity duration-slow ${loaded ? "opacity-100" : "opacity-0"}`;
+
   /*
    * Three layers in one slot, bottom to top: the title's tint, a w92 rendition
    * of the same picture blurred to fill it, and the picture.
@@ -173,7 +180,7 @@ export function Poster({
         srcSet={srcSet}
         sizes={srcSet ? sizes : undefined}
         alt={alt ?? "Poster"}
-        className={`poster-image ${variant === "backdrop" ? "poster-image-backdrop" : ""} transition-opacity duration-slow ${loaded ? "opacity-100" : "opacity-0"}`}
+        className={`poster-image ${variant === "backdrop" ? "poster-image-backdrop" : ""} ${visibility}`}
         loading={eager ? "eager" : "lazy"}
         decoding={eager ? "sync" : "async"}
         // Above-fold artwork is what the page looks like — it should outrank the

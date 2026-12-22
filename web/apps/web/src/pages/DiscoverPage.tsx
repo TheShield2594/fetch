@@ -76,6 +76,22 @@ type AiRecommendationsResponse = { metas: TrendingMeta[]; reasons?: Record<strin
 type Watchlist = DiscoverWatchlist;
 
 
+let listsAsked: ReturnType<typeof api.getLists> | null = null;
+/**
+ * The profile's lists, asked for once by the two sections that want them in the
+ * same moment. Never shared any longer: a read after a list changed has to be a
+ * new one.
+ */
+const getListsOnce = () => {
+  if (!listsAsked) {
+    listsAsked = api.getLists();
+    queueMicrotask(() => {
+      listsAsked = null;
+    });
+  }
+  return listsAsked;
+};
+
 const fromListItem = (item: ListItemWithMeta): TrendingMeta => ({
   id: item.imdbId,
   type: item.type,
@@ -279,7 +295,7 @@ export function DiscoverPage() {
     cacheKeys.watchlist,
     { list: null, items: [] },
     useCallback(async () => {
-      const { lists } = await api.getLists();
+      const { lists } = await getListsOnce();
       const list = lists.find((l) => l.kind === "watchlist");
       if (!list) return { list: null, items: [] };
       const { items } = await api.getListItems(list.id);
@@ -471,7 +487,7 @@ export function DiscoverPage() {
     async (signal?: AbortSignal) => {
       const scope = getCacheScope();
       try {
-        const [{ lists }, { items }] = await Promise.all([api.getLists(signal), api.getAllListItems(signal)]);
+        const [{ lists }, { items }] = await Promise.all([getListsOnce(), api.getAllListItems(signal)]);
         if (signal?.aborted || scope !== getCacheScope()) return;
         const members: Record<string, string[]> = {};
         for (const row of items) {

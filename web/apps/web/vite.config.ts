@@ -95,6 +95,47 @@ const inlineThemeInit = {
   },
 };
 
+/** The pages index.html gives a head start, by route: the same modules App.tsx loads for them. */
+const PAGE_MODULES: Record<string, string> = {
+  "/search": "SearchPage",
+  "/discover": "DiscoverPage",
+  "/lists": "ListsPage",
+  "/calendar": "CalendarPage",
+  "/history": "HistoryPage",
+  "/stats": "StatsPage",
+  "/settings": "SettingsPage",
+  "/profile": "ProfilePage",
+  "/tv": "TvPage",
+};
+
+/**
+ * Tells index.html's head-start script which files each page is made of: its
+ * chunk and everything that imports, less what the page preloads anyway. The
+ * names are only known once the build has hashed them.
+ */
+const pageCode: Plugin = {
+  name: "fetch-page-code",
+  transformIndexHtml: {
+    order: "post",
+    handler(html, { bundle }) {
+      const slot = "{/* page code */}";
+      if (!bundle) return html;
+      if (!html.includes(slot)) throw new Error("index.html has no slot for the pages' code");
+      const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
+      const imports = new Map(chunks.map((chunk) => [chunk.fileName, chunk.imports]));
+      const pages = Object.entries(PAGE_MODULES).map(([route, name]) => {
+        const chunk = chunks.find((c) => c.facadeModuleId?.endsWith(`/src/pages/${name}.tsx`));
+        if (!chunk) throw new Error(`no chunk for ${name}: ${route} would lose its head start`);
+        const files = new Set([chunk.fileName]);
+        // A Set visits what is added to it on the way.
+        for (const file of files) for (const next of imports.get(file) ?? []) if (!html.includes(next)) files.add(next);
+        return [route, [...files].map((file) => file.replace(/^assets\//, ""))];
+      });
+      return html.replace(slot, () => JSON.stringify(Object.fromEntries(pages)));
+    },
+  },
+};
+
 const LICENSES_FILE = "licenses.txt";
 
 /**
@@ -142,6 +183,7 @@ export default defineConfig({
   },
   plugins: [
     inlineThemeInit,
+    pageCode,
     react(),
     serviceWorkerLicenses,
     VitePWA({

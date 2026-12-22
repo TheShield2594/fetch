@@ -13,6 +13,7 @@
     "./public-url": "./dist/public-url.js",
     "./tv-settings": "./dist/tv-settings.js",
     "./tv-settings-assistant": "./dist/tv-settings-assistant.js",
+    "./stream-badge-rules": "./dist/stream-badge-rules.js",
     "./stream-badges": "./dist/stream-badges.js",
     "./auto-play-pattern": "./dist/auto-play-pattern.js",
     "./genres": "./dist/genres.js",

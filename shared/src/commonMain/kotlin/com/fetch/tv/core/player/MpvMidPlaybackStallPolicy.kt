@@ -5,8 +5,7 @@ package com.fetch.tv.core.player
  * `keep-open=yes` it reaches end of file and pauses there, or sits in `paused-for-cache` for good,
  * and the spinner shows forever (#697). This counts those ticks so the player can run its usual
  * mid-playback recovery (a fresh link at the same position, then the next sources). Shared by
- * the Android TV (its own copy in `ui/screens/player`, which this mirrors) and the Apple TV, which
- * also feeds Apple's player's waiting state into it.
+ * the Android TV and the Apple TV, which also feeds Apple's player's waiting state into it.
  */
 object MpvMidPlaybackStallPolicy {
     const val POLL_INTERVAL_MS = MpvStartupWatchdogPolicy.POLL_INTERVAL_MS

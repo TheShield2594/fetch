@@ -190,55 +190,7 @@ internal fun DetailChildHost(
                 }
                 composable(
                     route = Screen.Detail.route,
-                    arguments = listOf(
-                        navArgument("itemId") { type = NavType.StringType },
-                        navArgument("itemType") { type = NavType.StringType },
-                        navArgument("addonBaseUrl") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
-                        navArgument("returnFocusSeason") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
-                        navArgument("returnFocusEpisode") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
-                        navArgument("returnToHomeOnBack") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = "false"
-                        },
-                        navArgument("heroBackdropUrl") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
-                        navArgument("playOnLoad") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = "false"
-                        },
-                        navArgument("manualSelection") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = "false"
-                        },
-                        navArgument("initialSeason") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
-                        navArgument("leaveOnPlaybackReturn") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = "false"
-                        }
-                    )
+                    arguments = detailRouteArguments
                 ) { nestedEntry ->
                     val nestedArgs = nestedEntry.arguments
                     Box(modifier = Modifier.fillMaxSize().background(FetchTheme.colors.Background)) {
@@ -370,6 +322,58 @@ private fun applyNestedDetailCap(stack: List<String>): List<String> {
     }
 }
 
+/** The arguments of [Screen.Detail], the same for the main page and a nested one. */
+internal val detailRouteArguments = listOf(
+    navArgument("itemId") { type = NavType.StringType },
+    navArgument("itemType") { type = NavType.StringType },
+    navArgument("addonBaseUrl") {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = null
+    },
+    navArgument("returnFocusSeason") {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = null
+    },
+    navArgument("returnFocusEpisode") {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = null
+    },
+    navArgument("returnToHomeOnBack") {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = "false"
+    },
+    navArgument("heroBackdropUrl") {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = null
+    },
+    navArgument("playOnLoad") {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = "false"
+    },
+    navArgument("manualSelection") {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = "false"
+    },
+    navArgument("initialSeason") {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = null
+    },
+    navArgument("leaveOnPlaybackReturn") {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = "false"
+    }
+)
+
+/** Plays what a detail page picked; every way of starting it from there goes through here. */
 internal fun NavHostController.navigateToDetailStream(
     videoId: String,
     contentType: String,

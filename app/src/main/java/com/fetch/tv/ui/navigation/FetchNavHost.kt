@@ -265,55 +265,7 @@ private fun PlaybackNavHost(
 
         composable(
             route = Screen.Detail.route,
-            arguments = listOf(
-                navArgument("itemId") { type = NavType.StringType },
-                navArgument("itemType") { type = NavType.StringType },
-                navArgument("addonBaseUrl") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-                navArgument("returnFocusSeason") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-                navArgument("returnFocusEpisode") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-                navArgument("returnToHomeOnBack") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = "false"
-                },
-                navArgument("heroBackdropUrl") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-                navArgument("playOnLoad") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = "false"
-                },
-                navArgument("manualSelection") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = "false"
-                },
-                navArgument("initialSeason") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-                navArgument("leaveOnPlaybackReturn") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = "false"
-                }
-            )
+            arguments = detailRouteArguments
         ) { backStackEntry ->
             val detailArgs = backStackEntry.arguments
             if (ServerCatalog.isCollection(detailArgs?.getString("itemId"), detailArgs?.getString("itemType"))) {
@@ -379,72 +331,19 @@ private fun PlaybackNavHost(
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
                     childNav.navigateNestedDetail(itemId, itemType, addonBaseUrl)
                 },
-                onPlayClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
-                    navController.navigate(
-                        Screen.Stream.createRoute(
-                            videoId = videoId,
-                            contentType = contentType,
-                            title = title,
-                            poster = poster,
-                            backdrop = backdrop,
-                            logo = logo,
-                            season = season,
-                            episode = episode,
-                            episodeName = episodeName,
-                            genres = genres,
-                            year = year,
-                            contentId = contentId,
-                            contentName = title,
-                            runtime = runtime,
-                            returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
-                            contentLanguage = contentLanguage
-                        )
-                    )
-                },
+                onPlayClick = navController::navigateToDetailStream,
                 onPlayManuallyClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
-                    navController.navigate(
-                        Screen.Stream.createRoute(
-                            videoId = videoId,
-                            contentType = contentType,
-                            title = title,
-                            poster = poster,
-                            backdrop = backdrop,
-                            logo = logo,
-                            season = season,
-                            episode = episode,
-                            episodeName = episodeName,
-                            genres = genres,
-                            year = year,
-                            contentId = contentId,
-                            contentName = title,
-                            runtime = runtime,
-                            manualSelection = true,
-                            returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
-                            contentLanguage = contentLanguage
-                        )
+                    navController.navigateToDetailStream(
+                        videoId, contentType, contentId, title, poster, backdrop, logo,
+                        season, episode, episodeName, genres, year, runtime, contentLanguage,
+                        manualSelection = true
                     )
                 },
                 onPlayStartFromBeginningClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
-                    navController.navigate(
-                        Screen.Stream.createRoute(
-                            videoId = videoId,
-                            contentType = contentType,
-                            title = title,
-                            poster = poster,
-                            backdrop = backdrop,
-                            logo = logo,
-                            season = season,
-                            episode = episode,
-                            episodeName = episodeName,
-                            genres = genres,
-                            year = year,
-                            contentId = contentId,
-                            contentName = title,
-                            runtime = runtime,
-                            startFromBeginning = true,
-                            returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
-                            contentLanguage = contentLanguage
-                        )
+                    navController.navigateToDetailStream(
+                        videoId, contentType, contentId, title, poster, backdrop, logo,
+                        season, episode, episodeName, genres, year, runtime, contentLanguage,
+                        startFromBeginning = true
                     )
                 }
             )

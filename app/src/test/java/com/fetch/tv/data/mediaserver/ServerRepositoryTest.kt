@@ -73,7 +73,7 @@ class ServerRepositoryTest {
     }
 
     @Test
-    fun profileRemovalAndAccountResetClearStoredServers() {
+    fun profileRemovalClearsOnlyThatProfilesServers() {
         repository.store(connection("c1", "k1"), "token-one")
         repository.selectProfile(2)
         repository.store(connection("c2", "k2"), "token-two")
@@ -81,10 +81,6 @@ class ServerRepositoryTest {
         repository.removeProfile(1)
         assertFalse(persistence.values.containsKey(1))
         assertTrue(persistence.values.containsKey(2))
-
-        repository.clearAllProfiles()
-        assertTrue(persistence.values.isEmpty())
-        assertTrue(repository.uiState.value.connections.isEmpty())
     }
 
     @Test

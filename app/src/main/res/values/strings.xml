@@ -3353,7 +3353,6 @@
     <string name="shuffle_only_episode">This is the only episode in your selection.</string>
     <string name="shuffle_artwork_hidden">Artwork hidden to avoid spoilers</string>
     <string name="shuffle_stop">Stop shuffle</string>
-    <string name="shuffle_pending">Working…</string>
     <string name="shuffle_enabled_all">Shuffle on · All episodes</string>
     <string name="shuffle_enabled_unwatched">Shuffle on · Unwatched episodes</string>
     <string name="shuffle_disabled">Shuffle off</string>

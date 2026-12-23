@@ -143,9 +143,13 @@ class TrackingState(
                         is TokenPoll.Failed -> return@launch fail(poll.message)
                         is TokenPoll.Success -> {
                             val name = runCatching { userName(service, poll.tokens) }.getOrNull()
-                            setAccount(service, TrackingAccount(poll.tokens, name))
+                            val saveError = setAccount(service, TrackingAccount(poll.tokens, name))
                             pending = null
-                            onMessage("Connected to ${service.label}${name?.let { " as $it" } ?: ""}")
+                            val connected = "Connected to ${service.label}${name?.let { " as $it" } ?: ""}"
+                            onMessage(
+                                if (saveError == null) connected
+                                else "$connected, but couldn't save the sign-in: $saveError. Connect again after a restart."
+                            )
                             onSignedIn()
                             return@launch
                         }
@@ -172,9 +176,12 @@ class TrackingState(
 
     fun signOut(service: TrackingService) {
         val tokens = account(service)?.tokens
-        setAccount(service, null)
+        val saveError = setAccount(service, null)
         if (service == TrackingService.TRAKT && tokens != null) scope.launch { runCatching { trakt.revoke(tokens) } }
-        onMessage("Disconnected ${service.label}")
+        onMessage(
+            if (saveError == null) "Disconnected ${service.label}"
+            else "Disconnected ${service.label}, but couldn't save that: $saveError. It may be back after a restart."
+        )
         onSignedOut(service)
     }
 
@@ -213,18 +220,19 @@ class TrackingState(
     /** Counts [service]'s sign-ins and sign-outs: the same number is the same account, its tokens refreshed or not. */
     fun connection(service: TrackingService): Int = connections[service] ?: 0
 
-    internal fun setAccount(service: TrackingService, account: TrackingAccount?) {
+    /** Answers why the change couldn't be saved, or null when it was. */
+    internal fun setAccount(service: TrackingService, account: TrackingAccount?): String? {
         // Before the account itself: whoever holds the new tokens sees the new number.
         connections.merge(service, 1, Int::plus)
-        replaceAccount(service, account)
+        return replaceAccount(service, account)
     }
 
-    private fun replaceAccount(service: TrackingService, account: TrackingAccount?) {
+    private fun replaceAccount(service: TrackingService, account: TrackingAccount?): String? {
         accounts = when (service) {
             TrackingService.TRAKT -> accounts.copy(trakt = account)
             TrackingService.SIMKL -> accounts.copy(simkl = account)
         }
-        runCatching { store.save(accounts) }
+        return runCatching { store.save(accounts) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
     }
 
     /**
@@ -295,7 +303,12 @@ class TrackingState(
         val current = accounts.trakt ?: return@withLock null
         if (current.tokens != used) return@withLock current.tokens
         try {
-            trakt.refresh(current.tokens).also { replaceAccount(TrackingService.TRAKT, current.copy(tokens = it)) }
+            trakt.refresh(current.tokens).also { tokens ->
+                // The old refresh token no longer works, so a sign-in left on disk with it is lost.
+                replaceAccount(TrackingService.TRAKT, current.copy(tokens = tokens))?.let {
+                    onMessage("Couldn't save your Trakt sign-in: $it. You may have to connect again after a restart.")
+                }
+            }
         } catch (_: TrackingAuthException) {
             null
         }
@@ -351,7 +364,15 @@ class TrackingState(
     // --- Writes that wait (the outbox) ---
 
     /** What didn't get through, kept on disk; none when this profile has no folder (tests). */
-    val outbox: TrackerOutbox? = outboxFile?.let { file -> TrackerOutbox(file, scope, send = ::sendWaiting) }
+    val outbox: TrackerOutbox? = outboxFile?.let { file ->
+        TrackerOutbox(
+            file, scope,
+            onSaveFailed = {
+                onMessage("Couldn't save the updates waiting for your trackers: ${it.message ?: it.javaClass.simpleName}. Some may be lost or sent again after a restart.")
+            },
+            send = ::sendWaiting
+        )
+    }
 
     private fun playEntry(provider: String, account: String?, target: PlaybackTarget, at: Long) = OutboxEntry(
         id = WebsiteWatchTracker.newClientWriteId(),

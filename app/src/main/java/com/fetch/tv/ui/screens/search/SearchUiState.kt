@@ -4,6 +4,8 @@ import com.fetch.tv.domain.model.THEME_CARD_CORNER_RADIUS
 import androidx.compose.runtime.Immutable
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogRow
+import com.fetch.tv.domain.search.MergedSearchResults
+import com.fetch.tv.domain.search.SearchTypeFilter
 
 internal const val MIN_SEARCH_QUERY_LENGTH = 2
 

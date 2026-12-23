@@ -151,7 +151,7 @@ com/fetch/tv/ui/screens/detail/EpisodesSection.kt|DP|49
 com/fetch/tv/ui/screens/detail/EpisodesSection.kt|FOCUS_SCALE|1
 com/fetch/tv/ui/screens/detail/EpisodesSection.kt|WHITE_BLACK|11
 com/fetch/tv/ui/screens/detail/HeroSection.kt|ALPHA|2
-com/fetch/tv/ui/screens/detail/HeroSection.kt|DP|13
+com/fetch/tv/ui/screens/detail/HeroSection.kt|DP|12
 com/fetch/tv/ui/screens/detail/HeroSection.kt|SPACING_AS_STROKE|2
 com/fetch/tv/ui/screens/detail/MetaDetailsScreen.kt|ALPHA|26
 com/fetch/tv/ui/screens/detail/MetaDetailsScreen.kt|DP|5
@@ -163,7 +163,6 @@ com/fetch/tv/ui/screens/detail/OverlayCues.kt|DP|5
 com/fetch/tv/ui/screens/detail/SharedTrailerOverlay.kt|ALPHA|3
 com/fetch/tv/ui/screens/detail/SharedTrailerOverlay.kt|DP|2
 com/fetch/tv/ui/screens/detail/SharedTrailerOverlay.kt|WHITE_BLACK|6
-com/fetch/tv/ui/screens/detail/ShuffleButton.kt|DP|2
 com/fetch/tv/ui/screens/detail/TrailerSection.kt|DP|3
 com/fetch/tv/ui/screens/filterrows/FilterRowsScreen.kt|DP|1
 com/fetch/tv/ui/screens/home/ModernHomeContent.kt|DP|1

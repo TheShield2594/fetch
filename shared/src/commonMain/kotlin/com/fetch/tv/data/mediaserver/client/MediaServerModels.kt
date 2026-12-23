@@ -253,7 +253,8 @@ data class ServerLiveChannel(
     val itemId: String,
     val name: String,
     val number: String? = null,
-    val logo: String? = null
+    val logo: String? = null,
+    val currentProgram: ServerLiveProgram? = null
 )
 
 /** A finished Live TV recording, which plays as the server's item [itemId]. */
@@ -277,5 +278,15 @@ data class ServerLiveProgram(
     /** The server says it's a repeat. */
     val isRepeat: Boolean = false,
     /** A picture of the programme, wide when the server has one (#1676). */
-    val image: String? = null
+    val image: String? = null,
+    /** What the server's DVR knows it by (#1690); null when it can't be recorded. */
+    val recordId: String? = null,
+    /** An episode, whose series the DVR can record too. */
+    val inSeries: Boolean = false
 )
+
+/**
+ * What a server's DVR will record of a programme (#1690): the ids to cancel it by, null for what
+ * isn't set. Both can be set, when a series rule picked this airing.
+ */
+data class ServerLiveSchedule(val recordingId: String? = null, val seriesId: String? = null)

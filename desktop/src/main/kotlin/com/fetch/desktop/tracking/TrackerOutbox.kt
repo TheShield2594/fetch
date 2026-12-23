@@ -21,18 +21,21 @@ import java.io.File
  * finished plays and watched marks Trakt, Simkl or MDBList didn't take, and removals from
  * Continue Watching one of them or the website didn't. [send] tries them again when the profile
  * opens, every [TrackingOutbox.RETRY_INTERVAL_MS] while any wait, and after a write that got
- * through. Only [TrackingOutbox]'s age and attempt limits give up on one.
+ * through. Only [TrackingOutbox]'s age and attempt limits give up on one. While the file can't be
+ * written they still wait in memory, and [onSaveFailed] is told once until a save works again.
  */
 class TrackerOutbox(
     private val file: JsonFile<List<OutboxEntry>>,
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    private val onSaveFailed: (Throwable) -> Unit = {},
     private val send: suspend (OutboxEntry) -> OutboxOutcome
 ) {
     private val lock = Any()
     private val drainLock = Mutex()
     private var retry: Job? = null
     private var retryAt = 0L
+    private var saveFailed = false
     private var kept: List<OutboxEntry> = runCatching { file.load() }.getOrDefault(emptyList())
 
     val entries: List<OutboxEntry> get() = synchronized(lock) { kept }
@@ -96,12 +99,15 @@ class TrackerOutbox(
         }
     }
 
-    private fun change(edit: (List<OutboxEntry>) -> List<OutboxEntry>) = synchronized(lock) {
-        val updated = edit(kept)
-        if (updated == kept) return@synchronized
-        kept = updated
-        runCatching { file.save(updated) }
-        Unit
+    private fun change(edit: (List<OutboxEntry>) -> List<OutboxEntry>) {
+        val failure = synchronized(lock) {
+            val updated = edit(kept)
+            if (updated == kept) return
+            kept = updated
+            val error = runCatching { file.save(updated) }.exceptionOrNull()
+            error.takeIf { !saveFailed }.also { saveFailed = error != null }
+        }
+        failure?.let(onSaveFailed)
     }
 
     companion object {

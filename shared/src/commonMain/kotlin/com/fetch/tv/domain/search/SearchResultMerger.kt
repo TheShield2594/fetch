@@ -7,8 +7,8 @@ import com.fetch.tv.domain.model.MetaPreview
 
 /**
  * Search results merged across addons (roadmap D3): every catalog's answer folded into one list
- * per type, each title once, best match first. The Android TV's `SearchResultMerger`, platform
- * free, for the Apple TV's Search (the Android TV keeps its own copy for now).
+ * per type, each title once, best match first. Shared by
+ * the Android TV's Search and the Apple TV's.
  */
 data class MergedSearchResults(
     /** One row per type (movies, then series, then anything else), each ranked. */

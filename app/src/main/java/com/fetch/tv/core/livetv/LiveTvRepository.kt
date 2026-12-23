@@ -3,7 +3,7 @@ package com.fetch.tv.core.livetv
 import android.util.Log
 import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.data.mediaserver.ServerItemRef
-import com.fetch.tv.data.mediaserver.ServerLiveSchedule
+import com.fetch.tv.data.mediaserver.client.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.ServerRepository
 import com.fetch.tv.domain.livetv.LiveChannel
 import com.fetch.tv.domain.livetv.LiveProgramme

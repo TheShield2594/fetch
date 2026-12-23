@@ -1,11 +1,10 @@
 package com.fetch.tv.core.player
 
 /**
- * The mpv startup watchdog's timing rules, shared by the Android TV (its own copy in
- * `ui/screens/player`, which this mirrors) and the Apple TV: before the first frame, a link that
- * never opens, opens and goes idle, or stops filling its cache is failed instead of buffering
- * forever, so "Try the next stream when one fails" can move on. The player polls every
- * [POLL_INTERVAL_MS] and feeds what mpv says (`idle-active`, `demuxer-cache-duration`,
+ * The mpv startup watchdog's timing rules, shared by the Android TV and the Apple TV: before the
+ * first frame, a link that never opens, opens and goes idle, or stops filling its cache is failed
+ * instead of buffering forever, so "Try the next stream when one fails" can move on. The player
+ * polls every [POLL_INTERVAL_MS] and feeds what mpv says (`idle-active`, `demuxer-cache-duration`,
  * `demuxer-cache-idle`) into [step].
  */
 object MpvStartupWatchdogPolicy {

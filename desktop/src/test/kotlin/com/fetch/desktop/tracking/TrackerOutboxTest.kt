@@ -41,12 +41,13 @@ class TrackerOutboxTest {
         }
     }
 
-    private fun tracking(userName: String = "me"): TrackingState {
+    private fun tracking(userName: String = "me", messages: MutableList<String> = mutableListOf()): TrackingState {
         val store = TrackingStore(tmp.root.resolve("tracking.json")).apply { save(TrackingAccounts(trakt = TrackingAccount(testTokens, userName))) }
         return TrackingState(
             scope, store, testCredentials,
             trakt = TraktClient(OkHttpTransport(http.client), testCredentials.trakt, appVersion = "test"),
             simkl = SimklClient(OkHttpTransport(http.client), testCredentials.simkl, appVersion = "test"),
+            onMessage = { messages += it },
             outboxFile = trackerOutboxFile(tmp.root)
         )
     }
@@ -128,5 +129,36 @@ class TrackerOutboxTest {
         tracking.keepPositions(removals)
         assertTrue(tracking.outbox!!.entries.isEmpty())
         assertTrue(posts("GET /sync/playback").isEmpty())
+    }
+
+    @Test
+    fun `a queue that can't be saved is said once, still sent, and said again after a save that worked`() = runBlocking {
+        val messages = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val tracking = tracking(messages = messages)
+        val outbox = tracking.outbox!!
+        val file = tmp.root.resolve("outbox.json")
+        fun breakSaves() {
+            file.delete()
+            file.mkdirs()
+            file.resolve("in-the-way").writeText("x")
+        }
+
+        breakSaves()
+        tracking.setWatched(movie, true)
+        until { outbox.entries.size == 1 && messages.isNotEmpty() }
+        outbox.drain()!!.join()
+        assertTrue(messages.toString(), messages.single().startsWith("Couldn't save the updates waiting for your trackers"))
+
+        file.deleteRecursively()
+        online = true
+        outbox.drain()!!.join()
+        assertTrue(outbox.entries.isEmpty())
+        assertEquals(1, posts("POST /sync/history").size)
+        assertEquals(1, messages.size)
+
+        online = false
+        breakSaves()
+        tracking.setWatched(movie, true)
+        until { messages.size == 2 }
     }
 }

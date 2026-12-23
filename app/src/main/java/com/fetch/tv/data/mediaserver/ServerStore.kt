@@ -10,15 +10,12 @@ import kotlinx.serialization.Serializable
 interface ServerPersistence {
     fun read(profileId: Int): String?
     fun write(profileId: Int, value: String?)
-    fun clear()
 }
 
 @Serializable
 data class StoredServers(
     val connections: List<ServerConnection> = emptyList(),
-    val tokens: Map<String, String> = emptyMap(),
-    val pendingPush: Boolean = false,
-    val syncedKeys: List<String>? = null
+    val tokens: Map<String, String> = emptyMap()
 ) {
     override fun toString(): String = "StoredServers(connections=${connections.size})"
 }
@@ -31,5 +28,4 @@ class AndroidServerPersistence @Inject constructor(
 
     override fun read(profileId: Int): String? = preferences.read(profileId)
     override fun write(profileId: Int, value: String?) = preferences.write(profileId, value)
-    override fun clear() = preferences.clear()
 }

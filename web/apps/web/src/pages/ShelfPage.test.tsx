@@ -889,6 +889,21 @@ describe("ShelfPage", () => {
       expect(screen.getByRole("img", { name: /your rating: 4\.5/i })).toBeInTheDocument();
     });
 
+    it("says when the ratings couldn't be loaded, and sorts by them once a retry works", async () => {
+      getEveryRating.mockRejectedValueOnce(new Error("offline"));
+      renderShelf("/?sort=rating");
+
+      const alert = await screen.findByText(/couldn't load your ratings/i);
+      expect(alert).toBeInTheDocument();
+      getEveryRating.mockImplementation(async (type) => ({
+        ratings: type === "movie" ? [{ imdbId: "tt1", type: "movie", rating: 9, ratedAt: "2026-01-01T00:00:00.000Z" }] : [],
+      }));
+      await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+      await waitFor(() => expect(libraryOrder()[0]).toBe("Bravo"));
+      expect(screen.queryByText(/couldn't load your ratings/i)).not.toBeInTheDocument();
+    });
+
     it("doesn't fetch ratings for the default order", async () => {
       renderShelf();
       await screen.findByText("Alpha");
@@ -1015,6 +1030,30 @@ describe("ShelfPage", () => {
 
         await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
         expect(screen.queryByRole("button", { name: /Stop showing only/ })).toBeNull();
+      });
+
+      it("says a tag couldn't be loaded, not that nothing has it, and tries again", async () => {
+        const user = userEvent.setup();
+        getTagItems.mockRejectedValueOnce(new Error("offline"));
+        renderShelf(`/?tag=${TAG}`);
+
+        expect(await screen.findByText(/Couldn't load this tag/)).toBeTruthy();
+        expect(screen.queryByText(/Nothing else under this filter/)).toBeNull();
+
+        await user.click(screen.getByRole("button", { name: "Retry" }));
+        await screen.findByRole("button", { name: "Stop showing only comfort" });
+        await waitFor(() => expect(libraryOrder()).toEqual(["Bravo"]));
+        expect(screen.queryByText(/Couldn't load this tag/)).toBeNull();
+      });
+
+      it("lets go of a tag that couldn't be loaded", async () => {
+        const user = userEvent.setup();
+        getTagItems.mockRejectedValue(new Error("offline"));
+        renderShelf(`/?tag=${TAG}`);
+
+        await user.click(await screen.findByRole("button", { name: "Show all titles" }));
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
+        expect(screen.queryByText(/Couldn't load this tag/)).toBeNull();
       });
     });
   });
@@ -1343,6 +1382,34 @@ describe("ShelfPage", () => {
       await waitFor(() => expect(markNextEpisodeWatched).toHaveBeenCalledWith("tt2"));
       expect(logWatch).toHaveBeenCalledWith(expect.objectContaining({ type: "movie", imdbId: "tt1" }));
       expect(await screen.findByText("Marked 2 titles watched")).toBeInTheDocument();
+    });
+
+    it("keeps only what couldn't be marked picked, so a retry doesn't take a show's episode after", async () => {
+      const user = userEvent.setup();
+      getListItems.mockImplementation(async (id) => ({
+        items:
+          id === "wl"
+            ? [
+                item("tt1", "Solaris", { listId: "wl", type: "series" }),
+                item("tt2", "Mirror", { listId: "wl", type: "series" }),
+              ]
+            : [],
+      }));
+      markNextEpisodeWatched.mockReset();
+      markNextEpisodeWatched.mockResolvedValue({ season: 1, episode: 1 } as never);
+      markNextEpisodeWatched.mockResolvedValueOnce({ season: 1, episode: 1 } as never);
+      markNextEpisodeWatched.mockRejectedValueOnce(new ApiError("Something went wrong.", 500));
+      const toolbar = await selectBoth(user);
+
+      await user.click(within(toolbar).getByRole("button", { name: "Mark watched" }));
+      expect(await within(toolbar).findByText("1 selected")).toBeInTheDocument();
+      await waitFor(() => expect(within(toolbar).getByRole("button", { name: "Mark watched" })).toBeEnabled());
+      await user.click(within(toolbar).getByRole("button", { name: "Mark watched" }));
+
+      await waitFor(() => expect(markNextEpisodeWatched).toHaveBeenCalledTimes(3));
+      const [first, failed, retried] = markNextEpisodeWatched.mock.calls.map(([id]) => id);
+      expect(retried).toBe(failed);
+      expect(retried).not.toBe(first);
     });
 
     it("leaves select mode on Escape, clearing the selection", async () => {

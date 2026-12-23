@@ -12,7 +12,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** Reads and writes one JSON file in [AppDirs.config], atomically. A missing or broken file reads as [default]. */
+/**
+ * Reads and writes one JSON file in [AppDirs.config], atomically. A missing or broken file reads as
+ * [default]; the first save after a broken read keeps a copy of that file beside it.
+ */
 class JsonFile<T>(
     private val file: File,
     private val serializer: KSerializer<T>,
@@ -20,19 +23,46 @@ class JsonFile<T>(
 ) {
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
 
+    /** Whether the last [load] found a file it couldn't read. */
+    @Volatile
+    var unreadable = false
+        private set
+
+    /** Whether the broken file has its copy already, when the save after it failed. */
+    private var copied = false
+
     fun load(): T {
+        unreadable = false
+        copied = false
         if (!file.exists()) return default()
         return try {
             json.decodeFromString(serializer, file.readText())
         } catch (_: Exception) {
+            unreadable = true
             default()
         }
     }
 
+    /**
+     * Throws when the file can't be written, or a broken one can't be copied first. The broken file
+     * stays where it is until the new one replaces it, so a failed save still reads as unreadable
+     * at the next start rather than as a fresh profile.
+     */
     fun save(value: T) {
+        if (unreadable && !copied && file.exists()) {
+            PrivateFiles.writeBytes(asideFile(), file.readBytes())
+            copied = true
+        }
         // Owner-only, written then renamed (some of these hold provider credentials).
         PrivateFiles.writeText(file, json.encodeToString(serializer, value))
+        unreadable = false
     }
+
+    /** `name.unreadable`, or the first free `name.unreadable-2`, `-3`…, so no earlier one is lost. */
+    private fun asideFile(): File =
+        generateSequence(1) { it + 1 }
+            .map { File(file.absolutePath + ".unreadable" + if (it == 1) "" else "-$it") }
+            .first { !it.exists() }
 }
 
 // --- Watch progress (Continue Watching) ---

@@ -11,7 +11,6 @@ internal class MdbListTestPersistence : MdbListAuthPersistence {
         if (failWrites) throw IOException("Storage unavailable")
         if (value == null) profiles.remove(profileId) else profiles[profileId] = value
     }
-    override fun clear() = profiles.clear()
 }
 
 internal class MdbListTestEngine : MdbListHttpEngine {

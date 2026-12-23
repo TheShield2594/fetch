@@ -66,21 +66,6 @@ class MdbListAuthStoreTest {
     }
 
     @Test
-    fun `account cleanup deletes every profile and invalidates current operations`() {
-        val harness = MdbListTestHarness()
-        harness.connected()
-        harness.store.selectProfile(2)
-        harness.connected("second", "second-refresh")
-        val scope = harness.store.scope()
-
-        harness.store.clearAllProfiles()
-
-        assertTrue(harness.persistence.profiles.isEmpty())
-        assertFalse(harness.store.state.value.isAuthenticated)
-        assertFalse(harness.store.isCurrent(scope))
-    }
-
-    @Test
     fun `late unauthorized response for rotated token cannot clear new credentials`() {
         val harness = MdbListTestHarness()
         harness.connected()

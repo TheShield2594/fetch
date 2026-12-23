@@ -186,4 +186,18 @@ class StreamBadgesStateTest {
         assertEquals(listOf("https://a.example/one.json"), fake.urls)
         assertEquals(2, state.sources.size)
     }
+
+    @Test
+    fun `badges that can't be saved are said`() = runBlocking {
+        val file = tempFile()
+        val messages = mutableListOf<String>()
+        val state = StreamBadgesState(this, file, onMessage = { messages += it })
+        file.delete()
+        file.mkdirs()
+        File(file, "in-the-way").writeText("x")
+
+        state.setShowAddonLogo(!state.showAddonLogo)
+
+        assertTrue(messages.toString(), messages.single().startsWith("Couldn't save your stream badges"))
+    }
 }

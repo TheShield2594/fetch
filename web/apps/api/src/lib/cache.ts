@@ -168,10 +168,6 @@ export const trendingCacheSet = (key: string, entry: TrendingCacheEntry, ttl?: n
   trendingCache.set(key, entry, ttl !== undefined ? { ttl } : undefined);
 };
 
-export const trendingCacheDelete = (key: string) => {
-  trendingCache.delete(key);
-};
-
 // A profile's AI recommendations (`ai-recs:<type>:<limit>:<profileId>`). Their
 // own instance rather than a corner of `trendingCache`: that one is shared by
 // every account's catalog requests, so a burst of those could evict the LLM

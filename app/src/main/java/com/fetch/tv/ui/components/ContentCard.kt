@@ -420,7 +420,7 @@ fun ContentCard(
                     isFocused &&
                     trailerPreviewUrl != null
 
-                if (trailerAllowed) {
+                if (focusedPosterBackdropTrailerEnabled) {
                     LaunchedEffect(shouldPlayTrailerPreview) {
                         if (!shouldPlayTrailerPreview) {
                             trailerFirstFrameRendered = false

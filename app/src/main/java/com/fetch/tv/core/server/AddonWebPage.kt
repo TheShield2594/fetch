@@ -1402,8 +1402,9 @@ function folderName(folder) { return folder.title || i18n.newFolder; }
 // Each render rebuilds its list, which would drop keyboard focus to the top of the page. This puts
 // it back on the same control. data-move-key follows an item that moved; every other control is
 // found by its handler, so removing a row lands on the row that took its place.
+// A title's own handler comes first: its onclick only stops the row from opening, the same on all of them.
 function controlHandler(el) {
-  return el.getAttribute('onclick') || el.getAttribute('onchange') || el.getAttribute('oninput') || '';
+  return el.getAttribute('onchange') || el.getAttribute('oninput') || el.getAttribute('onclick') || '';
 }
 
 function keepFocus(containerId, render) {
@@ -3043,7 +3044,7 @@ function renderCollections() {
   var empty = document.getElementById('collectionsEmptyState');
   if (!container || !empty) return;
   container.innerHTML = '';
-  if (collections.length === 0) { empty.style.display = 'block'; return; }
+  if (collections.length === 0) { empty.style.display = 'block'; updateSaveButtonState(); return; }
   empty.style.display = 'none';
 
   collections.forEach(function(col, ci) {

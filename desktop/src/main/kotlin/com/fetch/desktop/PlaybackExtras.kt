@@ -276,6 +276,11 @@ class PlaybackExtras(private val scope: CoroutineScope, private val host: Host) 
             }
             val now = postPlay ?: return@launch
             if (!now.visible || now.dismissed) return@launch
+            // Turned on (or synced from the website) during the countdown.
+            if (host.settings.appearance.reduceMotion) {
+                postPlay = now.copy(endCountdown = null)
+                return@launch
+            }
             postPlay = now.copy(endCountdown = null, trailerPlaying = true, trailerPlayed = true)
             now.current?.let(playTrailer)
         }

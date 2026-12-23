@@ -210,7 +210,7 @@ final class AutoTrailer: ObservableObject {
         waiting = Task { [weak self] in
             try? await Task.sleep(nanoseconds: delay)
             let url = await lookup.value
-            guard !Task.isCancelled, let self, let url else { return }
+            guard !Task.isCancelled, TrailerMotion.allowed, let self, let url else { return }
             self.start(url: url, background: background)
         }
     }

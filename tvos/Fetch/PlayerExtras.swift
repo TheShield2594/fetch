@@ -1192,7 +1192,7 @@ struct PostPlayView: View {
     private func playTrailer(of title: PostPlaySummary) async {
         guard trailerAllowed, TrailerMotion.allowed, trailer == nil else { return }
         try? await Task.sleep(for: trailerDelay)
-        guard !Task.isCancelled, trailerAllowed, let url = await trailerOf(title), !Task.isCancelled, trailerAllowed else { return }
+        guard !Task.isCancelled, trailerAllowed, let url = await trailerOf(title), !Task.isCancelled, trailerAllowed, TrailerMotion.allowed else { return }
         let player = AVPlayer(url: url)
         player.play()
         withAnimation(.easeInOut(duration: 0.6)) { trailer = player }

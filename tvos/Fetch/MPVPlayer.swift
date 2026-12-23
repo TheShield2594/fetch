@@ -73,6 +73,9 @@ struct MPVPlayer: View {
     /// "Keep the seek time up for".
     @State private var seekFeedback: String?
     @State private var seekFeedbackTask: Task<Void, Never>?
+    /// Where the last skip lands and when it was made, for VoiceOver to say.
+    @State private var lastSkipTarget = 0.0
+    @State private var lastSkipAt = Date.distantPast
     /// What mpv says about the file playing, for the panel's Stream info, read as it opens.
     @State private var streamInfo: [MPVViewController.InfoRow] = []
     /// The sleep timer's custom lengths are listed.
@@ -363,6 +366,8 @@ struct MPVPlayer: View {
     private var spokenState: String {
         guard state.started else { return tr("Starting stream…") }
         var parts: [String] = []
+        // For VoiceOver turned on, or moved here, after the card was announced.
+        if let spokenPrompt { parts.append(spokenPrompt.text) }
         if state.paused { parts.append(tr("Paused")) }
         if let scrubTarget {
             parts.append(PlayerSpeech.time(scrubTarget, exact: true))
@@ -373,6 +378,8 @@ struct MPVPlayer: View {
     }
 
     private var spokenHint: String {
+        // Any button only takes the overlay away.
+        if pauseOverlayShown { return "" }
         if scrubTarget != nil { return tr("Play to go there · Menu to stay") }
         return spokenPrompt?.hint ?? tr("Select to play or pause. Press Down for audio and subtitles, Up for sources.")
     }
@@ -1483,6 +1490,7 @@ struct MPVPlayer: View {
     private func playOrConfirm() {
         if let target = scrubTarget {
             state.seek(to: target)
+            PlayerSpeech.announce(PlayerSpeech.time(target, exact: true))
             scrubTarget = nil
             state.controller?.setPaused(false)
         } else {
@@ -1500,7 +1508,11 @@ struct MPVPlayer: View {
         state.seek(by: seconds)
         seekFeedback = Self.offset(seconds)
         if state.duration > 0 {
-            PlayerSpeech.announce(PlayerSpeech.time(min(state.position + seconds, state.duration), exact: true))
+            // Presses in quick succession add up before mpv reports the new position.
+            let from = Date().timeIntervalSince(lastSkipAt) < 1.5 ? lastSkipTarget : state.position
+            lastSkipTarget = min(max(from + seconds, 0), state.duration)
+            lastSkipAt = Date()
+            PlayerSpeech.announce(PlayerSpeech.time(lastSkipTarget, exact: true))
         }
         seekFeedbackTask?.cancel()
         let linger = UInt64(max(Int(extras.controls.seekFeedbackLingerMs), 0)) * 1_000_000

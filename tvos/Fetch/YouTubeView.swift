@@ -226,6 +226,9 @@ struct YouTubeVideoCard: View {
                 .frame(width: size.width, height: size.height)
             }
             .buttonStyle(.card)
+            .accessibilityLabel(video.title)
+            .accessibilityValue(CardSpeech.value(
+                [video.channelName, video.detail, video.duration].compactMap { $0 }.joined(separator: " · ")))
             .focused($focused)
             .onAppear { if takesFocus { focused = true } }
             .onChange(of: focused) { _, now in
@@ -262,6 +265,8 @@ private struct YouTubeLinkCard: View {
                     .clipShape(round ? AnyShape(Circle()) : AnyShape(Rectangle()))
             }
             .buttonStyle(.card)
+            .accessibilityLabel(Self.title(of: link))
+            .accessibilityValue(CardSpeech.value(link.subtitle))
             Text(verbatim: Self.title(of: link)).font(.caption).lineLimit(2).frame(width: round ? 225 : 400)
             if let subtitle = link.subtitle {
                 Text(verbatim: subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)

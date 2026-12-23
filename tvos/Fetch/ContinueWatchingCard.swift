@@ -60,6 +60,7 @@ struct ContinueWatchingCard: View {
             }
             .buttonStyle(.card)
             .accessibilityLabel(item.name)
+            .accessibilityValue(CardSpeech.value(caption, shuffle: item.shuffle, ready: ready))
             .focused($focused)
             .onChange(of: focused) { _, now in
                 if now { onFocus?() } else { onBlur?() }
@@ -91,6 +92,8 @@ struct ContinueWatchingCard: View {
         }
         .buttonStyle(.card)
         .accessibilityLabel(item.name)
+        .accessibilityValue(CardSpeech.value([caption, item.episodeTitle].compactMap { $0 }.joined(separator: " · "),
+                                             shuffle: item.shuffle, ready: ready))
         .focused($focused)
         .onChange(of: focused) { _, now in
             if now { onFocus?() } else { onBlur?() }
@@ -127,7 +130,6 @@ struct ContinueWatchingCard: View {
                     .padding(8)
                     .background(.black.opacity(0.6), in: Circle())
                     .padding(10)
-                    .accessibilityLabel(Text("Shuffle"))
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -137,7 +139,6 @@ struct ContinueWatchingCard: View {
                     .frame(width: 18, height: 18)
                     .overlay(Circle().stroke(.black.opacity(0.6), lineWidth: 2))
                     .padding(12)
-                    .accessibilityLabel(Text("Ready tonight"))
             }
         }
     }

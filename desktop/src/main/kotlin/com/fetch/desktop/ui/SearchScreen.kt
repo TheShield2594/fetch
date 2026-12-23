@@ -176,7 +176,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, onSubmit
                 singleLine = true,
                 textStyle = TextStyle(color = Color.White, fontSize = 18.sp),
                 cursorBrush = SolidColor(FetchPalette.Accent),
-                modifier = modifier.fillMaxWidth().onPreviewKeyEvent { e ->
+                modifier = modifier.named(tr("Search movies and shows")).fillMaxWidth().onPreviewKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
                         onSubmit()
                         true

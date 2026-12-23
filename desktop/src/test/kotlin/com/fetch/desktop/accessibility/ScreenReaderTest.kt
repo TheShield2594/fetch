@@ -37,6 +37,7 @@ class ScreenReaderTest {
         val wrapper = Class.forName("org.GNOME.Accessibility.AtkWrapper", false, javaClass.classLoader)
         wrapper.getMethod("dispatchFocusEvent", Any::class.java)
         wrapper.getMethod("getInstance", AccessibleContext::class.java)
+        wrapper.getMethod("announce", AccessibleContext::class.java, ByteArray::class.java)
     }
 
     @Test
@@ -44,6 +45,7 @@ class ScreenReaderTest {
         ScreenReader.connect(CompletableFuture.completedFuture(false))
         ScreenReader.connect(CompletableFuture<Boolean>().apply { completeExceptionally(IllegalStateException("bus")) })
         assertFalse(ScreenReader.connected)
+        ScreenReader.announce("nobody to hear it")
         assertNull(System.getProperty("fetch.atk.library"))
     }
 

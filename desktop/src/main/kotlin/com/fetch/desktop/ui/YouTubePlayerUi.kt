@@ -1,5 +1,8 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
 import com.fetch.tv.ui.brand.BrandPalette
 
 import com.fetch.desktop.i18n.tr
@@ -419,6 +422,7 @@ internal fun YouTubeActionsRow(
                     description = tr("Like"),
                     selected = status == YouTubeLikeStatus.LIKE,
                     enabled = status != null,
+                    toggles = true,
                     onClick = { onRate(if (status == YouTubeLikeStatus.LIKE) YouTubeLikeStatus.INDIFFERENT else YouTubeLikeStatus.LIKE) }
                 )
                 ActionPill(
@@ -427,12 +431,13 @@ internal fun YouTubeActionsRow(
                     description = tr("Dislike"),
                     selected = status == YouTubeLikeStatus.DISLIKE,
                     enabled = status != null,
+                    toggles = true,
                     onClick = { onRate(if (status == YouTubeLikeStatus.DISLIKE) YouTubeLikeStatus.INDIFFERENT else YouTubeLikeStatus.DISLIKE) }
                 )
             }
             val subscribed = actions?.subscribed?.takeIf { actions.channelId != null }
             if (subscribed != null) {
-                ActionPill(icon = null, text = if (subscribed) tr("Subscribed") else tr("Subscribe"), description = null, selected = subscribed, filled = !subscribed, onClick = onSubscribe)
+                ActionPill(icon = null, text = if (subscribed) tr("Subscribed") else tr("Subscribe"), description = null, selected = subscribed, filled = !subscribed, toggles = true, onClick = onSubscribe)
             }
             if (signedIn) ActionPill(icon = FetchIcons.Add, text = tr("Save"), description = tr("Save to playlist"), selected = false, onClick = onSave)
             actions?.channelName?.takeIf { actions.channelId != null }?.let { name ->
@@ -451,7 +456,9 @@ private fun ActionPill(
     selected: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    filled: Boolean = false
+    filled: Boolean = false,
+    /** On or off (Like, Subscribed), as [selected] says, rather than a button that does one thing. */
+    toggles: Boolean = false
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -470,12 +477,14 @@ private fun ActionPill(
             .background(background)
             .fetchFocusRing(interaction, RoundedCornerShape(50))
             .hoverable(interaction)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .then(if (toggles) Modifier.onOff(selected) else Modifier)
+            .named(listOfNotNull(description, text).joinToString(", "))
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .padding(horizontal = if (text == null) 12.dp else 16.dp, vertical = 10.dp)
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = description, tint = if (selected) FetchPalette.Accent else content, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = if (selected) FetchPalette.Accent else content, modifier = Modifier.size(20.dp))
         }
         if (text != null) Text(text, color = content, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
     }
@@ -499,7 +508,7 @@ private fun YouTubeSidePanel(state: AppState, session: PlayerSession, extras: Yo
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp, bottom = 12.dp)) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                 items(YouTubePlayerPanel.entries.filter { it != YouTubePlayerPanel.CHAPTERS || chapters.isNotEmpty() }.filter { it != YouTubePlayerPanel.SAVE || yt.signedIn }) { p ->
-                    YtTab(p.label, selected = p == panel) { extras.panel = p }
+                    YtTab(p.label, selected = p == panel, role = Role.Tab) { extras.panel = p }
                 }
             }
             CircleIconButton(FetchIcons.Close, "Close", onClick = { extras.panel = null }, size = 40.dp)
@@ -574,7 +583,7 @@ private fun NewPlaylistRow(onCreate: (String, YouTubePlaylistPrivacy) -> Unit) {
             value = name,
             onValueChange = { name = it },
             singleLine = true,
-            modifier = Modifier.playerTextField().onFocusChanged { focused = it.isFocused },
+            modifier = Modifier.named(tr("Playlist name")).playerTextField().onFocusChanged { focused = it.isFocused },
             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
             cursorBrush = SolidColor(FetchPalette.Accent),
             decorationBox = { inner ->
@@ -596,7 +605,7 @@ private fun NewPlaylistRow(onCreate: (String, YouTubePlaylistPrivacy) -> Unit) {
 }
 
 @Composable
-private fun YtTab(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun YtTab(label: String, selected: Boolean, role: Role = Role.RadioButton, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Text(
         label,
@@ -606,7 +615,8 @@ private fun YtTab(label: String, selected: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(50))
             .background(if (selected) Color.White else Color.White.copy(alpha = 0.1f))
             .fetchFocusRing(interaction, RoundedCornerShape(50))
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .choice(selected, role)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = role, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     )
@@ -631,7 +641,8 @@ private fun YtRow(title: String, detail: String? = null, selected: Boolean, onCl
             )
             .fetchFocusRing(interaction)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .choice(selected)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
@@ -663,33 +674,37 @@ fun YouTubeUpNextOverlay(state: AppState) {
 
 @Composable
 internal fun UpNextEndCard(prompt: YouTubeUpNextPrompt, onPlay: (YouTubeVideo) -> Unit, onCancel: () -> Unit, onClose: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.92f))
-            .clickAway()
-    ) {
-        Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 64.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            Text(prompt.heading, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            prompt.next?.let { next ->
-                Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-                    YouTubeVideoCard(next, onClick = { onPlay(next) }, width = 420.dp)
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(prompt.status, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PrimaryButton("Play now", onClick = { onPlay(next) })
-                            if (prompt.counting) SecondaryButton("Cancel", onClick = onCancel)
-                            SecondaryButton("Close", onClick = onClose)
+    val play = remember { FocusRequester() }
+    Announce(listOfNotNull(prompt.heading, prompt.next?.title).joinToString(". "))
+    PanelLayer(onDismiss = onClose, first = play) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.92f))
+                .clickAway()
+        ) {
+            Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 64.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                Text(prompt.heading, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                prompt.next?.let { next ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                        YouTubeVideoCard(next, onClick = { onPlay(next) }, width = 420.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text(prompt.status, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                PrimaryButton("Play now", onClick = { onPlay(next) }, modifier = Modifier.focusRequester(play))
+                                if (prompt.counting) SecondaryButton("Cancel", onClick = onCancel)
+                                SecondaryButton("Close", onClick = onClose)
+                            }
                         }
                     }
+                } ?: Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(prompt.status, color = Color.White, fontSize = 18.sp)
+                    SecondaryButton("Close", onClick = onClose)
                 }
-            } ?: Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(prompt.status, color = Color.White, fontSize = 18.sp)
-                SecondaryButton("Close", onClick = onClose)
-            }
-            if (prompt.related.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    items(prompt.related, key = { it.videoId }) { video -> YouTubeVideoCard(video, onClick = { onPlay(video) }, width = RelatedWidth) }
+                if (prompt.related.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        items(prompt.related, key = { it.videoId }) { video -> YouTubeVideoCard(video, onClick = { onPlay(video) }, width = RelatedWidth) }
+                    }
                 }
             }
         }

@@ -1,5 +1,10 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
@@ -108,7 +113,7 @@ fun <T> FilterDropdown(
                 .fetchFocusRing(interaction, RoundedCornerShape(50))
                 .hoverable(interaction)
                 .focusProperties { canFocus = openState == null }
-                .clickable(interactionSource = interaction, indication = null) { open = true }
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button) { open = true }
                 .pointerHoverIcon(PointerIcon.Hand)
                 .padding(start = 16.dp, end = 10.dp, top = 9.dp, bottom = 9.dp)
         ) {
@@ -151,6 +156,7 @@ fun <T> FilterDropdown(
             options.forEachIndexed { index, option ->
                 val isSelected = option.value == selected
                 FetchMenuItem(
+                    selected = isSelected,
                     modifier = Modifier.focusRequester(items[index]).onFocusChanged { if (it.isFocused) at = index },
                     text = {
                         Text(
@@ -169,11 +175,14 @@ fun <T> FilterDropdown(
     }
 }
 
-/** One choice in a dropdown menu, with the keyboard's ring; Material's own is a faint tint. */
+/**
+ * One choice in a dropdown menu, with the keyboard's ring; Material's own is a faint tint.
+ * [selected] says whether it is the current one; null for an action.
+ */
 @Composable
-fun FetchMenuItem(text: @Composable () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun FetchMenuItem(text: @Composable () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean? = null) {
     val interaction = remember { MutableInteractionSource() }
-    DropdownMenuItem(text = text, onClick = onClick, interactionSource = interaction, modifier = modifier.fetchFocusRing(interaction))
+    DropdownMenuItem(text = text, onClick = onClick, interactionSource = interaction, modifier = modifier.choice(selected).then(if (selected == null) Modifier.semantics { role = Role.Button } else Modifier).fetchFocusRing(interaction))
 }
 
 /** A page heading with an optional line under it, as at the top of Library and Discover. */
@@ -264,6 +273,11 @@ fun SettingsRow(
     descriptionIsError: Boolean = false,
     /** For an on/off row, whether it is on: the preview panel tells its default from it (#898). */
     previewChecked: Boolean? = null,
+    /**
+     * For a row that picks a value, the value as shown (translated): a screen reader reads it with
+     * the title and says it when it changes. Not as a combo box, which Orca reads out twice.
+     */
+    value: String? = null,
     trailing: @Composable () -> Unit = {}
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -273,6 +287,9 @@ fun SettingsRow(
     SettingsPreviewReport(title, description, previewChecked, active = hovered || focused)
     // The row Settings search jumped to scrolls into view and lights up for a moment.
     val highlighted = settingsRowHighlighted(title)
+    if (value != null) AnnounceChanges(value, enabled = focused)
+    AnnounceChanges(if (descriptionIsError) description?.let { tr(it) } else null)
+    val said = listOfNotNull(tr(title), value, description?.let { tr(it) }).joinToString(", ")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -284,8 +301,18 @@ fun SettingsRow(
             .hoverable(interaction)
             .then(if (onKey != null) Modifier.onKeyEvent(onKey) else Modifier)
             .then(
+                when {
+                    previewChecked != null -> Modifier.onOff(previewChecked, Role.Switch)
+                    value != null -> Modifier.semantics(mergeDescendants = true) {
+                        contentDescription = said
+                        role = Role.Button
+                    }
+                    else -> Modifier
+                }
+            )
+            .then(
                 if (onClick != null) {
-                    Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                    Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
                         .pointerHoverIcon(PointerIcon.Hand)
                 } else if (onKey != null) {
                     // A stepper: a keyboard stop for its arrows, with nothing to click.
@@ -307,7 +334,7 @@ fun SettingsRow(
                 )
             }
         }
-        trailing()
+        CompositionLocalProvider(LocalSettingName provides tr(title), content = trailing)
     }
 }
 
@@ -316,9 +343,8 @@ fun SettingsToggle(title: String, description: String? = null, checked: Boolean,
     SettingsRow(title, description, onClick = { onChange(!checked) }, previewChecked = checked) {
         Switch(
             checked = checked,
-            onCheckedChange = onChange,
-            // The row is the keyboard stop; the switch inside it would be a second for one setting.
-            modifier = Modifier.focusProperties { canFocus = false },
+            // The row is the control: one keyboard stop, and one switch to a screen reader.
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = FetchPalette.OnAccent,
                 checkedTrackColor = FetchPalette.Accent,
@@ -347,7 +373,8 @@ fun <T> SettingsChoice(
         title,
         description,
         onClick = { open.value = true },
-        onKey = stepKey(options, selected, onSelect)
+        onKey = stepKey(options, selected, onSelect),
+        value = options.firstOrNull { it.value == selected }?.let { if (translateOptions) tr(it.label) else it.label } ?: tr("Select")
     ) {
         FilterDropdown(label = "", selected = selected, options = options, onSelect = onSelect, translateOptions = translateOptions, openState = open)
     }
@@ -388,7 +415,8 @@ fun <T> ChipPicker(
                     )
                     .fetchFocusRing(interaction, RoundedCornerShape(50))
                     .hoverable(interaction)
-                    .clickable(interactionSource = interaction, indication = null) {
+                    .onOff(on)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Checkbox) {
                         onChange(if (on) selected - option.value else selected + option.value)
                     }
                     .pointerHoverIcon(PointerIcon.Hand)

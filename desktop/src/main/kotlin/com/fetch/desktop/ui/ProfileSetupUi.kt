@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -133,6 +134,7 @@ fun AvatarPickerGrid(avatars: List<AvatarItem>, selectedId: String?, onSelect: (
                     avatar.name, avatar.bgColor, avatar.id, avatar.imageUrl, 56.dp,
                     Modifier
                         .border(if (selected) 3.dp else 0.dp, if (selected) FetchPalette.TextPrimary else Color.Transparent, CircleShape)
+                        .named(avatar.name).choice(selected)
                         .fetchClickable(shape = CircleShape) { onSelect(if (selected) null else avatar) }
                         .onHoverChanged { if (it) hovered = avatar else if (hovered == avatar) hovered = null }
                 )
@@ -248,7 +250,7 @@ fun ProfileSetupEditorDialog(
                             field()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
+                    modifier = Modifier.named(tr("Profile name")).fillMaxWidth().focusRequester(focus).clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
                         .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -261,6 +263,7 @@ fun ProfileSetupEditorDialog(
                             fontSize = 14.sp,
                             modifier = Modifier.clip(RoundedCornerShape(50))
                                 .background(if (on) FetchPalette.Accent else FetchPalette.TextPrimary.copy(alpha = 0.08f))
+                                .choice(on, Role.Tab)
                                 .fetchClickable(shape = RoundedCornerShape(50)) { tab = t }
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         )
@@ -274,6 +277,7 @@ fun ProfileSetupEditorDialog(
                                 Box(
                                     Modifier.size(28.dp).clip(CircleShape).background(parseHexColor(hex))
                                         .border(if (selected) 3.dp else 0.dp, FetchPalette.TextPrimary, CircleShape)
+                                        .named(ColorNames.ofProfile(hex)).choice(selected)
                                         .fetchClickable(shape = CircleShape) { color = hex }
                                 )
                             }

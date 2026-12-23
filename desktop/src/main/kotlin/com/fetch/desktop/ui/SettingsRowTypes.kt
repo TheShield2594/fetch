@@ -30,6 +30,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -104,7 +105,8 @@ fun <T> SettingsSegmented(
         title,
         description,
         onClick = { OptionSteps.cycle(options.map { it.value }, selected)?.let(onSelect) },
-        onKey = stepKey(options, selected, onSelect)
+        onKey = stepKey(options, selected, onSelect),
+        value = options.firstOrNull { it.value == selected }?.let { tr(it.label) } ?: "—"
     ) {
         SegmentedChoices(selected, options, onSelect)
     }
@@ -141,7 +143,8 @@ internal fun <T> SegmentedChoices(selected: T, options: List<DropdownOption<T>>,
                     .hoverable(interaction)
                     // The row is the keyboard stop; its arrows step the value.
                     .focusProperties { canFocus = false }
-                    .clickable(interactionSource = interaction, indication = null) { if (!on) onSelect(option.value) }
+                    .choice(on)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.RadioButton) { if (!on) onSelect(option.value) }
                     .pointerHoverIcon(PointerIcon.Hand)
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             )
@@ -163,13 +166,14 @@ fun <T> SettingsStepper(
     onSelect: (T) -> Unit
 ) {
     val values = options.map { it.value }
-    SettingsRow(title, description, onKey = stepKey(options, selected, onSelect)) {
+    val shown = options.firstOrNull { it.value == selected }?.let { tr(it.label) } ?: "—"
+    SettingsRow(title, description, onKey = stepKey(options, selected, onSelect), value = shown) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             StepButton("−", "Less", enabled = OptionSteps.next(values, selected, -1) != null) {
                 OptionSteps.next(values, selected, -1)?.let(onSelect)
             }
             Text(
-                options.firstOrNull { it.value == selected }?.let { tr(it.label) } ?: "—",
+                shown,
                 color = FetchPalette.TextPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -195,8 +199,9 @@ private fun StepButton(symbol: String, description: String, enabled: Boolean, on
             .clip(CircleShape)
             .background(if (hovered && enabled) FetchPalette.TextPrimary.copy(alpha = 0.18f) else FetchPalette.TextPrimary.copy(alpha = 0.08f))
             .hoverable(interaction)
+            .named(settingControlName(tr(description)))
             .focusProperties { canFocus = false }
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClickLabel = tr(description), onClick = onClick)
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .alpha(if (enabled) 1f else 0.35f)
     ) {

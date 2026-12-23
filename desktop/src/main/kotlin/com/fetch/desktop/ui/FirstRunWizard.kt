@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -425,7 +426,7 @@ internal fun AddonLinkField(state: AppState) {
                     field()
                 }
             },
-            modifier = Modifier.weight(1f).widthIn(min = 280.dp)
+            modifier = Modifier.named(tr("Addon link")).weight(1f).widthIn(min = 280.dp)
                 .clip(RoundedCornerShape(10.dp)).background(FetchPalette.Surface)
                 .border(1.dp, FetchPalette.Outline, RoundedCornerShape(10.dp)).padding(14.dp)
                 .onPreviewKeyEvent { e ->
@@ -484,7 +485,7 @@ private fun ExperienceModeCard(
             .background(if (lit) FetchPalette.SurfaceHigh else FetchPalette.SurfaceRaised)
             .border(if (lit) 2.dp else 1.dp, if (lit) Color.White else FetchPalette.Outline, shape)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(28.dp)
     ) {

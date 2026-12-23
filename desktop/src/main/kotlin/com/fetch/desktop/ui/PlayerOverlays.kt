@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -215,13 +216,18 @@ internal fun UpNextCard(
 /** "Are you still watching?" after several episodes in a row. */
 @Composable
 internal fun StillWatchingOverlay(label: String, onContinue: () -> Unit, onStop: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(tr("Are you still watching?"), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-            Text(tr("Up next: %1\$s", label), color = FetchPalette.TextSecondary, fontSize = 17.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryButton("Keep watching", onClick = onContinue)
-                SecondaryButton("Stop", onClick = onStop)
+    val upNext = tr("Up next: %1\$s", label)
+    Announce("${tr("Are you still watching?")} $upNext")
+    PanelLayer(onDismiss = onStop) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(tr("Are you still watching?"), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                Text(upNext, color = FetchPalette.TextSecondary, fontSize = 17.sp)
+                // The first has the keyboard: Enter keeps watching, Escape stops, as the sleep timer's.
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PrimaryButton("Keep watching", onClick = onContinue)
+                    SecondaryButton("Stop", onClick = onStop)
+                }
             }
         }
     }
@@ -379,7 +385,8 @@ private fun PanelTab(label: String, selected: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(50))
             .background(if (selected) Color.White else Color.White.copy(alpha = 0.1f))
             .fetchFocusRing(interaction, RoundedCornerShape(50))
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .choice(selected, Role.Tab)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Tab, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     )
@@ -402,7 +409,8 @@ internal fun LoadingRow(text: String) {
 internal fun PanelRow(
     title: String,
     detail: String? = null,
-    selected: Boolean,
+    /** Whether it is the one in use; null for a row that does something instead of being picked. */
+    selected: Boolean?,
     /** A saved position, 0–1, drawn as a bar under the text (the Episodes panel, #764). */
     progress: Float? = null,
     onClick: () -> Unit
@@ -417,14 +425,15 @@ internal fun PanelRow(
             .clip(RoundedCornerShape(10.dp))
             .background(
                 when {
-                    selected -> FetchPalette.Accent.copy(alpha = 0.18f)
+                    selected == true -> FetchPalette.Accent.copy(alpha = 0.18f)
                     hovered -> Color.White.copy(alpha = 0.08f)
                     else -> Color.Transparent
                 }
             )
             .fetchFocusRing(interaction)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .choice(selected)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
@@ -442,7 +451,7 @@ internal fun PanelRow(
                 }
             }
         }
-        if (selected) Icon(FetchIcons.Check, contentDescription = null, tint = FetchPalette.Accent, modifier = Modifier.size(20.dp))
+        if (selected == true) Icon(FetchIcons.Check, contentDescription = null, tint = FetchPalette.Accent, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -451,15 +460,16 @@ internal fun PanelRow(
 internal fun DelayRow(label: String, seconds: Double, step: Double, onChange: (Double) -> Unit) {
     Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        AnnounceChanges("%+.2f s".format(Locale.ROOT, seconds))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryButton("−", onClick = { onChange(seconds - step) })
+            SecondaryButton("−", modifier = Modifier.named("${tr("Less")}, $label"), onClick = { onChange(seconds - step) })
             Text(
                 "%+.2f s".format(Locale.ROOT, seconds),
                 color = Color.White,
                 fontSize = 16.sp,
                 modifier = Modifier.width(80.dp)
             )
-            SecondaryButton("+", onClick = { onChange(seconds + step) })
+            SecondaryButton("+", modifier = Modifier.named("${tr("More")}, $label"), onClick = { onChange(seconds + step) })
             if (seconds != 0.0) SecondaryButton("Reset", onClick = { onChange(0.0) })
         }
     }

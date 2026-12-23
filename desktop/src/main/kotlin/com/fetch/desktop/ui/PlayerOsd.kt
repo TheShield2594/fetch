@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fetch.desktop.accessibility.ScreenReader
 import com.fetch.desktop.i18n.tr
 import kotlinx.coroutines.delay
 
@@ -68,6 +69,8 @@ fun PlayerToastView(toast: PlayerToast, modifier: Modifier = Modifier) {
         delay(PlayerToast.VISIBLE_MS)
         toast.hide()
     }
+    // Said again when the same note is shown again.
+    LaunchedEffect(toast.shownAt) { toast.text?.let(ScreenReader::announce) }
     // The last text stays while it fades out.
     var last by remember { mutableStateOf("") }
     toast.text?.let { last = it }

@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import com.fetch.desktop.accessibility.ScreenReader
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -415,6 +416,14 @@ fun PinDialog(heading: String, support: String?, error: String?, onDismiss: () -
     var value by remember(heading) { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(heading) { runCatching { focus.requestFocus() } }
+    // Each wrong PIN is said, also when the words are the same as last time.
+    var tries by remember(heading) { mutableStateOf(0) }
+    LaunchedEffect(error, tries) { if (error != null) ScreenReader.announce(error) }
+    val submit: () -> Unit = {
+        onSubmit(value)
+        value = ""
+        tries++
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
@@ -430,13 +439,12 @@ fun PinDialog(heading: String, support: String?, error: String?, onDismiss: () -
                     cursorBrush = SolidColor(FetchPalette.Accent),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier.width(260.dp).focusRequester(focus)
+                    modifier = Modifier.named(heading).width(260.dp).focusRequester(focus)
                         .clip(RoundedCornerShape(10.dp)).background(FetchPalette.Background)
                         .border(1.dp, FetchPalette.Outline, RoundedCornerShape(10.dp)).padding(14.dp)
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown && TextCommit.isEnter(event.key) && value.length >= 4) {
-                                onSubmit(value)
-                                value = ""
+                                submit()
                                 true
                             } else false
                         }
@@ -445,10 +453,7 @@ fun PinDialog(heading: String, support: String?, error: String?, onDismiss: () -
             }
         },
         confirmButton = {
-            PrimaryButton("OK", icon = null, enabled = value.length >= 4, onClick = {
-                onSubmit(value)
-                value = ""
-            })
+            PrimaryButton("OK", icon = null, enabled = value.length >= 4, onClick = submit)
         },
         dismissButton = { SecondaryButton("Cancel", onClick = onDismiss) }
     )

@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -125,7 +126,7 @@ fun BoxScope.PlayerExtrasLayer(state: AppState, session: PlayerSession) {
         if (postPlay.visible && postPlay.inPlayer) {
             val countdown = postPlay.endCountdown
                 ?: PostPlayTiming.countdownSeconds(mpv.position, mpv.duration)?.takeIf { postPlay.current?.trailerYtId != null && !postPlay.trailerPlayed && !state.settings.appearance.reduceMotion }
-            PostPlayOverlay(state, postPlay, countdown, Modifier.align(Alignment.BottomStart))
+            NoticeLayer(Alignment.BottomStart, name = postPlay.said(), onDismiss = state::closeRecommendation) { PostPlayOverlay(state, postPlay, countdown) }
         }
     }
 
@@ -148,11 +149,17 @@ fun BoxScope.AppExtrasLayer(state: AppState) {
     }
     val postPlay = extras.postPlay
     if (postPlay != null && postPlay.visible && !postPlay.inPlayer && state.playerSession == null) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)).clickAway()) {
-            PostPlayOverlay(state, postPlay, countdown = null, Modifier.align(Alignment.BottomStart))
+        Announce(postPlay.said())
+        PanelLayer(onDismiss = state::closeRecommendation) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)).clickAway()) {
+                PostPlayOverlay(state, postPlay, countdown = null, Modifier.align(Alignment.BottomStart))
+            }
         }
     }
 }
+
+/** "Because you watched Heat, Ronin": what a screen reader reads when the recommendation comes up. */
+private fun PlaybackExtras.PostPlay.said(): String = listOfNotNull(tr("Because you watched %1\$s", movieTitle), current?.title).joinToString(", ")
 
 // --- The pieces ---
 
@@ -191,6 +198,7 @@ fun PreferNextTimePrompt(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    Announce(tr("Prefer this next time?"))
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
@@ -306,7 +314,7 @@ private fun QueueRow(item: EpisodeQueueItem, canMoveUp: Boolean, canMoveDown: Bo
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(FetchPalette.Surface)
             .fetchFocusRing(interaction, RoundedCornerShape(12.dp))
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onPlay).padding(10.dp)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onPlay).padding(10.dp)
     ) {
         QueueThumb(item)
         Column(Modifier.weight(1f)) {

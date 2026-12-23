@@ -133,6 +133,7 @@ fun MdbListPage(state: AppState) {
                     Switch(
                         checked = m.shows(provider),
                         onCheckedChange = { v -> update { it.withShown(provider, v) } },
+                        modifier = Modifier.named(MdbListSettings.label(provider)),
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = FetchPalette.OnAccent,
                             checkedTrackColor = FetchPalette.Accent,

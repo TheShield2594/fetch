@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -153,6 +154,7 @@ private fun Pill(label: String, selected: Boolean, onClick: () -> Unit) {
         color = if (selected) Color.Black else Color.White,
         modifier = Modifier.clip(RoundedCornerShape(50))
             .background(if (selected) Color.White else Color.White.copy(alpha = 0.08f))
+            .choice(selected)
             .fetchClickable(shape = RoundedCornerShape(50), onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     )
@@ -265,7 +267,8 @@ private fun CommentCard(c: TraktCommentReview, hidden: Boolean, onClick: () -> U
                 lineHeight = 21.sp,
                 maxLines = 6,
                 overflow = TextOverflow.Ellipsis,
-                modifier = if (hidden) Modifier.blur(10.dp) else Modifier
+                // Blurred for the eye, so not read out either.
+                modifier = if (hidden) Modifier.blur(10.dp).clearAndSetSemantics {} else Modifier
             )
             if (hidden) {
                 Text(

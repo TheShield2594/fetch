@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -133,7 +134,7 @@ fun PrimaryButton(
             .then(if (hovered && enabled) Modifier.border(2.dp, Color.White, RoundedCornerShape(50)) else Modifier)
             .fetchFocusRing(interaction, RoundedCornerShape(50))
             .hoverable(interaction)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .handCursor()
             .padding(start = 22.dp, end = 28.dp, top = if (detail != null) 10.dp else 13.dp, bottom = if (detail != null) 10.dp else 13.dp)
     ) {
@@ -174,7 +175,7 @@ fun SecondaryButton(
             .background(if (hovered && enabled) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.12f))
             .fetchFocusRing(interaction, RoundedCornerShape(50))
             .hoverable(interaction)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .handCursor()
             .padding(horizontal = 22.dp, vertical = 13.dp)
             .alpha(if (enabled) 1f else 0.4f)
@@ -210,7 +211,7 @@ fun CircleIconButton(
             .background(if (hovered && enabled) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.55f))
             .fetchFocusRing(interaction, CircleShape)
             .hoverable(interaction)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .handCursor()
             .alpha(if (enabled) 1f else 0.35f)
     ) {
@@ -347,7 +348,7 @@ fun PosterCard(
         modifier = Modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(size.width))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .handCursor()
     ) {
         Box(
@@ -409,7 +410,7 @@ fun PosterCard(
                         .background(Color.Black.copy(alpha = 0.7f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(FetchIcons.Check, contentDescription = tr("Watched"), tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(FetchIcons.Check, contentDescription = if (image != null) tr("Watched") else "${item.name}, ${tr("Watched")}", tint = Color.White, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -527,7 +528,7 @@ fun MediaRowView(
                     // Padded so the keyboard's ring sits around the words, not on them.
                     modifier = Modifier
                         .clip(pill)
-                        .clickable(interactionSource = seeAll, indication = null, onClick = onSeeAll)
+                        .clickable(interactionSource = seeAll, indication = null, role = Role.Button, onClick = onSeeAll)
                         .fetchFocusRing(seeAll, pill)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                         .pointerHoverIcon(PointerIcon.Hand)

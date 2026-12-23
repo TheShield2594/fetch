@@ -49,11 +49,11 @@ java-atk-wrapper, loaded only when the desktop says assistive technology is in u
 - It needs the system's ATK bridge, which GNOME and most desktops have: `sudo apt install
   libatk-bridge2.0-0`, `sudo dnf install at-spi2-atk`, `sudo pacman -S at-spi2-core`.
 - `FETCH_SCREEN_READER=1` turns it on whatever the desktop says, and `0` turns it off.
-- Known gaps: many controls are read by name only, without "button" or "tab", and the search
-  box isn't named
-  ([#1749](https://github.com/TheShield2594/fetch/issues/1749)), some panels don't take the focus
-  when they open ([#1751](https://github.com/TheShield2594/fetch/issues/1751)), and messages that
-  appear by themselves aren't announced.
+- Messages that appear by themselves (the player's notes, "No sources found", a wrong PIN) are read
+  out where the system's ATK is 2.46 or newer. On an older one they are only shown.
+- For anyone changing the UI: `ui/Accessibility.kt` has what a control tells a screen reader and
+  `ui/PanelLayer.kt` what a panel does with the keyboard. `AccessibleControlsTest` fails on a
+  clickable without a role and on a text field or slider without a name.
 
 The bundled files are x86-64 and come from `scripts/rebuild_atk_wrapper.sh`. A run from source
 (`:desktop:run`) uses them too.

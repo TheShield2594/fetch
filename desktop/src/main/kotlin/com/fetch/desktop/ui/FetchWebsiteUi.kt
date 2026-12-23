@@ -134,7 +134,7 @@ fun FetchWebsiteSection(state: AppState, firstFocus: androidx.compose.ui.focus.F
                             website.startPairing(address, onPaired = onPaired)
                         }
                     }
-                    InputField(address, { address = it }, "fetch.example.com", Modifier.width(SettingsFieldWidth.Wide), onEnter = continuePairing)
+                    InputField(address, { address = it }, "fetch.example.com", Modifier.width(SettingsFieldWidth.Wide), name = tr("Website address"), onEnter = continuePairing)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PrimaryButton("Continue", icon = null, enabled = address.isNotBlank(), onClick = continuePairing)
                         SecondaryButton("Use a code instead", onClick = {

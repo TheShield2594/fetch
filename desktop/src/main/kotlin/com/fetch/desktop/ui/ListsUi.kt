@@ -92,6 +92,7 @@ private fun ChoiceRow(label: String, on: Boolean, radio: Boolean, onClick: () ->
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .then(if (radio) Modifier.choice(on) else Modifier.onOff(on))
             .fetchClickable(shape = RoundedCornerShape(8.dp), onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
         val shape = if (radio) CircleShape else RoundedCornerShape(5.dp)

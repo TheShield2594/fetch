@@ -85,7 +85,7 @@ fun AddonsScreen(state: AppState) {
                         onValueChange = { url = it },
                         singleLine = true,
                         placeholder = { Text("https://example.com/manifest.json") },
-                        modifier = Modifier.weight(1f).onKeyEvent { event ->
+                        modifier = Modifier.weight(1f).named(tr("Addon link")).onKeyEvent { event ->
                             if (event.type == KeyEventType.KeyUp && event.key == Key.Enter) {
                                 install(); true
                             } else false
@@ -197,7 +197,7 @@ private fun AddonCard(
                 Switch(
                     checked = addon.enabled,
                     onCheckedChange = onEnabledChange,
-                    modifier = Modifier.semantics { contentDescription = "${addon.displayName} on" },
+                    modifier = Modifier.semantics { contentDescription = addon.displayName },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = FetchPalette.OnAccent,
                         checkedTrackColor = FetchPalette.Accent,

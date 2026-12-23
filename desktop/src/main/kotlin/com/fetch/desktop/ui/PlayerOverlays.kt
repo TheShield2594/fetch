@@ -197,7 +197,7 @@ internal fun UpNextCard(
             countsDown -> "UP NEXT IN $seconds S"
             else -> tr("Next Episode")
         }
-        Text(overline.uppercase(), style = OverlineStyle, color = FetchPalette.Accent)
+        Text(overline.uppercase(), style = OverlineStyle, color = FetchPalette.AccentText)
         Text(
             listOfNotNull(episodeTag(next.season, next.episode), next.title.takeIf { it.isNotBlank() }).joinToString(" · "),
             color = Color.White,

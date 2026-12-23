@@ -34,6 +34,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -187,6 +188,7 @@ private fun Layer(
                 .focusRequester(self)
                 .focusProperties { canFocus = empty }
                 .focusable()
+                .then(if (blocksPointer) Modifier.panelArrowKeys(LocalFocusManager.current) else Modifier)
         ) {
             Box(Modifier.focusRequester(controls).focusGroup()) { content() }
         }
@@ -195,7 +197,7 @@ private fun Layer(
 
 private const val FocusTries = 5
 
-private fun FocusRequester.tryFocus(): Boolean = runCatching { requestFocus() }.getOrDefault(false)
+internal fun FocusRequester.tryFocus(): Boolean = runCatching { requestFocus() }.getOrDefault(false)
 
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.hostInput(host: PanelHost?): Modifier = if (host == null) this else this

@@ -197,7 +197,6 @@ private fun HomeContent(state: AppState) {
     val cardStyle = LocalCardStyle.current.let { if (kids) it.copy(scale = com.fetch.desktop.home.HomeLayout.KIDS_CARD_SCALE) else it }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalContinueWatchingStyle provides cwStyle, LocalCardStyle provides cardStyle) {
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     // Home opens with focus on the hero's first button, as on the TV, so the arrow keys start from
     // somewhere. Nothing shows until a key is pressed (see KeyboardFocus). Once per visit to
     // Home, when the hero first arrives (after the catalogs): a card that changes the hero later,
@@ -205,9 +204,12 @@ private fun HomeContent(state: AppState) {
     val heroFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var heroFocused by remember { mutableStateOf(false) }
     val heroReady = showHero && hero != null
-    // First-run setup over Home keeps the focus until it's done.
+    // First-run setup over Home keeps the focus until it's done. Coming back, the card it was on has it.
+    val place = LocalPagePlace.current
+    val cameBack = remember(place) { place?.wanted != null }
     LaunchedEffect(heroReady, FirstRunState.covering) {
-        if (!heroReady || heroFocused || FirstRunState.covering) return@LaunchedEffect
+        if (!heroReady || heroFocused || FirstRunState.covering || cameBack) return@LaunchedEffect
+        if (place?.hasFocus == true) return@LaunchedEffect
         withFrameNanos { }
         runCatching { heroFocus.requestFocus() }
         heroFocused = true
@@ -226,7 +228,7 @@ private fun HomeContent(state: AppState) {
                 state = listState,
                 contentPadding = PaddingValues(bottom = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(36.dp),
-                modifier = Modifier.fillMaxSize().arrowKeyFocus(focusManager)
+                modifier = Modifier.fillMaxSize()
             ) {
                 if (!showHero) item(key = "top") { Spacer(Modifier.height(24.dp)) }
                 if (showHero) item(key = "hero") {
@@ -556,7 +558,11 @@ private fun Hero(
     first: Modifier = Modifier
 ) {
     Box(Modifier.fillMaxWidth().height(height)) {
-        Crossfade(targetState = item, animationSpec = tween(300), label = "hero", modifier = Modifier.align(Alignment.BottomStart)) { shown ->
+        // By title: more details for the same one arrive in place, and its buttons keep the focus.
+        Crossfade(targetState = item.id, animationSpec = tween(300), label = "hero", modifier = Modifier.align(Alignment.BottomStart)) { id ->
+            val held = remember { arrayOf(item) }
+            if (id == item.id) held[0] = item
+            val shown = held[0]
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.padding(start = PageGutter, end = PageGutter, bottom = 8.dp).widthIn(max = 760.dp)

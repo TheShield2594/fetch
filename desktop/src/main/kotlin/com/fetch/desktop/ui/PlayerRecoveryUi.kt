@@ -169,7 +169,7 @@ internal fun SleepTimerButton(state: AppState, session: PlayerSession) {
             SleepTimer.MENU.forEach { choice ->
                 FetchMenuItem(
                     selected = choice == current,
-                    text = { Text(tr(SleepTimer.choiceLabel(choice, isMovie)), color = if (choice == current) FetchPalette.Accent else Color.White) },
+                    text = { Text(tr(SleepTimer.choiceLabel(choice, isMovie)), color = if (choice == current) FetchPalette.AccentText else Color.White) },
                     onClick = {
                         open = false
                         state.setSleepTimer(choice)

@@ -178,6 +178,7 @@ internal fun ContinueCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
                 .width(style.width)
+                .remembersFocus()
                 .hoverable(interaction)
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button) { actions.onPlay(entry) }
                 .pointerHoverIcon(PointerIcon.Hand)

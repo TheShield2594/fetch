@@ -116,7 +116,8 @@ private fun FolderRow(collection: Collection, rowHovered: Boolean, tallest: Dp, 
             state = listState,
             contentPadding = PaddingValues(horizontal = PageGutter, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalAlignment = Alignment.Bottom
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.arrowKeyRow()
         ) {
             itemsIndexed(collection.folders, key = { i, f -> "${f.id}#$i" }) { _, folder ->
                 FolderTile(folder, onClick = { onOpen(folder) }, onHover = onHover)

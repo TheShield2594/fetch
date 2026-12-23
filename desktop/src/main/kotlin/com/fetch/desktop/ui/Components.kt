@@ -84,6 +84,7 @@ val PageGutter = 48.dp
 /** A page with a grabbable scrollbar on its right edge. */
 @Composable
 fun ScrollbarBox(state: LazyListState, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    RestoreScroll(state)
     Box(modifier) {
         content()
         VerticalScrollbar(
@@ -129,6 +130,7 @@ fun PrimaryButton(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .remembersFocus()
             .clip(RoundedCornerShape(50))
             .background(container)
             .then(if (hovered && enabled) Modifier.border(2.dp, Color.White, RoundedCornerShape(50)) else Modifier)
@@ -171,6 +173,7 @@ fun SecondaryButton(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .remembersFocus()
             .clip(RoundedCornerShape(50))
             .background(if (hovered && enabled) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.12f))
             .fetchFocusRing(interaction, RoundedCornerShape(50))
@@ -206,6 +209,7 @@ fun CircleIconButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .remembersFocus()
             .size(size)
             .clip(CircleShape)
             .background(if (hovered && enabled) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.55f))
@@ -347,6 +351,7 @@ fun PosterCard(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(size.width))
+            .remembersFocus()
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .handCursor()
@@ -528,6 +533,7 @@ fun MediaRowView(
                     // Padded so the keyboard's ring sits around the words, not on them.
                     modifier = Modifier
                         .clip(pill)
+                        .remembersFocus()
                         .clickable(interactionSource = seeAll, indication = null, role = Role.Button, onClick = onSeeAll)
                         .fetchFocusRing(seeAll, pill)
                         .padding(horizontal = 6.dp, vertical = 2.dp)

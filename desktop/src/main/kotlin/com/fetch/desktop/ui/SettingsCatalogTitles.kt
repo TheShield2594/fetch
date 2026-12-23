@@ -206,6 +206,7 @@ val desktopSettingsTitles: Map<String, String> = mapOf(
     "appearance_color_theme" to "Color theme",
     "appearance_high_contrast" to "Increase contrast",
     "appearance_reduce_motion" to "Reduce motion",
+    "appearance_text_size" to "Text size",
     "appearance_amoled_mode" to "AMOLED mode",
     "appearance_amoled_surfaces_mode" to "Pure black surfaces",
     "appearance_font" to "App font",

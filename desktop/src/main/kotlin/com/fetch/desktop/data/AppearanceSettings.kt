@@ -23,7 +23,9 @@ data class AppearanceSettings(
     /** `custom_theme_colors`: three `#RRGGBB` colours, comma-separated, as the TV stores them; the TV's gradient until changed. */
     val customThemeColors: String = CustomThemeColors.Default.encode(),
     /** `selected_font`: an [AppFont] name. */
-    val font: String = TvSyncDefaults.ThemeSettings.SELECTED_FONT
+    val font: String = TvSyncDefaults.ThemeSettings.SELECTED_FONT,
+    /** Text size in percent, one of [TEXT_SIZES]. This computer's own: a TV is read from further away. */
+    val textSize: Int = 100
 ) {
     val customColors: CustomThemeColors get() = CustomThemeColors.decode(customThemeColors)
 
@@ -31,4 +33,8 @@ data class AppearanceSettings(
 
     /** Pure black surfaces only count while AMOLED Mode is on, as on TV. */
     val pureBlackSurfaces: Boolean get() = amoledMode && amoledSurfaces
+
+    companion object {
+        val TEXT_SIZES = listOf(100, 110, 125, 150, 175, 200)
+    }
 }

@@ -1,6 +1,10 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.i18n.tr
@@ -54,7 +58,7 @@ data class SidebarItem(val label: String, val icon: ImageVector, val selected: B
 
 /**
  * The TV app's floating sidebar: icons on the page's edge, the current page filled in red. With
- * the pointer over it, it opens over the page and shows each label.
+ * the pointer or the keyboard on it, it opens over the page and shows each label.
  */
 @Composable
 fun Sidebar(
@@ -66,12 +70,16 @@ fun Sidebar(
     profileFirst: Boolean = false
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val expanded by interaction.collectIsHoveredAsState()
-    val width by animateDpAsState(if (expanded) SidebarExpandedWidth else SidebarWidth, tween(180))
+    val pointed by interaction.collectIsHoveredAsState()
+    var focused by remember { mutableStateOf(false) }
+    // The keyboard on it opens it as the pointer does.
+    val expanded = pointed || (focused && KeyboardFocus.visible)
+    val width by animateDpAsState(if (expanded) SidebarExpandedWidth.withText() else SidebarWidth, if (FetchPalette.ReduceMotion) snap() else tween(180))
     // On the whole rail, so the profile entry at the bottom (outside the column) answers too.
     val focusManager = LocalFocusManager.current
     Box(
         modifier
+            .onFocusChanged { focused = it.hasFocus }
             .railArrowKeys(focusManager)
             .fillMaxHeight()
             .width(width)

@@ -290,7 +290,13 @@ class AppState(
 ) {
     var screen: Screen by mutableStateOf(Screen.Home)
         private set
-    private val backStack = ArrayDeque<Screen>()
+    /** Where the keyboard and the scrolling are on [screen]; each step back keeps its own (#1752). */
+    var place: com.fetch.desktop.ui.PagePlace by mutableStateOf(com.fetch.desktop.ui.PagePlace())
+        private set
+    private val backStack = ArrayDeque<Pair<Screen, com.fetch.desktop.ui.PagePlace>>()
+
+    /** The open page's place and those of the pages Back leads to. */
+    val placeIds: Set<Int> get() = backStack.mapTo(mutableSetOf(place.id)) { it.second.id }
 
     var settings: DesktopSettings by mutableStateOf(settingsStore.load().migrated())
         private set
@@ -1350,7 +1356,7 @@ class AppState(
     fun navigate(to: Screen) {
         if (to == screen) return
         // Coming back to a page never re-triggers its auto-play.
-        backStack.addLast(screen.let { if (it is Screen.Detail) it.copy(autoPlay = false) else it })
+        backStack.addLast(screen.let { if (it is Screen.Detail) it.copy(autoPlay = false) else it } to place)
         show(to)
     }
 
@@ -1369,7 +1375,10 @@ class AppState(
             show(Screen.Settings(settingsParent))
             return
         }
-        backStack.removeLastOrNull()?.let(::show)
+        backStack.removeLastOrNull()?.let { (to, at) ->
+            at.comeBack()
+            show(to, at)
+        }
     }
 
     val canGoBack: Boolean
@@ -1388,11 +1397,12 @@ class AppState(
 
     fun openSection(section: Screen) {
         backStack.clear()
-        show(section)
+        show(section, if (section == screen) place else com.fetch.desktop.ui.PagePlace())
     }
 
-    private fun show(to: Screen) {
+    private fun show(to: Screen, at: com.fetch.desktop.ui.PagePlace = com.fetch.desktop.ui.PagePlace()) {
         screen = to
+        place = at
         sourcesPanelOpen = false
         stopAutoPlayWait()
         when (to) {

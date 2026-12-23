@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,7 +81,7 @@ private fun ImageBadge(badge: StreamBadge) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .height(22.dp)
+            .heightIn(min = 22.dp)
             .then(if (background != null) Modifier.background(background, BadgeShape) else Modifier)
             .then(if (outline != null) Modifier.border(1.dp, outline, BadgeShape) else Modifier)
             .padding(horizontal = 4.dp, vertical = 2.dp)
@@ -108,7 +109,7 @@ private fun TextBadge(badge: StreamBadge) {
         color = textColor,
         maxLines = 1,
         modifier = Modifier
-            .height(22.dp)
+            .heightIn(min = 22.dp)
             .then(if (filled && tag != null) Modifier.background(tag, BadgeShape) else Modifier)
             .border(1.dp, outline, BadgeShape)
             .padding(horizontal = 7.dp, vertical = 3.dp)
@@ -125,7 +126,7 @@ private fun SizeBadge(bytes: Long) {
         color = FetchPalette.TextPrimary,
         maxLines = 1,
         modifier = Modifier
-            .height(22.dp)
+            .heightIn(min = 22.dp)
             .background(FetchPalette.Background, BadgeShape)
             .border(1.dp, FetchPalette.Outline, BadgeShape)
             .padding(horizontal = 8.dp, vertical = 3.dp)
@@ -298,7 +299,7 @@ private fun AddBadgeUrl(state: StreamBadgesState) {
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
                     .background(FetchPalette.Background)
-                    .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp))
+                    .border(1.dp, FetchPalette.ControlOutline, RoundedCornerShape(8.dp))
                     .padding(12.dp)
                     .onKeyEvent { event ->
                         if (event.type == KeyEventType.KeyUp && event.key == Key.Enter) {

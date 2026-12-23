@@ -428,7 +428,7 @@ internal fun AddonLinkField(state: AppState) {
             },
             modifier = Modifier.named(tr("Addon link")).weight(1f).widthIn(min = 280.dp)
                 .clip(RoundedCornerShape(10.dp)).background(FetchPalette.Surface)
-                .border(1.dp, FetchPalette.Outline, RoundedCornerShape(10.dp)).padding(14.dp)
+                .border(1.dp, FetchPalette.ControlOutline, RoundedCornerShape(10.dp)).padding(14.dp)
                 .onPreviewKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown && e.key == Key.Enter) {
                         install(); true
@@ -483,7 +483,7 @@ private fun ExperienceModeCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier.fillMaxWidth().clip(shape)
             .background(if (lit) FetchPalette.SurfaceHigh else FetchPalette.SurfaceRaised)
-            .border(if (lit) 2.dp else 1.dp, if (lit) Color.White else FetchPalette.Outline, shape)
+            .border(if (lit) 2.dp else 1.dp, if (lit) Color.White else FetchPalette.ControlOutline, shape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)

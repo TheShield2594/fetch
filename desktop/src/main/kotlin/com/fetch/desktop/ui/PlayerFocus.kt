@@ -41,6 +41,8 @@ class PlayerFocus {
     var onControl by mutableStateOf(false)
     /** A text field in a panel has it: letters are typed, not the player's keys. */
     var typing by mutableStateOf(false)
+    /** A side panel has it: the arrows move in the panel, not the volume or the time. */
+    var inPanel = false
 
     /** The panel button that has the keyboard, to go back to when its panel closes ([playerPanelButton]). */
     internal var panelButton: FocusRequester? = null
@@ -111,7 +113,9 @@ internal fun PlayerFocusEffects(focus: PlayerFocus, panelOpen: Boolean, prompt: 
 internal fun Modifier.playerPanel(): Modifier {
     val focus = LocalPlayerFocus.current
     return pointerInput(Unit) { detectTapGestures {} }
-        .then(if (focus != null) Modifier.focusRequester(focus.panel) else Modifier)
+        .then(if (focus != null) Modifier.onFocusChanged { focus.inPanel = it.hasFocus }.focusRequester(focus.panel) else Modifier)
+        // The arrows stay in it; Tab goes on to the player's buttons.
+        .focusProperties { onExit = { if (requestedFocusDirection in arrowDirections.values) cancelFocusChange() } }
         .focusGroup()
 }
 

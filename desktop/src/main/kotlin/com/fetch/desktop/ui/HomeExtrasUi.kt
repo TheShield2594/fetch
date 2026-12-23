@@ -182,7 +182,8 @@ fun ReadyTonightRow(
             LazyRow(
                 state = state,
                 contentPadding = PaddingValues(horizontal = PageGutter, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = Modifier.arrowKeyRow()
             ) {
                 items(movies, key = { "movie|${it.id}" }) { movie ->
                     val preview = movie.toPreview()

@@ -140,6 +140,7 @@ fun Modifier.fetchClickable(
     enabled: Boolean = true,
     onClick: () -> Unit
 ): Modifier = this
+    .remembersFocus()
     .then(if (shape != null) Modifier.fetchFocusRing(interaction, shape) else Modifier)
     .hoverable(interaction)
     .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = role, onClick = onClick)
@@ -181,7 +182,7 @@ fun Modifier.settingsArrowKeys(focus: FocusManager): Modifier = this
     }
 
 /**
- * Arrow keys on Home (#889): Up and Down move between the hero and the rows, Left and Right along
+ * Arrow keys on a page (#889, #1752; see [PageHost]): Up and Down move between the rows, Left and Right along
  * a row, as on the TV. Compose on the desktop moves focus only with Tab, so without this a
  * keyboard user tabs through every poster of a row to reach the next one.
  *
@@ -191,15 +192,30 @@ fun Modifier.settingsArrowKeys(focus: FocusManager): Modifier = this
 fun Modifier.arrowKeyFocus(focus: FocusManager): Modifier = this
     .onKeyEvent { event ->
         if (!event.isPlainKeyDown()) return@onKeyEvent false
-        val direction = when (event.key) {
-            Key.DirectionUp -> FocusDirection.Up
-            Key.DirectionDown -> FocusDirection.Down
-            Key.DirectionLeft -> FocusDirection.Left
-            Key.DirectionRight -> FocusDirection.Right
-            else -> return@onKeyEvent false
-        }
-        focus.moveFocus(direction)
+        focus.moveFocus(arrowDirections[event.key] ?: return@onKeyEvent false)
     }
+
+/** [arrowKeyFocus] in a panel: an arrow with nowhere to go doesn't seek or change the volume under it. */
+internal fun Modifier.panelArrowKeys(focus: FocusManager): Modifier = this
+    .onKeyEvent { event ->
+        val direction = event.takeIf { it.isPlainKeyDown() }?.let { arrowDirections[it.key] } ?: return@onKeyEvent false
+        focus.moveFocus(direction)
+        true
+    }
+
+/** Up and Down out of a one-line field, which would keep them; Left and Right move in its text. */
+internal fun Modifier.fieldArrowKeys(focus: FocusManager): Modifier = this
+    .onPreviewKeyEvent { event ->
+        val direction = event.takeIf { it.isPlainKeyDown() }?.let { arrowDirections[it.key] }
+        (direction == FocusDirection.Up || direction == FocusDirection.Down) && focus.moveFocus(direction!!)
+    }
+
+internal val arrowDirections = mapOf(
+    Key.DirectionUp to FocusDirection.Up,
+    Key.DirectionDown to FocusDirection.Down,
+    Key.DirectionLeft to FocusDirection.Left,
+    Key.DirectionRight to FocusDirection.Right
+)
 
 /**
  * The rail's way in: the page's current entry, focused when Left runs out of a row (as on the TV).

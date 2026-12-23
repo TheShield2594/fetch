@@ -251,7 +251,7 @@ fun ProfileSetupEditorDialog(
                         }
                     },
                     modifier = Modifier.named(tr("Profile name")).fillMaxWidth().focusRequester(focus).clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
-                        .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
+                        .border(1.dp, FetchPalette.ControlOutline, RoundedCornerShape(8.dp)).padding(12.dp)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tabs.forEach { t ->

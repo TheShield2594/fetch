@@ -310,9 +310,10 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
         }
     }
     val controlsShown = controlsVisible || (mpv.paused && !pauseOverlay)
+    val anyPanel = panelOpen || state.extras.queuePanelOpen || session.extras.stylePanelOpen || session.extras.lineSyncAtMs != null
     PlayerFocusEffects(
         focus,
-        panelOpen = panelOpen || state.extras.queuePanelOpen || session.extras.stylePanelOpen || session.extras.lineSyncAtMs != null,
+        panelOpen = anyPanel,
         prompt = sleepPrompt != null || state.stillWatching != null || (mpv.failure != null && !session.tuning)
     )
     // Tab with the controls hidden: they come back first, then it moves to one of them.
@@ -385,6 +386,12 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         Key.Escape -> state.answerSleepTimer(keepWatching = false)
                         else -> return@playerKeys false
                     }
+                    return@playerKeys true
+                }
+                // With a panel open the arrows are for it (#1752). A field in it has had its turn with them.
+                val direction = arrowDirections[event.key].takeIf { anyPanel && event.isPlainKeyDown() && !event.isShiftPressed }
+                if (direction != null) {
+                    if (focus.inPanel) focusManager.moveFocus(direction) else focus.panel.tryFocus()
                     return@playerKeys true
                 }
                 press ?: return@playerKeys false
@@ -798,7 +805,7 @@ private fun <T> ValueMenu(label: String, current: String, options: List<Pair<T, 
         SecondaryButton("$label: $current", onClick = { open = true }, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand))
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = FetchPalette.SurfaceRaised) {
             options.forEach { (value, text) ->
-                FetchMenuItem(selected = value == selected, text = { Text(text, color = if (value == selected) FetchPalette.Accent else Color.White) }, onClick = {
+                FetchMenuItem(selected = value == selected, text = { Text(text, color = if (value == selected) FetchPalette.AccentText else Color.White) }, onClick = {
                     open = false
                     onPick(value)
                 })

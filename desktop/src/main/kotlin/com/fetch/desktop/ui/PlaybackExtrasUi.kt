@@ -176,10 +176,10 @@ fun ParentalGuideOverlay(lines: List<ParentalWarning>, visible: Boolean, modifie
         modifier = modifier
     ) {
         Row {
-            Box(Modifier.width(3.dp).height((lines.size * 22).dp).clip(RoundedCornerShape(2.dp)).background(FetchPalette.Accent))
+            Box(Modifier.width(3.dp).height((lines.size * 22).dp.withText()).clip(RoundedCornerShape(2.dp)).background(FetchPalette.Accent))
             Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 lines.forEach { line ->
-                    Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.height(20.dp.withText()), verticalAlignment = Alignment.CenterVertically) {
                         Text(line.label, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(" · ", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
                         Text(line.severity, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
@@ -234,7 +234,7 @@ private fun QueueUpNextCard(item: EpisodeQueueItem, seconds: Int, onPlay: () -> 
     ) {
         QueueThumb(item)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tr("UP NEXT IN QUEUE · %1\$s S", seconds), style = OverlineStyle, color = FetchPalette.Accent)
+            Text(tr("UP NEXT IN QUEUE · %1\$s S", seconds), style = OverlineStyle, color = FetchPalette.AccentText)
             Text(item.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             item.subtitle?.let { Text(it, color = FetchPalette.TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
@@ -346,7 +346,10 @@ private fun PostPlayOverlay(state: AppState, postPlay: PlaybackExtras.PostPlay, 
                 AsyncImage(model = recommendation.backdrop, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("Because you watched %1\$s", postPlay.movieTitle).uppercase(), style = OverlineStyle, color = FetchPalette.Accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("Because you watched %1\$s", postPlay.movieTitle).uppercase(), style = OverlineStyle, color = FetchPalette.AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    // The picture behind it can be bright.
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.88f)).padding(horizontal = 6.dp, vertical = 2.dp)
+                )
                 if (recommendation.logo != null) {
                     AsyncImage(model = recommendation.logo, contentDescription = recommendation.title, modifier = Modifier.height(64.dp).widthIn(max = 360.dp), alignment = Alignment.CenterStart)
                 } else {

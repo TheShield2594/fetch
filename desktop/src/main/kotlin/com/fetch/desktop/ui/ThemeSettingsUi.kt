@@ -66,6 +66,8 @@ internal fun customSwatchClick(current: AppTheme, look: AppearanceSettings): Cus
     return if (current != AppTheme.CUSTOM && saved) CustomSwatchClick.SELECT else CustomSwatchClick.EDIT
 }
 
+internal fun AppState.setTextSize(percent: Int) = updateAppearance { it.copy(textSize = percent) }
+
 private fun AppState.updateAppearance(change: (AppearanceSettings) -> AppearanceSettings) =
     updateSettings { it.copy(appearance = change(it.appearance)) }
 
@@ -126,6 +128,16 @@ fun ThemeSettingsContent(state: AppState) {
                 }
             }
         }
+    }
+    SettingsSection("Text") {
+        SettingsChoice(
+            "Text size",
+            "Ctrl and + or − change it anywhere, and Ctrl and 0 puts it back",
+            look.textSize,
+            AppearanceSettings.TEXT_SIZES.map { DropdownOption(it, "$it%") },
+            translateOptions = false,
+            onSelect = state::setTextSize
+        )
     }
     // The font is Advanced; the language stays in Essential too, as on TV.
     SettingsSection(if (essential) "App language" else "Font and language") {
@@ -285,7 +297,7 @@ private fun ColorSlot(label: String, color: Int, selected: Boolean, onClick: () 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.clip(RoundedCornerShape(10.dp))
-            .border(if (selected) 2.dp else 1.dp, if (selected) FetchPalette.TextPrimary else FetchPalette.Outline, RoundedCornerShape(10.dp))
+            .border(if (selected) 2.dp else 1.dp, if (selected) FetchPalette.TextPrimary else FetchPalette.ControlOutline, RoundedCornerShape(10.dp))
             .choice(selected)
             .fetchClickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -319,7 +331,7 @@ fun ThemeColorPicker(color: Int, onChange: (Int) -> Unit) {
             PresetColors.forEach { preset ->
                 Box(
                     Modifier.size(32.dp).clip(CircleShape).background(Color(preset or 0xFF000000.toInt()))
-                        .border(if (preset == color) 3.dp else 1.dp, if (preset == color) FetchPalette.TextPrimary else FetchPalette.Outline, CircleShape)
+                        .border(if (preset == color) 3.dp else 1.dp, if (preset == color) FetchPalette.TextPrimary else FetchPalette.ControlOutline, CircleShape)
                         .named(ColorNames.of(preset)).choice(preset == color)
                         .fetchClickable(shape = CircleShape) { adopt(preset) }
                 )
@@ -371,7 +383,7 @@ fun HexColorField(color: Int, onChange: (Int) -> Unit) {
             textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 15.sp),
             cursorBrush = SolidColor(FetchPalette.Accent),
             modifier = Modifier.named(tr("Hex color")).width(110.dp).clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
-                .border(1.dp, if (valid) FetchPalette.Outline else FetchPalette.Error, RoundedCornerShape(8.dp))
+                .border(1.dp, if (valid) FetchPalette.ControlOutline else FetchPalette.Error, RoundedCornerShape(8.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp)
         )
         if (!valid) Text(tr("Six characters, 0–9 and A–F"), color = FetchPalette.TextMuted, fontSize = 13.sp)

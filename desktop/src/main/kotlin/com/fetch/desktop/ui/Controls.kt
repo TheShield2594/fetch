@@ -67,6 +67,8 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fetch.tv.domain.model.MetaPreview
@@ -161,7 +163,7 @@ fun <T> FilterDropdown(
                     text = {
                         Text(
                             optionLabel(option),
-                            color = if (isSelected) FetchPalette.Accent else FetchPalette.TextPrimary,
+                            color = if (isSelected) FetchPalette.AccentText else FetchPalette.TextPrimary,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                         )
                     },
@@ -210,6 +212,7 @@ fun PosterGrid(
     header: (LazyGridScope.() -> Unit)? = null,
     footer: (LazyGridScope.() -> Unit)? = null
 ) {
+    RestoreScroll(state)
     val style = LocalCardStyle.current
     val shape = style.shapeFor(items.groupingBy { it.posterShape }.eachCount().maxByOrNull { it.value }?.key ?: PosterShape.POSTER)
     Box(modifier) {
@@ -290,9 +293,7 @@ fun SettingsRow(
     if (value != null) AnnounceChanges(value, enabled = focused)
     AnnounceChanges(if (descriptionIsError) description?.let { tr(it) } else null)
     val said = listOfNotNull(tr(title), value, description?.let { tr(it) }).joinToString(", ")
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    SettingsRowLayout(
         modifier = Modifier
             .fillMaxWidth()
             .settingsHighlight(highlighted)
@@ -319,9 +320,10 @@ fun SettingsRow(
                     Modifier.focusable(interactionSource = interaction)
                 } else Modifier
             )
-            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        trailing = { CompositionLocalProvider(LocalSettingName provides tr(title), content = trailing) }
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(tr(title), color = FetchPalette.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             if (description != null) {
                 Text(
@@ -334,9 +336,48 @@ fun SettingsRow(
                 )
             }
         }
-        CompositionLocalProvider(LocalSettingName provides tr(title), content = trailing)
     }
 }
+
+/**
+ * [label] with [trailing] at its right, or under it when that would leave the label a sliver:
+ * large text, or a narrow window (#1754).
+ */
+@Composable
+private fun SettingsRowLayout(modifier: Modifier, trailing: @Composable () -> Unit, label: @Composable () -> Unit) {
+    val least = LabelLeastWidth.withText()
+    Layout(
+        content = {
+            Box { label() }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { trailing() }
+        },
+        modifier = modifier
+    ) { (text, control), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val controlPlaced = control.measure(loose)
+        val gap = if (controlPlaced.width > 0) 16.dp.roundToPx() else 0
+        val left = constraints.maxWidth - controlPlaced.width - gap
+        val under = gap > 0 && left < minOf(least.roundToPx(), text.maxIntrinsicWidth(Constraints.Infinity))
+        val width = if (under) constraints.maxWidth else left
+        val textPlaced = text.measure(Constraints(minWidth = width, maxWidth = width))
+        if (under) {
+            val between = 10.dp.roundToPx()
+            layout(constraints.maxWidth, textPlaced.height + between + controlPlaced.height) {
+                textPlaced.placeRelative(0, 0)
+                controlPlaced.placeRelative(0, textPlaced.height + between)
+            }
+        } else {
+            val height = maxOf(textPlaced.height, controlPlaced.height)
+            layout(constraints.maxWidth, height) {
+                textPlaced.placeRelative(0, (height - textPlaced.height) / 2)
+                controlPlaced.placeRelative(constraints.maxWidth - controlPlaced.width, (height - controlPlaced.height) / 2)
+            }
+        }
+    }
+}
+
+/** What a setting's title and description get before its control goes under them. */
+private val LabelLeastWidth = 180.dp
 
 @Composable
 fun SettingsToggle(title: String, description: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {

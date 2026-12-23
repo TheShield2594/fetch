@@ -225,7 +225,7 @@ fun AmbientClock(resume: ProgressEntry?) {
     val instant = Instant.ofEpochMilli(now)
     val time = DateTimeFormatter.ofPattern("HH:mm").withZone(zone).format(instant)
     val date = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()).withZone(zone).format(instant).uppercase()
-    val colonLit = (now / 1_000L) % 2L == 0L
+    val colonLit = FetchPalette.ReduceMotion || (now / 1_000L) % 2L == 0L
     val drift = DriftSteps[((now / 60_000L) % DriftSteps.size).toInt()]
     Box(Modifier.fillMaxSize().background(FetchPalette.Background)) {
         Column(

@@ -11,11 +11,10 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.nio.file.Files
 
 /**
  * Reads and writes one JSON file in [AppDirs.config], atomically. A missing or broken file reads as
- * [default]; the first save after a broken read moves that file aside instead of writing over it.
+ * [default]; the first save after a broken read keeps a copy of that file beside it.
  */
 class JsonFile<T>(
     private val file: File,
@@ -29,8 +28,12 @@ class JsonFile<T>(
     var unreadable = false
         private set
 
+    /** Whether the broken file has its copy already, when the save after it failed. */
+    private var copied = false
+
     fun load(): T {
         unreadable = false
+        copied = false
         if (!file.exists()) return default()
         return try {
             json.decodeFromString(serializer, file.readText())
@@ -40,14 +43,19 @@ class JsonFile<T>(
         }
     }
 
-    /** Throws when the file can't be written, or a broken one can't be moved aside first. */
+    /**
+     * Throws when the file can't be written, or a broken one can't be copied first. The broken file
+     * stays where it is until the new one replaces it, so a failed save still reads as unreadable
+     * at the next start rather than as a fresh profile.
+     */
     fun save(value: T) {
-        if (unreadable) {
-            if (file.exists()) Files.move(file.toPath(), asideFile().toPath())
-            unreadable = false
+        if (unreadable && !copied && file.exists()) {
+            PrivateFiles.writeBytes(asideFile(), file.readBytes())
+            copied = true
         }
         // Owner-only, written then renamed (some of these hold provider credentials).
         PrivateFiles.writeText(file, json.encodeToString(serializer, value))
+        unreadable = false
     }
 
     /** `name.unreadable`, or the first free `name.unreadable-2`, `-3`…, so no earlier one is lost. */

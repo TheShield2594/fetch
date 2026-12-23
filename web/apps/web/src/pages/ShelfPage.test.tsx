@@ -1384,6 +1384,34 @@ describe("ShelfPage", () => {
       expect(await screen.findByText("Marked 2 titles watched")).toBeInTheDocument();
     });
 
+    it("keeps only what couldn't be marked picked, so a retry doesn't take a show's episode after", async () => {
+      const user = userEvent.setup();
+      getListItems.mockImplementation(async (id) => ({
+        items:
+          id === "wl"
+            ? [
+                item("tt1", "Solaris", { listId: "wl", type: "series" }),
+                item("tt2", "Mirror", { listId: "wl", type: "series" }),
+              ]
+            : [],
+      }));
+      markNextEpisodeWatched.mockReset();
+      markNextEpisodeWatched.mockResolvedValue({ season: 1, episode: 1 } as never);
+      markNextEpisodeWatched.mockResolvedValueOnce({ season: 1, episode: 1 } as never);
+      markNextEpisodeWatched.mockRejectedValueOnce(new ApiError("Something went wrong.", 500));
+      const toolbar = await selectBoth(user);
+
+      await user.click(within(toolbar).getByRole("button", { name: "Mark watched" }));
+      expect(await within(toolbar).findByText("1 selected")).toBeInTheDocument();
+      await waitFor(() => expect(within(toolbar).getByRole("button", { name: "Mark watched" })).toBeEnabled());
+      await user.click(within(toolbar).getByRole("button", { name: "Mark watched" }));
+
+      await waitFor(() => expect(markNextEpisodeWatched).toHaveBeenCalledTimes(3));
+      const [first, failed, retried] = markNextEpisodeWatched.mock.calls.map(([id]) => id);
+      expect(retried).toBe(failed);
+      expect(retried).not.toBe(first);
+    });
+
     it("leaves select mode on Escape, clearing the selection", async () => {
       const user = userEvent.setup();
       await selectBoth(user);

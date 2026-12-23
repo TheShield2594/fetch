@@ -110,6 +110,9 @@ export function ShelfSelectionToolbar({
       if (marked.length > 0) onWatched(marked.map((entry) => entry.item!));
       if (error) {
         const left = chosen.length - marked.length;
+        // Only what is left stays picked: marking a show again would take its next episode too.
+        const markedKeys = new Set(marked.map((entry) => entry.key));
+        onSelect(new Set([...selected].filter((key) => !markedKeys.has(key))));
         showToast(
           marked.length > 0
             ? `Marked ${plural(marked.length, "title")} watched; couldn't mark ${left} (${userMessage(error, "unknown error")})`

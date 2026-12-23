@@ -92,4 +92,27 @@ class PrivateFilesTest {
         assertTrue(savedWindowFile(temp.root).load().maximized)
         assertEquals(3, temp.root.list()!!.size)
     }
+
+    @Test
+    fun `a failed save leaves a broken file in place, to be found again`() {
+        val file = File(temp.root, "broken.json").apply { writeText("{broken") }
+        var fails = true
+        val serializer = object : kotlinx.serialization.KSerializer<SavedWindow> by SavedWindow.serializer() {
+            override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: SavedWindow) {
+                if (fails) throw java.io.IOException("disk full")
+                SavedWindow.serializer().serialize(encoder, value)
+            }
+        }
+        val store = JsonFile(file, serializer) { SavedWindow() }
+        store.load()
+        repeat(2) { assertTrue(runCatching { store.save(SavedWindow(maximized = true)) }.isFailure) }
+        assertEquals("{broken", file.readText())
+        assertTrue(store.unreadable)
+
+        fails = false
+        store.save(SavedWindow(maximized = true))
+        assertTrue(store.load().maximized)
+        assertEquals("one copy, not one per try", setOf("broken.json", "broken.json.unreadable"), temp.root.list()!!.toSet())
+        assertEquals("{broken", File(temp.root, "broken.json.unreadable").readText())
+    }
 }

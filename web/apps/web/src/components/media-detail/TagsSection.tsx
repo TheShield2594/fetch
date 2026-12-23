@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Tag as TagIcon, X } from "lucide-react";
 import { api } from "../../api";
 import { KICKER } from "../typography";
@@ -25,6 +25,10 @@ export function TagsSection({
   const [input, setInput] = useState("");
   const [saving, setSaving] = useState(false);
   const listId = useId();
+  // The title on show, and the newest load of its tags: an answer for another
+  // title, or an older one that arrives late, is not drawn over it.
+  const shownTitle = useRef("");
+  const latestLoad = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,24 +46,22 @@ export function TagsSection({
   useEffect(() => {
     // The panel stays mounted when it moves to another title (#1086): the last
     // title's tags, and anything half-typed for it, are not this one's.
+    shownTitle.current = `${type}:${imdbId}`;
     setTags([]);
     setInput("");
   }, [imdbId, type]);
 
   useEffect(() => {
-    let cancelled = false;
+    const load = ++latestLoad.current;
     setLoadFailed(false);
     api
       .getItemTags(type, imdbId)
       .then((res) => {
-        if (!cancelled) setTags(res.tags);
+        if (latestLoad.current === load) setTags(res.tags);
       })
       .catch(() => {
-        if (!cancelled) setLoadFailed(true);
+        if (latestLoad.current === load) setLoadFailed(true);
       });
-    return () => {
-      cancelled = true;
-    };
   }, [imdbId, type, attempt]);
 
   const addTag = async () => {
@@ -68,12 +70,12 @@ export function TagsSection({
     setSaving(true);
     try {
       await api.assignTag(name, type, imdbId);
-      const res = await api.getItemTags(type, imdbId);
-      setTags(res.tags);
-      setLoadFailed(false);
-      setInput("");
       // A new name made a new tag: suggest it on the next title too.
       setKnown((prev) => (prev.includes(name) ? prev : [...prev, name]));
+      if (shownTitle.current !== `${type}:${imdbId}`) return;
+      setInput("");
+      // Loaded again, which also drops a load from before the tag was saved.
+      setAttempt((n) => n + 1);
     } catch (err) {
       onError?.(userMessage(err, "Failed to add tag"));
     } finally {

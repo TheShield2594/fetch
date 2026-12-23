@@ -2285,9 +2285,12 @@ class AppState(
         storeProgress(WatchHistory.hide(progress, entry.contentId, System.currentTimeMillis()))
         // The website's and every connected tracker's resume points go too, as on TV, so the next
         // sync doesn't bring the title back; they wait out the Undo first.
+        message = null
         val removals = tracking.forgetPositions(entry.contentId, entry.contentType, CW_REMOVAL_UNDO_MS)
         val removedAt = System.currentTimeMillis()
-        messageWithAction("Removed ${entry.name} from Continue Watching", "Undo") {
+        // A warning that they couldn't be saved shares the snackbar: it is only said once.
+        val removed = listOfNotNull("Removed ${entry.name} from Continue Watching", message).joinToString(". ")
+        messageWithAction(removed, "Undo") {
             // Too late once the trackers have been told: the title is gone there.
             if (System.currentTimeMillis() - removedAt >= CW_REMOVAL_UNDO_MS) return@messageWithAction
             tracking.keepPositions(removals)

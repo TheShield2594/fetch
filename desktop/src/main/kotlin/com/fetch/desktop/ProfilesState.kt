@@ -39,7 +39,9 @@ class ProfilesState(
     val titleLists = com.fetch.desktop.parental.TitleListsState(com.fetch.desktop.parental.titleListsFile(root), ::report)
 
     private fun report(text: String) {
-        problem = listOfNotNull(problem?.takeIf { text !in it }, text).joinToString(" ")
+        val shown = problem
+        // The same failure again: its reason can name a new temporary file each time.
+        if (shown == null || text.substringBefore(": ") !in shown) problem = listOfNotNull(shown, text).joinToString(" ")
     }
 
     /** Returns [problem] and clears it, so the next failure is shown again. */

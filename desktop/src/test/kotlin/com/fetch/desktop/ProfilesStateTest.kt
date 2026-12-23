@@ -141,6 +141,18 @@ class ProfilesStateTest {
     }
 
     @Test
+    fun `a failure that repeats keeps the other warnings`() {
+        val root = Files.createTempDirectory("profiles").toFile()
+        File(root, "parental-titles.json").writeText("{broken")
+        val state = ProfilesState(profilesFile(File(root, "blocked").apply { writeText("a file, not a folder") }), root)
+        state.setPin(state.primary, "1234")
+        val both = state.problem!!
+        assertTrue(both, "Couldn't read the hidden and allowed titles" in both && "Couldn't save the profiles" in both)
+        state.setPin(state.primary, "5678")
+        assertEquals(both, state.problem)
+    }
+
+    @Test
     fun `unreadable title lists are reported`() {
         val root = Files.createTempDirectory("profiles").toFile()
         File(root, "parental-titles.json").writeText("{broken")

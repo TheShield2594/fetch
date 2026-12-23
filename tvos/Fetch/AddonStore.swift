@@ -36,6 +36,9 @@ final class AddonStore: ObservableObject {
     /// How the profile lays Home and the title page out (synced from the website), read again
     /// with Continue Watching and after each sync.
     @Published private(set) var layout: LayoutSummary
+    /// The profile's Experience mode is Essential: Settings shows fewer pages and rows, and changes
+    /// none of them (docs/essential-mode.md). Read with [layout].
+    @Published private(set) var isEssential = false
     /// Goes up when the profile's layout settings change: Home loads its rows again.
     @Published private(set) var layoutVersion = 0
     /// Goes up when Settings › Ambient Mode changes, so its idle wait starts again with the new settings.
@@ -136,6 +139,7 @@ final class AddonStore: ObservableObject {
         made.buildTmdbKey = Self.buildSetting("FetchTmdbApiKey")
         kit = made
         _layout = Published(initialValue: made.layoutSettings())
+        _isEssential = Published(initialValue: made.isEssential())
         // Earlier builds kept the addon links here; the kit keeps them per profile now.
         if let links = defaults.stringArray(forKey: legacyAddonsKey) {
             // The old links go only once the kit has them on disk; until then they're tried again.
@@ -715,6 +719,7 @@ final class AddonStore: ObservableObject {
     func refreshProgress() {
         progressDay = Calendar.current.startOfDay(for: Date())
         layout = kit.layoutSettings()
+        isEssential = kit.isEssential()
         let key = kit.layoutKey()
         if key != layoutKey {
             if !layoutKey.isEmpty { layoutVersion += 1 }

@@ -1,10 +1,10 @@
-package com.fetch.tv.ui.screens.profile
+package com.fetch.tv.data.history
 
 import com.fetch.tv.domain.model.WatchProgress
 import com.fetch.tv.domain.model.WatchedItem
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class ViewingActivityTest {
 
@@ -42,7 +42,7 @@ class ViewingActivityTest {
         )
 
     @Test
-    fun `newest first, with how far each was watched`() {
+    fun `newest first with how far each was watched`() {
         val activity = viewingActivity(
             watched = listOf(watched("finished", 200)),
             progress = listOf(progress("started", 300, position = 40), progress("older", 100, position = 10))
@@ -54,7 +54,7 @@ class ViewingActivityTest {
     }
 
     @Test
-    fun `an episode in both lists appears once, as whichever came last`() {
+    fun `an episode in both lists appears once as whichever came last`() {
         val activity = viewingActivity(
             watched = listOf(watched("show", 500, season = 1, episode = 2)),
             progress = listOf(progress("show", 400, position = 30, season = 1, episode = 2, episodeTitle = "Pilot"))
@@ -75,7 +75,7 @@ class ViewingActivityTest {
     }
 
     @Test
-    fun `entries without a time are left out, and the list is capped`() {
+    fun `entries without a time are left out and the list is capped`() {
         val activity = viewingActivity(
             watched = listOf(watched("undated", 0)) + (1..5).map { watched("m$it", it.toLong()) },
             progress = emptyList(),

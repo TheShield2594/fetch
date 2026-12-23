@@ -57,7 +57,22 @@ data class KidsRules(
         return approvedTitles.any { title -> title.ids.any { approvalKey(it) in wanted } }
     }
 
+    /**
+     * These approvals with [title] approved, or with it [approved] no longer. A title is the same
+     * by any of its ids, so approving one again leaves one entry, with every id known for it.
+     */
+    fun withApproval(title: ApprovedTitle, approved: Boolean): List<ApprovedTitle> {
+        val wanted = title.ids.mapNotNull { approvalKey(it) }.toSet()
+        if (wanted.isEmpty()) return approvedTitles
+        val (same, others) = approvedTitles.partition { held -> held.ids.any { approvalKey(it) in wanted } }
+        if (!approved) return others
+        val ids = (title.ids.mapNotNull { approvalKey(it) } + same.flatMap { it.ids }).distinct().take(MAX_IDS)
+        return others + title.copy(ids = ids)
+    }
+
     companion object {
+        /** As many ids as the website keeps for one title. */
+        private const val MAX_IDS = 20
         const val DEFAULT_AUTOPLAY_EPISODE_CAP = 3
         val Default = KidsRules()
 

@@ -13,6 +13,7 @@ struct PersonView: View {
     var credits: String = "auto"
 
     @EnvironmentObject private var store: AddonStore
+    @Environment(\.cardMetrics) private var metrics
     @State private var person: PersonSummary?
     @State private var error: String?
 
@@ -96,12 +97,12 @@ struct PersonView: View {
                     NavigationLink(value: Route.detail(type: item.type, id: item.id, name: item.name)) {
                         PosterLabel(name: item.name, poster: item.poster)
                     }
-                    .buttonStyle(.card)
+                    .posterButton()
                     .accessibilityValue(CardSpeech.value(item.releaseInfo))
-                    Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
+                    Text(item.name).font(.caption).lineLimit(1).frame(width: metrics.posterWidth, alignment: .leading)
                     if let caption = item.releaseInfo, !caption.isEmpty {
                         Text(verbatim: caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                            .frame(width: 220, alignment: .leading)
+                            .frame(width: metrics.posterWidth, alignment: .leading)
                     }
                 }
             }

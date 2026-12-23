@@ -101,6 +101,14 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Switches the profile between Essential and Advanced; false when it wasn't saved.
+    func saveEssential(_ essential: Bool) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in
+            self.setEssential(essential: essential, completion: completion)
+        }
+        return saved.boolValue
+    }
+
     /// Picks a synced setting's choice on the website; false when it wasn't saved.
     func setSynced(feature: String, key: String, choice: String) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in

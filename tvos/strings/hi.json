@@ -513,5 +513,17 @@
   "Last error: %@": "पिछली त्रुटि: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "हर ऐडऑन के स्ट्रीम, कैटलॉग और विवरण के पिछले %@ अनुरोधों पर",
   "Response time": "प्रतिक्रिया समय",
-  "Last success": "पिछली सफलता"
+  "Last success": "पिछली सफलता",
+  "Louder": "तेज़",
+  "Quieter": "धीमा",
+  "The highest quality to play, when the video and this device have it": "चलाने की सबसे ऊँची क्वालिटी, जब वीडियो और इस डिवाइस में वह हो",
+  "Up to %@p": "%@p तक",
+  "%@ watched": "%@ देखा गया",
+  "%@’s viewing activity": "%@ की देखने की गतिविधि",
+  "Viewing activity": "देखने की गतिविधि",
+  "Finished": "पूरा हुआ",
+  "Nothing watched on this profile yet.": "इस प्रोफ़ाइल पर अभी तक कुछ नहीं देखा गया।",
+  "Couldn’t load this. Check your connection and try again.": "लोड नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
+  "Tab bar": "टैब बार",
+  "Show its tab at the top of the screen.": "इसका टैब स्क्रीन के ऊपर दिखाएँ।"
 }

@@ -513,5 +513,17 @@
   "Last error: %@": "Seneste fejl: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "For hvert addons seneste %@ forespørgsler om kilder, kataloger og detaljer",
   "Response time": "Svartid",
-  "Last success": "Seneste succes"
+  "Last success": "Seneste succes",
+  "Louder": "Højere",
+  "Quieter": "Lavere",
+  "The highest quality to play, when the video and this device have it": "Den højeste kvalitet, der afspilles, når videoen og denne enhed har den",
+  "Up to %@p": "Op til %@p",
+  "%@ watched": "%@ set",
+  "%@’s viewing activity": "Visningsaktivitet for %@",
+  "Viewing activity": "Visningsaktivitet",
+  "Finished": "Færdig",
+  "Nothing watched on this profile yet.": "Der er ikke set noget på denne profil endnu.",
+  "Couldn’t load this. Check your connection and try again.": "Kunne ikke indlæses. Tjek din forbindelse, og prøv igen.",
+  "Tab bar": "Fanelinje",
+  "Show its tab at the top of the screen.": "Vis dens fane øverst på skærmen."
 }

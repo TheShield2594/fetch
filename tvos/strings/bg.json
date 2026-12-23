@@ -513,5 +513,17 @@
   "Last error: %@": "Последна грешка: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "За последните %@ заявки на всяка добавка за източници, каталози и подробности",
   "Response time": "Време за отговор",
-  "Last success": "Последен успех"
+  "Last success": "Последен успех",
+  "Louder": "По-силно",
+  "Quieter": "По-тихо",
+  "The highest quality to play, when the video and this device have it": "Най-високото качество за възпроизвеждане, когато видеото и това устройство го поддържат",
+  "Up to %@p": "До %@p",
+  "%@ watched": "Изгледани %@",
+  "%@’s viewing activity": "История на гледане на %@",
+  "Viewing activity": "История на гледане",
+  "Finished": "Завършено",
+  "Nothing watched on this profile yet.": "Все още нищо не е гледано в този профил.",
+  "Couldn’t load this. Check your connection and try again.": "Зареждането не бе успешно. Проверете връзката и опитайте отново.",
+  "Tab bar": "Лента с раздели",
+  "Show its tab at the top of the screen.": "Показване на раздела в горната част на екрана."
 }

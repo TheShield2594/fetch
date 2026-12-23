@@ -10,7 +10,7 @@ extension FetchKit {
                 usesPrimaryAddons: editor.usesPrimaryAddons, isKidsProfile: editor.isKidsProfile,
                 maxRating: editor.maxRating, allowUnrated: editor.allowUnrated,
                 dailyMinutes: editor.dailyMinutes, bedtimeStartMinute: editor.bedtimeStartMinute,
-                hardStop: editor.hardStop, completion: completion
+                hardStop: editor.hardStop, approvedTitlesOnly: editor.approvedTitlesOnly, completion: completion
             )
         }
     }
@@ -42,6 +42,7 @@ struct ProfileDraft {
     /// -1 for no bedtime.
     var bedtimeStartMinute: Int32
     var hardStop: Bool
+    var approvedTitlesOnly: Bool
 
     init(_ summary: ProfileEditorSummary) {
         slot = summary.slot
@@ -58,6 +59,7 @@ struct ProfileDraft {
         dailyMinutes = summary.dailyMinutes
         bedtimeStartMinute = summary.bedtimeStartMinute
         hardStop = summary.hardStop
+        approvedTitlesOnly = summary.approvedTitlesOnly
     }
 }
 
@@ -131,6 +133,12 @@ struct ProfileEditorView: View {
     @State private var message: String?
     @State private var confirmDelete = false
     @State private var pinForm: ProfilePinForm.Mode?
+    /// The parent's PIN being asked for, and the page that waits for it.
+    @State private var askingParent: ParentPinRequest?
+    @State private var page: ProfilePage?
+    /// The kids profile's always-allowed titles as the website has them.
+    @State private var approved: [MetaSummary] = []
+    @State private var clearing = false
 
     var body: some View {
         List {
@@ -168,8 +176,12 @@ struct ProfileEditorView: View {
                 }
             }
             limitsSection
+            if draft.isKidsProfile {
+                approvedSection
+            }
             if !draft.isNew {
                 pinSection
+                pagesSection
             }
             Section {
                 Button(saving ? tr("Saving…") : (draft.isNew ? tr("Create") : tr("Save"))) {
@@ -196,6 +208,19 @@ struct ProfileEditorView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This will permanently delete this profile and all its data including library, watch history, and addon settings. This cannot be undone.")
+        }
+        .onAppear { approved = store.kit.approvedTitlesOf(slot: draft.slot) }
+        .navigationDestination(item: $page) { page in
+            switch page {
+            case .copy: CopySettingsView(slot: draft.slot, name: draft.name)
+            case .activity: ViewingActivityView(slot: draft.slot, name: draft.name)
+            }
+        }
+        .fullScreenCover(item: $askingParent) { request in
+            PinEntryView(profile: request.parent, purpose: .parent) {
+                askingParent = nil
+                request.action()
+            }
         }
         .sheet(item: $pinForm) { mode in
             ProfilePinForm(mode: mode, profileName: draft.name) { pin, currentPin in
@@ -239,6 +264,74 @@ struct ProfileEditorView: View {
             }
         } header: {
             Text("Parental limits")
+        }
+    }
+
+    /// "Approved titles only", and the titles allowed whatever their rating, as the Android TV's
+    /// Parental limits lists them. A title is allowed from its poster's menu on the main profile.
+    @ViewBuilder private var approvedSection: some View {
+        Section {
+            Button(tr("Approved titles only: %@", onOff(draft.approvedTitlesOnly))) {
+                draft.approvedTitlesOnly.toggle()
+            }
+        } footer: {
+            if draft.approvedTitlesOnly {
+                Text("Only always-allowed titles show on this profile. Allow a title from its poster’s long-press menu on the main profile.")
+            }
+        }
+        if !draft.isNew && !approved.isEmpty {
+            Section {
+                ForEach(approved, id: \.id) { (title: MetaSummary) in
+                    Button {
+                        guarded { Task { await clear(title) } }
+                    } label: {
+                        Text(verbatim: title.name)
+                    }
+                    .disabled(clearing)
+                }
+            } header: {
+                Text("Always allowed titles")
+            } footer: {
+                Text("Select a title to leave it to the rating limit again")
+            }
+        }
+    }
+
+    /// Copy settings and Viewing activity, as in the Android TV's profile options.
+    private var pagesSection: some View {
+        Section {
+            if store.profiles.count > 1 {
+                Button("Copy settings") {
+                    // Into a profile with limits, it's the parent's call, like the limits.
+                    if draft.isKidsProfile || draft.maxRating != nil { guarded { page = .copy } } else { page = .copy }
+                }
+            }
+            Button("Viewing activity") {
+                // The open profile's own is its to read.
+                if draft.isOpen { page = .activity } else { guarded { page = .activity } }
+            }
+        }
+    }
+
+    /// Runs [action] once the main profile's PIN is entered, when there is one to ask for.
+    private func guarded(_ action: @escaping () -> Void) {
+        if store.kit.profilePagesNeedParentPin(), let parent = store.kit.parentGateProfile() {
+            askingParent = ParentPinRequest(parent: parent, action: action)
+        } else {
+            action()
+        }
+    }
+
+    private func clear(_ title: MetaSummary) async {
+        clearing = true
+        defer { clearing = false }
+        message = nil
+        do {
+            let change = try await store.kit.setTitleApprovedAsync(slot: draft.slot, title: title, approved: false)
+            message = profileChangeMessage(change, failed: "Could not save profile. Try again.")
+            approved = store.kit.approvedTitlesOf(slot: draft.slot)
+        } catch {
+            message = error.localizedDescription
         }
     }
 
@@ -342,6 +435,19 @@ struct ProfileEditorView: View {
             return error.localizedDescription
         }
     }
+}
+
+/// A page of the profile's that opens from its editor.
+private enum ProfilePage: Hashable, Identifiable {
+    case copy, activity
+    var id: Self { self }
+}
+
+/// What waits for the main profile's PIN.
+private struct ParentPinRequest: Identifiable {
+    let id = UUID()
+    let parent: ProfileSummary
+    let action: () -> Void
 }
 
 /// The PINs a profile change needs: the current one (to change, remove or delete) and a new one

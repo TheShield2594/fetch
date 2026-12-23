@@ -506,5 +506,17 @@
   "Last error: %@": "Lỗi gần nhất: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Tính trên %@ yêu cầu gần nhất của mỗi tiện ích về nguồn, danh mục và chi tiết",
   "Response time": "Thời gian phản hồi",
-  "Last success": "Thành công gần nhất"
+  "Last success": "Thành công gần nhất",
+  "Louder": "To hơn",
+  "Quieter": "Nhỏ hơn",
+  "The highest quality to play, when the video and this device have it": "Chất lượng cao nhất để phát, khi video và thiết bị này có",
+  "Up to %@p": "Tối đa %@p",
+  "%@ watched": "Đã xem %@",
+  "%@’s viewing activity": "Hoạt động xem của %@",
+  "Viewing activity": "Hoạt động xem",
+  "Finished": "Đã xem xong",
+  "Nothing watched on this profile yet.": "Chưa xem gì trên hồ sơ này.",
+  "Couldn’t load this. Check your connection and try again.": "Không tải được. Hãy kiểm tra kết nối và thử lại.",
+  "Tab bar": "Thanh thẻ",
+  "Show its tab at the top of the screen.": "Hiển thị thẻ của mục này ở đầu màn hình."
 }

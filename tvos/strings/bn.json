@@ -513,5 +513,17 @@
   "Last error: %@": "সর্বশেষ ত্রুটি: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "প্রতিটি অ্যাডঅনের স্ট্রিম, ক্যাটালগ ও বিবরণের সর্বশেষ %@টি অনুরোধের হিসাবে",
   "Response time": "সাড়া দেওয়ার সময়",
-  "Last success": "সর্বশেষ সফল"
+  "Last success": "সর্বশেষ সফল",
+  "Louder": "জোরে",
+  "Quieter": "আস্তে",
+  "The highest quality to play, when the video and this device have it": "ভিডিও ও এই ডিভাইসে থাকলে সর্বোচ্চ যে মানে চলবে",
+  "Up to %@p": "%@p পর্যন্ত",
+  "%@ watched": "%@ দেখা হয়েছে",
+  "%@’s viewing activity": "%@-এর দেখার কার্যকলাপ",
+  "Viewing activity": "দেখার কার্যকলাপ",
+  "Finished": "শেষ",
+  "Nothing watched on this profile yet.": "এই প্রোফাইলে এখনও কিছু দেখা হয়নি।",
+  "Couldn’t load this. Check your connection and try again.": "লোড করা যায়নি। আপনার সংযোগ দেখে আবার চেষ্টা করুন।",
+  "Tab bar": "ট্যাব বার",
+  "Show its tab at the top of the screen.": "স্ক্রিনের উপরে এর ট্যাব দেখান।"
 }

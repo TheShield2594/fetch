@@ -506,5 +506,17 @@
   "Last error: %@": "最近的錯誤：%@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "根據每個擴充套件最近 %@ 次片源、目錄和詳細資料請求",
   "Response time": "回應時間",
-  "Last success": "上次成功"
+  "Last success": "上次成功",
+  "Louder": "調高",
+  "Quieter": "調低",
+  "The highest quality to play, when the video and this device have it": "影片和此裝置支援時播放的最高畫質",
+  "Up to %@p": "最高 %@p",
+  "%@ watched": "已觀看 %@",
+  "%@’s viewing activity": "%@的觀看記錄",
+  "Viewing activity": "觀看記錄",
+  "Finished": "已看完",
+  "Nothing watched on this profile yet.": "此個人檔案尚未觀看任何內容。",
+  "Couldn’t load this. Check your connection and try again.": "無法載入。請檢查網路連線後再試一次。",
+  "Tab bar": "標籤列",
+  "Show its tab at the top of the screen.": "在螢幕頂端顯示其標籤。"
 }

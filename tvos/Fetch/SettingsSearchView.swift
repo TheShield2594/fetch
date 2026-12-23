@@ -50,7 +50,7 @@ struct SettingsSearchView: View {
         (.animeSkip, "Anime Skip", ["Client ID"]),
         (.tracking, "Tracking", []),
         (.website, "Fetch website", ["Sign in to your Fetch website", "Sync now", "Sign out"]),
-        (.profile, "Profile", ["Switch profile", "Manage profiles", "Add profile", "Parental limits", "Set PIN"]),
+        (.profile, "Profile", ["Switch profile", "Manage profiles", "Add profile", "Parental limits", "Set PIN", "Copy settings", "Viewing activity", "Always allowed titles"]),
         (.hiddenTitles, "Hidden titles", ["Hide watched titles"]),
         (.mediaServers, "Media servers", ["Add Jellyfin server", "Add Emby server", "Connect Plex", "Media server quality"]),
         (.liveTv, "Live TV", []),
@@ -65,7 +65,7 @@ struct SettingsSearchView: View {
         (.filterRows, "Filter rows", []),
         (.licenses, "Open-source licenses", []),
         (.importHistory, "Import", ["Trakt", "Simkl", "MDBList", "AniList", "MyAnimeList"]),
-        (.advanced, "Advanced", ["Addon timeout", "Don’t wait for slow addons", "Clear Continue Watching cache"]),
+        (.advanced, "Advanced", ["Experience mode", "Addon timeout", "Don’t wait for slow addons", "Clear Continue Watching cache"]),
     ]
 
     /// Pages that follow the Fetch website, hidden while this Apple TV isn't signed in to one.
@@ -77,9 +77,21 @@ struct SettingsSearchView: View {
         .playerInterface: "player", .subtitles: "subtitles", .streams: "streams",
     ]
 
+    /// Pages Essential mode leaves out of Settings (docs/essential-mode.md).
+    private static let advancedPages: Set<Page> = [
+        .playerInterface, .streams, .ranking, .skipMarkers, .details, .animeSkip, .tracking, .homeRows, .homeFolders, .filterRows,
+    ]
+
+    /// The settings on a page Essential shows only in part.
+    private static let essentialSettings: [Page: [String]] = [
+        .playback: ["Stream selection", "Auto-play next episode", "Post-play recommendations", "Audio language"],
+        .layout: [], .ambient: [], .advanced: ["Experience mode"],
+    ]
+
     /// Whether [page] is on Settings for this profile and Apple TV now.
     private func offered(_ page: Page) -> Bool {
         switch page {
+        case _ where store.isEssential && Self.advancedPages.contains(page): return false
         case _ where Self.syncedPages.contains(page): return store.isPaired
         // Playback holds the skip markers while paired; unpaired they're on Settings itself.
         case .liveTv: return store.kit.liveTvAllowed()
@@ -92,7 +104,8 @@ struct SettingsSearchView: View {
         Self.pages.filter { offered($0.page) }.flatMap { item -> [SettingsSearchEntry] in
             let place = tr(item.title)
             var list = [SettingsSearchEntry(id: item.page.rawValue, title: place, englishTitle: item.title, place: place, keywords: [])]
-            list += item.settings.map {
+            let settings = store.isEssential ? Self.essentialSettings[item.page] ?? item.settings : item.settings
+            list += settings.map {
                 SettingsSearchEntry(id: "\(item.page.rawValue)#\($0)", title: tr($0), englishTitle: $0, place: place, keywords: [])
             }
             // The website's settings on a synced page, in the words that page shows them in.

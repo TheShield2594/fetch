@@ -1,4 +1,4 @@
-package com.fetch.tv.ui.screens.profile
+package com.fetch.tv.data.history
 
 import com.fetch.tv.domain.model.WatchProgress
 import com.fetch.tv.domain.model.WatchedItem
@@ -16,14 +16,14 @@ data class ViewingActivityEntry(
     val percentWatched: Int?
 )
 
-internal const val VIEWING_ACTIVITY_LIMIT = 300
+const val VIEWING_ACTIVITY_LIMIT = 300
 
 /**
  * A profile's viewing activity, newest first, from what it finished ([watched]) and what it
  * stopped part way through ([progress]). A title or episode in both appears once, as whichever
  * happened last. Entries without a time are left out, as they say nothing about when.
  */
-internal fun viewingActivity(
+fun viewingActivity(
     watched: List<WatchedItem>,
     progress: Collection<WatchProgress>,
     limit: Int = VIEWING_ACTIVITY_LIMIT

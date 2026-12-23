@@ -513,5 +513,17 @@
   "Last error: %@": "Gabimi i fundit: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Për %@ kërkesat e fundit të çdo shtese për burime, katalogë dhe detaje",
   "Response time": "Koha e përgjigjes",
-  "Last success": "Suksesi i fundit"
+  "Last success": "Suksesi i fundit",
+  "Louder": "Më fort",
+  "Quieter": "Më ulët",
+  "The highest quality to play, when the video and this device have it": "Cilësia më e lartë për luajtje, kur e kanë videoja dhe kjo pajisje",
+  "Up to %@p": "Deri në %@p",
+  "%@ watched": "%@ e parë",
+  "%@’s viewing activity": "Aktiviteti i shikimit: %@",
+  "Viewing activity": "Aktiviteti i shikimit",
+  "Finished": "Përfunduar",
+  "Nothing watched on this profile yet.": "Ende nuk është parë asgjë në këtë profil.",
+  "Couldn’t load this. Check your connection and try again.": "Nuk u ngarkua dot. Kontrollo lidhjen dhe provo përsëri.",
+  "Tab bar": "Shiriti i skedave",
+  "Show its tab at the top of the screen.": "Shfaq skedën e saj në krye të ekranit."
 }

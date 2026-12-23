@@ -527,5 +527,17 @@
   "Last error: %@": "Остання помилка: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "За останніми запитами кожного адона (%@) на джерела, каталоги й подробиці",
   "Response time": "Час відповіді",
-  "Last success": "Останній успіх"
+  "Last success": "Останній успіх",
+  "Louder": "Гучніше",
+  "Quieter": "Тихіше",
+  "The highest quality to play, when the video and this device have it": "Найвища якість відтворення, якщо її підтримують відео та цей пристрій",
+  "Up to %@p": "До %@p",
+  "%@ watched": "Переглянуто %@",
+  "%@’s viewing activity": "Історія перегляду: %@",
+  "Viewing activity": "Історія перегляду",
+  "Finished": "Завершено",
+  "Nothing watched on this profile yet.": "У цьому профілі ще нічого не дивилися.",
+  "Couldn’t load this. Check your connection and try again.": "Не вдалося завантажити. Перевірте з’єднання та спробуйте ще раз.",
+  "Tab bar": "Панель вкладок",
+  "Show its tab at the top of the screen.": "Показувати вкладку вгорі екрана."
 }

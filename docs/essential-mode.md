@@ -899,6 +899,13 @@ Recommended Compose/UI tests where practical:
 - Add-on manager hides catalog order in Essential.
 - Player controls hide engine switch and More actions in Essential.
 
+## Apple TV
+
+The Apple TV app follows the same synced mode (`experience_settings.mode`, `SyncedExperience` in
+`:shared`); a profile without one is in Advanced. It has no first-run choice of mode. What Essential
+keeps of each synced page is `SyncedSettingRows.essentialPage`, tested in `SyncedSettingRowsTest`;
+the pages it leaves out are listed in `tvos/README.md` under Settings › Advanced.
+
 ## MVP Acceptance Criteria
 
 Essential mode is ready when:

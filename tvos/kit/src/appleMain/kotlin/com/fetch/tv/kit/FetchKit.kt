@@ -5,12 +5,14 @@ import kotlinx.datetime.LocalDate
 import com.fetch.tv.core.player.autosync.AutoSyncCandidate
 import com.fetch.tv.core.player.autosync.AutoSyncLiveRun
 import com.fetch.tv.core.player.autosync.CueParser
+import com.fetch.tv.core.sync.SyncedExperience
 import com.fetch.tv.core.util.formatFixed
 import com.fetch.tv.core.util.releaseWatchedAt
 import com.fetch.tv.core.util.watchedAtFor
 import com.fetch.tv.core.util.WatchedWhen
 import com.fetch.tv.data.history.DevicePosition
 import com.fetch.tv.data.history.ResumeChoices
+import com.fetch.tv.domain.model.ExperienceMode
 import com.fetch.tv.data.ratings.EpisodeRatingsClient
 import com.fetch.tv.data.home.HomeChartMemory
 import com.fetch.tv.data.history.NewEpisodes
@@ -39,6 +41,7 @@ import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
 import com.fetch.tv.data.history.NextUpHiding
 import com.fetch.tv.data.history.WatchHistory
+import com.fetch.tv.data.history.viewingActivity as viewingActivityOf
 import com.fetch.tv.data.history.NextToWatch
 import com.fetch.tv.data.history.ShuffleContinueWatching
 import com.fetch.tv.data.history.episodeTag
@@ -123,6 +126,8 @@ import com.fetch.tv.core.sync.SyncedSettingRow
 import com.fetch.tv.core.sync.SyncedSettingRows
 import com.fetch.tv.domain.model.TmdbSettings
 import com.fetch.tv.data.tmdb.SyncedTmdbTrailers
+import com.fetch.tv.core.parental.ApprovedTitle
+import com.fetch.tv.core.parental.KidsRules
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
 import com.fetch.tv.core.parental.ParentPinGate
 import com.fetch.tv.data.youtube.HeroTrailer
@@ -1287,7 +1292,7 @@ class FetchKit internal constructor(
      */
     fun saveProfile(
         slot: Int, name: String, avatarColorHex: String?, usesPrimaryAddons: Boolean, isKidsProfile: Boolean,
-        maxRating: String?, allowUnrated: Boolean, dailyMinutes: Int, bedtimeStartMinute: Int, hardStop: Boolean,
+        maxRating: String?, allowUnrated: Boolean, dailyMinutes: Int, bedtimeStartMinute: Int, hardStop: Boolean, approvedTitlesOnly: Boolean,
         completion: (String?, String?) -> Unit
     ): FetchRequest = run(completion) {
         val edit = ProfileEdit(
@@ -1299,7 +1304,8 @@ class FetchKit internal constructor(
             allowUnrated = allowUnrated,
             dailyMinutes = dailyMinutes.takeIf { it > 0 },
             bedtimeStartMinute = bedtimeStartMinute.takeIf { it >= 0 },
-            hardStop = hardStop
+            hardStop = hardStop,
+            approvedTitlesOnly = approvedTitlesOnly
         )
         account.saveProfile(slot, edit, currentSlot).name
     }
@@ -1316,6 +1322,62 @@ class FetchKit internal constructor(
     /** Sets [slot]'s PIN, or with null removes it; [currentPin] when it has one. Answers a `ProfileChange` name. */
     fun setProfilePin(slot: Int, pin: String?, currentPin: String?, completion: (String?, String?) -> Unit): FetchRequest = run(completion) {
         account.setProfilePin(slot, pin, currentPin).name
+    }
+
+    /**
+     * Whether another profile's viewing activity, or a change to a profile with limits, asks for
+     * the main profile's PIN first, as on the Android TV: when that one has a PIN, isn't the open
+     * profile (its PIN opened it), and wasn't just asked for by the gate in front of Settings.
+     */
+    fun profilePagesNeedParentPin(): Boolean =
+        currentSlot != DeviceProfile.PRIMARY_SLOT && !parentGateApplies() && account.profile(DeviceProfile.PRIMARY_SLOT)?.hasPin == true
+
+    /**
+     * "Copy settings": [from]'s synced settings into [to]'s on the website, once, and with
+     * [missingKeys] the API keys [to] has none of. Answers a `ProfileChange` name, as [saveProfile].
+     */
+    fun applyProfileSettings(from: Int, to: Int, missingKeys: Boolean, completion: (String?, String?) -> Unit): FetchRequest = run(completion) {
+        account.copySettings(from, to, missingKeys).name
+    }
+
+    /**
+     * What [slot]'s profile finished and stopped part way through, newest first, as the Android
+     * TV's Viewing activity: from the website, with what was played here and isn't there yet.
+     */
+    fun viewingActivity(slot: Int, completion: (ViewingActivityResult?, String?) -> Unit): FetchRequest = run(completion) {
+        val (change, remote) = account.viewingActivity(slot)
+        val rows = if (remote == null) emptyList() else {
+            val here = progressStoreFor(slot).load().entries.filterNot { it.upNext }.map { it.toWatchProgress().copy(progressPercent = it.remotePercent) }
+            viewingActivityOf(remote.watchedItems, remote.progress + here).map(ViewingActivityRow::of)
+        }
+        ViewingActivityResult(change.name, rows)
+    }
+
+    /** The titles approved for [slot]'s kids profile whatever their rating, for its limits page. */
+    fun approvedTitlesOf(slot: Int): List<MetaSummary> = approvedSummaries(account.profile(slot)?.takeIf { it.isKidsProfile }?.kidsRules)
+
+    /**
+     * The kids profiles a parent can approve the title [id] for, from its poster's menu, and
+     * whether it is; empty unless the main profile is open on a paired Apple TV, as the Android
+     * TV's "Parental limits for this title". Approvals are a kids profile's rules, so a grown-up's
+     * profile with an age limit isn't listed.
+     */
+    fun titleApprovals(id: String): List<TitleApprovalSummary> {
+        if (!account.isPaired || currentSlot != DeviceProfile.PRIMARY_SLOT) return emptyList()
+        return account.profiles.filter { it.isKidsProfile && !it.isPrimary }
+            .map { TitleApprovalSummary(it.slot, it.name, it.kidsRules?.isApproved(listOf(id)) == true) }
+    }
+
+    /** Approves a title for [slot]'s kids profile, or not any more. Answers a `ProfileChange` name, as [saveProfile]. */
+    fun setTitleApproved(
+        slot: Int, id: String, type: String, name: String, poster: String?, background: String?, approved: Boolean,
+        completion: (String?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        // A cast page's title is known by TMDB's id only; its IMDb one is what most addons list it by.
+        val imdb = attempt { tmdbImdbId(type, id) }
+        fun web(url: String?) = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+        val title = ApprovedTitle(listOfNotNull(id, imdb), type, name, web(poster), web(background))
+        account.setTitleApproved(slot, title, approved, currentSlot).name
     }
 
     /** The main profile, whose PIN the gate asks for. */
@@ -4667,7 +4729,7 @@ class FetchKit internal constructor(
         // Settings › Tracking's sources are the website's: unpaired, the Apple TV follows its defaults (watch-sync.md).
         if (!account.isPaired && page == SyncedSettingRows.TRACKING_PAGE) return emptyList()
         val settings = syncedJson() ?: JsonObject(emptyMap())
-        val sections = SyncedSettingRows.page(page)
+        val sections = if (SyncedExperience.isEssential(settings)) SyncedSettingRows.essentialPage(page) else SyncedSettingRows.page(page)
         val all = sections.flatMap { it.rows }
         // MDBList's ratings in the profile's order, as the title page shows them.
         val order = SyncedSettingRows.mdbListRatingOrder(settings)
@@ -4691,6 +4753,17 @@ class FetchKit internal constructor(
                 }
             })
         }
+    }
+
+    /**
+     * Whether the profile is in Essential mode, which shows fewer settings and changes none
+     * (docs/essential-mode.md); synced, as the Android TV's Experience mode.
+     */
+    fun isEssential(): Boolean = SyncedExperience.isEssential(syncedJson())
+
+    /** Switches between Essential ([essential]) and Advanced, where [setSyncedToggle] saves. */
+    fun setEssential(essential: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editSynced { SyncedExperience.withMode(it, if (essential) ExperienceMode.ESSENTIAL else ExperienceMode.ADVANCED) }
     }
 
     /**
@@ -4878,7 +4951,7 @@ class FetchKit internal constructor(
      * Changes whenever the profile's layout settings do, the ones the kit applies included (row
      * names and order, hidden unreleased titles, custom posters): Home loads its rows again then.
      */
-    fun layoutKey(): String = "${layout().hashCode()}-${homeRowPins().hashCode()}"
+    fun layoutKey(): String = "${layout().rowsOnly().hashCode()}-${homeRowPins().hashCode()}"
 
     /** Changes whenever the profile's TMDB settings do: Home's hero is read again then. */
     fun tmdbKey(): String = tmdbSettings().hashCode().toString()
@@ -6878,7 +6951,9 @@ class FetchKit internal constructor(
      * A kids profile's approved titles, for their own row on Home (none for any other profile).
      * With "approved titles only", they are all it sees.
      */
-    fun approvedTitles(): List<MetaSummary> = limits().rules?.approvedTitles.orEmpty().mapNotNull { title ->
+    fun approvedTitles(): List<MetaSummary> = approvedSummaries(limits().rules)
+
+    private fun approvedSummaries(rules: KidsRules?): List<MetaSummary> = rules?.approvedTitles.orEmpty().mapNotNull { title ->
         val id = title.ids.firstOrNull { it.startsWith("tt") } ?: title.ids.firstOrNull() ?: return@mapNotNull null
         MetaSummary(id, if (TmdbCertifications.isSeries(title.type)) "series" else "movie", title.name, title.poster ?: metahubPoster(id).takeIf { id.startsWith("tt") }, null)
     }

@@ -26,12 +26,17 @@ struct FetchApp: App {
                         SearchView()
                             .tabItem { Label("Search", systemImage: "magnifyingglass") }
                             .tag(AppTab.search)
-                        DiscoverView()
-                            .tabItem { Label("Discover", systemImage: "sparkles") }
-                            .tag(AppTab.discover)
-                        LibraryView()
-                            .tabItem { Label("Library", systemImage: "books.vertical") }
-                            .tag(AppTab.library)
+                        // Either can be left out in Settings › Layout, as from the Android TV's sidebar.
+                        if store.layout.discoverTab {
+                            DiscoverView()
+                                .tabItem { Label("Discover", systemImage: "sparkles") }
+                                .tag(AppTab.discover)
+                        }
+                        if store.layout.libraryTab {
+                            LibraryView()
+                                .tabItem { Label("Library", systemImage: "books.vertical") }
+                                .tag(AppTab.library)
+                        }
                         // A shelf for each picked library of the profile's media servers, while
                         // one is enabled, as the Android TV's sidebar has Servers.
                         if store.showsServers {
@@ -70,6 +75,13 @@ struct FetchApp: App {
                     .onChange(of: store.showsServers) { _, shows in
                         if !shows && store.tab == .servers { store.tab = .home }
                     }
+                    // So do Discover and the Library, turned off here or on another device.
+                    .onChange(of: store.layout.discoverTab) { _, shows in
+                        if !shows && store.tab == .discover { store.tab = .home }
+                    }
+                    .onChange(of: store.layout.libraryTab) { _, shows in
+                        if !shows && store.tab == .library { store.tab = .home }
+                    }
                     .modifier(SimpleProfileText(isSimple: store.isSimple))
                     // The profile's theme (Settings › Theme): its accent and its ground.
                     .modifier(ProfileTheme(look: store.theme))
@@ -83,6 +95,8 @@ struct FetchApp: App {
             }
             // The profile's "Poster labels" (synced): titles and years under posters everywhere.
             .environment(\.posterLabels, store.layout.posterLabels)
+            // Its card width and corners.
+            .environment(\.cardMetrics, CardMetrics(store.layout))
             .environmentObject(store)
             .task { await store.start() }
             // A Top Shelf item: its title, on Home.

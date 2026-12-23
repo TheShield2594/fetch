@@ -32,7 +32,7 @@ struct LibraryView: View {
     /// Select's Add to list or Move to list, waiting for the list to be picked.
     @State private var listAction: ListAction?
 
-    private let columns = Array(repeating: GridItem(.fixed(220), spacing: 48), count: 6)
+    @Environment(\.cardMetrics) private var metrics
 
     private static let types: [(String, String)] = [("all", "All"), ("movie", "Movies"), ("series", "Shows")]
     private static let sorts: [(String, String)] = [
@@ -240,7 +240,7 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: 40) {
                 ForEach(Self.months(of: shown), id: \.start) { month in
                     Text(verbatim: Self.monthFormatter.string(from: month.start)).font(.title3)
-                    LazyVGrid(columns: columns, spacing: 56) {
+                    LazyVGrid(columns: metrics.gridColumns, spacing: 56) {
                         ForEach(month.items, id: \.key) { item in
                             card(item)
                         }
@@ -248,7 +248,7 @@ struct LibraryView: View {
                 }
             }
         } else {
-            LazyVGrid(columns: columns, spacing: 56) {
+            LazyVGrid(columns: metrics.gridColumns, spacing: 56) {
                 ForEach(shown, id: \.key) { item in
                     card(item)
                 }
@@ -317,7 +317,7 @@ struct LibraryView: View {
                 }
             } label: {
                 ZStack(alignment: .bottom) {
-                    PosterLabel(name: item.name, poster: item.poster)
+                    PosterLabel(name: item.name, poster: item.poster, overlaid: true)
                     if item.progress > 0 {
                         ProgressView(value: item.progress).tint(.red).padding(10)
                     }
@@ -331,15 +331,16 @@ struct LibraryView: View {
                             .padding(12)
                     }
                 }
+                .cardPicture()
             }
-            .buttonStyle(.card)
+            .posterButton()
             .accessibilityLabel(item.name)
             .accessibilityValue(CardSpeech.value(caption(item)))
             .accessibilityAddTraits(selecting && isChosen ? .isSelected : [])
             .contextMenu { menu(item) }
             if let caption = caption(item) {
                 Text(verbatim: caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                    .frame(width: 220, alignment: .leading)
+                    .frame(width: metrics.posterWidth, alignment: .leading)
             }
         }
     }

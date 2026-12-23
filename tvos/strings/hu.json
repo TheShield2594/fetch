@@ -513,5 +513,17 @@
   "Last error: %@": "Legutóbbi hiba: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Az egyes bővítmények utolsó %@ forrás-, katalógus- és adatlapkérése alapján",
   "Response time": "Válaszidő",
-  "Last success": "Utolsó siker"
+  "Last success": "Utolsó siker",
+  "Louder": "Hangosabban",
+  "Quieter": "Halkabban",
+  "The highest quality to play, when the video and this device have it": "A lejátszás legjobb minősége, ha a videó és ez az eszköz is támogatja",
+  "Up to %@p": "Legfeljebb %@p",
+  "%@ watched": "%@ megnézve",
+  "%@’s viewing activity": "%@ megtekintési előzményei",
+  "Viewing activity": "Megtekintési előzmények",
+  "Finished": "Befejezve",
+  "Nothing watched on this profile yet.": "Ezen a profilon még semmit sem néztek meg.",
+  "Couldn’t load this. Check your connection and try again.": "Nem sikerült betölteni. Ellenőrizd a kapcsolatot, és próbáld újra.",
+  "Tab bar": "Lapsáv",
+  "Show its tab at the top of the screen.": "A lapjának megjelenítése a képernyő tetején."
 }

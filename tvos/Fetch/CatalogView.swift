@@ -28,7 +28,7 @@ struct CatalogView: View {
     @State private var hideWatched = false
 
     private static let hiddenPagesPerLoad = 5
-    private let columns = Array(repeating: GridItem(.fixed(220), spacing: 48), count: 6)
+    @Environment(\.cardMetrics) private var metrics
 
     var body: some View {
         ScrollView {
@@ -49,12 +49,12 @@ struct CatalogView: View {
                     Text("No titles found").foregroundStyle(.secondary).padding()
                 }
             }
-            LazyVGrid(columns: columns, spacing: 56) {
+            LazyVGrid(columns: metrics.gridColumns, spacing: 56) {
                 ForEach(Array(shown.enumerated()), id: \.offset) { index, title in
                     NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
                         PosterLabel(name: title.name, poster: title.poster, fallback: title.posterFallback)
                     }
-                    .buttonStyle(.card)
+                    .posterButton()
                     // A media server's library is the profile's own: no Not interested there.
                     .posterActions(title, notInterested: !isServerLibrary)
                     .onAppear {
@@ -231,10 +231,17 @@ struct PosterLabel: View {
     let poster: String?
     /// The addon's poster, when [poster] is the profile's custom one and doesn't load.
     var fallback: String? = nil
+    /// Something is drawn over the picture, which then takes its corners and focus effect with it ([cardPicture]).
+    var overlaid = false
+    @Environment(\.cardMetrics) private var metrics
 
     var body: some View {
+        if overlaid { picture } else { picture.cardPicture() }
+    }
+
+    private var picture: some View {
         RemoteImage(url: poster, placeholder: name, fallback: fallback)
-            .frame(width: 220, height: 330)
+            .frame(width: metrics.posterWidth, height: metrics.posterWidth * 1.5)
             .clipped()
             .accessibilityLabel(name)
     }

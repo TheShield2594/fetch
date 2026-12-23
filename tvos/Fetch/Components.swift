@@ -15,6 +15,81 @@ extension EnvironmentValues {
     }
 }
 
+/// How big posters are and how round: the profile's synced "Width" and "Corner radius"
+/// (`poster_card_width_dp`, `poster_card_corner_radius_dp`), set at the app's root.
+struct CardMetrics: Equatable {
+    /// Against the usual size.
+    var scale: CGFloat = 1
+    /// The corners' radius; nil for tvOS's own card, until one is picked.
+    var corners: CGFloat?
+
+    static let usualWidth: CGFloat = 220
+    /// A poster's width; its height is half as much again.
+    var posterWidth: CGFloat { (Self.usualWidth * scale).rounded() }
+    /// A landscape card's.
+    var landscapeWidth: CGFloat { (380 * scale).rounded() }
+
+    init() {}
+
+    init(_ layout: LayoutSummary) {
+        scale = CGFloat(layout.cardScale)
+        if layout.cardCorners >= 0 { corners = CGFloat(layout.cardCorners) * Self.usualWidth }
+    }
+
+    /// A page's grid of posters: as many as fit across, six at the usual size.
+    var gridColumns: [GridItem] {
+        let spacing: CGFloat = 48
+        let across: CGFloat = 6 * Self.usualWidth + 5 * spacing
+        let count = max(Int((across + spacing) / (posterWidth + spacing)), 1)
+        return Array(repeating: GridItem(.fixed(posterWidth), spacing: spacing), count: count)
+    }
+}
+
+private struct CardMetricsKey: EnvironmentKey {
+    static let defaultValue = CardMetrics()
+}
+
+extension EnvironmentValues {
+    var cardMetrics: CardMetrics {
+        get { self[CardMetricsKey.self] }
+        set { self[CardMetricsKey.self] = newValue }
+    }
+}
+
+/// A poster's button: tvOS's card, whose corners are its own, or with corners picked in Settings a
+/// plain button whose picture ([cardPicture]) has them and takes the focus effect itself.
+private struct PosterButton: ViewModifier {
+    @Environment(\.cardMetrics) private var metrics
+
+    func body(content: Content) -> some View {
+        if let corners = metrics.corners {
+            content.buttonStyle(.borderless).buttonBorderShape(.roundedRectangle(radius: corners))
+        } else {
+            content.buttonStyle(.card)
+        }
+    }
+}
+
+private struct CardPicture: ViewModifier {
+    @Environment(\.cardMetrics) private var metrics
+
+    func body(content: Content) -> some View {
+        if let corners = metrics.corners {
+            content.clipShape(RoundedRectangle(cornerRadius: corners)).hoverEffect(.highlight)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// For a button (or link) whose label is a [cardPicture].
+    func posterButton() -> some View { modifier(PosterButton()) }
+
+    /// The picture on a [posterButton].
+    func cardPicture() -> some View { modifier(CardPicture()) }
+}
+
 /// A movie's full release date in the Apple TV's language ("15 March 2024"), from an addon's
 /// `released` (yyyy-MM-dd, maybe with a time), as the Android TV shows it with "Full release
 /// date" on; nil when it can't be read.
@@ -77,7 +152,8 @@ struct PosterCard: View {
     var fallback: String? = nil
     var caption: String? = nil
     var progress: Double? = nil
-    var width: CGFloat = 220
+    /// Its width, when not the profile's.
+    var fixedWidth: CGFloat? = nil
     /// Its Best match starts at once: a dot in the corner, as on the Android TV.
     var ready = false
     /// The show shuffles: a shuffle badge in the corner, as on the Android TV.
@@ -89,6 +165,9 @@ struct PosterCard: View {
     let action: () -> Void
     @FocusState private var focused: Bool
     @Environment(\.posterLabels) private var labels
+    @Environment(\.cardMetrics) private var metrics
+
+    private var width: CGFloat { fixedWidth ?? metrics.posterWidth }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -121,8 +200,9 @@ struct PosterCard: View {
                             .padding(12)
                     }
                 }
+                .cardPicture()
             }
-            .buttonStyle(.card)
+            .posterButton()
             .accessibilityLabel(name)
             .accessibilityValue(CardSpeech.value(caption, shuffle: shuffle, ready: ready))
             .focused($focused)
@@ -180,7 +260,6 @@ struct LandscapeCard: View {
     let meta: MetaSummary
     var alwaysLogo = false
     var caption: String? = nil
-    var width: CGFloat = 380
     /// The card's trailer, over its picture once it plays (the Android TV's `EXPANDED_CARD`).
     var trailer: AVPlayer? = nil
     var onFocus: (() -> Void)? = nil
@@ -188,6 +267,9 @@ struct LandscapeCard: View {
     let action: () -> Void
     @FocusState private var focused: Bool
     @Environment(\.posterLabels) private var labels
+    @Environment(\.cardMetrics) private var metrics
+
+    private var width: CGFloat { metrics.landscapeWidth }
 
     private var art: (url: String?, logo: Bool) {
         if !alwaysLogo, let landscape = meta.landscapePoster { return (landscape, false) }
@@ -226,8 +308,9 @@ struct LandscapeCard: View {
                         }
                     }
                     .animation(.easeInOut(duration: 0.4), value: trailer != nil)
+                    .cardPicture()
             }
-            .buttonStyle(.card)
+            .posterButton()
             .accessibilityLabel(meta.name)
             .accessibilityValue(CardSpeech.value(caption))
             .focused($focused)

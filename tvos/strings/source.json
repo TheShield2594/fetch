@@ -492,5 +492,17 @@
   "Last error: %@": "Addon health: %@ is the error message, usually in English",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Under Addon health's list: what the numbers cover; %@ is a number (50)",
   "Response time": "Addon health: a sort order",
-  "Last success": "Addon health: a sort order, by when the addon last answered"
+  "Last success": "Addon health: a sort order, by when the addon last answered",
+  "Louder": "Accessibility label of the button that raises the player's Amplification",
+  "Quieter": "Accessibility label of the button that lowers the player's Amplification",
+  "The highest quality to play, when the video and this device have it": "Under YouTube's Video quality setting",
+  "Up to %@p": "A video quality choice; %@ is a height in pixels (1080), so 'Up to 1080p'",
+  "%@ watched": "A line of a profile's viewing activity: how much of a title was watched; %@ is a percentage ('40%')",
+  "%@’s viewing activity": "The title of a profile's viewing activity page; %@ is the profile's name",
+  "Viewing activity": "A button on a profile's page, opening the list of what the profile watched",
+  "Finished": "A line of a profile's viewing activity: the title was watched to the end",
+  "Nothing watched on this profile yet.": "A profile's viewing activity when it's empty",
+  "Couldn’t load this. Check your connection and try again.": "A profile's viewing activity couldn't be read from the website",
+  "Tab bar": "Settings › Layout: the section that shows or hides the app's tabs",
+  "Show its tab at the top of the screen.": "Settings › Layout, under Discover and Library: whether the app's tab for it shows"
 }

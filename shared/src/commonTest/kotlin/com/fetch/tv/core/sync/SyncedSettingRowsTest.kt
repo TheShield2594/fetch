@@ -179,4 +179,71 @@ class SyncedSettingRowsTest {
             assertTrue(row.unit != null || row.options.all { it.label.isNotEmpty() }, row.key)
         }
     }
+
+    @Test
+    fun `a card width saves its height too and the tabs follow the sidebar's switches`() {
+        val width = choice("layout_settings", "poster_card_width_dp")
+        assertEquals("126", SyncedSettingRows.choice(settings("{}"), width))
+        val saved = SyncedSettingRows.withChoice(settings("{}"), width, "140")
+        assertEquals(
+            settings("""{"features":{"layout_settings":{"poster_card_width_dp":{"type":"int","value":140},
+                "poster_card_height_dp":{"type":"int","value":210}}}}"""),
+            saved
+        )
+        val hidden = SyncedSettingRows.withToggle(saved, toggle("layout_settings", "sidebar_discover_shown"), false)
+        val round = SyncedSettingRows.withChoice(hidden, choice("layout_settings", "poster_card_corner_radius_dp"), "16")
+        val read = SyncedLayoutSettings.of(round)
+        assertEquals(140, read.posterWidthDp)
+        assertEquals(16, read.posterCornerRadiusDp)
+        assertFalse(read.discoverShown)
+        assertTrue(read.libraryShown)
+    }
+
+    @Test
+    fun `Essential shows the basics of a page and none of the pages for tuning`() {
+        fun keys(page: String) = SyncedSettingRows.essentialPage(page).flatMap { it.rows }.map { it.key }
+        assertEquals(
+            listOf("continue_watching_enabled", "continue_watching_sort_mode", "modern_landscape_posters_enabled", "hide_unreleased_content", "trailer_enabled"),
+            keys(SyncedSettingRows.HOME)
+        )
+        assertEquals(listOf("tmdb_enabled"), keys(SyncedSettingRows.TMDB_PAGE))
+        assertEquals(listOf("mdblist_enabled"), keys(SyncedSettingRows.MDBLIST_PAGE))
+        assertEquals(listOf("subtitle_mode", "subtitle_preferred_language", "subtitle_use_forced_subtitles"), keys(SyncedSettingRows.SUBTITLES_PAGE))
+        listOf("details", "animeskip", "tracking", "player", "streams").forEach { assertEquals(emptyList(), keys(it), it) }
+    }
+
+    @Test
+    fun `Experience mode is Essential only when the profile says so and switching changes nothing else`() {
+        val stored = settings("""{"features":{"experience_settings":{"addon_setup_skipped":{"type":"boolean","value":true}},
+            "layout_settings":{"poster_labels_enabled":{"type":"boolean","value":false}}}}""")
+        assertFalse(SyncedExperience.isEssential(null))
+        assertFalse(SyncedExperience.isEssential(stored))
+        assertFalse(SyncedExperience.isEssential(settings("""{"features":{"experience_settings":{"mode":{"type":"string","value":"SOMETHING"}}}}""")))
+        val essential = SyncedExperience.withMode(stored, com.fetch.tv.domain.model.ExperienceMode.ESSENTIAL)
+        assertTrue(SyncedExperience.isEssential(essential))
+        assertEquals(
+            settings("""{"features":{"experience_settings":{"addon_setup_skipped":{"type":"boolean","value":true},
+                "mode":{"type":"string","value":"ESSENTIAL"}},"layout_settings":{"poster_labels_enabled":{"type":"boolean","value":false}}}}"""),
+            essential
+        )
+    }
+
+    @Test
+    fun `copied settings replace the target's but leave what it hid and pinned`() {
+        val source = settings("""{"features":{
+            "layout_settings":{"poster_labels_enabled":{"type":"boolean","value":false},"pinned_home_catalog_keys":{"type":"string","value":"theirs"}},
+            "hidden_titles":{"hidden":{"type":"string","value":"theirs"}},
+            "trakt_settings":{"dismissed_next_up_keys":{"type":"string_set","value":["theirs"]}}}}""")
+        val target = settings("""{"features":{
+            "layout_settings":{"hide_unreleased_content":{"type":"boolean","value":true},"pinned_home_catalog_keys":{"type":"string","value":"own"}},
+            "tmdb_settings":{"tmdb_enabled":{"type":"boolean","value":true}},
+            "hidden_titles":{"hidden":{"type":"string","value":"own"}}},"top":1}""")
+        assertEquals(
+            settings("""{"features":{
+                "layout_settings":{"poster_labels_enabled":{"type":"boolean","value":false},"pinned_home_catalog_keys":{"type":"string","value":"own"}},
+                "hidden_titles":{"hidden":{"type":"string","value":"own"}}},"top":1}"""),
+            SyncedSettingsCopy.copied(source, target)
+        )
+        assertEquals(mapOf("b" to "2"), SyncedSettingsCopy.missingKeys(mapOf("a" to "1", "b" to "2", "c" to " "), mapOf("a" to "own", "b" to "")))
+    }
 }

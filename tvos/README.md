@@ -60,6 +60,15 @@ Once signed in, as on the Android TV app:
   (set from the profile itself; changed, removed or the profile deleted with the current PIN).
   The website decides who may: a kids profile can't add a profile or loosen a limit, and the
   last grown-up profile stays one.
+- A profile's page there also has the Android TV's **Copy settings** (another profile's synced
+  settings, once, and if you choose the API keys this one lacks; addons, the Home layout, hidden
+  titles, history, library and the PIN stay as they are) and **Viewing activity** (what it finished
+  or stopped part way through, newest first). A kids profile's has **Approved titles only** and
+  its **Always allowed titles**. With the main profile open, hold Select on a poster for **Parental
+  limits for this title**, which allows it for a kids profile whatever its rating. From another
+  profile, another's activity, and changes to a profile with limits, ask for the main profile's PIN
+  when it has one. A profile with a PIN of its own must have been opened with it here first.
+  The Android TV's per-title "hidden" list stays on that TV, so it isn't offered here.
 - **Addons** are each profile's list on the website (a profile set to use the main profile's
   addons uses those). Adding, removing, reordering or disabling them here goes back to the
   website; a disabled addon stays in the list under **Disabled**, to enable again. When
@@ -251,7 +260,13 @@ ratings and Anime Skip each take an API key (or Client ID) typed here: signed in
 the profile on the website, where its other devices read it; without a website it stays on this
 Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
 
-Not yet on Apple TV: the Android TV's settings with no Apple TV page (badge packs, card sizes, the sidebar).
+**Layout › Poster card** follows the Android TV's card **Width** (Balanced is the size posters always
+had here; grids fit more or fewer across) and **Corner radius** (Theme keeps tvOS's own card; a
+Simple profile keeps its big cards). **Layout › Tab bar** shows or hides the Discover and Library
+tabs, the Android TV's sidebar switches. Its switch to start with the sidebar collapsed has no
+counterpart: tvOS hides the tab bar by itself.
+
+Not yet on Apple TV: the Android TV's settings with no Apple TV page (badge packs).
 
 ## Trakt
 
@@ -851,7 +866,14 @@ sources from a phone, as the Android TV's first-run sources step.
 **Don't wait for slow addons** (8 s), which bound how long each addon's sources are waited for,
 and **Clear Continue Watching cache** (its TMDB art and the episode lists Next Up uses, read again;
 progress stays). Kept on this Apple TV. Catalog and detail requests keep the Apple TV's own 15 s
-limit; the Android TV's performance switches and Experience mode aren't here.
+limit; the Android TV's performance switches aren't here.
+
+**Experience mode**, at the top of that page, is the profile's own from the Android TV (synced, or
+kept here without a website; Advanced until it's set). Essential hides the settings for tuning and
+changes none of them: Playback becomes the Android TV's Playback basics, Layout, TMDB, MDBList
+ratings, Ambient Mode and Advanced keep only their basics, and Details, Anime Skip, Tracking's
+sources, Home rows, Home folders, Filter rows, YouTube's settings and moving addons are left out.
+Settings' search follows it. Trackers can still be connected and disconnected.
 
 Its **Network tests** run the Android TV's stream speed test on the link last played (kept in
 memory while the app runs, never saved): the server's name, the file's average bitrate (its size

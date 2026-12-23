@@ -25,7 +25,7 @@ struct DiscoverView: View {
     /// Bumped by every change of type or filter, so a page still loading for the old one is dropped.
     @State private var generation = 0
 
-    private let columns = Array(repeating: GridItem(.fixed(220), spacing: 48), count: 6)
+    @Environment(\.cardMetrics) private var metrics
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -51,12 +51,12 @@ struct DiscoverView: View {
                     if !shown.isEmpty {
                         Text(gridHeading).font(.title3).foregroundStyle(.secondary)
                     }
-                    LazyVGrid(columns: columns, spacing: 56) {
+                    LazyVGrid(columns: metrics.gridColumns, spacing: 56) {
                         ForEach(Array(shown.enumerated()), id: \.element.id) { index, title in
                             NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
                                 PosterLabel(name: title.name, poster: title.poster, fallback: title.posterFallback)
                             }
-                            .buttonStyle(.card)
+                            .posterButton()
                             .posterActions(title, notInterested: true)
                             .onAppear {
                                 if index >= shown.count - 6 { Task { await loadMore() } }

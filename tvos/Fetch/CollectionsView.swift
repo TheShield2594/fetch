@@ -74,7 +74,7 @@ struct FolderView: View {
 
     private static let hiddenPagesPerLoad = 5
 
-    private let columns = Array(repeating: GridItem(.fixed(220), spacing: 48), count: 6)
+    @Environment(\.cardMetrics) private var metrics
 
     var body: some View {
         ScrollView {
@@ -94,12 +94,12 @@ struct FolderView: View {
                         .padding(.vertical, 20)
                     }
                 }
-                LazyVGrid(columns: columns, spacing: 56) {
+                LazyVGrid(columns: metrics.gridColumns, spacing: 56) {
                     ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                         NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
                             PosterLabel(name: title.name, poster: title.poster, fallback: title.posterFallback)
                         }
-                        .buttonStyle(.card)
+                        .posterButton()
                         .onAppear {
                             if index >= titles.count - 6 { Task { await loadMore() } }
                         }

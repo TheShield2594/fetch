@@ -520,5 +520,17 @@
   "Last error: %@": "Poslednja greška: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Za poslednjih %@ zahteva svakog dodatka za izvore, kataloge i detalje",
   "Response time": "Vreme odziva",
-  "Last success": "Poslednji uspeh"
+  "Last success": "Poslednji uspeh",
+  "Louder": "Glasnije",
+  "Quieter": "Tiše",
+  "The highest quality to play, when the video and this device have it": "Najviši kvalitet reprodukcije, kada ga video i ovaj uređaj imaju",
+  "Up to %@p": "Do %@p",
+  "%@ watched": "Odgledano %@",
+  "%@’s viewing activity": "Aktivnost gledanja: %@",
+  "Viewing activity": "Aktivnost gledanja",
+  "Finished": "Završeno",
+  "Nothing watched on this profile yet.": "Na ovom profilu još ništa nije gledano.",
+  "Couldn’t load this. Check your connection and try again.": "Učitavanje nije uspelo. Proverite vezu i pokušajte ponovo.",
+  "Tab bar": "Traka sa karticama",
+  "Show its tab at the top of the screen.": "Prikaži njegovu karticu na vrhu ekrana."
 }

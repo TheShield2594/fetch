@@ -527,5 +527,17 @@
   "Last error: %@": "Posledná chyba: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Za posledných %@ požiadaviek každého doplnku na zdroje, katalógy a podrobnosti",
   "Response time": "Čas odozvy",
-  "Last success": "Posledný úspech"
+  "Last success": "Posledný úspech",
+  "Louder": "Hlasnejšie",
+  "Quieter": "Tichšie",
+  "The highest quality to play, when the video and this device have it": "Najvyššia kvalita prehrávania, ak ju video a toto zariadenie majú",
+  "Up to %@p": "Až %@p",
+  "%@ watched": "Pozreté %@",
+  "%@’s viewing activity": "História sledovania: %@",
+  "Viewing activity": "História sledovania",
+  "Finished": "Dokončené",
+  "Nothing watched on this profile yet.": "Na tomto profile sa zatiaľ nič nepozeralo.",
+  "Couldn’t load this. Check your connection and try again.": "Načítanie zlyhalo. Skontrolujte pripojenie a skúste to znova.",
+  "Tab bar": "Panel kariet",
+  "Show its tab at the top of the screen.": "Zobraziť jeho kartu v hornej časti obrazovky."
 }

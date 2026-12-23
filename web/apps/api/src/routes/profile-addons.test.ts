@@ -23,17 +23,19 @@ const prismaMock = {
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 
+let helping = false;
 vi.mock("../lib/profile.js", () => ({
-  resolveProfileParam: async (request: { profileId?: string }) => {
+  resolveProfileParam: async (request: { profileId?: string; viaHelpGrantOnly?: boolean }) => {
     request.profileId = PROFILE_ID;
+    request.viaHelpGrantOnly = helping;
   },
 }));
 
-const outboundScopeForProfile = vi.fn<(profileId: string) => Promise<{ allowPrivateNetwork: boolean }>>(
+const outboundScopeForRequest = vi.fn<(request: { viaHelpGrantOnly?: boolean }, profileId: string) => Promise<{ allowPrivateNetwork: boolean }>>(
   async () => ({ allowPrivateNetwork: false })
 );
 vi.mock("../lib/integration-owner.js", () => ({
-  outboundScopeForProfile: (profileId: string) => outboundScopeForProfile(profileId),
+  outboundScopeForRequest: (request: { viaHelpGrantOnly?: boolean }, profileId: string) => outboundScopeForRequest(request, profileId),
 }));
 
 const fetchManifest = vi.fn();
@@ -82,6 +84,7 @@ const buildApp = (): Promise<FastifyInstance> => buildRouteApp(() => import("./p
 describe("profile addon routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    helping = false;
     prismaMock.profileAddon.findMany.mockResolvedValue([]);
     prismaMock.profileDocument.findUnique.mockResolvedValue(null);
     prismaMock.$transaction.mockImplementation(async (work: unknown) =>
@@ -137,7 +140,7 @@ describe("profile addon routes", () => {
 
       expect(response.statusCode).toBe(201);
       // Under the profile's own account's outbound scope.
-      expect(outboundScopeForProfile).toHaveBeenCalledWith(PROFILE_ID);
+      expect(outboundScopeForRequest).toHaveBeenCalledWith(expect.anything(), PROFILE_ID);
       expect(fetchManifest).toHaveBeenCalledWith(URL_A, { allowPrivateNetwork: false });
       expect(prismaMock.profileAddon.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ profileId: PROFILE_ID, manifestUrl: URL_A, position: 5, addonId: "com.example" }),
@@ -424,7 +427,80 @@ describe("profile addon routes", () => {
       expect(response.statusCode).toBe(400);
       expect(response.json().error).toContain("addons.0.manifestUrl");
     });
+
+    it("keeps an installed addon named by its id, and refuses an id that isn't on the profile", async () => {
+      prismaMock.profileAddon.findMany.mockResolvedValue([row()]);
+      const app = await buildApp();
+      const put = (addons: unknown[]) =>
+        app.inject({ method: "PUT", url: `/profiles/${PROFILE_ID}/addons`, payload: { addons } });
+
+      expect((await put([{ id: ADDON_ID, enabled: false }])).statusCode).toBe(200);
+      expect(prismaMock.profileAddon.update).toHaveBeenCalledWith({
+        where: { id: ADDON_ID },
+        data: { position: 0, enabled: false },
+      });
+      expect(fetchManifest).not.toHaveBeenCalled();
+
+      prismaMock.profileAddon.deleteMany.mockClear();
+      const unknown = await put([{ id: OTHER_ID }]);
+      expect(unknown.statusCode).toBe(400);
+      expect(unknown.json().error).toContain("addons.0.id");
+      expect((await put([{ name: "Neither" }])).statusCode).toBe(400);
+      expect(prismaMock.profileAddon.deleteMany).not.toHaveBeenCalled();
+    });
   });
+
+  describe("for a helper (Ask a helper)", () => {
+    beforeEach(() => {
+      helping = true;
+      prismaMock.profileAddon.findMany.mockResolvedValue([row({ logo: "https://a.example/secret-config/logo.png" })]);
+      prismaMock.profileAddon.findFirst.mockResolvedValue(row());
+      fetchManifest.mockResolvedValue({ ok: true, manifest: CACHED });
+    });
+
+    const base = `/profiles/${PROFILE_ID}/addons`;
+    it.each([
+      ["the list", { method: "GET", url: base }, 200],
+      ["an install", { method: "POST", url: base, payload: { manifestUrl: "https://c.example/secret-config/manifest.json" } }, 201],
+      ["a toggle", { method: "PATCH", url: `${base}/${ADDON_ID}`, payload: { enabled: false } }, 200],
+      ["a refresh", { method: "POST", url: `${base}/${ADDON_ID}/refresh` }, 200],
+      ["a new order", { method: "PUT", url: `${base}/order`, payload: { ids: [ADDON_ID] } }, 200],
+      ["a replaced list", { method: "PUT", url: base, payload: { addons: [{ id: ADDON_ID }] } }, 200],
+      ["a version conflict", { method: "PUT", url: base, headers: { "if-match": '"9"' }, payload: { addons: [] } }, 412],
+    ] as const)("leaves the addresses out of %s", async (_what, call, status) => {
+      const app = await buildApp();
+      const response = await app.inject(call);
+
+      expect(response.statusCode).toBe(status);
+      expect(response.body).not.toContain("secret-config");
+      const body = response.json();
+      const [shown] = body.addons ?? [body.addon];
+      expect(shown).toMatchObject({ name: "Example", manifestUrl: null, configureUrl: null, logo: null });
+      expect(shown.host).toMatch(/^[ac]\.example$/);
+    });
+
+    it("asks for the helper's own outbound scope, on a refresh too", async () => {
+      const app = await buildApp();
+      await app.inject({ method: "POST", url: base, payload: { manifestUrl: URL_B } });
+      await app.inject({ method: "PATCH", url: `${base}/${ADDON_ID}`, payload: { manifestUrl: URL_B } });
+      await app.inject({ method: "POST", url: `${base}/${ADDON_ID}/refresh` });
+      await app.inject({ method: "PUT", url: base, payload: { addons: [{ manifestUrl: URL_B }] } });
+      expect(outboundScopeForRequest).toHaveBeenCalledTimes(4);
+      for (const [request] of outboundScopeForRequest.mock.calls) expect(request.viaHelpGrantOnly).toBe(true);
+    });
+  });
+
+  it("marks the profile's own Fetch addon, in either address form, and nobody else's", async () => {
+    prismaMock.profileAddon.findMany.mockResolvedValue([
+      row({ manifestUrl: `https://fetch.example/addon/u/${PROFILE_ID}/key/manifest.json` }),
+      row({ manifestUrl: `https://fetch.example/addon/p/${PROFILE_ID}/manifest.json` }),
+      row({ manifestUrl: `https://fetch.example/addon/p/${OTHER_ID}/manifest.json` }),
+    ]);
+    const app = await buildApp();
+    const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/addons` });
+    expect(response.json().addons.map((addon: { ownAddon: boolean }) => addon.ownAddon)).toEqual([true, true, false]);
+  });
+
   describe("manifest URLs at rest", () => {
     const original = process.env.API_TOKEN;
     const withToken = async (work: () => Promise<void>) => {

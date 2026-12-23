@@ -71,6 +71,18 @@ export const outboundScopeForProfile = async (profileId: string): Promise<Outbou
   return owner ? outboundScopeForOwner(owner) : PUBLIC_ONLY;
 };
 
+/**
+ * The outbound scope for an address this request brought to `profileId`. A
+ * helper (Ask a helper) doesn't gain the reach of the account they are helping:
+ * the private network is open only when both accounts may use it.
+ */
+export const outboundScopeForRequest = async (request: FastifyRequest, profileId: string): Promise<OutboundScope> => {
+  const scope = await outboundScopeForProfile(profileId);
+  if (!request.viaHelpGrantOnly || !scope.allowPrivateNetwork) return scope;
+  const helper = accountScope(request);
+  return helper ? outboundScopeForOwner(helper) : PUBLIC_ONLY;
+};
+
 // Plain values, moved to the admin's key as they are. The AI config is a
 // credential, encrypted under its own key's name, so it is re-encrypted rather
 // than renamed (`adoptLegacyAiConfig`).

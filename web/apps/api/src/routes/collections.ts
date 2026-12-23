@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { noteCoverReferences } from "../lib/cover-images.js";
 import { MetadataType, Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { resolveProfile, resolveProfileParam } from "../lib/profile.js";
+import { refuseHelpGrant, resolveProfile, resolveProfileParam } from "../lib/profile.js";
 import { validateCollections, validateSource } from "../lib/collections.js";
 import { fillListNames } from "../lib/list-sources.js";
 import { etagFor, parseIfMatch } from "../lib/profile-document.js";
@@ -446,9 +446,13 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
  * can't open the TV page themselves, and a grown-up shouldn't have to switch
  * into one to set up its Home. The read also lists that profile's own lists,
  * since a folder can only show lists of the profile it is on.
+ *
+ * Not for a helper (Ask a helper): a folder can carry an addon's address, key
+ * and all, and the Help page has no use for them.
  */
 export const profileCollectionsRoutes: FastifyPluginAsync = async (app) => {
-  app.get("/profiles/:id/collections", { preHandler: resolveProfileParam }, async (request, reply) => {
+  const profileGate = [resolveProfileParam, refuseHelpGrant];
+  app.get("/profiles/:id/collections", { preHandler: profileGate }, async (request, reply) => {
     const doc = await readCollections(request, reply);
     const lists = await prisma.list.findMany({
       where: { profileId: requireProfileId(request), kind: { in: ["watchlist", "custom"] } },
@@ -460,7 +464,7 @@ export const profileCollectionsRoutes: FastifyPluginAsync = async (app) => {
       lists: lists.map(({ _count, ...list }) => ({ ...list, itemCount: _count.items })),
     };
   });
-  app.put<{ Body: CollectionsBody }>("/profiles/:id/collections", { preHandler: resolveProfileParam }, writeCollections);
+  app.put<{ Body: CollectionsBody }>("/profiles/:id/collections", { preHandler: profileGate }, writeCollections);
 };
 
 export default collectionsRoutes;

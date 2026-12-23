@@ -2,7 +2,7 @@ import { type FormEvent, useCallback, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ExternalLink, Plus, Puzzle, RefreshCw, Settings2, Trash2, Wrench } from "lucide-react";
 import { api, type TvAddon } from "../../api";
-import { isOwnAddonManifestUrl, ownAddonManifestUrl } from "../../utils/ownAddon";
+import { ownAddonManifestUrl } from "../../utils/ownAddon";
 import { useTvProfile } from "./TvProfileContext";
 import { request as apiRequest } from "../../api/client";
 import { useResource } from "../../hooks/useResource";
@@ -18,15 +18,6 @@ import {
   rowBaseClass,
   useDragReorder,
 } from "./reorder";
-
-/** The host an addon lives on. The full URL can hold the addon's credentials, so it isn't shown. */
-const hostOf = (manifestUrl: string): string => {
-  try {
-    return new URL(manifestUrl).host;
-  } catch {
-    return manifestUrl;
-  }
-};
 
 
 /**
@@ -292,7 +283,7 @@ export function TvAddonsSettings() {
   }
 
   const ownUrl = ownAddonManifestUrl(profileId, profileKey);
-  const ownInstalled = addons.some((addon) => isOwnAddonManifestUrl(addon.manifestUrl, profileId));
+  const ownInstalled = addons.some((addon) => addon.ownAddon);
 
   return (
     <div className="space-y-4">
@@ -341,7 +332,8 @@ export function TvAddonsSettings() {
                     )}
                   </span>
                   <span className="block truncate text-xs text-ink-mute">
-                    {hostOf(addon.manifestUrl)}
+                    {/* The full address can hold the addon's credentials, so only its host is shown. */}
+                    {addon.host}
                     {addon.resources.length > 0 && ` · ${addon.resources.join(", ")}`}
                     {addon.catalogs.length > 0 &&
                       ` · ${addon.catalogs.length} catalog${addon.catalogs.length === 1 ? "" : "s"}`}

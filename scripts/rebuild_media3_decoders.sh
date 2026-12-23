@@ -6,7 +6,8 @@
 # Sources:
 #   av1     androidx/media 1.8.0 (the JNI wrapper), libgav1 v0.20.0, cpu_features, Abseil
 #   mpegh   androidx/media 1.8.0 (the JNI wrapper), Fraunhofer mpeghdec r2.0.0
-#   ffmpeg  ffmpeg-decoder-downmix/src/main/jni in this repo, FFmpeg 7.0
+#   ffmpeg  ffmpeg-decoder-downmix/src/main/jni in this repo, FFmpeg 7.1: keep it on the series' newest release,
+#           which has its security fixes (https://ffmpeg.org/security.html)
 #
 # The comparison leaves out the build ID and the compiler's name, which don't affect the code.
 #
@@ -20,8 +21,8 @@ LIBGAV1_COMMIT=c05bf9be660cf170d7c26bd06bb42b3322180e58 # v0.20.0
 CPU_FEATURES_COMMIT=d3b2440fcfc25fe8e6d0d4a85f06d68e98312f5b # v0.10.1
 ABSEIL_COMMIT=273292d1cfc0a94a65082ee350509af1d113344d # 20220623.0
 MPEGHDEC_COMMIT=4555490b82ff4cdb965c9501a96d1c248804fcb6 # r2.0.0
-FFMPEG_VERSION=7.0
-FFMPEG_SHA256=943a2a28044947c17a905c39075494b0da46ec0795224c2c61eff986518321eb
+FFMPEG_VERSION=7.1.6
+FFMPEG_SHA256=1a7aae86579728e9516fd3736771f513d25643fd205beb0feda7672bd06be7d8
 FFMPEG_DECODERS=(vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd)
 ABIS=(armeabi-v7a arm64-v8a x86 x86_64)
 

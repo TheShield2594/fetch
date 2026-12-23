@@ -89,10 +89,10 @@ version, by one run of the Release workflow. 1.9.7 was the first; the website wa
 
 The desktop app is a personal tool, not part of the TV release, and nothing on it gates one:
 there is no desktop step above or in the device smoke test. After the APK release is
-published, a separate job in the same workflow builds the Linux packages
+published, separate jobs in the same workflow build the Linux packages
 (`fetch-<tag>-linux-amd64.deb`, `fetch-<tag>-linux-x86_64.rpm`, the Arch Linux
-`fetch-<tag>-linux-x86_64.pkg.tar.zst` and `fetch-<tag>-linux-x64.tar.gz`) and adds them to that
-release. If it fails, the TV release stands as published; fix the desktop and attach its
+`fetch-<tag>-linux-x86_64.pkg.tar.zst` and `fetch-<tag>-linux-x64.tar.gz`) and add them to that
+release. If one fails, the TV release stands as published; fix the desktop and attach its
 packages later. The desktop app takes its version from `versionName`, so there is nothing else
 to bump.
 

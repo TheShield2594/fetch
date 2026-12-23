@@ -1,7 +1,9 @@
+import { request as httpsRequest } from "node:https";
 import { describe, expect, it } from "vitest";
 import {
   resolveAiProviderUrl,
   resolveNotificationUrl,
+  pushAgent,
   resolvePushEndpoint,
   validateAiProviderUrl,
   validateNotificationUrl,
@@ -251,5 +253,17 @@ describe("the public-only scope another account's integrations get", () => {
     expect(await resolveAiProviderUrl("https://llm.example.com/v1", resolveToLan, PUBLIC_ONLY)).toBeNull();
     expect(await resolveNotificationUrl("https://ntfy.example.com/t", resolveToLan, PUBLIC_ONLY)).toBeNull();
     expect(await resolveAiProviderUrl("https://llm.example.com/v1", resolveToLan)).not.toBeNull();
+  });
+});
+
+describe("pushAgent", () => {
+  it("refuses to connect to a name that resolves to a private address", async () => {
+    // As after a DNS change: the name passed when the subscription was stored.
+    const failure = await new Promise<NodeJS.ErrnoException>((resolve, reject) => {
+      const request = httpsRequest("https://localhost:9/push", { method: "POST", agent: pushAgent }, () => reject(new Error("connected")));
+      request.on("error", resolve);
+      request.end();
+    });
+    expect(failure.code).toBe("EBLOCKED");
   });
 });

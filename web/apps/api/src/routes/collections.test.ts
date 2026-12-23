@@ -9,6 +9,7 @@ const headers = { "x-profile-id": PROFILE_ID };
 
 const prismaMock = {
   profile: { findUnique: vi.fn(), findMany: vi.fn() },
+  helpSession: { findFirst: vi.fn() },
   profileCollections: { findUnique: vi.fn(), upsert: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   list: { findFirst: vi.fn(), findMany: vi.fn() },
 };
@@ -646,6 +647,23 @@ describe("one profile's Home folders, named in the path", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json().version).toBe(3);
     expect(prismaMock.profileCollections.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { profileId: KIDS_ID, version: 2 } }));
+  });
+
+  it("isn't for a helper: a folder can carry an addon's address", async () => {
+    prismaMock.helpSession.findFirst.mockResolvedValue({ id: "help" });
+    prismaMock.profile.findUnique.mockResolvedValue({ id: KIDS_ID, pinHash: null, accountId: "owner" });
+    const app = await buildRouteApp(
+      async () => ({ default: (await import("./collections.js")).profileCollectionsRoutes }),
+      {},
+      { kind: "session", sessionId: "s", accountId: "helper", isAdmin: false }
+    );
+    const url = `/profiles/${KIDS_ID}/collections`;
+
+    const read = await app.inject({ method: "GET", url });
+    expect(read.statusCode).toBe(403);
+    expect(read.json().code).toBe("help_session");
+    expect((await app.inject({ method: "PUT", url, payload: { collections: [] } })).statusCode).toBe(403);
+    expect(prismaMock.profileCollections.findUnique).not.toHaveBeenCalled();
   });
 
   it("answers 404 for a profile that isn't there", async () => {

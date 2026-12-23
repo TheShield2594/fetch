@@ -8,10 +8,10 @@ writing).
 | File                              | Source                                                                 | SHA-256                                                            |
 |-----------------------------------|------------------------------------------------------------------------|--------------------------------------------------------------------|
 | `lib-decoder-av1-release.aar`     | `androidx/media` 1.8.0 `libraries/decoder_av1` with libgav1 v0.20.0 | `17bda93f821f54560e12b24b14bc0560676a60125e987098a7a0aeae05929474` |
-| `lib-decoder-ffmpeg-release.aar`  | `ffmpeg-decoder-downmix/` in this repo, with FFmpeg 7.0 (decoders below) | `abd3ca3c4814006808fe500101b1b4d765a891fd470c22622fcd8aafb68eee72` |
+| `lib-decoder-ffmpeg-release.aar`  | `ffmpeg-decoder-downmix/` in this repo, with FFmpeg 7.1.6 (decoders below) | `450c4afedbf3434484dae07a390c5a2d1165b83f1d66538d43dbbbdad9aae7dd` |
 | `lib-decoder-iamf-release.aar`    | `androidx/media` 1.8.0 `libraries/decoder_iamf` with `AOMediaCodec/libiamf` `4826ee2`; natives rebuilt for 16 KB pages (#663) | `db3c1dfc3966a8ac518cc6763695a58777a3c1c67853b44b3717befc2fc5bb0b` |
 | `lib-decoder-mpegh-release.aar`   | `androidx/media` 1.8.0 `libraries/decoder_mpegh` with Fraunhofer mpeghdec r2.0.0 | `e21884ef2f0e88b97a6baa0442d3e63696d64fd6743c30675661501d9079b114` |
-| `nextlib-mediainfo-local.aar`     | [nextlib](https://github.com/anilbeesetti/nextlib) `v1.9.1-0.11.0` (`302adbf`) `mediainfo`, with FFmpeg 6.0 and mbedTLS 3.4.1 linked statically; see below | `1bdd367cf1bdcbd6e84098b5b76804310d41a078c11309c5b3624db91ba4bef2` |
+| `nextlib-mediainfo-local.aar`     | [nextlib](https://github.com/anilbeesetti/nextlib) `v1.9.1-0.11.0` (`302adbf`) `mediainfo`, with FFmpeg 6.1.7 and mbedTLS 3.6.8 linked statically; see below | `1c8e0d0efb46f11734b28f3b1e637abf1ebcd6d4140e84f2b32249652225ac52` |
 
 Every one has a script that builds its native libraries from pinned sources:
 
@@ -24,6 +24,9 @@ Every one has a script that builds its native libraries from pinned sources:
 The scripts keep the AARs' Java classes, which are those of the sources in the table. When you
 rebuild one, change its pins in the script, and its row and checksum here (`sha256sum app/libs/*.aar`).
 
+FFmpeg and mbedTLS read whatever file or address is played, so keep both FFmpegs and mbedTLS on the
+newest release of a series that still gets security fixes (https://ffmpeg.org/security.html).
+
 `USE_LOCAL_FFMPEG_DECODER=true` builds the FFmpeg extension from `ffmpeg-decoder-downmix/` instead
 of using the prebuilt AAR.
 
@@ -31,7 +34,8 @@ of using the prebuilt AAR.
 
 These were added without their sources recorded (#1728). `scripts/rebuild_media3_decoders.sh` rebuilds
 them and compares the result with the AARs here. Every library came out the same on all four ABIs,
-except for the build ID and the compiler's name, so FFmpeg and MPEG-H are still the original files.
+except for the build ID and the compiler's name. MPEG-H is still the original file; FFmpeg was then
+moved from 7.0 to 7.1.6 for its security fixes.
 
 AV1 is the original on three ABIs. The arm64 library was rebuilt with a newer `cpu_features`, v0.10.1:
 with v0.9.0, which gives the original, the decoder was compiled to answer "Neon is not supported" on
@@ -64,8 +68,9 @@ library in the APK needs.
 - The build is reproducible: running the script again gives the checksum in the table.
 
 The library was first added without any of this (#1728). The sources were identified from the
-version strings and paths in the original binary, and the rebuilt libraries export exactly the same
-symbols as the original on all four ABIs. `MediaInfoProbeTest` checks the result on an emulator.
+version strings and paths in the original binary, and libraries rebuilt from them exported exactly the
+same symbols as the original on all four ABIs. FFmpeg and mbedTLS were then moved from 6.0 and 3.4.1
+to releases that get security fixes. `MediaInfoProbeTest` checks the result on an emulator.
 
 ## 16 KB pages
 

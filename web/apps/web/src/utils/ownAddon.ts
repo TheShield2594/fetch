@@ -11,12 +11,3 @@ export const ownAddonManifestUrl = (profileId: string, profileKey: string | null
   profileKey
     ? `${runtimeConfig.getAddonBase()}/u/${profileId}/${profileKey}/manifest.json`
     : `${runtimeConfig.getAddonBase()}/p/${profileId}/manifest.json`;
-
-/** Whether `manifestUrl` is this server's addon for `profileId`, in either URL form. */
-export const isOwnAddonManifestUrl = (manifestUrl: string, profileId: string): boolean => {
-  const base = runtimeConfig.getAddonBase();
-  return (
-    manifestUrl === `${base}/p/${profileId}/manifest.json` ||
-    (manifestUrl.startsWith(`${base}/u/${profileId}/`) && manifestUrl.endsWith("/manifest.json"))
-  );
-};

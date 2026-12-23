@@ -233,6 +233,9 @@ importers:
 
   packages/shared:
     dependencies:
+      '@fastify/proxy-addr':
+        specifier: ^5.1.3
+        version: 5.1.3
       '@sentry/node':
         specifier: ^11.28.0
         version: 11.28.0(rollup@4.65.1)

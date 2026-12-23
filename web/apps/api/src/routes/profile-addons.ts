@@ -1,8 +1,8 @@
-import type { FastifyBaseLogger, FastifyPluginAsync } from "fastify";
+import type { FastifyBaseLogger, FastifyPluginAsync, FastifyRequest } from "fastify";
 import { Prisma, type ProfileAddon } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfileParam } from "../lib/profile.js";
-import { outboundScopeForProfile } from "../lib/integration-owner.js";
+import { outboundScopeForRequest } from "../lib/integration-owner.js";
 import type { OutboundScope } from "../lib/ssrf.js";
 import {
   type CachedManifest,
@@ -31,7 +31,9 @@ import { requireProfileId } from "../lib/request-profile.js";
  * A manifest URL can carry the addon's credentials, so it is only ever logged
  * through `manifestUrlForLog`, and an error message never repeats it. It is
  * also encrypted at rest; the profile's own TV and website still get it in
- * full, since installing and running the addon is what they need it for.
+ * full, since installing and running the addon is what they need it for. A
+ * helper (Ask a helper) gets the addon's host instead (`toAddonView`), and
+ * names an installed addon by its id.
  *
  * A row whose URL can't be decrypted (`API_TOKEN` changed since it was saved)
  * is treated as gone: left out of the list and not found by id, so the TV's
@@ -69,11 +71,23 @@ const readAddon = (row: ProfileAddon): ReadableAddon | null => {
 const readAddons = (rows: ProfileAddon[]): ReadableAddon[] =>
   rows.map(readAddon).filter((addon): addon is ReadableAddon => addon !== null);
 
+/**
+ * Whether `manifestUrl` is the website's own addon for `profileId`
+ * (`/u/<profileId>/<key>/` or `/p/<profileId>/`), wherever it is served from.
+ */
+const isProfilesOwnAddon = (manifestUrl: string, profileId: string): boolean => {
+  const { pathname } = new URL(manifestUrl);
+  return pathname.endsWith(`/p/${profileId}/manifest.json`) || pathname.includes(`/u/${profileId}/`);
+};
+
 const toAddonData = ({ row, manifestUrl }: ReadableAddon) => {
   const manifest = readCachedManifest(row.manifest);
   return {
     id: row.id,
     manifestUrl,
+    host: new URL(manifestUrl).host,
+    /** This website's own addon for the profile: its lists, and nobody else's. */
+    ownAddon: isProfilesOwnAddon(manifestUrl, row.profileId),
     position: row.position,
     enabled: row.enabled,
     addonId: row.addonId,
@@ -91,6 +105,17 @@ const toAddonData = ({ row, manifestUrl }: ReadableAddon) => {
     reachable: manifest !== null,
     manifestFetchedAt: row.manifestFetchedAt?.toISOString() ?? null,
   };
+};
+
+/**
+ * An addon as this request may see it. For someone a help session let in, the
+ * addresses are left out: they can hold a debrid key, which would go on working
+ * after the session ends. The logo goes too, as an addon can serve it from under
+ * its configured path.
+ */
+const toAddonView = (request: FastifyRequest) => (addon: ReadableAddon) => {
+  const data = toAddonData(addon);
+  return request.viaHelpGrantOnly ? { ...data, manifestUrl: null, configureUrl: null, logo: null } : data;
 };
 
 const listAddons = async (profileId: string): Promise<ReadableAddon[]> =>
@@ -185,8 +210,8 @@ const replaceBodySchema = {
       maxItems: MAX_ADDONS_PER_PROFILE,
       items: {
         type: "object",
-        required: ["manifestUrl"],
         properties: {
+          id: uuidSchema,
           manifestUrl: { type: "string", pattern: NON_BLANK, maxLength: MAX_URL_LENGTH },
           enabled: { type: "boolean" },
           name: { type: "string", maxLength: 300 },
@@ -197,7 +222,8 @@ const replaceBodySchema = {
   },
 } as const;
 
-type ReplaceEntry = { manifestUrl: string; enabled?: boolean; name?: string; manifest?: unknown };
+/** An addon by its address, or an installed one by its `id`, for a caller that isn't shown addresses. */
+type ReplaceEntry = { id?: string; manifestUrl?: string; enabled?: boolean; name?: string; manifest?: unknown };
 
 /** Runs `work` over `items`, at most `limit` at a time, keeping their order. */
 const mapLimited = async <T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> => {
@@ -225,7 +251,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
     // pairing for the first time knows to hand the website its own addons.
     // `version` is what a whole-list replace names in `If-Match` (#1522).
     return {
-      addons: rows.map(toAddonData),
+      addons: rows.map(toAddonView(request)),
       updatedAt: marker?.updatedAt.toISOString() ?? null,
       version: marker?.version ?? 0,
     };
@@ -252,7 +278,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: `A profile can have at most ${MAX_ADDONS_PER_PROFILE} addons.` });
       }
 
-      const scope = await outboundScopeForProfile(requireProfileId(request));
+      const scope = await outboundScopeForRequest(request, requireProfileId(request));
       const result = await resolveManifest(manifestUrl, request.body.manifest, scope, request.log);
       if (!result.ok) return reply.code(400).send({ error: result.reason, code: "manifest_invalid" });
 
@@ -262,7 +288,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
           data: { profileId, ...storedUrl(manifestUrl), position, enabled: true, ...manifestColumns(result.manifest, new Date()) },
         });
         await touchAddonList(profileId);
-        return reply.code(201).send({ addon: toAddonData({ row: created, manifestUrl }) });
+        return reply.code(201).send({ addon: toAddonView(request)({ row: created, manifestUrl }) });
       } catch (error) {
         // Two adds of the same URL racing past the check above.
         if (isUniqueConstraintError(error)) {
@@ -296,7 +322,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
           return reply.code(400).send({ error: "That isn't an addon manifest address. It should end in /manifest.json." });
         }
         if (manifestUrl !== addon.manifestUrl) {
-          const scope = await outboundScopeForProfile(requireProfileId(request));
+          const scope = await outboundScopeForRequest(request, requireProfileId(request));
           const result = await resolveManifest(manifestUrl, request.body.manifest, scope, request.log);
           if (!result.ok) return reply.code(400).send({ error: result.reason, code: "manifest_invalid" });
           Object.assign(data, { ...storedUrl(manifestUrl), ...manifestColumns(result.manifest, new Date()) });
@@ -311,7 +337,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
       try {
         const updated = await prisma.profileAddon.update({ where: { id: row.id }, data });
         await touchAddonList(row.profileId);
-        return { addon: toAddonData({ row: updated, manifestUrl: nextUrl }) };
+        return { addon: toAddonView(request)({ row: updated, manifestUrl: nextUrl }) };
       } catch (error) {
         if (isUniqueConstraintError(error)) {
           return reply.code(409).send({ error: "That addon is already installed on this profile." });
@@ -331,7 +357,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
       if (!addon) return reply.code(404).send({ error: "Addon not found" });
       const { row, manifestUrl } = addon;
 
-      const result = await fetchManifest(manifestUrl, await outboundScopeForProfile(row.profileId));
+      const result = await fetchManifest(manifestUrl, await outboundScopeForRequest(request, row.profileId));
       if (!result.ok) {
         request.log.info(
           { addon: manifestUrlForLog(manifestUrl), reason: result.reason, detail: result.detail },
@@ -343,7 +369,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
         where: { id: row.id },
         data: manifestColumns(result.manifest, new Date()),
       });
-      return { addon: toAddonData({ row: updated, manifestUrl }) };
+      return { addon: toAddonView(request)({ row: updated, manifestUrl }) };
     }
   );
 
@@ -382,7 +408,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
         [...ids, ...hidden].map((id, position) => prisma.profileAddon.update({ where: { id }, data: { position } }))
       );
       await touchAddonList(profileId);
-      return { addons: (await listAddons(profileId)).map(toAddonData) };
+      return { addons: (await listAddons(profileId)).map(toAddonView(request)) };
     }
   );
 
@@ -413,7 +439,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
           error: "These addons were changed somewhere else since you loaded them.",
           code: "version_conflict",
           version,
-          addons: rows.map(toAddonData),
+          addons: rows.map(toAddonView(request)),
           updatedAt: marker?.updatedAt.toISOString() ?? null,
         });
       };
@@ -422,10 +448,16 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
         return sendConflict();
       }
 
+      const existing = readAddons(await prisma.profileAddon.findMany({ where: { profileId } }));
+      const urlById = new Map(existing.map(({ row, manifestUrl }) => [row.id, manifestUrl]));
       const entries: (ReplaceEntry & { manifestUrl: string })[] = [];
       const seen = new Set<string>();
       for (const [index, entry] of request.body.addons.entries()) {
-        const manifestUrl = normalizeManifestUrl(entry.manifestUrl);
+        const installedUrl = entry.id === undefined ? undefined : urlById.get(entry.id);
+        if (entry.id !== undefined && installedUrl === undefined) {
+          return reply.code(400).send({ error: `addons.${index}.id isn't an addon installed on this profile` });
+        }
+        const manifestUrl = installedUrl ?? normalizeManifestUrl(entry.manifestUrl ?? "");
         if (!manifestUrl) {
           return reply.code(400).send({ error: `addons.${index}.manifestUrl isn't an addon manifest address` });
         }
@@ -436,12 +468,11 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
         entries.push({ ...entry, manifestUrl });
       }
 
-      const existing = readAddons(await prisma.profileAddon.findMany({ where: { profileId } }));
       const byUrl = new Map(existing.map(({ row, manifestUrl }) => [manifestUrl, row]));
       // What the sync keeps; everything else goes, unreadable rows included.
       const keptIds = entries.flatMap((entry) => byUrl.get(entry.manifestUrl)?.id ?? []);
       const fetchedAt = new Date();
-      const scope = await outboundScopeForProfile(profileId);
+      const scope = await outboundScopeForRequest(request, profileId);
 
       const fresh = await mapLimited(
         entries.filter((entry) => !byUrl.has(entry.manifestUrl)),
@@ -478,7 +509,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
       await pruneHomeLayoutForAddons(profileId);
       const [rows, marker] = await Promise.all([listAddons(profileId), getProfileDocument(profileId, "addon-list")]);
       return {
-        addons: rows.map(toAddonData),
+        addons: rows.map(toAddonView(request)),
         updatedAt: marker?.updatedAt.toISOString() ?? null,
         version: marker?.version ?? 0,
       };

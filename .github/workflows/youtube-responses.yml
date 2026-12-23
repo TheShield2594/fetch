@@ -19,14 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Fetch responses
         run: python3 scripts/youtube_fixtures.py --out "$RUNNER_TEMP/youtube"
@@ -37,7 +37,7 @@ jobs:
         # The parser is shared by the TV and desktop apps, so this checks both. No Android SDK needed.
         run: ./gradlew --no-daemon -Pfetch.desktopOnly=true :shared:jvmTest --tests 'com.fetch.tv.data.youtube.YouTubeRealResponseTest'
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: youtube-responses

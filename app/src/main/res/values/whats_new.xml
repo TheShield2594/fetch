@@ -6,10 +6,10 @@
          stays hidden, so a release that skips this never repeats the previous one's lines.
          At most three lines, in plain words a household understands: what they can now do or
          what got better, not how. No issue numbers, no feature names from the code. -->
-    <string name="whats_new_version" translatable="false">2.0.0-beta.6</string>
+    <string name="whats_new_version" translatable="false">2.0.0-beta.7</string>
     <string-array name="whats_new_lines">
-        <item>Live TV has a guide you can search, reminders for programmes, and recordings from your media server.</item>
-        <item>Live sports show on Home, with your favourite teams first.</item>
-        <item>Discover and Library can be hidden from the sidebar.</item>
+        <item>Play a programme from its start in the Live TV guide, on channels that offer it.</item>
+        <item>Set a video quality limit for your media server, for when the connection is slow.</item>
+        <item>AV1 videos play on more devices, and the video and audio software has security fixes.</item>
     </string-array>
 </resources>

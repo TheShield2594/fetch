@@ -76,6 +76,8 @@ const session = (changes: Partial<HelperSession> = {}): HelperSession => ({
 const addon = (id: string, name: string, manifestUrl = `https://addons.example/${id}/manifest.json`, enabled = true): TvAddon => ({
   id,
   manifestUrl,
+  host: new URL(manifestUrl).host,
+  ownAddon: false,
   position: 0,
   enabled,
   addonId: id,
@@ -248,12 +250,16 @@ describe("HelpSessionPage", () => {
               addon("aio", "AIOStreams", "https://aio.example/manifest.json", true),
               addon("old", "Old", "https://old.example/manifest.json", false),
               // The helper's own Fetch addon: their lists, not Mum's.
-              addon("mine", "Fetch", `${addonBase}/p/${MINE}/manifest.json`),
+              { ...addon("mine", "Fetch", `${addonBase}/p/${MINE}/manifest.json`), ownAddon: true },
             ],
             updatedAt: null,
           }
         : {
-            addons: [addon("theirs", "Fetch", `${addonBase}/p/${HELPED}/manifest.json`), addon("torrentio", "Torrentio")],
+            // As the server answers a helper: no address, on any of them.
+            addons: [
+              { ...addon("theirs", "Fetch"), manifestUrl: null, ownAddon: true },
+              { ...addon("torrentio", "Torrentio"), manifestUrl: null },
+            ],
             updatedAt: null,
           };
     });
@@ -293,7 +299,7 @@ describe("HelpSessionPage", () => {
       `PUT settings ${HELPED}@4`,
     ]);
     expect(replaceTvAddons).toHaveBeenCalledWith(HELPED, [
-      { manifestUrl: `${addonBase}/p/${HELPED}/manifest.json`, enabled: true, name: "Fetch" },
+      { id: "theirs", enabled: true, name: "Fetch" },
       { manifestUrl: "https://aio.example/manifest.json", enabled: true, name: "AIOStreams" },
       { manifestUrl: "https://old.example/manifest.json", enabled: false, name: "Old" },
     ]);

@@ -26,6 +26,7 @@ import {
 } from "../lib/setup-share.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { withoutAddressSettings } from "../lib/tv-settings-addresses.js";
 import { nullable, stringParams } from "../lib/request-schema.js";
 
 /*
@@ -64,10 +65,10 @@ const requireSignedIn = async (request: FastifyRequest, reply: FastifyReply) => 
   }
 };
 
-/** The profile's own, never one a helper was let into (Ask a helper): only its owner shares it. */
+/** The profile's own, never one only a help session opened (Ask a helper), its PIN not given: only its owner shares it. */
 const requireOwnProfile = async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
   const profile = await findOwnedProfile(request, request.params.id);
-  if (!profile) return reply.code(404).send({ error: "Profile not found" });
+  if (!profile || request.viaHelpGrantOnly) return reply.code(404).send({ error: "Profile not found" });
 };
 
 /**
@@ -243,7 +244,8 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
       const settingsDoc = body.includeSettings ? await getProfileDocument(profileId, "tv-settings") : null;
       const settings =
         settingsDoc && settingsDoc.document && typeof settingsDoc.document === "object" && !Array.isArray(settingsDoc.document)
-          ? (settingsDoc.document as Record<string, unknown>)
+          ? // An addon the sharer left unticked is still named, address and all, by its Live TV favourites.
+            (withoutAddressSettings(settingsDoc.document) as Record<string, unknown>)
           : null;
       let homeFolders: SetupSnapshot["homeFolders"];
       if (homeFolderIds.size > 0) {

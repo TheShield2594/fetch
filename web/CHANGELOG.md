@@ -12,6 +12,8 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+## [2.0.0-beta.7] - 2026-12-23
+
 ### Added
 
 - **Pull down to refresh, in the installed app.** On Shelf, Discover, Calendar, History, Stats and Lists, a pull from the top of the page asks for its content again in place. A browser tab keeps its own reload.
@@ -34,6 +36,16 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Getting around on a phone.** Tapping the tab you are on goes back to the top, the header names the page once its title has scrolled away, a title's page keeps its name beside the close button, and a phone held sideways starts with the narrow menu.
 - **Room for titles in History on a phone.** Edit date, note and delete are now in one menu on each row.
 - **The installed app can be pinch-zoomed.** It used to block zoom, which left no way to reach 200% text (WCAG 1.4.4).
+
+### Security
+
+- **Ask a helper no longer shows the helper addon addresses.** They can hold a debrid key, which kept working after the session ended; the helper now sees only each addon's host, and can't read the profile's Home folders. If someone you don't fully trust has helped you before, make a new debrid key.
+- **A helper can't make the server reach your home network.** Addon addresses they add to an admin's profile are now held to what their own account may reach.
+- **Server errors no longer show how the server is built.** An unexpected failure, such as the database being down, used to answer anyone with file paths, source lines and the database's address. It now answers with a plain sentence and a request id; the details are in the API's log under that id.
+- **One person's wrong passwords no longer lock everyone out.** On an install without a reverse proxy the API saw every browser as the `web` container, so five wrong guesses for an account locked it for the whole household, for up to an hour. The API and add-on now trust that container by name (`TRUST_PROXY` defaults to `web`, and takes container names); an existing `TRUST_PROXY` works as before. Take the new `docker-compose.yml` to get this.
+- **A helper no longer sees the addresses in a profile's TV settings.** Live TV guide links, favourite channels and a custom poster link can hold a login or an addon's key. They are now left out of what a helper is sent, and stay as they are when the helper saves or copies their setup. They are also left out of a setup you share, so a friend sets their own.
+- **Push notifications can't be pointed at your home network.** The server checked a browser's push address only when it was saved; it now checks it again for each send and connects only to public addresses.
+- **The images are built with a fixed Corepack version** instead of whichever was newest that day.
 
 ### Fixed
 

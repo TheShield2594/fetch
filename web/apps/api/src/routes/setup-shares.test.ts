@@ -27,10 +27,12 @@ const prismaMock = {
 prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => Promise<unknown>) => run(prismaMock));
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 
+let helpGrantOnly = false;
 const ownedProfile = vi.fn<() => Promise<{ id: string } | null>>(async () => ({ id: PROFILE_ID }));
 vi.mock("../lib/profile.js", () => ({
-  resolveProfileParam: async (request: { profileId?: string }) => {
+  resolveProfileParam: async (request: { profileId?: string; viaHelpGrantOnly?: boolean }) => {
     request.profileId = PROFILE_ID;
+    request.viaHelpGrantOnly = helpGrantOnly;
   },
   findOwnedProfile: () => ownedProfile(),
   canUnlockProfile: (_request: unknown, profileId: string) => canUnlock(profileId),
@@ -187,6 +189,35 @@ describe("setup shares: the sharer", () => {
     expect(prismaMock.accountEvent.create).toHaveBeenCalled();
   });
 
+  it("shares settings without the ones that hold an address, which an unticked addon's key is in", async () => {
+    prismaMock.setupShare.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: SHARE_ID,
+      createdAt: new Date(),
+      revokedAt: null,
+      ...data,
+    }));
+    const favourites = { type: "string_set", value: ["addon:https://addon.example/KEY123:tv:all|bbc1"] };
+    const enabled = { type: "boolean", value: true };
+    prismaMock.profileDocument.findUnique.mockResolvedValue({
+      document: { version: 1, features: { live_tv_settings: { live_tv_enabled: enabled, live_tv_favourites: favourites } } },
+      version: 2,
+      updatedAt: new Date(),
+    });
+    const app = await buildApp(SHARER);
+    const response = await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: [], includeSettings: true },
+    });
+    expect(response.statusCode).toBe(201);
+    const [{ data }] = prismaMock.setupShare.create.mock.calls[0] as [{ data: Record<string, string> }];
+    const { SECRET_CONTEXT, decryptSecret } = await import("../lib/secret-box.js");
+    expect(JSON.parse(decryptSecret(SECRET_CONTEXT.setupShareSnapshot, data.snapshot!)!)).toEqual({
+      addons: [],
+      settings: { version: 1, features: { live_tv_settings: { live_tv_enabled: enabled } } },
+    });
+  });
+
   it("offers the Home folder rows that would still hold something", async () => {
     const app = await buildApp(SHARER);
     const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/setup-shares/candidates` });
@@ -272,6 +303,18 @@ describe("setup shares: the sharer", () => {
     });
     expect(response.statusCode).toBe(403);
     expect(prismaMock.setupShare.create).not.toHaveBeenCalled();
+  });
+
+  it("won't show or share this account's locked profile when only a help session opened it", async () => {
+    helpGrantOnly = true;
+    try {
+      const app = await buildApp({ kind: "session", sessionId: "s", accountId: "a", isAdmin: false });
+      const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/setup-shares/candidates` });
+      expect(response.statusCode).toBe(404);
+      expect(prismaMock.profileAddon.findMany).not.toHaveBeenCalled();
+    } finally {
+      helpGrantOnly = false;
+    }
   });
 
   it("refuses an empty link, and a TV or access token", async () => {

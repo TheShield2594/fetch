@@ -280,6 +280,9 @@ describe("resolveProfileParam", () => {
       // Marked changed once the change has been answered (index.ts), not before it is made.
       expect(write.helpChangeSessionId).toBe("help");
       expect(read.helpChangeSessionId).toBeUndefined();
+      // A read as much as a write: neither may see an addon's address.
+      expect(read.viaHelpGrantOnly).toBe(true);
+      expect(write.viaHelpGrantOnly).toBe(true);
       expect(prismaMock.helpSession.updateMany).not.toHaveBeenCalled();
     });
 
@@ -292,6 +295,18 @@ describe("resolveProfileParam", () => {
       await resolveProfileParam(request, reply as unknown as FastifyReply);
       expect(reply.statusCode).toBeUndefined();
       expect(request.helpChangeSessionId).toBe("help");
+      // The PIN wasn't given: only the session let them in.
+      expect(request.viaHelpGrantOnly).toBe(true);
+    });
+
+    it("doesn't narrow what someone sees of a profile they could open anyway", async () => {
+      prismaMock.profile.findUnique.mockResolvedValue({ id: PROFILE_ID, pinHash: null, accountId: "helper" });
+      prismaMock.helpSession.findFirst.mockResolvedValue({ id: "help" });
+      const { resolveProfileParam } = await loadProfileLib();
+      const request = helperRequest(PROFILE_ID, "GET");
+      await resolveProfileParam(request, new FakeReply() as unknown as FastifyReply);
+      expect(request.profileId).toBe(PROFILE_ID);
+      expect(request.viaHelpGrantOnly).toBe(false);
     });
 
     it("keeps everyone else out of another account's profile", async () => {

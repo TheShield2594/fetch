@@ -2,6 +2,7 @@ import { afterAll, beforeEach } from "vitest";
 import Fastify, { type FastifyInstance, type FastifyPluginAsync } from "fastify";
 import { prisma } from "../prisma.js";
 import { isSchemaValidationError, registerRequestSchemas, requestSchemaOptions } from "../request-schema.js";
+import { sendUnhandledError } from "../server-error.js";
 import { isTmdbNotConfiguredError } from "../tmdb-errors.js";
 
 // Shared fixtures for the integration suite. Importing this file is what
@@ -60,10 +61,10 @@ afterAll(async () => {
 export const buildIntApp = async (routes: FastifyPluginAsync): Promise<FastifyInstance> => {
   const app = Fastify({ logger: false, ...requestSchemaOptions });
   registerRequestSchemas(app);
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler((error, request, reply) => {
     if (isSchemaValidationError(error)) return reply.code(400).send({ error: error.message });
     if (isTmdbNotConfiguredError(error)) return reply.code(503).send({ error: error.message, code: error.code });
-    return reply.send(error);
+    return sendUnhandledError(error, request, reply);
   });
   await app.register(routes);
   await app.ready();

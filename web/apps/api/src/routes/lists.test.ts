@@ -521,7 +521,7 @@ describe("lists routes", () => {
     });
 
     it("reports the service failing as a bad gateway", async () => {
-      listLinks.linkList.mockRejectedValue(new Error("Trakt request failed (503)"));
+      listLinks.linkList.mockRejectedValue(new Error("Trakt request failed (503) for /users/me/lists: <html>upstream</html>"));
       const app = await buildApp();
 
       const res = await app.inject({
@@ -531,6 +531,8 @@ describe("lists routes", () => {
       });
 
       expect(res.statusCode).toBe(502);
+      // What the service sent back is for the log, not the page.
+      expect(res.json()).toEqual({ error: "The service didn't answer. Try again in a moment." });
     });
 
     it("unlinks without touching either list", async () => {

@@ -20,6 +20,12 @@ declare module "fastify" {
      * answered, the session is marked changed so the TV pulls it (see index.ts).
      */
     helpChangeSessionId?: string;
+    /**
+     * Only a help session let this request in: the profile is another account's, or this one's
+     * behind a PIN that hasn't been given. Such a request is never shown an addon's address,
+     * which can hold a debrid key that outlives the session.
+     */
+    viaHelpGrantOnly?: boolean;
   }
 }
 
@@ -490,6 +496,9 @@ export const resolveProfileParam = async (request: FastifyRequest, reply: Fastif
   const grant = await findHelpGrant(request, id);
   if (grant) {
     if (request.method !== "GET" && request.method !== "HEAD") request.helpChangeSessionId = grant.id;
+    // Someone helping a profile they could open anyway keeps what they could already see.
+    const own = await findOwnedProfile(request, id);
+    request.viaHelpGrantOnly = !own || (!!own.pinHash && !hasValidProfileToken(request, own));
     request.profileId = id;
     return;
   }
@@ -499,4 +508,11 @@ export const resolveProfileParam = async (request: FastifyRequest, reply: Fastif
     return reply.code(401).send(PROFILE_LOCKED_RESPONSE);
   }
   request.profileId = id;
+};
+
+/** For routes that edit a profile but aren't part of helping someone, after `resolveProfileParam`. */
+export const refuseHelpGrant = async (request: FastifyRequest, reply: FastifyReply) => {
+  if (request.viaHelpGrantOnly) {
+    return reply.code(403).send({ error: "This isn't available while helping someone.", code: "help_session" });
+  }
 };

@@ -162,6 +162,14 @@ at once, so the helper sees it take effect.
 - The TV reports each addon's address; the website swaps it for its own id for
   that addon and stores only the id, so two addons with one name are told apart
   and no address (which may hold a key) is kept with the report.
+- The helper never sees an addon's address either, only its host: a debrid key in
+  one would go on working after the session ends. Copy my setup names the addon
+  it keeps by its id. TV settings with an address in them (Live TV guide links,
+  favourite channels, which are named by their addon's address, and a custom
+  poster link) aren't sent to the helper, and their save leaves those as they
+  are unless it sets its own, as Copy my setup can (`tv-settings-addresses.ts`). The profile's Home folders, which can hold such addresses,
+  are closed to the helper, and an address the helper adds is fetched from the
+  server's private network only if their own account may reach it too.
 - Leaving ends the session for both sides; the TV shows a new code next time.
 
 ### Share my setup

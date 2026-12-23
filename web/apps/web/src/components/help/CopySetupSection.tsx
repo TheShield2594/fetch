@@ -4,7 +4,6 @@ import { api, ApiError, type Profile, runtimeConfig } from "../../api";
 import { ConfirmReview } from "../ConfirmReview";
 import { DotSpinner } from "../DotSpinner";
 import { SelectField } from "../SelectField";
-import { isOwnAddonManifestUrl } from "../../utils/ownAddon";
 import { userMessage } from "../../utils/userMessage";
 
 /**
@@ -43,16 +42,12 @@ export async function copySetup(
 ): Promise<{ addons: number }> {
   const { addons: mine } = await api.getTvAddons(fromAddonsProfileId);
   const { addons: theirs } = await api.getTvAddons(toAddonsProfileId);
-  const keep = theirs.filter((addon) => isOwnAddonManifestUrl(addon.manifestUrl, toAddonsProfileId));
-  const copied = mine.filter((addon) => !isOwnAddonManifestUrl(addon.manifestUrl, fromAddonsProfileId));
-  await api.replaceTvAddons(
-    toAddonsProfileId,
-    [...keep, ...copied].map((addon) => ({
-      manifestUrl: addon.manifestUrl,
-      enabled: addon.enabled,
-      name: addon.name,
-    })),
+  const copied = mine.flatMap(({ manifestUrl, ownAddon, enabled, name }) =>
+    ownAddon || manifestUrl === null ? [] : [{ manifestUrl, enabled, name }],
   );
+  // Theirs by id: the server doesn't show a helper the address.
+  const keep = theirs.filter((addon) => addon.ownAddon).map(({ id, enabled, name }) => ({ id, enabled, name }));
+  await api.replaceTvAddons(toAddonsProfileId, [...keep, ...copied]);
 
   const { settings } = await api.getTvSettings(fromProfileId);
   const save = async () => {

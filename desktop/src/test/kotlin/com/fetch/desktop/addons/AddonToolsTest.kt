@@ -1,6 +1,7 @@
 package com.fetch.desktop.addons
 
 import com.fetch.desktop.data.DesktopSettings
+import com.fetch.tv.data.remote.addon.sortByHealth
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject

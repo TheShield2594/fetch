@@ -477,6 +477,11 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   addon order and lets only collections move.
 - **TMDB on Home** (Settings › TMDB): "Enable on Home" puts TMDB's artwork and details in the
   hero; "Enrich Continue Watching" gives cards TMDB's artwork, logo and title.
+- **Spotlight**: while Continue Watching is empty, a row of six wide cards leads Home, as on TV:
+  unwatched titles from the first three catalog rows, those with a backdrop and logo first, picked
+  anew each day (the shared `SpotlightRules`). Unless you chose hero catalogs, the hero walks
+  through them every 10 seconds; pointing at the hero or being on its buttons holds it, and
+  Reduce motion stops it. The synced hero, hidden and pinned row settings apply. Not on a kids Home.
 - **Ready tonight**: with Best match as the Play mode, Fetch asks the addons in the background
   (while Home is up, at most 6 titles, each at most every 12 hours) about Continue Watching and
   watchlist movies; those whose Best match is cached on a debrid service (confirmed in the last
@@ -535,7 +540,7 @@ Two Kotlin rules now apply across the module boundary:
 ## Next steps
 
 Whatever the owner and friends need next. On the TV and not here yet: people and media servers in
-Search, AniList and MyAnimeList, Spotlight, remembering a show's audio and subtitle tracks, matching
+Search, AniList and MyAnimeList, remembering a show's audio and subtitle tracks, matching
 Trakt's episode numbering, and scheduling recordings on a media server.
 
 Two standing rules:

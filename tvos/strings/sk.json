@@ -515,5 +515,17 @@
   "Green": "Zelená",
   "Magenta": "Purpurová",
   "Red": "Červená",
-  "Orange": "Oranžová"
+  "Orange": "Oranžová",
+  "Addon health": "Stav doplnkov",
+  "Response times, failure rates and last errors": "Časy odozvy, miera zlyhaní a posledné chyby",
+  "No requests yet": "Zatiaľ žiadne požiadavky",
+  "Median %@": "Medián %@",
+  "Failure rate": "Miera zlyhaní",
+  "Last success %@": "Posledný úspech %@",
+  "No success yet": "Zatiaľ bez úspechu",
+  "Failed %@ times in a row · consider disabling it": "Zlyhania za sebou: %@ · zvážte vypnutie",
+  "Last error: %@": "Posledná chyba: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Za posledných %@ požiadaviek každého doplnku na zdroje, katalógy a podrobnosti",
+  "Response time": "Čas odozvy",
+  "Last success": "Posledný úspech"
 }

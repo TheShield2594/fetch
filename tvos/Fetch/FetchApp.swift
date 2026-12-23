@@ -140,6 +140,8 @@ enum Route: Hashable {
     case folder(FolderSummary)
     /// The profile's watch statistics, from the Fetch website.
     case stats
+    /// How each addon answers: response times and failures.
+    case addonHealth
 }
 
 extension View {
@@ -186,6 +188,8 @@ private struct RouteView: View {
             FolderView(folder: folder)
         case .stats:
             StatsView()
+        case .addonHealth:
+            AddonHealthView()
         }
     }
 }

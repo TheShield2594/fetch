@@ -501,5 +501,17 @@
   "Green": "Zöld",
   "Magenta": "Bíbor",
   "Red": "Piros",
-  "Orange": "Narancssárga"
+  "Orange": "Narancssárga",
+  "Addon health": "Bővítmények állapota",
+  "Response times, failure rates and last errors": "Válaszidők, hibaarányok és legutóbbi hibák",
+  "No requests yet": "Még nincs kérés",
+  "Median %@": "Medián: %@",
+  "Failure rate": "Hibaarány",
+  "Last success %@": "Utolsó siker: %@",
+  "No success yet": "Még nem volt sikeres",
+  "Failed %@ times in a row · consider disabling it": "%@ egymást követő hiba · érdemes lehet kikapcsolni",
+  "Last error: %@": "Legutóbbi hiba: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Az egyes bővítmények utolsó %@ forrás-, katalógus- és adatlapkérése alapján",
+  "Response time": "Válaszidő",
+  "Last success": "Utolsó siker"
 }

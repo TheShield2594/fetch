@@ -32,7 +32,7 @@ import com.fetch.desktop.addons.AddonHealth
 import com.fetch.desktop.addons.AddonHealthSort
 import com.fetch.desktop.addons.AddonHealthTracker
 import com.fetch.desktop.addons.HomeCatalogOrder
-import com.fetch.desktop.addons.sortByHealth
+import com.fetch.tv.data.remote.addon.sortByHealth
 import com.fetch.tv.domain.model.Addon
 
 /** Addons' "Addon health" and "Catalog order", as the TV's addon manager offers them. */

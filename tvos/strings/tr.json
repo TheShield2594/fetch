@@ -501,5 +501,17 @@
   "Green": "Yeşil",
   "Magenta": "Macenta",
   "Red": "Kırmızı",
-  "Orange": "Turuncu"
+  "Orange": "Turuncu",
+  "Addon health": "Eklenti durumu",
+  "Response times, failure rates and last errors": "Yanıt süreleri, hata oranları ve son hatalar",
+  "No requests yet": "Henüz istek yok",
+  "Median %@": "Medyan %@",
+  "Failure rate": "Hata oranı",
+  "Last success %@": "Son başarı %@",
+  "No success yet": "Henüz başarı yok",
+  "Failed %@ times in a row · consider disabling it": "Art arda %@ kez başarısız · devre dışı bırakmayı düşünün",
+  "Last error: %@": "Son hata: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Her eklentinin kaynak, katalog ve ayrıntılar için son %@ isteği üzerinden",
+  "Response time": "Yanıt süresi",
+  "Last success": "Son başarı"
 }

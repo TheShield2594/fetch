@@ -62,6 +62,15 @@ struct AddonsView: View {
                         }
                     }
                 }
+                if store.phase == .ready && !(store.addons.isEmpty && store.disabledAddons.isEmpty) {
+                    Section {
+                        NavigationLink(value: Route.addonHealth) {
+                            Label("Addon health", systemImage: "waveform.path.ecg")
+                        }
+                    } footer: {
+                        Text("Response times, failure rates and last errors")
+                    }
+                }
                 Section {
                     Picker("Play sources in", selection: $sourcePlayer) {
                         ForEach(SourcePlayerChoice.all, id: \.rawValue) { choice in

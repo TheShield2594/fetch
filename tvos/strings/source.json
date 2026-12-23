@@ -480,5 +480,17 @@
   "Green": "A colour for subtitle text, picked in Settings",
   "Magenta": "A colour for subtitle text, picked in Settings",
   "Red": "A colour for subtitle text, picked in Settings",
-  "Orange": "A colour for subtitle text, picked in Settings"
+  "Orange": "A colour for subtitle text, picked in Settings",
+  "Addon health": "The name of a page in Addons: how each addon has been answering",
+  "Response times, failure rates and last errors": "Under the Addon health button: what the page shows",
+  "No requests yet": "Addon health: this addon hasn't been asked for anything yet",
+  "Median %@": "Addon health: an addon's median response time; %@ is a time like '0.4 s'",
+  "Failure rate": "Addon health: the share of requests that failed, as a sort order and before a percentage ('Failure rate: 12%')",
+  "Last success %@": "Addon health: when the addon last answered; %@ is a relative time like '5 minutes ago'",
+  "No success yet": "Addon health: the addon has never answered",
+  "Failed %@ times in a row · consider disabling it": "Addon health: %@ is a number, 5 or more",
+  "Last error: %@": "Addon health: %@ is the error message, usually in English",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Under Addon health's list: what the numbers cover; %@ is a number (50)",
+  "Response time": "Addon health: a sort order",
+  "Last success": "Addon health: a sort order, by when the addon last answered"
 }

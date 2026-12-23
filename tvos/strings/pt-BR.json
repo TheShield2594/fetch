@@ -501,5 +501,17 @@
   "Green": "Verde",
   "Magenta": "Magenta",
   "Red": "Vermelho",
-  "Orange": "Laranja"
+  "Orange": "Laranja",
+  "Addon health": "Estado dos addons",
+  "Response times, failure rates and last errors": "Tempos de resposta, taxas de falha e últimos erros",
+  "No requests yet": "Nenhuma solicitação ainda",
+  "Median %@": "Mediana %@",
+  "Failure rate": "Taxa de falha",
+  "Last success %@": "Último sucesso %@",
+  "No success yet": "Nenhum sucesso ainda",
+  "Failed %@ times in a row · consider disabling it": "Falhou %@ vezes seguidas · considere desativá-lo",
+  "Last error: %@": "Último erro: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Nas últimas %@ solicitações de cada addon por fontes, catálogos e detalhes",
+  "Response time": "Tempo de resposta",
+  "Last success": "Último sucesso"
 }

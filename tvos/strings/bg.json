@@ -501,5 +501,17 @@
   "Green": "Зелено",
   "Magenta": "Магента",
   "Red": "Червено",
-  "Orange": "Оранжево"
+  "Orange": "Оранжево",
+  "Addon health": "Състояние на добавките",
+  "Response times, failure rates and last errors": "Време за отговор, процент неуспехи и последни грешки",
+  "No requests yet": "Все още няма заявки",
+  "Median %@": "Медиана %@",
+  "Failure rate": "Процент неуспехи",
+  "Last success %@": "Последен успех %@",
+  "No success yet": "Все още няма успех",
+  "Failed %@ times in a row · consider disabling it": "%@ поредни неуспеха · помисли дали да не я изключиш",
+  "Last error: %@": "Последна грешка: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "За последните %@ заявки на всяка добавка за източници, каталози и подробности",
+  "Response time": "Време за отговор",
+  "Last success": "Последен успех"
 }

@@ -515,5 +515,17 @@
   "Green": "Зелений",
   "Magenta": "Пурпуровий",
   "Red": "Червоний",
-  "Orange": "Помаранчевий"
+  "Orange": "Помаранчевий",
+  "Addon health": "Стан адонів",
+  "Response times, failure rates and last errors": "Час відповіді, частка помилок і останні помилки",
+  "No requests yet": "Запитів ще не було",
+  "Median %@": "Медіана %@",
+  "Failure rate": "Частка помилок",
+  "Last success %@": "Останній успіх %@",
+  "No success yet": "Успішних відповідей ще не було",
+  "Failed %@ times in a row · consider disabling it": "Помилок поспіль: %@ · можливо, варто вимкнути",
+  "Last error: %@": "Остання помилка: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "За останніми запитами кожного адона (%@) на джерела, каталоги й подробиці",
+  "Response time": "Час відповіді",
+  "Last success": "Останній успіх"
 }

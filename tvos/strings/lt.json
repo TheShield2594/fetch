@@ -515,5 +515,17 @@
   "Green": "Žalia",
   "Magenta": "Purpurinė",
   "Red": "Raudona",
-  "Orange": "Oranžinė"
+  "Orange": "Oranžinė",
+  "Addon health": "Priedų būsena",
+  "Response times, failure rates and last errors": "Atsako laikas, nesėkmių dalis ir paskutinės klaidos",
+  "No requests yet": "Užklausų dar nebuvo",
+  "Median %@": "Mediana %@",
+  "Failure rate": "Nesėkmių dalis",
+  "Last success %@": "Paskutinį kartą pavyko %@",
+  "No success yet": "Dar nepavyko",
+  "Failed %@ times in a row · consider disabling it": "Nesėkmės iš eilės: %@ · apsvarstykite, ar neišjungti",
+  "Last error: %@": "Paskutinė klaida: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Pagal kiekvieno priedo paskutines užklausas (%@) šaltiniams, katalogams ir informacijai",
+  "Response time": "Atsako laikas",
+  "Last success": "Paskutinis pavykęs kartas"
 }

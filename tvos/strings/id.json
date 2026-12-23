@@ -494,5 +494,17 @@
   "Green": "Hijau",
   "Magenta": "Magenta",
   "Red": "Merah",
-  "Orange": "Oranye"
+  "Orange": "Oranye",
+  "Addon health": "Kesehatan addon",
+  "Response times, failure rates and last errors": "Waktu respons, tingkat kegagalan, dan kesalahan terakhir",
+  "No requests yet": "Belum ada permintaan",
+  "Median %@": "Median %@",
+  "Failure rate": "Tingkat kegagalan",
+  "Last success %@": "Terakhir berhasil %@",
+  "No success yet": "Belum pernah berhasil",
+  "Failed %@ times in a row · consider disabling it": "Gagal %@ kali berturut-turut · pertimbangkan untuk menonaktifkannya",
+  "Last error: %@": "Kesalahan terakhir: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Dari %@ permintaan terakhir tiap addon untuk sumber, katalog, dan detail",
+  "Response time": "Waktu respons",
+  "Last success": "Terakhir berhasil"
 }

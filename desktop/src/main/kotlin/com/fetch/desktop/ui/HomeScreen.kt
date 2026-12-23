@@ -4,6 +4,8 @@ import kotlinx.datetime.toKotlinLocalDate
 import com.fetch.desktop.home.homeNewEpisodes
 import com.fetch.desktop.home.homeWatchlist
 import com.fetch.desktop.home.isChart
+import com.fetch.desktop.home.spotlight
+import com.fetch.tv.core.home.SpotlightRules
 import com.fetch.desktop.poster.withCustomPosterUrls
 import com.fetch.desktop.i18n.tr
 import com.fetch.desktop.parental.toPreview
@@ -12,6 +14,9 @@ import com.fetch.desktop.data.givesStreams
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,7 +104,10 @@ private fun HomeContent(state: AppState) {
     val homeRows = state.homeRows
     val pins = layout.pinnedHomeRows
     // Layout › Hero catalogs: the hero cycles through their titles (the TV's hero carousel).
-    val carousel = state.heroCarousel()
+    // With none picked, it walks through the Spotlight, which leads Home while Continue Watching is
+    // empty (as on TV, where focus moves along the row instead).
+    val spotlight = state.spotlight(continueWatching.isEmpty())
+    val carousel = state.heroCarousel().ifEmpty { spotlight }
     var carouselIndex by remember { mutableStateOf(0) }
     // Continue Watching leads, as on TV; otherwise the first title with a backdrop, until the
     // pointer picks another.
@@ -121,14 +130,22 @@ private fun HomeContent(state: AppState) {
         delay(220)
         featured = next
     }
+    // Pointing at the hero, or being on its buttons with the keyboard, holds it: Play must not
+    // turn into another title's under the pointer, or lose focus.
+    val heroPointer = remember { MutableInteractionSource() }
+    val heroPointed by heroPointer.collectIsHoveredAsState()
+    var heroHasFocus by remember { mutableStateOf(false) }
+    val heroHeld = heroPointed || (heroHasFocus && KeyboardFocus.visible)
     // The carousel moves on every 10 seconds the pointer leaves it alone; not with Reduce motion on.
     val still = settings.appearance.reduceMotion
-    LaunchedEffect(carousel.map { it.id }, hovered, still) {
-        if (carousel.size < 2 || still) return@LaunchedEffect
+    LaunchedEffect(carousel.map { it.id }, hovered, still, heroHeld) {
+        if (carousel.size < 2 || still || heroHeld) return@LaunchedEffect
         while (true) {
-            delay(10_000)
+            delay(SpotlightRules.ADVANCE_MS)
+            // On from the title showing, when it is one of these.
+            val showing = (featured as? HeroSubject.Title)?.let { t -> carousel.indexOfFirst { it.id == t.preview.id } }?.takeIf { it >= 0 }
             featured = null
-            carouselIndex = (carouselIndex + 1) % carousel.size
+            carouselIndex = ((showing ?: carouselIndex) + 1) % carousel.size
         }
     }
     // Ready tonight: ask the addons in the background about a few titles while Home is up.
@@ -219,7 +236,7 @@ private fun HomeContent(state: AppState) {
                     } else {
                         PlaybackBlocked(onSetUp = { state.navigate(Screen.Settings(SettingsPage.ADDONS)) })
                     }
-                    when (hero) {
+                    Box(Modifier.hoverable(heroPointer).onFocusChanged { heroHasFocus = it.hasFocus }) { when (hero) {
                         is HeroSubject.Title -> Hero(
                             item = heroTitle ?: hero.preview,
                             height = heroHeight,
@@ -243,7 +260,7 @@ private fun HomeContent(state: AppState) {
                             first = Modifier.focusRequester(heroFocus)
                         )
                         null -> Spacer(Modifier.height(heroHeight))
-                    }
+                    } }
                 }
                 if (continueWatching.isNotEmpty()) {
                     item(key = "continue-watching") {
@@ -251,6 +268,23 @@ private fun HomeContent(state: AppState) {
                             continueWatching, cwActions, onHover = { hovered = HeroSubject.Resume(it) },
                             isReady = state.readyDot()
                         )
+                    }
+                }
+                // "Spotlight": nothing to resume, so a few featured titles lead instead, always as wide cards.
+                if (spotlight.isNotEmpty()) {
+                    item(key = "spotlight") {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalCardStyle provides cardStyle.copy(landscape = true)) {
+                            MediaRowView(
+                                title = tr("Spotlight"),
+                                subtitle = null,
+                                items = spotlight.withCustomPosterUrls(layout.posterPatternFor(com.fetch.desktop.poster.CustomPosterScreen.HOME)),
+                                loading = false,
+                                error = null,
+                                onOpen = { state.navigate(Screen.Detail(it)) },
+                                onHover = { hovered = HeroSubject.Title(it) },
+                                showLabels = settings.showPosterLabels
+                            )
+                        }
                     }
                 }
                 // "Ready tonight": watchlist movies that start at once (not on a kids Home).

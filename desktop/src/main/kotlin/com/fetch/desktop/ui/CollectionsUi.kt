@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -52,8 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -154,9 +151,7 @@ fun FolderTile(folder: CollectionFolder, onClick: () -> Unit, modifier: Modifier
             .clip(corner)
             .background(FetchPalette.SurfaceRaised)
             .then(if (hovered) Modifier.border(3.dp, Color.White, corner) else Modifier)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .fetchClickable(interaction, corner, onClick = onClick)
     ) {
         val image = folder.coverImageUrl?.takeIf { it.isNotBlank() }?.trim()
         // A focus GIF plays on hover, over the cover, as on TV.
@@ -261,9 +256,7 @@ private fun FolderTabs(view: FolderView, selected: Int, onSelect: (Int) -> Unit)
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (on) FetchPalette.Accent else if (hovered) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.07f))
-                    .hoverable(interaction)
-                    .clickable(interactionSource = interaction, indication = null) { onSelect(i) }
-                    .pointerHoverIcon(PointerIcon.Hand)
+                    .fetchClickable(interaction, RoundedCornerShape(50)) { onSelect(i) }
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }

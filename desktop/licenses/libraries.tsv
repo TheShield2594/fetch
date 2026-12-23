@@ -23,6 +23,7 @@ org.jetbrains.skiko	Skiko	Apache License 2.0	https://github.com/JetBrains/skiko	
 org.jspecify	JSpecify	Apache License 2.0	https://github.com/jspecify/jspecify	apache-2.0
 org.slf4j	SLF4J	MIT License	https://www.slf4j.org	slf4j
 -	Skia, in Skiko	BSD 3-Clause License	https://skia.org	skia
+-	java-atk-wrapper 0.44.0, changed (scripts/rebuild_atk_wrapper.sh)	GNU Lesser General Public License 2.1 or later	https://gitlab.gnome.org/GNOME/java-atk-wrapper	lgpl-2.1
 -	libffi, in JNA	MIT License	https://github.com/libffi/libffi	libffi
 -	Fonts: Schibsted Grotesk, Inter, DM Sans, Open Sans	SIL Open Font License 1.1	https://openfontlicense.org	ofl-1.1
 -	OpenJDK, the bundled Java runtime	GNU General Public License 2.0 with the Classpath Exception	https://openjdk.org	openjdk

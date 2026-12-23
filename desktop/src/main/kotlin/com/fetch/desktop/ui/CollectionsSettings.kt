@@ -786,9 +786,7 @@ private fun SearchHitRow(name: String, subtitle: String?, image: String?, onClic
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
             .background(if (hovered) FetchPalette.TextPrimary.copy(alpha = 0.08f) else FetchPalette.TextPrimary.copy(alpha = 0.03f))
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .fetchClickable(interaction, RoundedCornerShape(8.dp), onClick = onClick)
             .padding(8.dp)
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {

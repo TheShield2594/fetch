@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -164,7 +163,7 @@ internal fun SleepTimerButton(state: AppState, session: PlayerSession) {
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = FetchPalette.SurfaceRaised) {
             SleepTimer.MENU.forEach { choice ->
-                DropdownMenuItem(
+                FetchMenuItem(
                     text = { Text(tr(SleepTimer.choiceLabel(choice, isMovie)), color = if (choice == current) FetchPalette.Accent else Color.White) },
                     onClick = {
                         open = false

@@ -1,12 +1,16 @@
 package com.fetch.desktop.ui
 
 import com.fetch.tv.ui.brand.FocusSpec
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -34,7 +38,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -58,14 +65,20 @@ object KeyboardFocus {
      * somewhere, and that somewhere should show.
      */
     fun movesFocus(key: Key): Boolean = key in focusKeys
+
+    /**
+     * For the window's own preview of every key. [trackKeyboardFocus] sits on the app's page, and
+     * keys pressed in a menu, a dialog or the profile picker never pass through that. Takes nothing.
+     */
+    fun onWindowKey(event: KeyEvent): Boolean {
+        if (event.type == KeyEventType.KeyDown && movesFocus(event.key)) visible = true
+        return false
+    }
 }
 
 /** Shows focus rings from the first Tab or arrow key, and hides them again at the next click. */
 fun Modifier.trackKeyboardFocus(): Modifier = this
-    .onPreviewKeyEvent { event ->
-        if (event.type == KeyEventType.KeyDown && KeyboardFocus.movesFocus(event.key)) KeyboardFocus.visible = true
-        false
-    }
+    .onPreviewKeyEvent(KeyboardFocus::onWindowKey)
     .pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
@@ -110,6 +123,36 @@ fun Modifier.fetchFocusRing(focused: Boolean, shape: Shape = RoundedCornerShape(
         stroke(Color.Black.copy(alpha = 0.55f), hairline, w)
     }
 }
+
+/**
+ * What a control is made of: clickable, the hand cursor, the keyboard's ring in the control's
+ * [shape], and the [role] a screen reader names it by. Pass the [interaction] a control already
+ * watches for hover. FocusRingSourceTest fails on a clickable that shows no focus.
+ *
+ * For a card whose picture carries the ring (its title sits below), pass a null [shape] and put
+ * [fetchFocusRing] on the picture.
+ */
+@Composable
+fun Modifier.fetchClickable(
+    interaction: MutableInteractionSource = remember { MutableInteractionSource() },
+    shape: Shape? = RoundedCornerShape(10.dp),
+    role: Role? = Role.Button,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+): Modifier = this
+    .then(if (shape != null) Modifier.fetchFocusRing(interaction, shape) else Modifier)
+    .hoverable(interaction)
+    .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = role, onClick = onClick)
+    .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+
+/**
+ * A click on something that isn't a control: the dimmed page behind a panel, or a panel that keeps
+ * clicks to itself. For the pointer only, so Tab never stops where there is nothing to see.
+ */
+@Composable
+fun Modifier.clickAway(onClick: () -> Unit = {}): Modifier = this
+    .focusProperties { canFocus = false }
+    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
 
 /**
  * Arrow keys in Settings, as on the TV app (#889): Up and Down move between rows, Left goes

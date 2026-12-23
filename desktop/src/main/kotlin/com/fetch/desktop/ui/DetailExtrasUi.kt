@@ -4,8 +4,6 @@ import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,8 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,7 +82,7 @@ fun EpisodeOptionsScrim(style: EpisodeOptionsOverlayStyle, artwork: String?, onC
     Box(
         Modifier.fillMaxSize()
             .background(Color.Black)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .clickAway(onClick)
     ) {
         if (artwork != null && style != EpisodeOptionsOverlayStyle.NONE) {
             AsyncImage(
@@ -157,8 +153,7 @@ private fun Pill(label: String, selected: Boolean, onClick: () -> Unit) {
         color = if (selected) Color.Black else Color.White,
         modifier = Modifier.clip(RoundedCornerShape(50))
             .background(if (selected) Color.White else Color.White.copy(alpha = 0.08f))
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .fetchClickable(shape = RoundedCornerShape(50), onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     )
 }
@@ -259,8 +254,7 @@ private fun CommentCard(c: TraktCommentReview, hidden: Boolean, onClick: () -> U
         modifier = Modifier.width(380.dp).height(200.dp).clip(shape)
             .background(FetchPalette.Surface)
             .border(1.dp, FetchPalette.SurfaceHigh, shape)
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .fetchClickable(shape = shape, onClick = onClick)
             .padding(16.dp)
     ) {
         CommentHeader(c)

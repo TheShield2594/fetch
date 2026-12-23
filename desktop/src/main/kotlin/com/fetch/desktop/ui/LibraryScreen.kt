@@ -24,15 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import com.fetch.desktop.ListProvider
 import com.fetch.desktop.AppState
@@ -168,8 +165,7 @@ fun LibraryScreen(state: AppState) {
                                     color = if (selected) Color.Black else Color.White,
                                     modifier = Modifier.clip(RoundedCornerShape(50))
                                         .background(if (selected) Color.White else Color.White.copy(alpha = 0.08f))
-                                        .clickable { listKey = list.key; query = LibraryQuery(sort = query.sort) }
-                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .fetchClickable(shape = RoundedCornerShape(50)) { listKey = list.key; query = LibraryQuery(sort = query.sort) }
                                         .padding(horizontal = 16.dp, vertical = 8.dp)
                                 )
                             }

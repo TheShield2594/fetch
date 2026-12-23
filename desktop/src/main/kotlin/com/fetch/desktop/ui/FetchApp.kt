@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.fetch.desktop.AppState
@@ -198,7 +197,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
             modifier = Modifier.onPreviewKeyEvent { appShortcut(state, it) }
         ) { padding ->
             Box(
-                Modifier.fillMaxSize().underPlayer { state.playerSession != null }
+                Modifier.fillMaxSize().underPlayer { state.playerSession != null || FirstRunState.covering }
                     .padding(padding).background(MaterialTheme.colorScheme.background)
             ) {
                 AnimatedContent(
@@ -301,7 +300,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
         AmbientHost(state, lastInput, showing = ambient, onShow = { ambient = true }, onDismiss = input)
         if (ambient) {
             // A click on Ambient Mode only closes it.
-            Box(Modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = input))
+            Box(Modifier.fillMaxSize().clickAway(input))
         }
         // First run on a fresh install, then Essential's addon setup (FirstRunWizard.kt).
         FirstRunHost(state)

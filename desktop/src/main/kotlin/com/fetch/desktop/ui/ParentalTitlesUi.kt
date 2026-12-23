@@ -2,7 +2,6 @@ package com.fetch.desktop.ui
 
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.ContextMenuItem
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,8 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,7 +111,7 @@ private fun TitleStateRow(profile: DesktopProfile, current: ParentalTitleState, 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(FetchPalette.Background)
-            .clickable(onClick = onClick).pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 14.dp, vertical = 10.dp)
+            .fetchClickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         ProfileAvatar(profile, 32.dp)
         Text(profile.name, color = Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -148,8 +145,8 @@ fun ProfileTitleListsSection(profiles: ProfilesState, profile: DesktopProfile) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
-                                .clickable { profiles.titleLists.setState(profile.id, title, ParentalTitleState.BY_RATING) }
-                                .pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 12.dp, vertical = 8.dp)
+                                .fetchClickable(shape = RoundedCornerShape(8.dp)) { profiles.titleLists.setState(profile.id, title, ParentalTitleState.BY_RATING) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text(title.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Spacer(Modifier.size(8.dp))

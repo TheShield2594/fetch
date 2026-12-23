@@ -446,7 +446,7 @@ fun PinDialog(heading: String, support: String?, error: String?, onDismiss: () -
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.named(heading).width(260.dp).focusRequester(focus)
                         .clip(RoundedCornerShape(10.dp)).background(FetchPalette.Background)
-                        .border(1.dp, FetchPalette.Outline, RoundedCornerShape(10.dp)).padding(14.dp)
+                        .border(1.dp, FetchPalette.ControlOutline, RoundedCornerShape(10.dp)).padding(14.dp)
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown && TextCommit.isEnter(event.key) && value.length >= 4) {
                                 submit()

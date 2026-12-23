@@ -42,7 +42,7 @@ internal fun DestructiveButton(text: String, onClick: () -> Unit, modifier: Modi
     val shape = RoundedCornerShape(50)
     Text(
         tr(text),
-        color = Color.White,
+        color = readableOn(listOf(FetchPalette.Error)),
         fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         maxLines = 1,

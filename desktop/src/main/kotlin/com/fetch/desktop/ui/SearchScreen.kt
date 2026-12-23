@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.platform.LocalFocusManager
 import com.fetch.desktop.i18n.tr
 import com.fetch.desktop.poster.withCustomPosterUrls
 import com.fetch.desktop.poster.posterPatternFor
@@ -58,7 +59,9 @@ import com.fetch.desktop.typeLabel
 @Composable
 fun SearchScreen(state: AppState) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    val place = LocalPagePlace.current
+    // Not when coming back to a result.
+    LaunchedEffect(Unit) { if (place?.wanted == null) focus.requestFocus() }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     val query = state.searchQuery.trim()
@@ -162,7 +165,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, onSubmit
             .fillMaxWidth()
             .clip(shape)
             .background(FetchPalette.Surface)
-            .border(1.dp, FetchPalette.Outline, shape)
+            .border(1.dp, FetchPalette.ControlOutline, shape)
             .padding(horizontal = 22.dp, vertical = 16.dp)
     ) {
         Icon(FetchIcons.Search, contentDescription = null, tint = FetchPalette.TextSecondary, modifier = Modifier.size(24.dp))
@@ -176,7 +179,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, onSubmit
                 singleLine = true,
                 textStyle = TextStyle(color = Color.White, fontSize = 18.sp),
                 cursorBrush = SolidColor(FetchPalette.Accent),
-                modifier = modifier.named(tr("Search movies and shows")).fillMaxWidth().onPreviewKeyEvent { e ->
+                modifier = modifier.fieldArrowKeys(LocalFocusManager.current).named(tr("Search movies and shows")).fillMaxWidth().onPreviewKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
                         onSubmit()
                         true

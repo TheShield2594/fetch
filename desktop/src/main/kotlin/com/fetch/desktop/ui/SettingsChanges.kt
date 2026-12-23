@@ -118,6 +118,7 @@ internal val desktopSettingsChanges: Map<String, (DesktopSettings) -> Any?> = ma
     // Appearance
     "appearance_color_theme" to { it.theme },
     "appearance_reduce_motion" to { it.appearance.reduceMotion },
+    "appearance_text_size" to { it.appearance.textSize },
     // About
     "about_check_updates" to { it.checkForUpdates },
     "include_beta_releases" to { it.betaUpdates }

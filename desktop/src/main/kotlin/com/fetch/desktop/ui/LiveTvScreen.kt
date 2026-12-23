@@ -3,6 +3,7 @@ package com.fetch.desktop.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,13 +48,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -112,6 +122,7 @@ internal fun guideSpan(programme: LiveProgramme, windowStart: Long): ClosedFloat
 @Composable
 fun LiveTvScreen(state: AppState) {
     val live = state.liveTv
+    val toolbar = remember { FocusRequester() }
     var details by remember { mutableStateOf<Pair<LiveChannel, LiveProgramme>?>(null) }
     LaunchedEffect(live.sources) { live.open() }
     LaunchedEffect(Unit) {
@@ -135,7 +146,7 @@ fun LiveTvScreen(state: AppState) {
             }
             return@Column
         }
-        LiveToolbar(state)
+        LiveToolbar(state, Modifier.focusRequester(toolbar).focusGroup())
         if (live.genreWidened) {
             Text(
                 tr("Nothing in %1\$s right now, so every channel is shown.", live.genre.orEmpty()),
@@ -154,7 +165,7 @@ fun LiveTvScreen(state: AppState) {
                 if (live.view == LiveView.FAVOURITES) "Favourites" else "Live TV",
                 if (live.view == LiveView.FAVOURITES) "No favourites yet. Click the star on a channel to add it." else "This source has no channels right now."
             )
-            else -> Guide(state, onDetails = { channel, programme -> details = channel to programme })
+            else -> Guide(state, toolbar, onDetails = { channel, programme -> details = channel to programme })
         }
     }
     details?.let { (channel, programme) ->
@@ -163,13 +174,15 @@ fun LiveTvScreen(state: AppState) {
 }
 
 @Composable
-private fun LiveToolbar(state: AppState) {
+private fun LiveToolbar(state: AppState, modifier: Modifier) {
     val live = state.liveTv
     val source = live.source ?: return
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    // Wraps when it doesn't fit: a narrow window, or large text.
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = PageGutter)
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = PageGutter)
     ) {
         if (live.sources.size > 1) {
             FilterDropdown(
@@ -191,8 +204,7 @@ private fun LiveToolbar(state: AppState) {
             ViewChip(tr("Recordings"), live.view == LiveView.RECORDINGS) { live.show(LiveView.RECORDINGS) }
         }
         if (live.view != LiveView.RECORDINGS) {
-            GuideSearch(live.query, live::setSearch, Modifier.weight(1f, fill = false).widthIn(max = 320.dp))
-            Spacer(Modifier.weight(0.01f))
+            GuideSearch(live.query, live::setSearch, Modifier.width(280.dp))
             val atNow = live.windowStart <= LiveGuideWindow.startFor(live.clock)
             SecondaryButton("‹ 3 hours", enabled = !atNow, onClick = { live.moveWindow(-6) })
             SecondaryButton("Now", enabled = !atNow, onClick = { live.moveWindow(null) })
@@ -227,7 +239,7 @@ private fun GuideSearch(value: String, onChange: (String) -> Unit, modifier: Mod
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxWidth().clip(shape).background(FetchPalette.Surface).border(1.dp, FetchPalette.Outline, shape)
+        modifier = modifier.fillMaxWidth().clip(shape).background(FetchPalette.Surface).border(1.dp, FetchPalette.ControlOutline, shape)
             .padding(horizontal = 14.dp, vertical = 9.dp)
     ) {
         Icon(FetchIcons.Search, contentDescription = null, tint = FetchPalette.TextMuted, modifier = Modifier.size(16.dp))
@@ -237,17 +249,18 @@ private fun GuideSearch(value: String, onChange: (String) -> Unit, modifier: Mod
                 value, onChange, singleLine = true,
                 textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 14.sp),
                 cursorBrush = SolidColor(FetchPalette.Accent),
-                modifier = Modifier.named(tr("Search the guide")).fillMaxWidth()
+                modifier = Modifier.fieldArrowKeys(LocalFocusManager.current).named(tr("Search the guide")).fillMaxWidth()
             )
         }
     }
 }
 
 @Composable
-private fun Guide(state: AppState, onDetails: (LiveChannel, LiveProgramme) -> Unit) {
+private fun Guide(state: AppState, toolbar: FocusRequester, onDetails: (LiveChannel, LiveProgramme) -> Unit) {
     val live = state.liveTv
     val shown = live.shownChannels
     val list = rememberLazyListState()
+    val rail = LocalRailFocus.current
     Column(Modifier.fillMaxSize().padding(start = PageGutter)) {
         // The times across the top, a label each half hour.
         Row(Modifier.fillMaxWidth().padding(end = 24.dp, bottom = 6.dp)) {
@@ -265,7 +278,12 @@ private fun Guide(state: AppState, onDetails: (LiveChannel, LiveProgramme) -> Un
                 state = list,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(end = 24.dp, bottom = 48.dp),
-                modifier = Modifier.fillMaxSize()
+                // One Tab stop, as a table is: the arrows move over it, and Tab goes past its
+                // hundreds of channels, on to the rail or back to the filters.
+                modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                    if (event.key != Key.Tab || !event.isPlainKeyDown()) return@onPreviewKeyEvent false
+                    if (event.isShiftPressed) toolbar.tryFocus() else rail?.tryFocus() == true
+                }.focusRestorer()
             ) {
                 items(shown, key = { it.key }) { channel ->
                     // Read for rows on screen, a moment after they settle, and again as the guide ages.
@@ -289,26 +307,35 @@ private fun GuideRow(state: AppState, channel: LiveChannel, onPlay: () -> Unit, 
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val shape = RoundedCornerShape(10.dp)
-    Row(Modifier.fillMaxWidth().height(GuideRowHeight), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().height(GuideRowHeight.withText()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.width(ChannelWidth - 6.dp).fillMaxHeight().clip(shape)
                 .background(if (hovered) FetchPalette.SurfaceHigh else FetchPalette.Surface)
-                .fetchFocusRing(interaction, shape)
-                .hoverable(interaction)
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = tr("Watch %1\$s now", channel.name), onClick = onPlay)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .padding(start = 12.dp, end = 4.dp)
+                .padding(end = 4.dp)
         ) {
-            live.numbers[channel.key]?.let { Text(it, color = FetchPalette.TextMuted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.widthIn(min = 26.dp)) }
-            channel.logo?.let {
-                AsyncImage(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.width(56.dp).height(40.dp))
+            // The star is beside the channel's button, not in it: the arrows don't go into a button.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f).fillMaxHeight()
+                    .remembersFocus()
+                    .fetchFocusRing(interaction, shape)
+                    .hoverable(interaction)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = tr("Watch %1\$s now", channel.name), onClick = onPlay)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .padding(start = 12.dp)
+            ) {
+                live.numbers[channel.key]?.let { Text(it, color = FetchPalette.TextMuted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.widthIn(min = 26.dp)) }
+                channel.logo?.let {
+                    AsyncImage(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.width(56.dp).height(40.dp))
+                }
+                Text(
+                    channel.name, color = FetchPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                )
             }
-            Text(
-                channel.name, color = FetchPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-            )
             FavouriteStar(favourite, channel.name) { live.toggleFavourite(channel) }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(shape).background(FetchPalette.Surface.copy(alpha = 0.45f))) {
@@ -340,7 +367,7 @@ private fun FavouriteStar(on: Boolean, channel: String, onClick: () -> Unit) {
             .clickable(interactionSource = interaction, indication = null, role = Role.Checkbox, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
     ) {
-        Text(if (on) "★" else "☆", color = if (on) FetchPalette.Accent else FetchPalette.TextMuted, fontSize = 18.sp)
+        Text(if (on) "★" else "☆", color = if (on) FetchPalette.AccentText else FetchPalette.TextMuted, fontSize = 18.sp)
     }
 }
 
@@ -351,7 +378,7 @@ private fun ProgrammeCell(programme: LiveProgramme, on: Boolean, reminded: Boole
     val shape = RoundedCornerShape(8.dp)
     Column(
         verticalArrangement = Arrangement.Center,
-        modifier = Modifier.offset(x = x).width(width).fillMaxHeight().padding(1.dp).clip(shape)
+        modifier = Modifier.offset(x = x).width(width).fillMaxHeight().padding(1.dp).remembersFocus().clip(shape)
             .background(if (hovered) FetchPalette.SurfaceHigh else if (on) FetchPalette.SurfaceRaised else FetchPalette.Surface)
             .fetchFocusRing(interaction, shape)
             .hoverable(interaction)
@@ -444,7 +471,7 @@ private fun LiveCard(
     val shape = RoundedCornerShape(12.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier.hoverable(interaction)
+        modifier = modifier.remembersFocus().hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
     ) {
@@ -507,7 +534,8 @@ fun LiveNowRow(state: AppState) {
             LazyRow(
                 state = row,
                 contentPadding = PaddingValues(horizontal = PageGutter, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = Modifier.arrowKeyRow()
             ) {
                 items(games.onNow, key = { "on|${it.key}" }) { game ->
                     GameCard(game, programmeTimes(game.program), progress = game.progress(at)) {

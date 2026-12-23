@@ -56,7 +56,8 @@ class PlayerFocusTest {
         override val speed = 1.0
         override fun togglePause() { pauses++ }
         override fun seekTo(seconds: Double) = Unit
-        override fun seekBy(seconds: Double) = Unit
+        var seeks = 0
+        override fun seekBy(seconds: Double) { seeks++ }
         var speeds = 0
         override fun changeSpeed(value: Double) { speeds++ }
     }
@@ -183,6 +184,29 @@ class PlayerFocusTest {
         assertEquals(true, controlsShown())
         press(Key.Enter)
         assertEquals("on the button again", PlayerPanel.AUDIO, it.session.panel)
+    }
+
+    @Test
+    fun `the arrows move in an open panel, and leave the volume and the time alone`() = player {
+        val volume = it.session.mpv.volume
+        // Opened with the mouse: the first arrow goes into it.
+        onNode(hasText("Audio") and hasClickAction()).performMouseInput { click() }
+        waitForIdle()
+        press(Key.DirectionDown)
+        assertEquals("Audio", focused())
+        press(Key.DirectionRight)
+        assertEquals("Subtitles", focused())
+        press(Key.DirectionLeft)
+        // The edge of the panel holds.
+        repeat(3) { press(Key.DirectionLeft) }
+        repeat(3) { press(Key.DirectionUp) }
+        assertEquals("Audio", focused())
+        assertEquals(0, it.controls.seeks)
+        assertEquals(volume, it.session.mpv.volume, 0.0)
+        press(Key.Escape)
+        press(Key.Escape)
+        press(Key.DirectionRight)
+        assertEquals("the player's again once it is closed", 1, it.controls.seeks)
     }
 
     @Test

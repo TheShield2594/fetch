@@ -99,7 +99,7 @@ fun main(args: Array<String>) {
             title = "Fetch",
             icon = icon,
             state = windowState,
-            onPreviewKeyEvent = com.fetch.desktop.ui.KeyboardFocus::onWindowKey,
+            onPreviewKeyEvent = { com.fetch.desktop.ui.KeyboardFocus.onWindowKey(it) || com.fetch.desktop.ui.TextZoom.onWindowKey(it) },
             onKeyEvent = com.fetch.desktop.ui.UnfocusedKeys::onKey
         ) {
             remember { window.minimumSize = Dimension(SavedWindow.MIN_WIDTH.toInt(), SavedWindow.MIN_HEIGHT.toInt()) }

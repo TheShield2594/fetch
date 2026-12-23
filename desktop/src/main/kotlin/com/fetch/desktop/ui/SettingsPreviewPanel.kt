@@ -123,7 +123,7 @@ internal fun SettingsPreviewLayout(
 ) {
     val preview = remember { SettingsPreviewState() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val show = maxWidth >= PreviewMinPaneWidth
+        val show = maxWidth >= PreviewMinPaneWidth.withText()
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(2f).fillMaxHeight()) {
                 androidx.compose.runtime.CompositionLocalProvider(
@@ -184,7 +184,7 @@ private fun SettingsPreviewPanel(state: AppState, page: SettingsPage, preview: S
                 is SettingsPreviewDefault.Value -> Text(tr("Default (%1\$s)", default.text), color = FetchPalette.TextMuted, fontSize = 13.sp)
                 null -> Unit
             }
-            if (shown.changed) Text(tr("Changed from default"), color = FetchPalette.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            if (shown.changed) Text(tr("Changed from default"), color = FetchPalette.AccentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

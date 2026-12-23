@@ -235,7 +235,7 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   fullscreen, then the player. Tab brings the controls back and goes round their buttons, which
   wear the focus ring and stay while one has the keyboard; Enter presses one, and Esc goes back to
   the picture so they can hide. A panel opened that way takes the keyboard and gives it back to
-  its button. After a mouse click the keys are the player's again. A click on the picture closes an open panel before it pauses, and
+  its button, and while a panel is open the arrows move in it, not the volume or the time. After a mouse click the keys are the player's again. A click on the picture closes an open panel before it pauses, and
   the controls stay while the pointer rests on them. Also: Start over for the first minute after
   resuming, a mini player (a small window kept above the others), the audio output in the Audio
   panel, and subtitle files dropped on the player (#763). It draws
@@ -380,6 +380,11 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   value. Tab works too, with one stop per row. The focused control wears the TV app's focus
   ring, which shows once Tab or an arrow is used and goes at the next click. An open menu starts
   on the current value and typing jumps to the option that starts with it.
+  The arrows move over every other page too: Up and Down between rows, Left and Right along one,
+  and Left from the edge to the rail, which opens and shows its names while the keyboard is on it.
+  Going back to a page, or closing the player, puts the keyboard on the card it was on, scrolled
+  as it was (`ui/PagePlace.kt`). The Live TV guide is one Tab stop: the arrows move between its
+  channels, stars and programmes, Tab leaves it for the rail and Shift+Tab for the filters.
 - **Check everything** (Settings › System), as on TV: whether addons, the website, media servers
   and trackers answer, free disk space, updates and the computer's clock, green or amber, with
   each amber row opening the page that fixes it, or checking again when there is none.
@@ -395,6 +400,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Appearance, TMDB, MDBList and About, no YouTube settings and no addon reordering, and asks for a
   stream addon ("Set up addons") until one is installed or you continue for now. Nothing saved
   changes when you switch.
+- **Text size** (Settings › Appearance, or Ctrl with + and −, and Ctrl+0 to put it back): 100 to
+  200%, on every page, panel and dialog. This computer's own setting: it isn't synced with the TV.
 - **Appearance extras**, synced with the TV: Increase contrast, Reduce motion (no trailer or
   hero video starts by itself, and the hero, Ambient Mode's pictures and cards hold still), AMOLED
   Mode and Pure Black Surfaces, a Custom theme (a colour from swatches, sliders or a hex code; a

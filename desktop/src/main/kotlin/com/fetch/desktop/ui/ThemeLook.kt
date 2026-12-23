@@ -126,11 +126,15 @@ fun contrastRatio(a: Color, b: Color): Float {
     return if (la > lb) la / lb else lb / la
 }
 
-private fun Color.liftedForContrast(background: Color, minRatio: Float): Color {
-    if (contrastRatio(this, background) >= minRatio) return this
+internal fun Color.liftedForContrast(background: Color, minRatio: Float): Color = liftedForContrast(listOf(background), minRatio)
+
+/** This colour, mixed with white until it has [minRatio] on every one of [grounds]. */
+internal fun Color.liftedForContrast(grounds: List<Color>, minRatio: Float): Color {
+    fun passes(color: Color) = grounds.all { contrastRatio(color, it) >= minRatio }
+    if (passes(this)) return this
     for (step in 1..40) {
         val lifted = lerp(this, Color.White, step / 40f)
-        if (contrastRatio(lifted, background) >= minRatio) return lifted
+        if (passes(lifted)) return lifted
     }
     return Color.White
 }

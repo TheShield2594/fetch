@@ -144,7 +144,7 @@ internal object SettingsPageReset {
             // The custom theme's saved colours stay, for picking it again.
             SettingsPage.APPEARANCE -> s.copy(
                 theme = d.theme,
-                appearance = if (essential) s.appearance.copy(highContrast = d.appearance.highContrast, reduceMotion = d.appearance.reduceMotion)
+                appearance = if (essential) s.appearance.copy(highContrast = d.appearance.highContrast, reduceMotion = d.appearance.reduceMotion, textSize = d.appearance.textSize)
                 else d.appearance.copy(customThemeColors = s.appearance.customThemeColors),
                 ambient = d.ambient
             )

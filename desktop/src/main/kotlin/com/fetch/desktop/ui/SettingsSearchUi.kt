@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -149,9 +150,9 @@ internal fun SettingsSearchField(modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(FetchPalette.Background)
-            .border(1.dp, if (query.isNotEmpty()) FetchPalette.Accent else FetchPalette.Outline, RoundedCornerShape(10.dp))
+            .border(1.dp, if (query.isNotEmpty()) FetchPalette.Accent else FetchPalette.ControlOutline, RoundedCornerShape(10.dp))
             .fetchFocusRing(SettingsSearchState.fieldFocused, RoundedCornerShape(10.dp))
-            .height(40.dp)
+            .heightIn(min = 40.dp)
             .padding(horizontal = 10.dp)
     ) {
         Icon(FetchIcons.Search, contentDescription = null, tint = FetchPalette.TextMuted, modifier = Modifier.size(18.dp))
@@ -163,7 +164,7 @@ internal fun SettingsSearchField(modifier: Modifier = Modifier) {
             cursorBrush = SolidColor(FetchPalette.Accent),
             decorationBox = { field ->
                 Box {
-                    if (query.isEmpty()) Text(tr("Search settings"), color = FetchPalette.TextMuted, fontSize = 14.sp)
+                    if (query.isEmpty()) Text(tr("Search settings"), maxLines = 1, color = FetchPalette.TextMuted, fontSize = 14.sp)
                     field()
                 }
             },
@@ -208,7 +209,7 @@ internal fun SettingsChangedOnlyToggle(modifier: Modifier = Modifier) {
         Box(
             Modifier.size(16.dp).clip(RoundedCornerShape(4.dp))
                 .background(if (on) FetchPalette.Accent else Color.Transparent)
-                .border(1.dp, if (on) FetchPalette.Accent else FetchPalette.Outline, RoundedCornerShape(4.dp))
+                .border(1.dp, if (on) FetchPalette.Accent else FetchPalette.ControlOutline, RoundedCornerShape(4.dp))
         )
     }
 }

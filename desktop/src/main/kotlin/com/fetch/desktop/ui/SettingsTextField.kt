@@ -143,7 +143,7 @@ internal fun SettingsTextField(
                 .focusRequester(focus)
                 .clip(RoundedCornerShape(8.dp))
                 .background(FetchPalette.Background)
-                .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp))
+                .border(1.dp, FetchPalette.ControlOutline, RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 9.dp)
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -207,7 +207,7 @@ internal fun InputField(
             }
         },
         modifier = modifier.named(name).clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
-            .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
+            .border(1.dp, FetchPalette.ControlOutline, RoundedCornerShape(8.dp)).padding(12.dp)
             .onEnterKey(onEnter)
     )
 }

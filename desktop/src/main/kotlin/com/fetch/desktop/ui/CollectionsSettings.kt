@@ -558,7 +558,7 @@ private fun CheckRow(label: String, detail: String?, on: Boolean, onClick: () ->
         Box(
             Modifier.size(22.dp).clip(RoundedCornerShape(5.dp))
                 .background(if (on) FetchPalette.Accent else Color.Transparent)
-                .border(2.dp, if (on) FetchPalette.Accent else FetchPalette.Outline, RoundedCornerShape(5.dp)),
+                .border(2.dp, if (on) FetchPalette.Accent else FetchPalette.ControlOutline, RoundedCornerShape(5.dp)),
             contentAlignment = Alignment.Center
         ) { if (on) Icon(FetchIcons.Check, contentDescription = null, tint = FetchPalette.OnAccent, modifier = Modifier.size(16.dp)) }
         Column(Modifier.weight(1f)) {
@@ -799,7 +799,7 @@ private fun SearchHitRow(name: String, subtitle: String?, image: String?, onClic
             Text(name, color = FetchPalette.TextPrimary, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) Text(subtitle, color = FetchPalette.TextMuted, fontSize = 12.sp, maxLines = 1)
         }
-        Text(tr("Add"), color = FetchPalette.Accent, fontWeight = FontWeight.SemiBold)
+        Text(tr("Add"), color = FetchPalette.AccentText, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1006,7 +1006,7 @@ private fun CollectionField(
         modifier = Modifier.named(name).fillMaxWidth()
             .then(if (minHeight > 0) Modifier.heightIn(min = minHeight.dp, max = if (maxHeight > 0) maxHeight.dp else 400.dp) else Modifier)
             .clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
-            .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
+            .border(1.dp, FetchPalette.ControlOutline, RoundedCornerShape(8.dp)).padding(12.dp)
             .then(if (onEnter != null) Modifier.onEnterKey(onEnter) else Modifier)
     )
 }

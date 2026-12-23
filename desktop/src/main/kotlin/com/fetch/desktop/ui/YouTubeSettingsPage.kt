@@ -74,7 +74,7 @@ fun YouTubeSettingsPage(state: AppState) {
                             yt.hideAccounts()
                         }
                     ) {
-                        if (account.pageId == selected) Text(tr("Current"), color = FetchPalette.Accent, fontWeight = FontWeight.SemiBold)
+                        if (account.pageId == selected) Text(tr("Current"), color = FetchPalette.AccentText, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

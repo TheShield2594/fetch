@@ -197,7 +197,7 @@ fun TraktCommentsSection(state: AppState, preview: MetaPreview, meta: Meta?, isS
             view.items.isEmpty() && view.loading -> Text(tr("Loading comments…"), color = FetchPalette.TextMuted, modifier = Modifier.padding(horizontal = PageGutter))
             view.items.isEmpty() && view.error != null -> Text(view.error, color = FetchPalette.TextMuted, modifier = Modifier.padding(horizontal = PageGutter))
             view.items.isEmpty() -> Text(tr("No comments on Trakt yet."), color = FetchPalette.TextMuted, modifier = Modifier.padding(horizontal = PageGutter))
-            else -> LazyRow(contentPadding = PaddingValues(horizontal = PageGutter), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            else -> LazyRow(contentPadding = PaddingValues(horizontal = PageGutter), horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.arrowKeyRow()) {
                 items(view.items, key = { it.id }) { c ->
                     val hidden = c.hasSpoilerContent && c.id !in revealed.value
                     CommentCard(c, hidden) {
@@ -253,7 +253,7 @@ private fun CommentCard(c: TraktCommentReview, hidden: Boolean, onClick: () -> U
     val shape = RoundedCornerShape(12.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.width(380.dp).height(200.dp).clip(shape)
+        modifier = Modifier.width(380.dp).height(200.dp.withText()).clip(shape)
             .background(FetchPalette.Surface)
             .border(1.dp, FetchPalette.SurfaceHigh, shape)
             .fetchClickable(shape = shape, onClick = onClick)

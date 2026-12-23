@@ -161,13 +161,25 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
         }
         onDispose { UnfocusedKeys.handler = null }
     }
+    // Ctrl +, − and 0, wherever the keyboard is.
+    androidx.compose.runtime.DisposableEffect(state) {
+        TextZoom.change = { step -> state.setTextSize(step(state.settings.appearance.textSize)) }
+        onDispose { TextZoom.change = null }
+    }
+    // The player had the keyboard: back to what opened it.
+    val playing = state.playerSession != null
+    var wasPlaying by remember(state) { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(playing) {
+        if (!playing && wasPlaying && !UnfocusedKeys.focused) state.place.comeBack()
+        wasPlaying = playing
+    }
     val messages = @Composable {
         SnackbarHost(snackbar) { data ->
             Snackbar(
                 data,
                 containerColor = FetchPalette.SurfaceHigh,
                 contentColor = FetchPalette.TextPrimary,
-                actionColor = FetchPalette.Accent
+                actionColor = FetchPalette.AccentText
             )
         }
     }
@@ -183,7 +195,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
             messages = { if (state.playerSession == null) messages() }
         )
     }
-    FetchTheme {
+    FetchTheme { ScaledText(appearance.textSize) {
         androidx.compose.runtime.CompositionLocalProvider(LocalPanelHost provides panelHost) {
         @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
         Box(
@@ -215,21 +227,30 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                 Modifier.fillMaxSize().underPlayer { state.playerSession != null || FirstRunState.covering }
                     .padding(padding).background(MaterialTheme.colorScheme.background)
             ) {
+                // Each page's scrolling, for coming back to it. Settings is one page to this, with its own ways.
+                val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+                val places = state.place.let { state.placeIds }
+                val known = remember { mutableSetOf<Int>() }
+                LaunchedEffect(places) {
+                    (known - places).forEach(saved::removeState)
+                    known.clear()
+                    known += places
+                }
                 AnimatedContent(
-                    targetState = state.screen,
+                    targetState = OpenPage(state.screen, state.place),
                     // Detail pages share one key, so going from one title to another doesn't fade;
                     // so do Settings pages, so the rail stays put.
-                    contentKey = {
-                        when (it) {
-                            is Screen.Detail -> "detail"
-                            is Screen.Settings -> "settings"
-                            else -> it.toString()
-                        }
-                    },
+                    contentKey = OpenPage::transitionKey,
                     transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
                     modifier = Modifier.fillMaxSize().padding(start = SidebarWidth)
-                ) { screen ->
-                    when (screen) {
+                ) { page ->
+                    // Pages with one key are one to the animation: this one is the open page while it is
+                    // that kind, and what it last was while it fades out.
+                    val shown = remember { arrayOf(page) }
+                    val open = OpenPage(state.screen, state.place)
+                    if (open.transitionKey == page.transitionKey) shown[0] = open
+                    val screen = shown[0].screen
+                    saved.PageState(shown[0]) { when (screen) {
                         Screen.Home -> HomeScreen(state)
                         Screen.Search -> SearchScreen(state)
                         Screen.Discover -> DiscoverScreen(state)
@@ -237,19 +258,17 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                         Screen.Calendar -> CalendarScreen(state)
                         Screen.Stats -> StatsScreen(state)
                         Screen.LiveTv -> LiveTvScreen(state)
-                        // Read the live page, since Settings pages share one transition key.
                         is Screen.Settings -> ParentGate(state) {
-                            SettingsScreen(state, (state.screen as? Screen.Settings)?.page ?: screen.page)
+                            SettingsScreen(state, screen.page)
                         }
-                        // Read the live screen: a TMDB title's page swaps in its IMDb id once known.
-                        is Screen.Detail -> DetailScreen(state, (state.screen as? Screen.Detail)?.preview ?: screen.preview)
+                        is Screen.Detail -> DetailScreen(state, screen.preview)
                         is Screen.Person -> PersonScreen(state, screen)
                         is Screen.SeeAll -> SeeAllScreen(state, screen)
                         is Screen.Entity -> EntityScreen(state, screen)
                         is Screen.Folder -> FolderScreen(state, screen)
                         Screen.YouTube -> YouTubeScreen(state)
                         is Screen.YouTubeBrowse -> YouTubeBrowseScreen(state, screen.target)
-                    }
+                    } }
                 }
                 // The TV sidebar: Home, Discover (when it has its own entry), Search, Library,
                 // Settings. Addons lives in Settings › Content & Discovery, as on TV.
@@ -321,7 +340,23 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
         FirstRunHost(state)
         }
         }
+    } }
+}
+
+/** What the window shows: a screen, and the place in it. */
+private data class OpenPage(val screen: Screen, val place: PagePlace) {
+    /** Pages with the same key take each other's place without a fade: titles, and Settings' own pages, whose rail stays. */
+    val transitionKey: String get() = when (screen) {
+        is Screen.Detail -> "detail"
+        is Screen.Settings -> "settings"
+        else -> screen.toString()
     }
+}
+
+@Composable
+private fun androidx.compose.runtime.saveable.SaveableStateHolder.PageState(page: OpenPage, content: @Composable () -> Unit) {
+    if (page.screen is Screen.Settings) content()
+    else SaveableStateProvider(page.place.id) { PageHost(page.place, content) }
 }
 
 /** The TV's poster long-press options, as its [ActionsMenuArea]. */
@@ -441,6 +476,11 @@ private fun appShortcut(state: AppState, event: androidx.compose.ui.input.key.Ke
         (event.key == Key.Escape || (event.key == Key.Backspace && state.screen is Screen.Detail)) &&
             state.canGoBack -> {
             state.back()
+            true
+        }
+        // With nothing focused (after a click opened the page) the arrows start where the keyboard was.
+        !UnfocusedKeys.focused && event.isPlainKeyDown() && event.key in arrowDirections && state.screen !is Screen.Settings -> {
+            state.place.enter()
             true
         }
         else -> false

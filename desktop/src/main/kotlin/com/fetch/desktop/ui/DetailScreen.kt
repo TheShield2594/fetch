@@ -526,7 +526,7 @@ private fun SummaryCard(title: String, body: String, onClick: () -> Unit, modifi
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         modifier = modifier
-            .height(150.dp)
+            .heightIn(min = 150.dp)
             .clip(shape)
             .background(FetchPalette.Surface.copy(alpha = 0.92f))
             .border(if (hovered) 2.dp else 1.dp, if (hovered) Color.White else FetchPalette.SurfaceHigh, shape)
@@ -556,6 +556,7 @@ private fun SourceCard(
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
+            .remembersFocus()
             .clip(shape)
             .background(FetchPalette.Surface.copy(alpha = 0.92f))
             .border(
@@ -573,7 +574,7 @@ private fun SourceCard(
             .padding(horizontal = 24.dp, vertical = 20.dp)
     ) {
         val overline = "BEST MATCH".takeIf { isBest }
-        if (overline != null) Text(overline, style = OverlineStyle, color = FetchPalette.Accent)
+        if (overline != null) Text(overline, style = OverlineStyle, color = FetchPalette.AccentText)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 stream.addonName.ifBlank { "Source" },
@@ -646,8 +647,8 @@ private fun SourcesLayer(state: AppState) {
         }
         slide.AnimatedVisibility(
             { it },
-            enter = slideInHorizontally { it } + fadeIn(),
-            exit = slideOutHorizontally { it } + fadeOut(),
+            enter = if (FetchPalette.ReduceMotion) fadeIn() else slideInHorizontally { it } + fadeIn(),
+            exit = if (FetchPalette.ReduceMotion) fadeOut() else slideOutHorizontally { it } + fadeOut(),
             modifier = Modifier.align(Alignment.CenterEnd)
         ) {
             state.sources?.let { sources ->
@@ -785,7 +786,7 @@ private fun Episodes(
     Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(horizontal = PageGutter)) {
         Text(tr("Episodes"), style = MaterialTheme.typography.titleLarge)
         if (seasons.size > 1) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.arrowKeyRow()) {
                 items(seasons) { s ->
                     SeasonTab(label = if (s == 0) tr("Specials") else tr("Season %1\$s", s), selected = s == season, onClick = { season = s })
                 }
@@ -836,6 +837,7 @@ private fun EpisodeCard(video: Video, selected: Boolean, watched: Boolean, progr
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .width(300.dp)
+            .remembersFocus()
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
@@ -940,7 +942,8 @@ private fun Cast(cast: List<MetaCastMember>, onOpen: (MetaCastMember) -> Unit) {
             LazyRow(
                 state = state,
                 contentPadding = PaddingValues(horizontal = PageGutter),
-                horizontalArrangement = Arrangement.spacedBy(20.dp)
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.arrowKeyRow()
             ) {
                 items(cast.take(30)) { member ->
                     val interaction = remember { MutableInteractionSource() }
@@ -1047,7 +1050,7 @@ private fun Companies(companies: List<Pair<MetaCompany, TmdbEntityKind>>, onOpen
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(tr("Production"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PageGutter))
         HoverPagedRow(arrowTop = 0.dp) { state ->
-            LazyRow(state = state, contentPadding = PaddingValues(horizontal = PageGutter), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            LazyRow(state = state, contentPadding = PaddingValues(horizontal = PageGutter), horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.arrowKeyRow()) {
                 items(companies) { (company, kind) ->
                     val interaction = remember { MutableInteractionSource() }
                     val hovered by interaction.collectIsHoveredAsState()
@@ -1055,7 +1058,7 @@ private fun Companies(companies: List<Pair<MetaCompany, TmdbEntityKind>>, onOpen
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .height(72.dp)
+                            .height(72.dp.withText())
                             .widthIn(min = 120.dp, max = 220.dp)
                             .clip(shape)
                             .background(if (company.logo != null) Color.White.copy(alpha = 0.92f) else FetchPalette.SurfaceRaised)

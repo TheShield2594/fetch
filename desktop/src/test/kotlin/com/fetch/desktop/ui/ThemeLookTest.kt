@@ -1,6 +1,7 @@
 package com.fetch.desktop.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import com.fetch.desktop.data.AppearanceSettings
 import com.fetch.tv.domain.model.AppFont
 import com.fetch.tv.domain.model.AppTheme
@@ -46,6 +47,43 @@ class ThemeLookTest {
         val bright = CustomThemeColors.solid(0xEC70A9)
         assertFalse(customAccentAdjusted(bright))
         assertEquals(Color(0xFFEC70A9), customAccent(bright))
+    }
+
+    /** Every built-in theme's look, as FetchPalette has it while [check] runs. */
+    private fun withEachTheme(check: (String) -> Unit) {
+        try {
+            AppTheme.entries.filter { it != AppTheme.CUSTOM }.forEach { theme ->
+                listOf(AppearanceSettings(), AppearanceSettings(amoledMode = true), AppearanceSettings(highContrast = true)).forEach { look ->
+                    FetchPalette.setTheme(theme)
+                    FetchPalette.setAppearance(look)
+                    check("$theme $look")
+                }
+            }
+        } finally {
+            FetchPalette.setTheme(AppTheme.FETCH)
+            FetchPalette.setAppearance(AppearanceSettings())
+        }
+    }
+
+    @Test
+    fun `accent words read on every surface`() = withEachTheme { look ->
+        listOf(FetchPalette.Background, FetchPalette.Surface, FetchPalette.SurfaceRaised, FetchPalette.SurfaceHigh, FetchPalette.AccentDim).forEach {
+            assertTrue("$look: ${contrastRatio(FetchPalette.AccentText, it)}", contrastRatio(FetchPalette.AccentText, it) >= 4.5f)
+        }
+    }
+
+    @Test
+    fun `the edges of fields and check boxes can be seen`() = withEachTheme { look ->
+        listOf(FetchPalette.Background, FetchPalette.Surface, FetchPalette.SurfaceRaised).forEach {
+            assertTrue("$look: ${contrastRatio(FetchPalette.ControlOutline, it)}", contrastRatio(FetchPalette.ControlOutline, it) >= 3f)
+        }
+    }
+
+    @Test
+    fun `the words on a Delete button read, pointed at or not`() = withEachTheme { look ->
+        val label = readableOn(listOf(FetchPalette.Error))
+        assertTrue(look, contrastRatio(label, FetchPalette.Error) >= 4.5f)
+        assertTrue(look, contrastRatio(label, FetchPalette.Error.copy(alpha = 0.85f).compositeOver(FetchPalette.SurfaceRaised)) >= 4.5f)
     }
 
     @Test

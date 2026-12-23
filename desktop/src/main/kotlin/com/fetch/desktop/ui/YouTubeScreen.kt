@@ -260,7 +260,7 @@ private fun YouTubeSearchBar(yt: YouTubeState) {
                 .fillMaxWidth()
                 .clip(shape)
                 .background(FetchPalette.Surface)
-                .border(1.dp, FetchPalette.Outline, shape)
+                .border(1.dp, FetchPalette.ControlOutline, shape)
                 .padding(horizontal = 22.dp, vertical = 14.dp)
         ) {
             Icon(FetchIcons.Search, contentDescription = null, tint = FetchPalette.TextSecondary, modifier = Modifier.size(22.dp))
@@ -376,7 +376,7 @@ private fun <T> FilterMenu(label: String, selected: T, options: List<Pair<T, Str
             options.forEach { (value, text) ->
                 FetchMenuItem(
                     selected = value == selected,
-                    text = { Text(tr(text), color = if (value == selected) FetchPalette.Accent else Color.White) },
+                    text = { Text(tr(text), color = if (value == selected) FetchPalette.AccentText else Color.White) },
                     onClick = {
                         open = false
                         onPick(value)
@@ -425,6 +425,7 @@ private fun YouTubeGrid(state: AppState, key: YouTubeFeedKey, feed: YouTubeFeedS
             info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 8
         }
     }
+    RestoreScroll(grid)
     LaunchedEffect(nearEnd, shelf.videos.size) { if (nearEnd) yt.loadMore(key) }
     Box(modifier) {
         LazyVerticalGrid(
@@ -540,7 +541,8 @@ fun YouTubeShelfRow(
             LazyRow(
                 state = list,
                 contentPadding = PaddingValues(horizontal = PageGutter, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = Modifier.arrowKeyRow()
             ) {
                 items(videos, key = { "video|${it.videoId}" }) { video ->
                     YouTubeVideoCard(video, portrait = shorts, onClick = { onPlay(video) }, menu = { menu(video) })
@@ -595,6 +597,7 @@ fun YouTubeVideoCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
                 .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(width))
+                .remembersFocus()
                 .hoverable(interaction)
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
                 .pointerHoverIcon(PointerIcon.Hand)

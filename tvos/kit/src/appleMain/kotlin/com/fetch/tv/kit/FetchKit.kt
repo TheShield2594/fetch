@@ -1710,7 +1710,7 @@ class FetchKit internal constructor(
     val addonHealthOrders: List<AddonHealthOrder> = AddonHealthSort.entries.map { AddonHealthOrder(it.name, it.label) }
 
     /** The names addons gave when they loaded, by [DeviceAccount.addonKey]: what their health is kept under. */
-    private val knownNames = mutableMapOf<String, String>()
+    private val knownNames = AddonNames(files)
 
     /** Whether any request is on record, for an addon since removed or another profile's too: there is something to clear. */
     val hasAddonHealth: Boolean get() = !addonHealthLog.isEmpty

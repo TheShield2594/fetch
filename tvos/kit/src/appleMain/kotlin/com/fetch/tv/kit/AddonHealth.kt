@@ -1,5 +1,6 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.core.util.sha256
 import com.fetch.tv.data.remote.addon.AddonHealth
 import com.fetch.tv.data.remote.addon.AddonHealthCodec
 import com.fetch.tv.data.remote.addon.AddonHealthSample
@@ -11,6 +12,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 
 /** An order for Addons › Addon health; pass [key] to [FetchKit.addonHealth]. [label] is the app's English. */
 class AddonHealthOrder(val key: String, val label: String)
@@ -70,5 +74,28 @@ internal class AddonHealthLog(
     companion object {
         const val FILE = "addon-health.json"
         const val SAVE_DELAY_MS = 3_000L
+    }
+}
+
+/**
+ * The name each addon gave when it last loaded, by its address's key: health is kept under it, so
+ * an addon that is down when the app starts still shows its history. Kept in [FILE], with only a
+ * digest of the address, as an address can hold a debrid key and outlives the addon here.
+ */
+internal class AddonNames(private val files: DeviceFiles) {
+    private val names: MutableMap<String, String> =
+        files.read(FILE)?.let { runCatching { Json.decodeFromString(FORMAT, it) }.getOrNull() }.orEmpty().toMutableMap()
+
+    operator fun get(addonKey: String): String? = names[digest(addonKey)]
+
+    operator fun set(addonKey: String, name: String) {
+        if (names.put(digest(addonKey), name) != name) files.write(FILE, Json.encodeToString(FORMAT, names))
+    }
+
+    private fun digest(addonKey: String): String = sha256(addonKey.encodeToByteArray()).toHexString()
+
+    companion object {
+        const val FILE = "addon-names.json"
+        private val FORMAT = MapSerializer(String.serializer(), String.serializer())
     }
 }

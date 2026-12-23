@@ -70,7 +70,7 @@ class AddonHealthKitTest {
     }
 
     @Test
-    fun `an addon listed without a name keeps its health when switched off`() {
+    fun `an addon listed without a name keeps its health when it is down or switched off`() {
         val scope = TestScope()
         val files = MemoryFiles()
         val kit = kit(scope, files)
@@ -82,6 +82,12 @@ class AddonHealthKitTest {
         kit.catalog(loaded.single().catalogs.single(), 0, null) { _, _ -> }
         scope.testScheduler.advanceUntilIdle()
         assertTrue(kit.hasAddonHealth)
+
+        // Still on after a restart, with its manifest not loaded.
+        val restarted = kit(TestScope(), files).addonHealth("NAME").single()
+        assertEquals("Bad", restarted.name)
+        assertEquals(1, restarted.requests)
+        assertFalse(files.read(AddonNames.FILE)!!.contains("example"))
 
         // Asked for in another spelling of its address, it is still the loaded addon.
         assertEquals(loaded.single().id, kit.disableAddonAt("https://bad.example/manifest.json"))

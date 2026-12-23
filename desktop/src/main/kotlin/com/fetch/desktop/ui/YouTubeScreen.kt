@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.tv.ui.brand.BrandPalette
 
 import com.fetch.desktop.i18n.tr
@@ -139,7 +140,7 @@ fun YouTubeScreen(state: AppState) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 YouTubeFeed.entries.forEach { feed ->
-                    TabChip(feed.label, selected = yt.selectedFeed == feed, onClick = { yt.selectFeed(feed) })
+                    TabChip(feed.label, selected = yt.selectedFeed == feed, role = Role.Tab, onClick = { yt.selectFeed(feed) })
                 }
                 Spacer(Modifier.weight(1f))
                 if (yt.selectedFeed != YouTubeFeed.SEARCH) {
@@ -221,8 +222,9 @@ private fun YouTubeUnavailable(state: AppState) {
     }
 }
 
+/** [role] null: not one of several, whatever [selected] fills in (a suggestion, a menu's pill). */
 @Composable
-private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun TabChip(label: String, selected: Boolean, role: Role? = Role.RadioButton, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Text(
@@ -239,6 +241,7 @@ private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
                     else -> Color.White.copy(alpha = 0.07f)
                 }
             )
+            .choice(selected.takeIf { role != null }, role ?: Role.Button)
             .fetchClickable(interaction, RoundedCornerShape(50), onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 9.dp)
     )
@@ -269,7 +272,7 @@ private fun YouTubeSearchBar(yt: YouTubeState) {
                     singleLine = true,
                     textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
                     cursorBrush = SolidColor(FetchPalette.Accent),
-                    modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
+                    modifier = Modifier.named(tr("Search YouTube")).fillMaxWidth().onPreviewKeyEvent { e ->
                         if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
                             yt.search()
                             true
@@ -293,7 +296,7 @@ private fun YouTubeSearchBar(yt: YouTubeState) {
                     color = FetchPalette.TextMuted,
                     modifier = Modifier.align(Alignment.CenterVertically).padding(end = 4.dp)
                 )
-                chips.forEach { text -> TabChip(text, selected = false, onClick = { yt.search(text) }) }
+                chips.forEach { text -> TabChip(text, selected = false, role = null, onClick = { yt.search(text) }) }
                 if (yt.searchQuery.isBlank()) {
                     Text(
                         tr("Clear recent searches"),
@@ -368,10 +371,11 @@ private fun <T> FilterMenu(label: String, selected: T, options: List<Pair<T, Str
     var open by remember { mutableStateOf(false) }
     val current = options.firstOrNull { it.first == selected }?.second.orEmpty()
     Box {
-        TabChip("$label: ${tr(current)}", selected = selected != options.first().first, onClick = { open = true })
+        TabChip("$label: ${tr(current)}", selected = selected != options.first().first, role = null, onClick = { open = true })
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = FetchPalette.SurfaceRaised) {
             options.forEach { (value, text) ->
                 FetchMenuItem(
+                    selected = value == selected,
                     text = { Text(tr(text), color = if (value == selected) FetchPalette.Accent else Color.White) },
                     onClick = {
                         open = false
@@ -592,7 +596,7 @@ fun YouTubeVideoCard(
             modifier = Modifier
                 .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(width))
                 .hoverable(interaction)
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
                 .pointerHoverIcon(PointerIcon.Hand)
         ) {
             Box(
@@ -605,7 +609,7 @@ fun YouTubeVideoCard(
                     .then(if (hovered) Modifier.border(3.dp, Color.White, corner) else Modifier)
                     .fetchFocusRing(interaction, corner)
             ) {
-                AsyncImage(model = video.thumbnailUrl, contentDescription = video.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                AsyncImage(model = video.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 val badge = if (video.isLive) "LIVE" else video.duration
                 badge?.let {
                     Text(
@@ -669,7 +673,7 @@ fun YouTubeLinkCard(link: YouTubeLink, onClick: () -> Unit, fillWidth: Boolean =
             contentAlignment = Alignment.Center
         ) {
             if (link.thumbnailUrl != null) {
-                AsyncImage(model = link.thumbnailUrl, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                AsyncImage(model = link.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
                 Icon(if (channel) YouTubeIcon else FetchIcons.List, contentDescription = null, tint = FetchPalette.TextSecondary, modifier = Modifier.size(40.dp))
             }
@@ -812,6 +816,7 @@ fun YouTubePlaylistDialog(yt: YouTubeState) {
                         BasicTextField(
                             value = name,
                             onValueChange = { name = it },
+                            modifier = Modifier.named(tr("Playlist name")),
                             singleLine = true,
                             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
                             cursorBrush = SolidColor(FetchPalette.Accent),

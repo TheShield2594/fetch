@@ -126,6 +126,8 @@ internal fun SettingsTextField(
             TextCommit.pending(text, latestValue, lastSaved)?.let(latestCommit)
         }
     }
+    Announce(if (savedShown) tr("Saved") else null)
+    val name = LocalSettingName.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (savedShown) Text(tr("Saved"), color = FetchPalette.TextMuted, fontSize = 13.sp)
         BasicTextField(
@@ -136,6 +138,7 @@ internal fun SettingsTextField(
             textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 15.sp),
             cursorBrush = SolidColor(FetchPalette.Accent),
             modifier = Modifier
+                .then(if (name != null) Modifier.named(name) else Modifier)
                 .width(width)
                 .focusRequester(focus)
                 .clip(RoundedCornerShape(8.dp))
@@ -185,6 +188,8 @@ internal fun InputField(
     placeholder: String,
     modifier: Modifier = Modifier.fillMaxWidth(),
     secret: Boolean = false,
+    /** What a screen reader calls it: the setting's title or the [placeholder] when not given. */
+    name: String = LocalSettingName.current ?: placeholder,
     onEnter: () -> Unit = {}
 ) {
     BasicTextField(
@@ -201,7 +206,7 @@ internal fun InputField(
                 field()
             }
         },
-        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
+        modifier = modifier.named(name).clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
             .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)
             .onEnterKey(onEnter)
     )

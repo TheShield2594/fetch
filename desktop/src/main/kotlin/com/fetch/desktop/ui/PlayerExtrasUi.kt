@@ -1,5 +1,7 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.Role
 import java.util.concurrent.atomic.AtomicBoolean
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
@@ -278,7 +280,7 @@ private fun SkipSegmentButton(
                 .background(Color.Black.copy(alpha = 0.72f))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
                 .fetchFocusRing(interaction, RoundedCornerShape(12.dp))
-                .clickable(interactionSource = interaction, indication = null) {
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
                     session.controls.seekTo(SkipButtonRules.target(segment, session.segments, mpv.duration))
                 }
                 .pointerHoverIcon(PointerIcon.Hand)
@@ -301,7 +303,7 @@ private fun SkipSegmentButton(
                             .padding(start = 8.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .fetchFocusRing(report, RoundedCornerShape(6.dp))
-                            .clickable(interactionSource = report, indication = LocalIndication.current) { onReport(segment) }
+                            .clickable(interactionSource = report, indication = LocalIndication.current, role = Role.Button) { onReport(segment) }
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -545,7 +547,7 @@ internal fun LazyListScope.subtitlePanelItems(state: AppState, session: PlayerSe
             PanelRow(
                 tr("Show all languages"),
                 detail = "$hidden in other languages hidden (Settings › Subtitles › Show only preferred languages)",
-                selected = false
+                selected = null
             ) { state.updateExtras { it.copy(subtitleOnlyPreferredLanguages = false) } }
         }
     }
@@ -600,7 +602,7 @@ internal fun LazyListScope.audioPanelExtraItems(state: AppState, session: Player
         Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("Night mode"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                ToggleChip(nightMode) { state.updateExtras { it.copy(nightMode = !it.nightMode) } }
+                ToggleChip(nightMode, name = tr("Night mode")) { state.updateExtras { it.copy(nightMode = !it.nightMode) } }
             }
             Text(tr("Quieten loud scenes while lifting quiet ones (Settings › Audio). Not applied to passthrough audio."), color = FetchPalette.TextMuted, fontSize = 12.sp)
         }
@@ -658,15 +660,17 @@ private fun SubtitleStylePanel(state: AppState, session: PlayerSession, modifier
                     val opacity = SubtitleStyle.opacityPercent(current)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(if (hdr) tr("Opacity (HDR)") else tr("Opacity"), color = FetchPalette.TextMuted, fontSize = 13.sp, modifier = Modifier.width(90.dp))
-                        Stepper("$opacity%",
-                            onMinus = {
-                                val color = SubtitleStyle.withOpacity(current, (opacity - 10).coerceAtLeast(0))
-                                if (hdr) state.updateExtras { it.copy(subtitleHdrColor = color) } else state.updatePlayerSettings { it.copy(subtitleColor = color) }
-                            },
-                            onPlus = {
-                                val color = SubtitleStyle.withOpacity(current, (opacity + 10).coerceAtMost(100))
-                                if (hdr) state.updateExtras { it.copy(subtitleHdrColor = color) } else state.updatePlayerSettings { it.copy(subtitleColor = color) }
-                            })
+                        CompositionLocalProvider(LocalSettingName provides if (hdr) tr("Opacity (HDR)") else tr("Opacity")) {
+                            Stepper("$opacity%",
+                                onMinus = {
+                                    val color = SubtitleStyle.withOpacity(current, (opacity - 10).coerceAtLeast(0))
+                                    if (hdr) state.updateExtras { it.copy(subtitleHdrColor = color) } else state.updatePlayerSettings { it.copy(subtitleColor = color) }
+                                },
+                                onPlus = {
+                                    val color = SubtitleStyle.withOpacity(current, (opacity + 10).coerceAtMost(100))
+                                    if (hdr) state.updateExtras { it.copy(subtitleHdrColor = color) } else state.updatePlayerSettings { it.copy(subtitleColor = color) }
+                                })
+                        }
                     }
                 }
             }
@@ -698,7 +702,7 @@ private fun SubtitleStylePanel(state: AppState, session: PlayerSession, modifier
                 Stepper(if (p.subtitlePosition >= 100) "Bottom" else "${100 - p.subtitlePosition}% up",
                     onMinus = { state.updatePlayerSettings { it.copy(subtitlePosition = (it.subtitlePosition + 5).coerceAtMost(SubtitleStyle.MAX_POSITION)) } },
                     onPlus = { state.updatePlayerSettings { it.copy(subtitlePosition = (it.subtitlePosition - 5).coerceAtLeast(SubtitleStyle.MIN_POSITION)) } },
-                    minus = "▼", plus = "▲")
+                    minus = "▼", plus = "▲", less = tr("Move down"), more = tr("Move up"))
             }
             StyleCard(tr("Defaults")) {
                 SecondaryButton("Reset", onClick = {
@@ -725,22 +729,32 @@ private fun StyleCard(title: String, content: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.06f)).padding(14.dp)
     ) {
         Text(title, color = FetchPalette.TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        content()
+        CompositionLocalProvider(LocalSettingName provides title, content = content)
     }
 }
 
+/** The buttons are read as [less] and [more] with the card's title, and the value as it changes. */
 @Composable
-private fun Stepper(value: String, onMinus: () -> Unit, onPlus: () -> Unit, minus: String = "−", plus: String = "+") {
+private fun Stepper(
+    value: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    minus: String = "−",
+    plus: String = "+",
+    less: String = tr("Less"),
+    more: String = tr("More")
+) {
+    AnnounceChanges(value)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SecondaryButton(minus, onClick = onMinus)
+        SecondaryButton(minus, onClick = onMinus, modifier = Modifier.named(settingControlName(less)))
         Text(value, color = Color.White, fontSize = 16.sp, modifier = Modifier.width(90.dp))
-        SecondaryButton(plus, onClick = onPlus)
+        SecondaryButton(plus, onClick = onPlus, modifier = Modifier.named(settingControlName(more)))
     }
 }
 
 @Composable
-private fun ToggleChip(on: Boolean, onClick: () -> Unit) {
-    SecondaryButton(if (on) "On" else "Off", onClick = onClick, icon = if (on) FetchIcons.Check else null)
+private fun ToggleChip(on: Boolean, name: String = LocalSettingName.current.orEmpty(), onClick: () -> Unit) {
+    SecondaryButton(if (on) "On" else "Off", onClick = onClick, icon = if (on) FetchIcons.Check else null, modifier = Modifier.named(name).onOff(on))
 }
 
 @Composable
@@ -754,7 +768,9 @@ private fun ColorChip(hex: String, selected: Boolean, dim: Boolean = false, onCl
             .background(Color(argb).copy(alpha = if (dim) 0.35f else 1f))
             .border(if (selected) 3.dp else 1.dp, if (selected) FetchPalette.Accent else Color.White.copy(alpha = 0.3f), CircleShape)
             .fetchFocusRing(interaction, CircleShape)
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .named(settingControlName(ColorNames.of(hex)))
+            .choice(selected)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.RadioButton, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
     )
 }

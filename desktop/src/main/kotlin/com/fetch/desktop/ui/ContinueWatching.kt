@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import kotlinx.datetime.toKotlinLocalDate
 import kotlinx.datetime.toJavaLocalDate
 import com.fetch.desktop.i18n.tr
@@ -178,7 +179,7 @@ internal fun ContinueCard(
             modifier = Modifier
                 .width(style.width)
                 .hoverable(interaction)
-                .clickable(interactionSource = interaction, indication = null) { actions.onPlay(entry) }
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button) { actions.onPlay(entry) }
                 .pointerHoverIcon(PointerIcon.Hand)
         ) {
             Box(
@@ -191,11 +192,14 @@ internal fun ContinueCard(
                     .fetchFocusRing(keyFocused, shape)
             ) {
                 ArtPlaceholder(entry.name)
+                val cornerText = badge ?: if (entry.upNext) entry.nextUpBadge() else remainingLabel(entry)
                 val (art, isStill) = style.imageFor(entry)
                 if (art != null) {
                     AsyncImage(
                         model = art,
-                        contentDescription = entry.name,
+                        // The words over and under the picture too, which a description silences.
+                        contentDescription = listOfNotNull(style.nameFor(entry), episodeTag(entry.season, entry.episode), entry.episodeTitle, cornerText)
+                            .filter { it.isNotBlank() }.joinToString(", "),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                             .then(if (style.blurred(entry, isStill)) Modifier.blur(18.dp) else Modifier)
@@ -206,10 +210,9 @@ internal fun ContinueCard(
                     Modifier.fillMaxWidth().height(70.dp).align(Alignment.BottomCenter)
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))))
                 )
-                val corner = badge ?: if (entry.upNext) entry.nextUpBadge() else remainingLabel(entry)
-                if (corner != null) {
+                if (cornerText != null) {
                     Text(
-                        corner,
+                        cornerText,
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,

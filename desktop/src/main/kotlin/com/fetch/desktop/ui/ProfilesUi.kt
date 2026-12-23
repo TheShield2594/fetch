@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import com.fetch.desktop.accessibility.ScreenReader
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -374,19 +375,28 @@ sealed interface PinStep {
 @Composable
 fun PinFlow(profiles: ProfilesState, step: PinStep, onStep: (PinStep?) -> Unit) {
     var error by remember(step) { mutableStateOf((step as? PinStep.Create)?.takeIf { it.mismatch }?.let { tr("The PINs didn't match. Enter a new PIN again.") }) }
+    // Each refusal is said once it's known, also when the words are the same as last time.
+    var refusals by remember(step) { mutableStateOf(0) }
+    LaunchedEffect(step, refusals) { error?.let(ScreenReader::announce) }
+    fun refuse(why: String) {
+        error = why
+        refusals++
+    }
     val scope = rememberCoroutineScope()
     when (step) {
         is PinStep.Unlock -> PinDialog(step.heading, step.support, error, onDismiss = { onStep(null) }) { entered ->
             // A PIN set on another device is checked with the Fetch website.
+            error = null
             scope.launch {
                 when (val result = profiles.checkPin(step.profile, entered)) {
                     PinGate.Result.Ok -> {
                         onStep(null)
                         step.then()
                     }
-                    is PinGate.Result.Wrong -> error = result.message.takeIf { it.startsWith("Connect") }?.let { tr(it) }
-                        ?: tr("Incorrect PIN for %1\$s. Try again.", step.profile.name)
-                    is PinGate.Result.Locked -> error = tr("That’s a few too many tries. Take a break and try again in %1\$s.", com.fetch.tv.core.profile.PinWait.inWords(result.seconds))
+                    is PinGate.Result.Wrong -> refuse(
+                        result.message.takeIf { it.startsWith("Connect") }?.let { tr(it) } ?: tr("Incorrect PIN for %1\$s. Try again.", step.profile.name)
+                    )
+                    is PinGate.Result.Locked -> refuse(tr("That’s a few too many tries. Take a break and try again in %1\$s.", com.fetch.tv.core.profile.PinWait.inWords(result.seconds)))
                 }
             }
         }
@@ -396,7 +406,7 @@ fun PinFlow(profiles: ProfilesState, step: PinStep, onStep: (PinStep?) -> Unit) 
             error,
             onDismiss = { onStep(null) }
         ) { entered ->
-            if (ProfilePinHasher.isValidPin(entered)) onStep(PinStep.Confirm(step.profile, entered)) else error = tr("Use 4 to 8 digits.")
+            if (ProfilePinHasher.isValidPin(entered)) onStep(PinStep.Confirm(step.profile, entered)) else refuse(tr("Use 4 to 8 digits."))
         }
         is PinStep.Confirm -> PinDialog(tr("Confirm your new PIN."), tr("Re-enter the same digits to finish setup."), error, onDismiss = { onStep(null) }) { entered ->
             if (entered == step.first) {
@@ -415,6 +425,10 @@ fun PinDialog(heading: String, support: String?, error: String?, onDismiss: () -
     var value by remember(heading) { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(heading) { runCatching { focus.requestFocus() } }
+    val submit: () -> Unit = {
+        onSubmit(value)
+        value = ""
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FetchPalette.SurfaceRaised,
@@ -430,13 +444,12 @@ fun PinDialog(heading: String, support: String?, error: String?, onDismiss: () -
                     cursorBrush = SolidColor(FetchPalette.Accent),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier.width(260.dp).focusRequester(focus)
+                    modifier = Modifier.named(heading).width(260.dp).focusRequester(focus)
                         .clip(RoundedCornerShape(10.dp)).background(FetchPalette.Background)
                         .border(1.dp, FetchPalette.Outline, RoundedCornerShape(10.dp)).padding(14.dp)
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown && TextCommit.isEnter(event.key) && value.length >= 4) {
-                                onSubmit(value)
-                                value = ""
+                                submit()
                                 true
                             } else false
                         }
@@ -445,10 +458,7 @@ fun PinDialog(heading: String, support: String?, error: String?, onDismiss: () -
             }
         },
         confirmButton = {
-            PrimaryButton("OK", icon = null, enabled = value.length >= 4, onClick = {
-                onSubmit(value)
-                value = ""
-            })
+            PrimaryButton("OK", icon = null, enabled = value.length >= 4, onClick = submit)
         },
         dismissButton = { SecondaryButton("Cancel", onClick = onDismiss) }
     )

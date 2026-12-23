@@ -269,5 +269,14 @@ object UnfocusedKeys {
     var focused = false
     var handler: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
 
-    fun onKey(event: androidx.compose.ui.input.key.KeyEvent): Boolean = !focused && handler?.invoke(event) == true
+    /** How many open layers ([PanelLayer]) have the keyboard: their keys aren't lost ones. */
+    internal var layers = 0
+
+    /** The built-in player's keys, while it is open ([playerKeys]). */
+    internal var player: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
+
+    fun onKey(event: androidx.compose.ui.input.key.KeyEvent): Boolean = !focused && layers == 0 && handler?.invoke(event) == true
+
+    /** A key a layer had no use for, to what is under it: the player, or else the app. */
+    internal fun passOn(event: androidx.compose.ui.input.key.KeyEvent): Boolean = (player ?: handler)?.invoke(event) == true
 }

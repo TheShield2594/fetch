@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -60,7 +61,6 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -362,7 +362,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                 shouldStartDragAndDrop = { it.dragData() is DragData.FilesList },
                 target = dropTarget
             )
-            .onKeyEvent { event ->
+            .playerKeys { event ->
                 val press = PlayerKeys.map(event.key, event.isShiftPressed, event.isCtrlPressed, event.isAltPressed, event.isMetaPressed)
                 if (event.type == KeyEventType.KeyUp) {
                     held.release(event.key)
@@ -373,25 +373,25 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         heldSpeed = null
                         toast.show(tr("Speed %1\$s", tr(speedLabel(speed))))
                     }
-                    return@onKeyEvent false
+                    return@playerKeys false
                 }
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (event.type != KeyEventType.KeyDown) return@playerKeys false
                 val isRepeat = held.press(event.key)
                 // "Are you still watching?" from the sleep timer takes the keys while it's up.
                 if (sleepPrompt != null) {
-                    if (isRepeat) return@onKeyEvent true
+                    if (isRepeat) return@playerKeys true
                     when (event.key) {
                         Key.Enter, Key.NumPadEnter, Key.Spacebar -> state.answerSleepTimer(keepWatching = true)
                         Key.Escape -> state.answerSleepTimer(keepWatching = false)
-                        else -> return@onKeyEvent false
+                        else -> return@playerKeys false
                     }
-                    return@onKeyEvent true
+                    return@playerKeys true
                 }
-                press ?: return@onKeyEvent false
+                press ?: return@playerKeys false
                 // Letters go into a panel's text field, not to the player.
-                if (focus.typing && press.action != PlayerKeyAction.BACK) return@onKeyEvent false
+                if (focus.typing && press.action != PlayerKeyAction.BACK) return@playerKeys false
                 // A held key repeats only what's meant to repeat; the rest is still the player's.
-                if (!PlayerKeys.accepts(press, isRepeat)) return@onKeyEvent true
+                if (!PlayerKeys.accepts(press, isRepeat)) return@playerKeys true
                 if (helpOpen && press.action != PlayerKeyAction.HELP && press.action != PlayerKeyAction.BACK) helpOpen = false
                 fun seekNote(delta: Double) {
                     val to = (mpv.position + delta).coerceIn(0.0, mpv.duration.coerceAtLeast(0.0))
@@ -419,9 +419,9 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                     PlayerKeyAction.PLAY -> if (mpv.paused) controls.togglePause()
                     PlayerKeyAction.PAUSE -> if (!mpv.paused) controls.togglePause()
                     PlayerKeyAction.STOP -> leave()
-                    PlayerKeyAction.NEXT_EPISODE -> if (session.nextEpisode != null) state.playNextNow() else return@onKeyEvent false
+                    PlayerKeyAction.NEXT_EPISODE -> if (session.nextEpisode != null) state.playNextNow() else return@playerKeys false
                     PlayerKeyAction.CHANNEL_UP, PlayerKeyAction.CHANNEL_DOWN -> {
-                        if (session.channel == null) return@onKeyEvent false
+                        if (session.channel == null) return@playerKeys false
                         state.stepChannel(if (press.action == PlayerKeyAction.CHANNEL_UP) 1 else -1)
                     }
                     PlayerKeyAction.MEDIA_FAST_FORWARD -> if (canSeek) seekBy(10.0)
@@ -633,7 +633,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         },
                         valueRange = 0f..duration.toFloat().coerceAtLeast(0.01f),
                         // Mouse only: focused, it would take the arrow keys from the player's seek.
-                        modifier = Modifier.focusProperties { canFocus = false },
+                        modifier = Modifier.named(tr("Playback position")).focusProperties { canFocus = false },
                         colors = SliderDefaults.colors(
                             thumbColor = FetchPalette.Accent,
                             activeTrackColor = FetchPalette.Accent,
@@ -659,7 +659,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                                 modifier = Modifier.padding(start = 8.dp)
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .fetchFocusRing(timeInteraction, RoundedCornerShape(6.dp))
-                                    .clickable(interactionSource = timeInteraction, indication = null) { showRemaining = !showRemaining }
+                                    .clickable(interactionSource = timeInteraction, indication = null, role = Role.Button) { showRemaining = !showRemaining }
                                     .padding(horizontal = 6.dp, vertical = 4.dp)
                             )
                             // Resumed: back to the start, for the first minute after (#763).
@@ -678,7 +678,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                             value = mpv.volume.toFloat().coerceIn(0f, MaxVolume),
                             onValueChange = { mpv.changeVolume(it.toDouble()) },
                             valueRange = 0f..MaxVolume,
-                            modifier = Modifier.width(120.dp).focusProperties { canFocus = false },
+                            modifier = Modifier.named(tr("Volume")).width(120.dp).focusProperties { canFocus = false },
                             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.3f))
                         )
                         if (awtWindow != null) {
@@ -737,7 +737,8 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
             StillWatchingOverlay(prompt.label, onContinue = { state.answerStillWatching(true) }, onStop = { state.answerStillWatching(false) })
         }
         // What went wrong and the ways out (#764): over everything but the side panels' Sources.
-        mpv.failure?.takeIf { session.panel == null && !session.tuning }?.let { failure ->
+        // The sleep timer's question comes first; help opens over it.
+        mpv.failure?.takeIf { session.panel == null && !session.tuning && sleepPrompt == null }?.let { failure ->
             PlayerErrorOverlay(state, session, failure, onClose = ::leave)
         }
         if (helpOpen) ShortcutHelpOverlay(onClose = { helpOpen = false })
@@ -797,7 +798,7 @@ private fun <T> ValueMenu(label: String, current: String, options: List<Pair<T, 
         SecondaryButton("$label: $current", onClick = { open = true }, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand))
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = FetchPalette.SurfaceRaised) {
             options.forEach { (value, text) ->
-                FetchMenuItem(text = { Text(text, color = if (value == selected) FetchPalette.Accent else Color.White) }, onClick = {
+                FetchMenuItem(selected = value == selected, text = { Text(text, color = if (value == selected) FetchPalette.Accent else Color.White) }, onClick = {
                     open = false
                     onPick(value)
                 })

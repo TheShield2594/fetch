@@ -153,7 +153,7 @@ private fun DialogField(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = FetchPalette.TextSecondary, fontSize = 13.sp)
-        InputField(value, onChange, placeholder, modifier.fillMaxWidth(), secret = secret, onEnter = onEnter)
+        InputField(value, onChange, placeholder, modifier.fillMaxWidth(), secret = secret, name = label, onEnter = onEnter)
     }
 }
 

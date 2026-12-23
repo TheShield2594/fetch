@@ -5,6 +5,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -271,7 +272,8 @@ private fun RailEntry(label: String, selected: Boolean, onClick: () -> Unit, mod
             )
             .fetchFocusRing(interaction, RoundedCornerShape(10.dp))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .choice(selected, Role.Tab)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 12.dp, vertical = 10.dp)
     )

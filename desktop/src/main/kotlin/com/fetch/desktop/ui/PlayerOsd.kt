@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fetch.desktop.accessibility.ScreenReader
 import com.fetch.desktop.i18n.tr
 import kotlinx.coroutines.delay
 
@@ -68,6 +69,8 @@ fun PlayerToastView(toast: PlayerToast, modifier: Modifier = Modifier) {
         delay(PlayerToast.VISIBLE_MS)
         toast.hide()
     }
+    // Said again when the same note is shown again.
+    LaunchedEffect(toast.shownAt) { toast.text?.let(ScreenReader::announce) }
     // The last text stays while it fades out.
     var last by remember { mutableStateOf("") }
     toast.text?.let { last = it }
@@ -86,24 +89,26 @@ fun PlayerToastView(toast: PlayerToast, modifier: Modifier = Modifier) {
 /** The `?` sheet (#763): every key the player answers to, from [PlayerKeys.Help]. A click anywhere closes it. */
 @Composable
 fun ShortcutHelpOverlay(onClose: () -> Unit) {
-    Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
-            .clickAway(onClose),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.widthIn(max = 620.dp).clip(RoundedCornerShape(16.dp)).background(FetchPalette.SurfaceRaised)
-                .verticalScroll(rememberScrollState()).padding(28.dp)
+    PanelLayer(onDismiss = onClose, passKeys = true) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
+                .clickAway(onClose),
+            contentAlignment = Alignment.Center
         ) {
-            Text(tr("Keyboard shortcuts"), color = FetchPalette.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            PlayerKeys.Help.forEach { (keys, what) ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(keys, color = FetchPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(180.dp))
-                    Text(tr(what), color = FetchPalette.TextSecondary, fontSize = 15.sp)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.widthIn(max = 620.dp).clip(RoundedCornerShape(16.dp)).background(FetchPalette.SurfaceRaised)
+                    .verticalScroll(rememberScrollState()).padding(28.dp)
+            ) {
+                Text(tr("Keyboard shortcuts"), color = FetchPalette.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                PlayerKeys.Help.forEach { (keys, what) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(keys, color = FetchPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(180.dp))
+                        Text(tr(what), color = FetchPalette.TextSecondary, fontSize = 15.sp)
+                    }
                 }
+                Text(tr("Press ? or Esc to close."), color = FetchPalette.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
-            Text(tr("Press ? or Esc to close."), color = FetchPalette.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

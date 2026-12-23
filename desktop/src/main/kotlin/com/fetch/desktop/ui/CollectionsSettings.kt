@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.tv.data.tracking.TraktPublicList
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
@@ -254,7 +255,7 @@ private fun ImportDialog(state: AppState, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("Paste Home folders JSON, as the TV's Export or the website gives it."), color = FetchPalette.TextSecondary)
-                CollectionField(text, tr("[ { \"id\": …, \"title\": …, \"folders\": [ … ] } ]"), onChange = { text = it; error = null }, singleLine = false, minHeight = 180)
+                CollectionField(text, tr("[ { \"id\": …, \"title\": …, \"folders\": [ … ] } ]"), onChange = { text = it; error = null }, singleLine = false, minHeight = 180, name = tr("Import Home folders"))
                 SegmentedChoices(replace, listOf(DropdownOption(false, "Add to mine"), DropdownOption(true, "Replace all of mine")), onSelect = { replace = it })
                 error?.let { Text(it, color = FetchPalette.Error) }
             }
@@ -290,7 +291,7 @@ private fun ExportDialog(json: String, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("The TV's format: import it on a TV, the website or another computer."), color = FetchPalette.TextSecondary)
-                CollectionField(json, "", onChange = {}, singleLine = false, minHeight = 220, maxHeight = 360, readOnly = true)
+                CollectionField(json, "", onChange = {}, singleLine = false, minHeight = 220, maxHeight = 360, readOnly = true, name = tr("Export Home folders"))
             }
         },
         confirmButton = { PrimaryButton("Copy", icon = null, onClick = { clipboard.setText(AnnotatedString(json)); onDismiss() }) },
@@ -510,7 +511,8 @@ private fun EmojiPicks(selected: String?, onPick: (String) -> Unit) {
                     .background(if (emoji == selected) FetchPalette.Accent else if (hovered) FetchPalette.TextPrimary.copy(alpha = 0.16f) else Color.Transparent)
                     .fetchFocusRing(interaction, RoundedCornerShape(8.dp))
                     .hoverable(interaction)
-                    .clickable(interactionSource = interaction, indication = null) { onPick(emoji) }
+                    .choice(emoji == selected)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onPick(emoji) }
                     .pointerHoverIcon(PointerIcon.Hand),
                 contentAlignment = Alignment.Center
             ) { Text(emoji, fontSize = 22.sp) }
@@ -548,7 +550,8 @@ private fun CheckRow(label: String, detail: String?, on: Boolean, onClick: () ->
             .background(if (hovered) FetchPalette.TextPrimary.copy(alpha = 0.06f) else Color.Transparent)
             .fetchFocusRing(interaction, RoundedCornerShape(8.dp))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .onOff(on)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Checkbox, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
@@ -983,6 +986,8 @@ private fun CollectionField(
     minHeight: Int = 0,
     maxHeight: Int = 0,
     readOnly: Boolean = false,
+    /** What a screen reader calls it. */
+    name: String = placeholder,
     onEnter: (() -> Unit)? = null
 ) {
     BasicTextField(
@@ -998,7 +1003,7 @@ private fun CollectionField(
                 field()
             }
         },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.named(name).fillMaxWidth()
             .then(if (minHeight > 0) Modifier.heightIn(min = minHeight.dp, max = if (maxHeight > 0) maxHeight.dp else 400.dp) else Modifier)
             .clip(RoundedCornerShape(8.dp)).background(FetchPalette.Background)
             .border(1.dp, FetchPalette.Outline, RoundedCornerShape(8.dp)).padding(12.dp)

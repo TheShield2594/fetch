@@ -87,9 +87,9 @@ private fun ImageBadge(badge: StreamBadge) {
     ) {
         AsyncImage(
             model = badge.imageURL,
-            contentDescription = badge.name,
+            contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.height(18.dp).widthIn(min = 34.dp, max = 92.dp).clip(BadgeShape)
+            modifier = Modifier.readAsText(badge.name).height(18.dp).widthIn(min = 34.dp, max = 92.dp).clip(BadgeShape)
         )
     }
 }
@@ -294,7 +294,7 @@ private fun AddBadgeUrl(state: StreamBadgesState) {
                         field()
                     }
                 },
-                modifier = Modifier
+                modifier = Modifier.named(tr("Fusion badge JSON URL"))
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
                     .background(FetchPalette.Background)

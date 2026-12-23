@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.home.libraryProvider
 import com.fetch.desktop.i18n.tr
 import com.fetch.desktop.poster.withCustomPosterUrls
@@ -165,6 +166,7 @@ fun LibraryScreen(state: AppState) {
                                     color = if (selected) Color.Black else Color.White,
                                     modifier = Modifier.clip(RoundedCornerShape(50))
                                         .background(if (selected) Color.White else Color.White.copy(alpha = 0.08f))
+                                        .choice(selected, Role.Tab)
                                         .fetchClickable(shape = RoundedCornerShape(50)) { listKey = list.key; query = LibraryQuery(sort = query.sort) }
                                         .padding(horizontal = 16.dp, vertical = 8.dp)
                                 )

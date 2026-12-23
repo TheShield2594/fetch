@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.poster.withCustomPosterUrls
 import com.fetch.desktop.poster.posterPatternFor
 import androidx.compose.animation.AnimatedVisibility
@@ -151,13 +152,14 @@ fun FolderTile(folder: CollectionFolder, onClick: () -> Unit, modifier: Modifier
             .clip(corner)
             .background(FetchPalette.SurfaceRaised)
             .then(if (hovered) Modifier.border(3.dp, Color.White, corner) else Modifier)
+            .named(folder.title)
             .fetchClickable(interaction, corner, onClick = onClick)
     ) {
         val image = folder.coverImageUrl?.takeIf { it.isNotBlank() }?.trim()
         // A focus GIF plays on hover, over the cover, as on TV.
         val gif = folder.focusGifUrl?.takeIf { hovered && folder.focusGifEnabled && it.isNotBlank() }
         when {
-            image != null -> AsyncImage(image, contentDescription = folder.title, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+            image != null -> AsyncImage(image, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
             !folder.coverEmoji.isNullOrBlank() -> Text(folder.coverEmoji.orEmpty(), fontSize = 48.sp, modifier = Modifier.align(Alignment.Center))
             else -> Text(
                 folder.title.take(2).uppercase(),
@@ -256,6 +258,7 @@ private fun FolderTabs(view: FolderView, selected: Int, onSelect: (Int) -> Unit)
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (on) FetchPalette.Accent else if (hovered) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.07f))
+                    .choice(on, Role.Tab)
                     .fetchClickable(interaction, RoundedCornerShape(50)) { onSelect(i) }
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             )

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -219,7 +220,7 @@ private fun CalendarRow(state: AppState, entry: WebsiteCalendarEntry, aired: Boo
             .clip(shape)
             .background(FetchPalette.Surface)
             .fetchFocusRing(interaction, shape)
-            .clickable(interactionSource = interaction, indication = null) { state.navigate(Screen.Detail(entry.toPreview())) }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button) { state.navigate(Screen.Detail(entry.toPreview())) }
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),

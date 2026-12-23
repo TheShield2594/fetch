@@ -508,5 +508,17 @@
   "Green": "Zelena",
   "Magenta": "Magenta",
   "Red": "Crvena",
-  "Orange": "Narandžasta"
+  "Orange": "Narandžasta",
+  "Addon health": "Stanje dodataka",
+  "Response times, failure rates and last errors": "Vremena odziva, stope neuspeha i poslednje greške",
+  "No requests yet": "Još nema zahteva",
+  "Median %@": "Medijana %@",
+  "Failure rate": "Stopa neuspeha",
+  "Last success %@": "Poslednji uspeh %@",
+  "No success yet": "Još nema uspeha",
+  "Failed %@ times in a row · consider disabling it": "Neuspeha zaredom: %@ · razmislite o isključivanju",
+  "Last error: %@": "Poslednja greška: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Za poslednjih %@ zahteva svakog dodatka za izvore, kataloge i detalje",
+  "Response time": "Vreme odziva",
+  "Last success": "Poslednji uspeh"
 }

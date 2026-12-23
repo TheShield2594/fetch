@@ -508,5 +508,17 @@
   "Green": "Verde",
   "Magenta": "Magenta",
   "Red": "Roșu",
-  "Orange": "Portocaliu"
+  "Orange": "Portocaliu",
+  "Addon health": "Starea complementelor",
+  "Response times, failure rates and last errors": "Timpi de răspuns, rate de eșec și ultimele erori",
+  "No requests yet": "Nicio solicitare încă",
+  "Median %@": "Mediană %@",
+  "Failure rate": "Rată de eșec",
+  "Last success %@": "Ultimul succes %@",
+  "No success yet": "Niciun succes încă",
+  "Failed %@ times in a row · consider disabling it": "Eșecuri la rând: %@ · ia în calcul dezactivarea",
+  "Last error: %@": "Ultima eroare: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Pentru ultimele %@ solicitări ale fiecărui complement pentru surse, cataloage și detalii",
+  "Response time": "Timp de răspuns",
+  "Last success": "Ultimul succes"
 }

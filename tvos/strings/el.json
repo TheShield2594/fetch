@@ -501,5 +501,17 @@
   "Green": "Πράσινο",
   "Magenta": "Ματζέντα",
   "Red": "Κόκκινο",
-  "Orange": "Πορτοκαλί"
+  "Orange": "Πορτοκαλί",
+  "Addon health": "Κατάσταση πρόσθετων",
+  "Response times, failure rates and last errors": "Χρόνοι απόκρισης, ποσοστά αποτυχίας και τελευταία σφάλματα",
+  "No requests yet": "Κανένα αίτημα ακόμη",
+  "Median %@": "Διάμεσος %@",
+  "Failure rate": "Ποσοστό αποτυχίας",
+  "Last success %@": "Τελευταία επιτυχία %@",
+  "No success yet": "Καμία επιτυχία ακόμη",
+  "Failed %@ times in a row · consider disabling it": "Απέτυχε %@ συνεχόμενες φορές · σκεφτείτε να το απενεργοποιήσετε",
+  "Last error: %@": "Τελευταίο σφάλμα: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Για τα τελευταία %@ αιτήματα κάθε πρόσθετου για πηγές, καταλόγους και λεπτομέρειες",
+  "Response time": "Χρόνος απόκρισης",
+  "Last success": "Τελευταία επιτυχία"
 }

@@ -501,5 +501,17 @@
   "Green": "பச்சை",
   "Magenta": "மெஜந்தா",
   "Red": "சிவப்பு",
-  "Orange": "ஆரஞ்சு"
+  "Orange": "ஆரஞ்சு",
+  "Addon health": "ஆட்ஆன்களின் நிலை",
+  "Response times, failure rates and last errors": "பதிலளிக்கும் நேரம், தோல்வி விகிதம், கடைசிப் பிழைகள்",
+  "No requests yet": "இன்னும் கோரிக்கைகள் இல்லை",
+  "Median %@": "இடைநிலை %@",
+  "Failure rate": "தோல்வி விகிதம்",
+  "Last success %@": "கடைசி வெற்றி %@",
+  "No success yet": "இன்னும் வெற்றி இல்லை",
+  "Failed %@ times in a row · consider disabling it": "தொடர்ந்து %@ முறை தோல்வி · இதை முடக்குவதைக் கருத்தில் கொள்ளவும்",
+  "Last error: %@": "கடைசிப் பிழை: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "ஒவ்வொரு ஆட்ஆனும் பெற்ற கடைசி %@ மூலங்கள், பட்டியல்கள், விவரங்கள் கோரிக்கைகளின் அடிப்படையில்",
+  "Response time": "பதிலளிக்கும் நேரம்",
+  "Last success": "கடைசி வெற்றி"
 }

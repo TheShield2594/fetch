@@ -529,5 +529,17 @@
   "Green": "أخضر",
   "Magenta": "أرجواني",
   "Red": "أحمر",
-  "Orange": "برتقالي"
+  "Orange": "برتقالي",
+  "Addon health": "حالة الإضافات",
+  "Response times, failure rates and last errors": "أوقات الاستجابة ومعدلات الفشل وآخر الأخطاء",
+  "No requests yet": "لا توجد طلبات بعد",
+  "Median %@": "الوسيط %@",
+  "Failure rate": "معدل الفشل",
+  "Last success %@": "آخر نجاح %@",
+  "No success yet": "لا نجاح بعد",
+  "Failed %@ times in a row · consider disabling it": "فشلت %@ مرات متتالية · فكّر في تعطيلها",
+  "Last error: %@": "آخر خطأ: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "لآخر %@ طلب من كل إضافة للمصادر والكتالوجات والتفاصيل",
+  "Response time": "وقت الاستجابة",
+  "Last success": "آخر نجاح"
 }

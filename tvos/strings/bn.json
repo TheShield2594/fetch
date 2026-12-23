@@ -501,5 +501,17 @@
   "Green": "সবুজ",
   "Magenta": "ম্যাজেন্টা",
   "Red": "লাল",
-  "Orange": "কমলা"
+  "Orange": "কমলা",
+  "Addon health": "অ্যাডঅনের অবস্থা",
+  "Response times, failure rates and last errors": "সাড়া দেওয়ার সময়, ব্যর্থতার হার ও সর্বশেষ ত্রুটি",
+  "No requests yet": "এখনও কোনো অনুরোধ নেই",
+  "Median %@": "মধ্যক %@",
+  "Failure rate": "ব্যর্থতার হার",
+  "Last success %@": "সর্বশেষ সফল %@",
+  "No success yet": "এখনও সফল হয়নি",
+  "Failed %@ times in a row · consider disabling it": "পরপর %@ বার ব্যর্থ · এটি বন্ধ করার কথা ভাবুন",
+  "Last error: %@": "সর্বশেষ ত্রুটি: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "প্রতিটি অ্যাডঅনের স্ট্রিম, ক্যাটালগ ও বিবরণের সর্বশেষ %@টি অনুরোধের হিসাবে",
+  "Response time": "সাড়া দেওয়ার সময়",
+  "Last success": "সর্বশেষ সফল"
 }

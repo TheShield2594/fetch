@@ -501,5 +501,17 @@
   "Green": "E gjelbër",
   "Magenta": "Magenta",
   "Red": "E kuqe",
-  "Orange": "Portokalli"
+  "Orange": "Portokalli",
+  "Addon health": "Gjendja e shtesave",
+  "Response times, failure rates and last errors": "Kohët e përgjigjes, shkalla e dështimeve dhe gabimet e fundit",
+  "No requests yet": "Ende asnjë kërkesë",
+  "Median %@": "Mediana %@",
+  "Failure rate": "Shkalla e dështimeve",
+  "Last success %@": "Suksesi i fundit %@",
+  "No success yet": "Ende pa sukses",
+  "Failed %@ times in a row · consider disabling it": "Dështoi %@ herë radhazi · mendo ta çaktivizosh",
+  "Last error: %@": "Gabimi i fundit: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "Për %@ kërkesat e fundit të çdo shtese për burime, katalogë dhe detaje",
+  "Response time": "Koha e përgjigjes",
+  "Last success": "Suksesi i fundit"
 }

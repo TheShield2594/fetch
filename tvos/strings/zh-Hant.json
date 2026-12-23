@@ -494,5 +494,17 @@
   "Green": "綠色",
   "Magenta": "洋紅色",
   "Red": "紅色",
-  "Orange": "橙色"
+  "Orange": "橙色",
+  "Addon health": "擴充套件狀態",
+  "Response times, failure rates and last errors": "回應時間、失敗率和最近的錯誤",
+  "No requests yet": "尚無請求",
+  "Median %@": "中位數 %@",
+  "Failure rate": "失敗率",
+  "Last success %@": "上次成功：%@",
+  "No success yet": "尚未成功過",
+  "Failed %@ times in a row · consider disabling it": "連續失敗 %@ 次 · 建議停用",
+  "Last error: %@": "最近的錯誤：%@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "根據每個擴充套件最近 %@ 次片源、目錄和詳細資料請求",
+  "Response time": "回應時間",
+  "Last success": "上次成功"
 }

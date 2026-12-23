@@ -501,5 +501,17 @@
   "Green": "Grön",
   "Magenta": "Magenta",
   "Red": "Röd",
-  "Orange": "Orange"
+  "Orange": "Orange",
+  "Addon health": "Tilläggens status",
+  "Response times, failure rates and last errors": "Svarstider, felfrekvens och senaste fel",
+  "No requests yet": "Inga förfrågningar än",
+  "Median %@": "Median %@",
+  "Failure rate": "Felfrekvens",
+  "Last success %@": "Lyckades senast %@",
+  "No success yet": "Har inte lyckats än",
+  "Failed %@ times in a row · consider disabling it": "Misslyckades %@ gånger i rad · överväg att stänga av det",
+  "Last error: %@": "Senaste fel: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "För varje tilläggs senaste %@ förfrågningar om källor, kataloger och detaljer",
+  "Response time": "Svarstid",
+  "Last success": "Lyckades senast"
 }

@@ -515,5 +515,17 @@
   "Green": "ירוק",
   "Magenta": "מג'נטה",
   "Red": "אדום",
-  "Orange": "כתום"
+  "Orange": "כתום",
+  "Addon health": "מצב התוספים",
+  "Response times, failure rates and last errors": "זמני תגובה, שיעורי כשל ושגיאות אחרונות",
+  "No requests yet": "אין עדיין בקשות",
+  "Median %@": "חציון %@",
+  "Failure rate": "שיעור כשל",
+  "Last success %@": "הצלחה אחרונה %@",
+  "No success yet": "אין עדיין הצלחה",
+  "Failed %@ times in a row · consider disabling it": "נכשל %@ פעמים ברצף · כדאי לשקול להשבית אותו",
+  "Last error: %@": "שגיאה אחרונה: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "לפי %@ הבקשות האחרונות של כל תוסף למקורות, קטלוגים ופרטים",
+  "Response time": "זמן תגובה",
+  "Last success": "הצלחה אחרונה"
 }

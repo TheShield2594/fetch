@@ -39,6 +39,9 @@ import com.fetch.tv.data.history.ShuffleContinueWatching
 import com.fetch.tv.data.history.episodeTag
 import com.fetch.tv.data.history.remainingLabel
 import com.fetch.tv.data.remote.addon.AddonClient
+import com.fetch.tv.data.remote.addon.AddonHealth
+import com.fetch.tv.data.remote.addon.AddonHealthSort
+import com.fetch.tv.data.remote.addon.sortByHealth
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.data.website.api.WebsiteHelpReport
@@ -406,6 +409,9 @@ class FetchKit internal constructor(
     )
 
     private val account = DeviceAccount(files, secrets, http, deviceName, now, hubUrl)
+
+    /** How the addons answer: told of every request the addon client makes. */
+    private val addonHealthLog = AddonHealthLog(files, scope, now).also { addons.health = it }
 
     private val trakt = TraktLink(
         TraktClient(http, traktConfig, appVersion = appVersion),
@@ -1561,6 +1567,7 @@ class FetchKit internal constructor(
                 installed[addon.id] = addon
                 installedUrls[addon.id] = entry.manifestUrl
             }
+            knownNames[DeviceAccount.addonKey(entry.manifestUrl)] = addon.displayName
         }
         return installed.values.map { it.toSummary(manifestUrl = installedUrls.getValue(it.id)) }
     }
@@ -1575,6 +1582,7 @@ class FetchKit internal constructor(
         installed[addon.id] = addon
         installedUrls[addon.id] = url
         val key = DeviceAccount.addonKey(url)
+        knownNames[key] = addon.displayName
         val list = account.addons(currentSlot)
         val next = when {
             list.none { DeviceAccount.addonKey(it.manifestUrl) == key } -> list + DeviceAddon(url, enabled = true, name = addon.displayName)
@@ -1602,6 +1610,7 @@ class FetchKit internal constructor(
         val oldUrl = installedUrls[addonId]
         val oldKey = oldUrl?.let(DeviceAccount::addonKey)
         val newKey = DeviceAccount.addonKey(url)
+        knownNames[newKey] = addon.displayName
         val entry = DeviceAddon(url, enabled = true, name = addon.displayName)
         val list = account.addons(currentSlot)
         val next = if (oldKey == null || list.none { DeviceAccount.addonKey(it.manifestUrl) == oldKey }) {
@@ -1663,7 +1672,10 @@ class FetchKit internal constructor(
      */
     fun disabledAddons(): List<DisabledAddonSummary> = account.addons(currentSlot)
         .filter { !it.enabled }
-        .map { DisabledAddonSummary(it.manifestUrl, it.name ?: it.manifestUrl.substringAfter("://").substringBefore('/')) }
+        .map { DisabledAddonSummary(it.manifestUrl, listedName(it)) }
+
+    /** What an addon that isn't loaded is called: the name it had, else its address's host. */
+    private fun listedName(addon: DeviceAddon): String = addon.name ?: addon.manifestUrl.substringAfter("://").substringBefore('/')
 
     /** Switches a loaded addon off for this profile: it keeps its place, and isn't asked anything. */
     fun disableAddon(addonId: String) {
@@ -1673,6 +1685,14 @@ class FetchKit internal constructor(
         setAddonEnabled(url, false)
     }
 
+    /** As [disableAddon], for one of [addonHealth]'s, which may not have loaded; the loaded addon's id, if it had. */
+    fun disableAddonAt(manifestUrl: String): String? {
+        val key = DeviceAccount.addonKey(manifestUrl)
+        val loaded = installedUrls.entries.firstOrNull { DeviceAccount.addonKey(it.value) == key }?.key
+        if (loaded != null) disableAddon(loaded) else setAddonEnabled(manifestUrl, false)
+        return loaded
+    }
+
     /** Switches an addon from [disabledAddons] back on; load the addons again to see it. */
     fun enableAddon(manifestUrl: String) = setAddonEnabled(manifestUrl, true)
 
@@ -1680,8 +1700,52 @@ class FetchKit internal constructor(
         val key = DeviceAccount.addonKey(url)
         val current = account.addons(currentSlot)
         if (current.none { DeviceAccount.addonKey(it.manifestUrl) == key && it.enabled != enabled }) return
-        setAddons(current.map { if (DeviceAccount.addonKey(it.manifestUrl) == key) it.copy(enabled = enabled) else it })
+        // Named as it was while loaded, when the list has no name for it.
+        setAddons(current.map { if (DeviceAccount.addonKey(it.manifestUrl) == key) it.copy(enabled = enabled, name = it.name ?: knownNames[key]) else it })
     }
+
+    // --- Addon health ---
+
+    /** The orders Addon health can take, the first being the default. */
+    val addonHealthOrders: List<AddonHealthOrder> = AddonHealthSort.entries.map { AddonHealthOrder(it.name, it.label) }
+
+    /** The names addons gave when they loaded, by [DeviceAccount.addonKey]: what their health is kept under. */
+    private val knownNames = AddonNames(files)
+
+    /** Whether any request is on record, for an addon since removed or another profile's too: there is something to clear. */
+    val hasAddonHealth: Boolean get() = !addonHealthLog.isEmpty
+
+    /** How many of its last requests an addon's health covers. */
+    val addonHealthWindow: Int get() = AddonHealth.WINDOW_SIZE
+
+    /**
+     * How each of the profile's addons answered lately, in the order [orderKey] names: those that
+     * didn't load and those switched off too, as on the Android TV.
+     */
+    fun addonHealth(orderKey: String): List<AddonHealthSummary> {
+        // Requests are noted under the addon's own name, which it keeps here when it is off or stops loading.
+        val rows = account.addons(currentSlot).map { it to (knownNames[DeviceAccount.addonKey(it.manifestUrl)] ?: listedName(it)) }
+        // Health is kept by name: when two addons share one, it can't say which failed, so neither is offered to disable.
+        val sharedNames = rows.groupingBy { it.second }.eachCount().filterValues { it > 1 }.keys
+        val order = AddonHealthSort.entries.firstOrNull { it.name == orderKey } ?: AddonHealthSort.entries.first()
+        return sortByHealth(rows, { it.second }, { addonHealthLog.of(it.second) }, order).map { (addon, name) ->
+            val health = addonHealthLog.of(name) ?: AddonHealth(name)
+            AddonHealthSummary(
+                manifestUrl = addon.manifestUrl,
+                name = name,
+                requests = health.requests,
+                medianMs = health.p50LatencyMs ?: -1L,
+                failurePercent = (health.failureRate * 100).toInt(),
+                lastSuccessAtMs = health.lastSuccessAtMs ?: 0L,
+                lastError = health.lastError,
+                failuresInARow = health.consecutiveFailures,
+                suggestDisabling = health.shouldSuggestDisabling && addon.enabled && name !in sharedNames
+            )
+        }
+    }
+
+    /** Forgets every addon's request history; it starts again from the next request. */
+    fun clearAddonHealth() = addonHealthLog.clear()
 
     // --- Backup (the phone setup page, #1631) ---
 

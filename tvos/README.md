@@ -66,6 +66,9 @@ Once signed in, as on the Android TV app:
   the main profile has a PIN, a profile using its addons keeps the list it has here, and the
   Addons tab offers **Enter <main profile>'s PIN** to sync it; the main profile still asks for its
   PIN on the profile picker after.
+- **Addon health** (Addons tab): each addon's median response time, failure rate, last success and
+  last error over its last 50 requests, worst first or sorted your way, as on the Android TV.
+  Selecting one that keeps failing offers to disable it. Kept on this Apple TV only.
 - **Home** follows the profile's Home layout from the website: row order, names and hidden rows.
   **Settings › Home rows** lists every row (the addons' catalogs, the profile's Home folders and
   the built-in Live now, Watchlist and New episodes) with a switch for each, as the Android TV's

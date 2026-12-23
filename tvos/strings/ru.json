@@ -515,5 +515,17 @@
   "Green": "Зелёный",
   "Magenta": "Пурпурный",
   "Red": "Красный",
-  "Orange": "Оранжевый"
+  "Orange": "Оранжевый",
+  "Addon health": "Состояние аддонов",
+  "Response times, failure rates and last errors": "Время ответа, доля ошибок и последние ошибки",
+  "No requests yet": "Запросов ещё не было",
+  "Median %@": "Медиана %@",
+  "Failure rate": "Доля ошибок",
+  "Last success %@": "Последний успех %@",
+  "No success yet": "Успешных ответов ещё не было",
+  "Failed %@ times in a row · consider disabling it": "Ошибок подряд: %@ · возможно, стоит отключить",
+  "Last error: %@": "Последняя ошибка: %@",
+  "Over each addon’s last %@ requests for streams, catalogs and details": "По последним запросам каждого аддона (%@) на источники, каталоги и сведения",
+  "Response time": "Время ответа",
+  "Last success": "Последний успех"
 }

@@ -1101,6 +1101,14 @@ describe("the index.html preload", () => {
     expect(openAt("/link")).toEqual([]);
   });
 
+  it("isn't used by a profile switched to while the page's code loads", async () => {
+    const asked = openAt("/lists").length;
+    runtimeConfig.setProfileId("p2");
+    await api.getLists(undefined, { covers: true });
+    await listMembersApi.getSharedLists(undefined, { covers: true });
+    expect(fetchMock).toHaveBeenCalledTimes(asked + 2);
+  });
+
   it("isn't used long after the page opened", async () => {
     const asked = openAt("/lists").length;
     vi.spyOn(performance, "now").mockReturnValue(31_000);

@@ -99,6 +99,21 @@ describe("Discover while its sections load", () => {
     expect(screen.queryByText("Coming up")).toBeNull();
   });
 
+  it("keeps the rows below while an empty Coming up is asked for again", async () => {
+    const first = discover();
+    expect(await screen.findByText(RAIL)).toBeInTheDocument();
+    first.unmount();
+
+    // Past the freshness window, so the return visit asks again.
+    const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 10 * 60_000);
+    const asked = vi.mocked(api.getCalendar).mock.calls.length;
+    vi.mocked(api.getCalendar).mockImplementation(() => new Promise(() => {}));
+    discover();
+    await waitFor(() => expect(vi.mocked(api.getCalendar).mock.calls.length).toBeGreaterThan(asked));
+    expect(screen.getByText(RAIL)).toBeInTheDocument();
+    later.mockRestore();
+  });
+
   it("opens on the note when TMDB had no key last time, and forgets it once there is one", async () => {
     vi.mocked(api.getTrending).mockRejectedValue(noKey());
     const first = discover();

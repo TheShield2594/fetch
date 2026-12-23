@@ -196,14 +196,18 @@ const isInside = (child, parent) => {
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 };
 
-const accepts = (header, wanted) =>
-  typeof header === "string" &&
-  header.split(",").some((part) => {
-    const [coding, ...params] = part.trim().toLowerCase().split(";");
-    if (coding.trim() !== wanted && coding.trim() !== "*") return false;
-    const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
-    return !q || Number(q.slice(2)) > 0;
-  });
+const accepts = (header, wanted) => {
+  if (typeof header !== "string") return false;
+  const weights = new Map(
+    header.split(",").map((part) => {
+      const [coding, ...params] = part.trim().toLowerCase().split(";");
+      const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+      return [coding.trim(), q ? Number(q.slice(2)) : 1];
+    })
+  );
+  // `*` speaks only for codings the header doesn't name.
+  return (weights.get(wanted) ?? weights.get("*") ?? 0) > 0;
+};
 
 /**
  * What a static response needs to know about a body: serve's ETag (sha1 over

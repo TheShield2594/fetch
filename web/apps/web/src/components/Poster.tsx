@@ -58,6 +58,7 @@ export function Poster({
   alt,
   className = "",
   eager = false,
+  lead = false,
   sizes: sizesProp,
   variant = "poster",
 }: {
@@ -65,6 +66,8 @@ export function Poster({
   alt: string | null | undefined;
   className?: string | undefined;
   eager?: boolean | undefined;
+  /** The page's one big picture: drawn as it arrives rather than faded in. */
+  lead?: boolean | undefined;
   /** `sizes` attribute matching this poster's actual rendered width, so the browser picks the right srcset entry. */
   sizes?: string | undefined;
   /**
@@ -145,8 +148,7 @@ export function Poster({
   // `loaded` waits for React too, which on a phone is still busy with the rest
   // of the page: the picture sat downloaded and invisible for up to a second.
   // Its alt text stays unseen meanwhile, as the blur already stands in for it.
-  const isLead = eager && variant === "backdrop";
-  const visibility = isLead ? "text-transparent" : `transition-opacity duration-slow ${loaded ? "opacity-100" : "opacity-0"}`;
+  const visibility = lead ? "text-transparent" : `transition-opacity duration-slow ${loaded ? "opacity-100" : "opacity-0"}`;
 
   /*
    * Three layers in one slot, bottom to top: the title's tint, a w92 rendition

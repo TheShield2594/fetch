@@ -1,5 +1,6 @@
 import { type ReactNode, Suspense, useCallback, useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
+import { ErrorBoundary } from "../ErrorBoundary";
 import { AlertCircle, Check, RotateCcw } from "lucide-react";
 import {
   AUTO_PLAY_ADDONS_KEY,
@@ -291,14 +292,16 @@ function FieldControl({
     case "text":
       if (field.key === AUTO_PLAY_PATTERN_KEY) {
         return (
-          <Suspense fallback={<EditorLoading className="min-h-64 sm:col-span-2" />}>
-            <AutoPlayPatternEditor
-              label={field.label}
-              value={value as string}
-              placeholder={field.placeholder}
-              onChange={(next) => onChange(next)}
-            />
-          </Suspense>
+          <ErrorBoundary variant="section" name="the pattern editor">
+            <Suspense fallback={<EditorLoading className="min-h-64 sm:col-span-2" />}>
+              <AutoPlayPatternEditor
+                label={field.label}
+                value={value as string}
+                placeholder={field.placeholder}
+                onChange={(next) => onChange(next)}
+              />
+            </Suspense>
+          </ErrorBoundary>
         );
       }
       return (
@@ -745,16 +748,19 @@ function TvSettingsFormFor({
               Pictures on each stream for what its name says: 4K, HDR, Atmos and the like.
             </p>
           </div>
-          <Suspense fallback={<EditorLoading className="min-h-40" />}>
-            <StreamBadgesEditor
-              key={loadedAt}
-              rules={readBadgeRules(document)}
-              onChange={(update) => changeSince(edits, (current) => withBadgeRules(current, update(readBadgeRules(current))))}
-              placement={String(readTvValue(document, STREAM_BADGE_FEATURE, "stream_badge_placement") ?? "BOTTOM")}
-              showFileSize={readTvValue(document, STREAM_BADGE_FEATURE, "show_file_size_badges") !== false}
-              showAddon={readTvValue(document, STREAM_BADGE_FEATURE, "show_addon_logo") !== false}
-            />
-          </Suspense>
+          {/* Their own boundaries: an editor that fails to arrive mustn't take the unsaved settings with it. */}
+          <ErrorBoundary variant="section" name="the badge editor">
+            <Suspense fallback={<EditorLoading className="min-h-40" />}>
+              <StreamBadgesEditor
+                key={loadedAt}
+                rules={readBadgeRules(document)}
+                onChange={(update) => changeSince(edits, (current) => withBadgeRules(current, update(readBadgeRules(current))))}
+                placement={String(readTvValue(document, STREAM_BADGE_FEATURE, "stream_badge_placement") ?? "BOTTOM")}
+                showFileSize={readTvValue(document, STREAM_BADGE_FEATURE, "show_file_size_badges") !== false}
+                showAddon={readTvValue(document, STREAM_BADGE_FEATURE, "show_addon_logo") !== false}
+              />
+            </Suspense>
+          </ErrorBoundary>
         </section>
       )}
 

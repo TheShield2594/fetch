@@ -275,6 +275,8 @@ describe("caching validators and compression", () => {
 
       expect((await get("/assets/app-abc123.js", "gzip")).headers["content-encoding"]).toBe("gzip");
       expect((await get("/assets/app-abc123.js", "gzip, br;q=0")).headers["content-encoding"]).toBe("gzip");
+      expect((await get("/assets/app-abc123.js", "gzip, br;q=0, *;q=0.5")).headers["content-encoding"]).toBe("gzip");
+      expect((await get("/assets/app-abc123.js", "*")).headers["content-encoding"]).toBe("br");
       expect((await get("/assets/tiny-def456.css", "br")).headers["content-encoding"]).toBeUndefined();
       expect((await get("/", "gzip, br")).headers["content-encoding"]).toBe("gzip");
     } finally {

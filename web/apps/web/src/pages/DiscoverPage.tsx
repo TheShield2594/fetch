@@ -76,6 +76,15 @@ type AiRecommendationsResponse = { metas: TrendingMeta[]; reasons?: Record<strin
 type Watchlist = DiscoverWatchlist;
 
 
+/** Whether `value` has been true yet, for this `resetKey`. */
+const useOnceTrue = (value: boolean, resetKey: string | null): boolean => {
+  const [trueFor, setTrueFor] = useState<{ key: string | null } | null>(null);
+  const already = trueFor !== null && trueFor.key === resetKey;
+  // During render, as `useFrozenCandidates` does, so no frame misses it.
+  if (value && !already) setTrueFor({ key: resetKey });
+  return value || already;
+};
+
 let listsAsked: ReturnType<typeof api.getLists> | null = null;
 /**
  * The profile's lists, asked for once by the two sections that want them in the
@@ -832,6 +841,29 @@ export function DiscoverPage() {
     [seen, lead]
   );
 
+  // Whether each section is here at all is unknown until it has answered: with
+  // no TMDB key the lead and its rails give way to a short note, and "Because
+  // you watched" and "Coming up" are left out with nothing to show. So each
+  // one waits for those above it, and is drawn once in its place instead of
+  // jumping up or down the page. With a lead, all of them start below the fold.
+  // Once open, a section stays: a later refresh, or a switch of the trending
+  // window, is no reason to take away what is being looked at.
+  const trendingAnswered = useOnceTrue(
+    trendingNeedsTmdb || !trendingMovies.loading || trendingMovies.value.length > 0,
+    profileId
+  );
+  const becauseAnswered = useOnceTrue(
+    trendingAnswered &&
+      seenSettled &&
+      (!seedId || becauseValue.seed?.imdbId === seedId || becauseFailedFor === seedId),
+    profileId
+  );
+  const upcomingAnswered = useOnceTrue(becauseAnswered && (!calendar.loading || calendar.value.length > 0), profileId);
+  const watchlistAnswered = useOnceTrue(
+    upcomingAnswered && (!watchlistSection.loading || watchlist.list !== null),
+    profileId
+  );
+
   if (error && !hasContent) {
     return (
       <PageFrame>
@@ -993,18 +1025,6 @@ export function DiscoverPage() {
   };
 
   const watchlistRail = watchlist.items.filter((i) => !seen.has(i.id));
-  // Whether each section is here at all is unknown until it has answered: with
-  // no TMDB key the lead and its rails give way to a short note, and "Because
-  // you watched" and "Coming up" are left out with nothing to show. So each
-  // one waits for those above it, and is drawn once in its place instead of
-  // jumping up or down the page. With a lead, all of them start below the fold.
-  const trendingAnswered = trendingNeedsTmdb || !trendingMovies.loading || trendingMovies.value.length > 0;
-  const becauseAnswered =
-    trendingAnswered &&
-    seenSettled &&
-    (!seedId || becauseValue.seed?.imdbId === seedId || becauseFailedFor === seedId);
-  const upcomingAnswered = becauseAnswered && (!calendar.loading || calendar.value.length > 0);
-  const watchlistAnswered = upcomingAnswered && (!watchlistSection.loading || watchlist.list !== null);
   const becauseRail = because.value.seed?.imdbId === seedId ? unseen(because.value.metas) : [];
   // The AI picks answer to the same filter as every other rail (#1109): a
   // title already watched, or the one the lead is showing, is not a pick. The

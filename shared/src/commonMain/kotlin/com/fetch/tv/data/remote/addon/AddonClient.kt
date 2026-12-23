@@ -18,6 +18,7 @@ import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.Stream
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -56,6 +57,10 @@ class AddonClient(private val transport: AddonTransport) {
             val outcome = if (isEmpty(result)) AddonRequestOutcome.EMPTY else AddonRequestOutcome.SUCCESS
             observer.onRequest(addon.displayName, kind, outcome, currentTimeMillis() - start, null)
             return result
+        } catch (e: TimeoutCancellationException) {
+            // The caller's deadline ran out (a Home row's, say): the addon was too slow.
+            observer.onRequest(addon.displayName, kind, AddonRequestOutcome.TIMEOUT, currentTimeMillis() - start, "Timed out")
+            throw e
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -143,28 +148,7 @@ class AddonClient(private val transport: AddonTransport) {
         timeoutMs: Long = STREAM_TIMEOUT_MS
     ): List<AddonStreamResult> = coroutineScope {
         streamAddons(addons, type, videoId)
-            .map { addon ->
-                async {
-                    val start = currentTimeMillis()
-                    fun note(outcome: AddonRequestOutcome, error: String? = null) =
-                        health?.onRequest(addon.displayName, AddonRequestKind.STREAM, outcome, currentTimeMillis() - start, error)
-                    try {
-                        val response = withTimeoutOrNull(timeoutMs) {
-                            get(AddonUrls.stream(addon.baseUrl, type, videoId), StreamResponseDto.serializer())
-                        } ?: return@async AddonStreamResult(addon, emptyList(), "Timed out").also {
-                            note(AddonRequestOutcome.TIMEOUT, "Timed out")
-                        }
-                        val streams = response.streams.orEmpty().map { it.toDomain(addon.displayName, addon.logo) }
-                        note(if (streams.isEmpty()) AddonRequestOutcome.EMPTY else AddonRequestOutcome.SUCCESS)
-                        AddonStreamResult(addon, streams)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        note(AddonRequestOutcome.ERROR, e.message ?: "Request failed")
-                        AddonStreamResult(addon, emptyList(), e.message ?: "Request failed")
-                    }
-                }
-            }
+            .map { addon -> async { askForStreams(addon, type, videoId, timeoutMs) } }
             .awaitAll()
     }
 
@@ -183,20 +167,32 @@ class AddonClient(private val transport: AddonTransport) {
         timeoutMs: Long = STREAM_TIMEOUT_MS
     ): Flow<AddonStreamResult> = channelFlow {
         streamAddons(addons, type, videoId).forEach { addon ->
-            launch {
-                val result = try {
-                    val response = withTimeoutOrNull(timeoutMs) {
-                        get(AddonUrls.stream(addon.baseUrl, type, videoId), StreamResponseDto.serializer())
-                    }
-                    if (response == null) AddonStreamResult(addon, emptyList(), "Timed out")
-                    else AddonStreamResult(addon, response.streams.orEmpty().map { it.toDomain(addon.displayName, addon.logo) })
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    AddonStreamResult(addon, emptyList(), e.message ?: "Request failed")
-                }
-                send(result)
+            launch { send(askForStreams(addon, type, videoId, timeoutMs)) }
+        }
+    }
+
+    /** [addon]'s streams for [videoId], or why it gave none; how it went is told to [health]. */
+    private suspend fun askForStreams(addon: Addon, type: String, videoId: String, timeoutMs: Long): AddonStreamResult {
+        val start = currentTimeMillis()
+        fun note(outcome: AddonRequestOutcome, error: String? = null) =
+            health?.onRequest(addon.displayName, AddonRequestKind.STREAM, outcome, currentTimeMillis() - start, error)
+        return try {
+            val response = withTimeoutOrNull(timeoutMs) {
+                get(AddonUrls.stream(addon.baseUrl, type, videoId), StreamResponseDto.serializer())
             }
+            if (response == null) {
+                note(AddonRequestOutcome.TIMEOUT, "Timed out")
+                AddonStreamResult(addon, emptyList(), "Timed out")
+            } else {
+                val streams = response.streams.orEmpty().map { it.toDomain(addon.displayName, addon.logo) }
+                note(if (streams.isEmpty()) AddonRequestOutcome.EMPTY else AddonRequestOutcome.SUCCESS)
+                AddonStreamResult(addon, streams)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            note(AddonRequestOutcome.ERROR, e.message ?: "Request failed")
+            AddonStreamResult(addon, emptyList(), e.message ?: "Request failed")
         }
     }
 

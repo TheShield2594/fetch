@@ -680,9 +680,7 @@ final class AddonStore: ObservableObject {
 
     /// As [disable], from Addon health, where an addon that didn't load can be switched off too.
     func disable(manifestUrl: String) {
-        kit.disableAddonAt(manifestUrl: manifestUrl)
-        let off = Set(kit.disabledAddons().map(\.manifestUrl))
-        addons.removeAll { off.contains($0.manifestUrl) }
+        if let id = kit.disableAddonAt(manifestUrl: manifestUrl) { addons.removeAll { $0.id == id } }
         disabledAddons = kit.disabledAddons()
         addonsVersion += 1
         Task { await syncAccount() }

@@ -4,9 +4,12 @@ import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.AddonResource
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.ContentType
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -87,6 +90,41 @@ class AddonClientTest {
         assertEquals(listOf("fast", "slow", "stuck"), answers.map { it.addon.name })
         assertEquals("Timed out", answers.last().error)
         assertEquals("fast 1080p", answers.first().streams.single().name)
+    }
+
+    @Test
+    fun `streams as answered tell health how each addon did`() = runTest {
+        val http = FakeAddons { host, _ ->
+            when (host) {
+                "good" -> streams(host)
+                "down" -> AddonHttpResponse(503, "busy")
+                "empty" -> ok("""{"streams":[]}""")
+                else -> { delay(60_000); streams(host) }
+            }
+        }
+        val seen = mutableListOf<Seen>()
+        val client = AddonClient(http).apply { health = AddonRequestObserver { n, k, o, _, e -> seen += Seen(n, k, o, e) } }
+        client.streamsAsAnswered(listOf(addon("good", "stream"), addon("down", "stream"), addon("empty", "stream"), addon("slow", "stream")), "movie", "tt1").toList()
+        assertEquals(
+            mapOf("good" to AddonRequestOutcome.SUCCESS, "down" to AddonRequestOutcome.ERROR, "empty" to AddonRequestOutcome.EMPTY, "slow" to AddonRequestOutcome.TIMEOUT),
+            seen.associate { it.name to it.outcome }
+        )
+        assertEquals(4, seen.size)
+    }
+
+    @Test
+    fun `a catalog cut off by its row's deadline is a timeout - one left behind is not noted`() = runTest {
+        val http = FakeAddons { _, _ -> delay(60_000); ok("""{"metas":[]}""") }
+        val seen = mutableListOf<Seen>()
+        val client = AddonClient(http).apply { health = AddonRequestObserver { n, k, o, _, e -> seen += Seen(n, k, o, e) } }
+        val catalog = CatalogDescriptor(type = ContentType.MOVIE, id = "top", name = "Top")
+        assertNull(withTimeoutOrNull(1_000) { client.catalog(addon("slow", "catalog"), catalog) })
+        assertEquals(listOf(AddonRequestOutcome.TIMEOUT), seen.map { it.outcome })
+
+        val left = launch { client.catalog(addon("slow", "catalog"), catalog) }
+        delay(10)
+        left.cancelAndJoin()
+        assertEquals(1, seen.size)
     }
 
     @Test

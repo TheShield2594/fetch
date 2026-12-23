@@ -34,7 +34,11 @@ internal fun spotlightTitles(rows: List<List<MetaPreview>>, progress: ProgressFi
                 )
             }
         },
-        watched = { if (it.type == ContentType.SERIES) it.id in caughtUp else it.id in watched },
+        watched = { item ->
+            // By either id, as the history may have come from a tracker under the IMDb one.
+            val seen = if (item.type == ContentType.SERIES) caughtUp else watched
+            item.id in seen || item.imdbId in seen
+        },
         day = day
     )
 }

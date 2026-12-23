@@ -27,6 +27,18 @@ class SpotlightTest {
     }
 
     @Test
+    fun `a title watched under its IMDb id is left out`() {
+        val progress = ProgressFile(
+            watched = listOf("tt1"),
+            caughtUp = listOf(CaughtUpShow(contentId = "tt2", contentType = "series", name = "Done", lastVideoId = "tt2:1:1", at = 1))
+        )
+        val rows = listOf(
+            listOf(title("tmdb:1").copy(imdbId = "tt1"), title("tmdb:2", "series").copy(imdbId = "tt2"), title("a"), title("b"), title("c"))
+        )
+        assertEquals(setOf("a", "b", "c"), spotlightTitles(rows, progress, day = 1).map { it.id }.toSet())
+    }
+
+    @Test
     fun `an id both a movie and a show have appears once`() {
         val rows = listOf(listOf(title("tmdb:1"), title("a"), title("b")), listOf(title("tmdb:1", "series")))
         val picked = spotlightTitles(rows, ProgressFile(), day = 1).map { it.id }

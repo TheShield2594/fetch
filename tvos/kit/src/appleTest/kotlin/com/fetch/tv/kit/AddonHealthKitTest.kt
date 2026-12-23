@@ -20,7 +20,8 @@ class AddonHealthKitTest {
     private var clock = 1_000_000L
 
     private fun kit(scope: TestScope, files: MemoryFiles) = FetchKit(
-        AddonClient(AddonTransport { url ->
+        AddonClient(AddonTransport { asked ->
+            val url = asked.replace("BAD", "bad")
             when {
                 url == "https://good.example/manifest.json" -> AddonHttpResponse(200, manifest("good", "Good"))
                 url == "https://bad.example/manifest.json" -> AddonHttpResponse(200, manifest("bad", "Bad"))
@@ -66,5 +67,26 @@ class AddonHealthKitTest {
         kit.clearAddonHealth()
         assertTrue(kit.addonHealth("NAME").all { it.requests == 0 })
         assertNull(files.read(AddonHealthLog.FILE))
+    }
+
+    @Test
+    fun `an addon listed without a name keeps its health when switched off`() {
+        val scope = TestScope()
+        val files = MemoryFiles()
+        val kit = kit(scope, files)
+        assertFalse(kit.hasAddonHealth)
+        kit.adoptAddonLinks(listOf("https://BAD.example/manifest.json"))
+        val loaded = mutableListOf<AddonSummary>()
+        kit.loadAddons { addons, _ -> loaded += addons.orEmpty() }
+        scope.testScheduler.advanceUntilIdle()
+        kit.catalog(loaded.single().catalogs.single(), 0, null) { _, _ -> }
+        scope.testScheduler.advanceUntilIdle()
+        assertTrue(kit.hasAddonHealth)
+
+        // Asked for in another spelling of its address, it is still the loaded addon.
+        assertEquals(loaded.single().id, kit.disableAddonAt("https://bad.example/manifest.json"))
+        assertEquals(listOf("Bad"), kit.disabledAddons().map { it.name })
+        assertEquals(1, kit.addonHealth("NAME").single().requests)
+        assertEquals(1, kit(TestScope(), files).addonHealth("NAME").single().requests)
     }
 }

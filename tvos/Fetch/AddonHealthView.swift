@@ -28,7 +28,7 @@ struct AddonHealthView: View {
             }
             Section {
                 Button("Clear history", role: .destructive) { confirmClear = true }
-                    .disabled(addons.allSatisfy { $0.requests == 0 })
+                    .disabled(!store.kit.hasAddonHealth)
             }
         }
         .navigationTitle("Addon health")

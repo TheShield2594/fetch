@@ -47,6 +47,8 @@ internal class AddonHealthLog(
     private var health: Map<String, AddonHealth> = files.read(FILE)?.let(AddonHealthCodec::decode).orEmpty()
     private var saving: Job? = null
 
+    val isEmpty: Boolean get() = health.isEmpty()
+
     fun of(addonName: String): AddonHealth? = health[addonName]
 
     override fun onRequest(addonName: String, kind: AddonRequestKind, outcome: AddonRequestOutcome, latencyMs: Long, error: String?) {

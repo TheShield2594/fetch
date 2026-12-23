@@ -1,9 +1,13 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -17,8 +21,11 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.fetch.desktop.player.SubtitleStyle
 import com.fetch.tv.domain.model.PROFILE_AVATAR_COLORS
 import org.junit.Assert.assertEquals
@@ -103,6 +110,26 @@ class AccessibleControlsTest {
         text = "Off screen"
         waitForIdle()
         assertEquals(listOf("High"), said)
+    }
+
+    @Test
+    fun `a tab says once that it is selected, when it gets the focus or is picked`() = runComposeUiTest {
+        val said = mutableListOf<String>()
+        var picked by mutableStateOf(0)
+        setContent {
+            Column {
+                repeat(2) { i -> Box(Modifier.testTag("tab$i").size(40.dp).choice(picked == i, Role.Tab, said::add).fetchClickable { picked = i }) }
+            }
+        }
+        onNodeWithTag("tab0").requestFocus()
+        waitForIdle()
+        assertEquals(listOf("Selected"), said)
+        onNodeWithTag("tab1").requestFocus()
+        waitForIdle()
+        assertEquals("not selected yet", 1, said.size)
+        onNodeWithTag("tab1").performClick()
+        waitForIdle()
+        assertEquals(listOf("Selected", "Selected"), said)
     }
 
     @Test

@@ -602,7 +602,7 @@ internal fun LazyListScope.audioPanelExtraItems(state: AppState, session: Player
         Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("Night mode"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                ToggleChip(nightMode) { state.updateExtras { it.copy(nightMode = !it.nightMode) } }
+                ToggleChip(nightMode, name = tr("Night mode")) { state.updateExtras { it.copy(nightMode = !it.nightMode) } }
             }
             Text(tr("Quieten loud scenes while lifting quiet ones (Settings › Audio). Not applied to passthrough audio."), color = FetchPalette.TextMuted, fontSize = 12.sp)
         }
@@ -753,8 +753,8 @@ private fun Stepper(
 }
 
 @Composable
-private fun ToggleChip(on: Boolean, onClick: () -> Unit) {
-    SecondaryButton(if (on) "On" else "Off", onClick = onClick, icon = if (on) FetchIcons.Check else null, modifier = Modifier.named(LocalSettingName.current.orEmpty()).onOff(on))
+private fun ToggleChip(on: Boolean, name: String = LocalSettingName.current.orEmpty(), onClick: () -> Unit) {
+    SecondaryButton(if (on) "On" else "Off", onClick = onClick, icon = if (on) FetchIcons.Check else null, modifier = Modifier.named(name).onOff(on))
 }
 
 @Composable

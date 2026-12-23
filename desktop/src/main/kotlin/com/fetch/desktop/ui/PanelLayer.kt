@@ -200,8 +200,9 @@ private fun FocusRequester.tryFocus(): Boolean = runCatching { requestFocus() }.
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.hostInput(host: PanelHost?): Modifier = if (host == null) this else this
     .onPointerEvent(PointerEventType.Move, PointerEventPass.Initial) { host.onInput() }
-    .onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { host.onInput() }
-    .onPointerEvent(PointerEventType.Scroll, PointerEventPass.Initial) { host.onInput() }
+    // What closes Ambient Mode does nothing else: the panel under it can't be seen yet.
+    .onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { event -> if (host.onInput()) event.changes.forEach { it.consume() } }
+    .onPointerEvent(PointerEventType.Scroll, PointerEventPass.Initial) { event -> if (host.onInput()) event.changes.forEach { it.consume() } }
 
 private object WholeWindow : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) = IntOffset.Zero

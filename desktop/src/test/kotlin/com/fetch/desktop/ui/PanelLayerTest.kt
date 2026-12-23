@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -168,6 +170,23 @@ class PanelLayerTest {
         onNodeWithTag("two").performMouseInput { click() }
         onNodeWithTag("watch").performMouseInput { click() }
         assertEquals(listOf("two", "watch"), done)
+    }
+
+    @Test
+    fun `the click that closes Ambient Mode does nothing in the panel`() = runComposeUiTest {
+        val done = mutableListOf<String>()
+        var ambient by mutableStateOf(true)
+        val host = PanelHost(onInput = { ambient.also { ambient = false } }, hidden = { ambient }, messages = {})
+        page(mutableListOf()) {
+            CompositionLocalProvider(LocalPanelHost provides host) {
+                PanelLayer(onDismiss = {}) { Box(Modifier.testTag("play").size(40.dp).fetchClickable { done += "play" }) }
+            }
+        }
+        onNodeWithTag("play").performTouchInput { click() }
+        assertEquals(false, ambient)
+        assertEquals(emptyList<String>(), done)
+        onNodeWithTag("play").performTouchInput { click() }
+        assertEquals(listOf("play"), done)
     }
 
     @Test

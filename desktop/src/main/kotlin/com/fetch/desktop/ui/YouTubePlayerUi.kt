@@ -561,7 +561,7 @@ private fun YouTubeSidePanel(state: AppState, session: PlayerSession, extras: Yo
                                 }
                             }
                             else -> items(options, key = { it.playlistId }) { option: YouTubePlaylistOption ->
-                                YtRow(option.title, selected = option.containsVideo) { yt.togglePlayingPlaylist(option) }
+                                YtRow(option.title, selected = option.containsVideo, toggles = true) { yt.togglePlayingPlaylist(option) }
                             }
                         }
                         item { NewPlaylistRow(onCreate = yt::createPlayingPlaylist) }
@@ -622,8 +622,9 @@ private fun YtTab(label: String, selected: Boolean, role: Role = Role.RadioButto
     )
 }
 
+/** [toggles]: on or off by itself (in this playlist or not), rather than one picked of several. */
 @Composable
-private fun YtRow(title: String, detail: String? = null, selected: Boolean, onClick: () -> Unit) {
+private fun YtRow(title: String, detail: String? = null, selected: Boolean, toggles: Boolean = false, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Row(
@@ -641,7 +642,7 @@ private fun YtRow(title: String, detail: String? = null, selected: Boolean, onCl
             )
             .fetchFocusRing(interaction)
             .hoverable(interaction)
-            .choice(selected)
+            .then(if (toggles) Modifier.onOff(selected) else Modifier.choice(selected))
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 14.dp, vertical = 10.dp)

@@ -47,13 +47,17 @@ fun Modifier.readAsText(words: String): Modifier = semantics { text = AnnotatedS
  * what switches the page or panel, and a radio button for a value. Null [selected] is neither.
  */
 @Composable
-fun Modifier.choice(selected: Boolean?, role: Role = Role.RadioButton): Modifier {
+fun Modifier.choice(selected: Boolean?, role: Role = Role.RadioButton, say: (String) -> Unit = ScreenReader::announce): Modifier {
     if (selected == null) return this
     var focused by remember { mutableStateOf(false) }
     // Compose tells the reader nothing when this changes, so picking one would be silent.
-    AnnounceChanges(if (selected) tr("Selected") else null, enabled = focused)
-    // Orca says whether a radio button is picked, but not a tab.
-    if (role == Role.Tab && focused && selected) Announce(tr("Selected"))
+    // A tab says it on getting the focus too: Orca reads that of a radio button only.
+    var before by remember { mutableStateOf(selected) }
+    LaunchedEffect(focused, selected) {
+        val picked = selected && !before
+        before = selected
+        if (focused && selected && (picked || role == Role.Tab)) say(tr("Selected"))
+    }
     return onFocusChanged { focused = it.isFocused }.semantics {
         this.selected = selected
         this.role = role

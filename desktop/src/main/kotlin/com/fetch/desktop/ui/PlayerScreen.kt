@@ -737,7 +737,8 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
             StillWatchingOverlay(prompt.label, onContinue = { state.answerStillWatching(true) }, onStop = { state.answerStillWatching(false) })
         }
         // What went wrong and the ways out (#764): over everything but the side panels' Sources.
-        mpv.failure?.takeIf { session.panel == null && !session.tuning }?.let { failure ->
+        // The sleep timer's question comes first; help opens over it.
+        mpv.failure?.takeIf { session.panel == null && !session.tuning && sleepPrompt == null }?.let { failure ->
             PlayerErrorOverlay(state, session, failure, onClose = ::leave)
         }
         if (helpOpen) ShortcutHelpOverlay(onClose = { helpOpen = false })

@@ -188,23 +188,25 @@ internal fun SleepTimerButton(state: AppState, session: PlayerSession) {
 internal fun SleepTimerPrompt(secondsLeft: Int, onKeepWatching: () -> Unit, onExtend: () -> Unit, onStop: () -> Unit) {
     val opened = remember { secondsLeft }
     Announce("${tr("Are you still watching?")} ${tr("The sleep timer paused playback. The player closes in %d seconds.", opened)}")
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = 32.dp)
-        ) {
-            Text(tr("Are you still watching?"), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(
-                tr("The sleep timer paused playback. The player closes in %d seconds.", secondsLeft),
-                color = FetchPalette.TextSecondary,
-                fontSize = 17.sp,
-                textAlign = TextAlign.Center
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryButton("Keep watching", onClick = onKeepWatching)
-                SecondaryButton(tr("%d more minutes", SleepTimer.EXTEND_MINUTES), onClick = onExtend)
-                SecondaryButton("Stop", onClick = onStop)
+    PanelLayer(onDismiss = onStop) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = 32.dp)
+            ) {
+                Text(tr("Are you still watching?"), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(
+                    tr("The sleep timer paused playback. The player closes in %d seconds.", secondsLeft),
+                    color = FetchPalette.TextSecondary,
+                    fontSize = 17.sp,
+                    textAlign = TextAlign.Center
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PrimaryButton("Keep watching", onClick = onKeepWatching)
+                    SecondaryButton(tr("%d more minutes", SleepTimer.EXTEND_MINUTES), onClick = onExtend)
+                    SecondaryButton("Stop", onClick = onStop)
+                }
             }
         }
     }

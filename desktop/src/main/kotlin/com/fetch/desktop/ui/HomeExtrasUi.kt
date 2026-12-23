@@ -42,12 +42,13 @@ import java.util.Locale
 /**
  * Layout › Trailers › Focused Poster Trailer with the Hero location: the hero's title's trailer
  * plays over its backdrop after the trailer delay, muted unless "Play trailer muted" is off.
- * Never under the player. With the Expanded card location the card plays it instead ([CardStyle.trailer]).
+ * Never under the player or with Reduce motion on. With the Expanded card location the card plays it instead ([CardStyle.trailer]).
  */
 @Composable
 fun HeroTrailer(state: AppState, preview: MetaPreview?, height: androidx.compose.ui.unit.Dp) {
     val layout = state.settings.layout
     if (preview == null || !layout.focusedPosterTrailer || !layout.trailersEnabled || state.isPlaying) return
+    if (state.settings.appearance.reduceMotion) return
     if (layout.focusedPosterTrailerTarget != com.fetch.tv.domain.model.FocusedPosterTrailerPlaybackTarget.HERO_MEDIA) return
     val yt = preview.trailerYtIds.firstOrNull() ?: return
     androidx.compose.runtime.key(preview.id) {
@@ -65,12 +66,12 @@ fun HeroTrailer(state: AppState, preview: MetaPreview?, height: androidx.compose
 
 /**
  * A collection folder's hero video (set in the folder editor), looping behind its page, or
- * behind Home's hero while the folder's tile is pointed at, as on TV. Muted with "Play trailer muted".
+ * behind Home's hero while the folder's tile is pointed at, as on TV. Muted with "Play trailer muted"; not with Reduce motion on.
  */
 @Composable
 fun FolderHeroVideo(state: AppState, folder: com.fetch.tv.domain.model.CollectionFolder?, height: androidx.compose.ui.unit.Dp, startDelayMs: Long = 600) {
     val url = folder?.heroVideoUrl?.trim()?.takeIf { it.startsWith("http") } ?: return
-    if (state.isPlaying) return
+    if (state.isPlaying || state.settings.appearance.reduceMotion) return
     val layout = state.settings.layout
     androidx.compose.runtime.key(folder.id, url) {
         BackgroundVideo(

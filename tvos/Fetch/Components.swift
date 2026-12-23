@@ -57,6 +57,18 @@ enum ReleaseDate {
     }
 }
 
+/// What VoiceOver reads after a card's title: what the card shows besides it. A card's own label
+/// hides everything inside the button, and the lines under it never take focus.
+enum CardSpeech {
+    static func value(_ caption: String?, shuffle: Bool = false, ready: Bool = false) -> String {
+        var parts = (caption ?? "").components(separatedBy: " · ").filter { !$0.isEmpty }
+        // A shuffled Next Up's caption says it already.
+        if shuffle && !parts.contains(tr("Shuffle")) { parts.append(tr("Shuffle")) }
+        if ready { parts.append(tr("Ready tonight")) }
+        return parts.joined(separator: ", ")
+    }
+}
+
 /// A focusable poster with its title under it, in tvOS's card style.
 struct PosterCard: View {
     let name: String
@@ -98,7 +110,6 @@ struct PosterCard: View {
                             .padding(8)
                             .background(.black.opacity(0.6), in: Circle())
                             .padding(10)
-                            .accessibilityLabel(Text("Shuffle"))
                     }
                 }
                 .overlay(alignment: .topTrailing) {
@@ -108,12 +119,12 @@ struct PosterCard: View {
                             .frame(width: 18, height: 18)
                             .overlay(Circle().stroke(.black.opacity(0.6), lineWidth: 2))
                             .padding(12)
-                            .accessibilityLabel(Text("Ready tonight"))
                     }
                 }
             }
             .buttonStyle(.card)
             .accessibilityLabel(name)
+            .accessibilityValue(CardSpeech.value(caption, shuffle: shuffle, ready: ready))
             .focused($focused)
             .onChange(of: focused) { _, now in
                 if now { onFocus?() } else { onBlur?() }
@@ -218,6 +229,7 @@ struct LandscapeCard: View {
             }
             .buttonStyle(.card)
             .accessibilityLabel(meta.name)
+            .accessibilityValue(CardSpeech.value(caption))
             .focused($focused)
             .onChange(of: focused) { _, now in
                 if now { onFocus?() } else { onBlur?() }

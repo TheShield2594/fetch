@@ -151,6 +151,7 @@ object PlayerKeys {
         "Shift + S" to "Screenshot to Pictures",
         "Click the time" to "Elapsed / remaining",
         "? · F1" to "This list",
+        "Tab · Enter" to "To the buttons · press one (Esc goes back to the picture)",
         "Esc" to "Close a panel, leave fullscreen, then the player"
     )
 }

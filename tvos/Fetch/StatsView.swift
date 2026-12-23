@@ -179,13 +179,15 @@ struct StatsView: View {
 
     /// A top-rated title: its page, and its rating under it.
     private func ratedCard(_ title: RatedTitleSummary, outOf: Int) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let rated = title.rating.map { outOf == 10 ? tr("Rated %@ out of 10", $0) : tr("Rated %@ out of 5", $0) }
+        return VStack(alignment: .leading, spacing: 10) {
             NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
                 PosterLabel(name: title.name, poster: title.poster)
             }
             .buttonStyle(.card)
-            if let rating = title.rating {
-                Text(verbatim: outOf == 10 ? tr("Rated %@ out of 10", rating) : tr("Rated %@ out of 5", rating))
+            .accessibilityValue(CardSpeech.value(rated))
+            if let rated {
+                Text(verbatim: rated)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -4,6 +4,7 @@ import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -242,7 +243,7 @@ internal fun PlayerSidePanel(state: AppState, session: PlayerSession, panel: Pla
             .width(440.dp)
             .fillMaxHeight()
             .background(FetchPalette.Background.copy(alpha = 0.96f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .playerPanel()
             .padding(top = 24.dp, start = 24.dp, end = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp, bottom = 12.dp)) {
@@ -369,6 +370,7 @@ internal fun languageName(code: String): String = StreamLanguage.fromCode(code)?
 
 @Composable
 private fun PanelTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
     Text(
         label,
         fontWeight = FontWeight.SemiBold,
@@ -376,7 +378,8 @@ private fun PanelTab(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(if (selected) Color.White else Color.White.copy(alpha = 0.1f))
-            .clickable(onClick = onClick)
+            .fetchFocusRing(interaction, RoundedCornerShape(50))
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     )
@@ -419,6 +422,7 @@ internal fun PanelRow(
                     else -> Color.Transparent
                 }
             )
+            .fetchFocusRing(interaction)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)

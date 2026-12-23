@@ -191,7 +191,8 @@ fun TrailerSettings(state: AppState) {
         // The TV's one trailer_enabled / trailer_delay_seconds, shared with Home's hover trailer.
         SettingsToggle(
             "Auto-play trailers",
-            "Play a title's trailer on its page after a few seconds, in the built-in player (when it's your Default Player), and in Home's hero when that's on.",
+            if (state.settings.appearance.reduceMotion) "Trailers don't start by themselves while Reduce motion is on (Settings › Appearance)."
+            else "Play a title's trailer on its page after a few seconds, in the built-in player (when it's your Default Player), and in Home's hero when that's on.",
             l.trailersEnabled
         ) { v -> updateLayout { it.copy(trailersEnabled = v) } }
         SettingsToggle("Focused poster trailer", "Play a trailer for the title you point at, when it has one (needs libmpv and yt-dlp).", l.focusedPosterTrailer) { v ->
@@ -242,13 +243,14 @@ fun TrailerSettings(state: AppState) {
 
 /**
  * Auto-play Trailers on a title page: after the delay, with nothing else going on, the trailer
- * plays in the built-in player and closes back to the page at its end. Once per visit.
+ * plays in the built-in player and closes back to the page at its end. Once per visit, and never
+ * with Reduce motion on.
  */
 @Composable
 fun TrailerAutoplay(state: AppState, ytId: String?, title: String) {
     val l = state.settings.layout
     val p = state.settings.player
-    val enabled = l.trailersEnabled && ytId != null && p.builtInPlayer && !p.askPlayer && LibMpv.available
+    val enabled = l.trailersEnabled && !state.settings.appearance.reduceMotion && ytId != null && p.builtInPlayer && !p.askPlayer && LibMpv.available
     val screen = state.screen
     LaunchedEffect(ytId, enabled) {
         if (!enabled || ytId == null) return@LaunchedEffect

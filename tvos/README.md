@@ -566,6 +566,10 @@ In mpv:
     video's length.
   - **Pause overlay:** a while after you pause (the profile's delay), "You're watching" with the
     title's logo, the episode, its plot and the cast cover the video. Any button takes it away.
+  - **VoiceOver:** the mpv player says the title, whether it's paused and how far it is, and what
+    the remote does. Skip, Up Next, "Are you still watching?" and the other cards are announced as
+    they appear, and so is where a skip or scrub lands. The controls and "Prefer this next time?"
+    stay up three times as long, at least 15 seconds.
   - **Parental guide:** as the video starts, IMDb's parents guide for the title (nudity,
     violence, profanity, alcohol and drugs, frightening scenes, each with how much) shows at the
     top left for five seconds. Off unless the profile turns it on.
@@ -725,6 +729,10 @@ does too). It plays once per visit to the page. The profile's trailer settings (
 on the website or the Android TV) turn it off, change the delay, or play it behind the page
 instead, where it keeps playing as you move about and pauses while the page is scrolled down
 (unless that's turned off too).
+
+No trailer starts by itself, here, on Home or after a movie, with this Apple TV's **Reduce Motion**
+on or its **Auto-Play Video Previews** off (Settings › Accessibility › Motion). A title's Trailer
+button still plays it.
 
 ## YouTube
 

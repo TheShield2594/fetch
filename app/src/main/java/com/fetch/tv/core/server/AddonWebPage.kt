@@ -53,17 +53,17 @@ object AddonWebPage {
         }
         val tabButtons = listOfNotNull(
             if (allowAddonManagement) {
-                """    <button class="tab${if (defaultTab == "addons") " active" else ""}" type="button" onclick="switchTab('addons')">${html(R.string.web_tab_addons)}</button>"""
+                """    <button class="tab${if (defaultTab == "addons") " active" else ""}" type="button" aria-pressed="${defaultTab == "addons"}" onclick="switchTab('addons')">${html(R.string.web_tab_addons)}</button>"""
             } else {
                 null
             },
             if (allowCatalogManagement) {
-                """    <button class="tab${if (defaultTab == "catalogs") " active" else ""}" type="button" onclick="switchTab('catalogs')">${html(R.string.web_tab_home_layout)}</button>"""
+                """    <button class="tab${if (defaultTab == "catalogs") " active" else ""}" type="button" aria-pressed="${defaultTab == "catalogs"}" onclick="switchTab('catalogs')">${html(R.string.web_tab_home_layout)}</button>"""
             } else {
                 null
             },
             if (allowCollectionManagement) {
-                """    <button class="tab${if (defaultTab == "collections") " active" else ""}" type="button" onclick="switchTab('collections')">${html(R.string.web_tab_collections)}</button>"""
+                """    <button class="tab${if (defaultTab == "collections") " active" else ""}" type="button" aria-pressed="${defaultTab == "collections"}" onclick="switchTab('collections')">${html(R.string.web_tab_collections)}</button>"""
             } else {
                 null
             }
@@ -82,12 +82,12 @@ ${tabButtons}
             """
   <div class="tab-content active" id="tab-addons">
     <div class="add-section">
-      <label>${html(R.string.web_add_addon_url)}</label>
+      <label for="addonUrl">${html(R.string.web_add_addon_url)}</label>
       <div class="add-row">
-        <input type="url" id="addonUrl" placeholder="${html(R.string.web_placeholder_url)}" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input type="url" id="addonUrl" placeholder="${html(R.string.web_placeholder_url)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="addError">
         <button class="btn" id="addBtn" onclick="addAddon()">${html(R.string.web_btn_add)}</button>
       </div>
-      <div class="add-error" id="addError"></div>
+      <div class="add-error" id="addError" role="alert"></div>
     </div>
 
     <div class="section-label">${html(R.string.web_installed_addons)}</div>
@@ -105,11 +105,11 @@ ${tabButtons}
       <div class="section-label">${html(R.string.web_home_catalogs)}</div>
       <div id="followAddonsToggle" class="addon-item" style="border-top:none;padding:0.75rem 0">
         <div class="catalog-info">
-          <div class="catalog-name">${html(R.string.catalog_order_follow_addons)}</div>
-          <div class="catalog-meta">${html(R.string.catalog_order_follow_addons_desc)}</div>
+          <div class="catalog-name" id="followAddonsName">${html(R.string.catalog_order_follow_addons)}</div>
+          <div class="catalog-meta" id="followAddonsDesc">${html(R.string.catalog_order_follow_addons_desc)}</div>
         </div>
         <label class="toggle-switch">
-          <input type="checkbox" id="followAddonsCheckbox" onchange="toggleFollowAddonsOrder()">
+          <input type="checkbox" id="followAddonsCheckbox" aria-labelledby="followAddonsName" aria-describedby="followAddonsDesc" onchange="toggleFollowAddonsOrder()">
           <span class="toggle-track"></span>
           <span class="toggle-thumb"></span>
         </label>
@@ -135,10 +135,10 @@ ${tabButtons}
         <button class="btn" onclick="enableAllCollections()" style="flex:1">${html(R.string.web_btn_show_all)}</button>
         <button class="btn" onclick="disableAllCollections()" style="flex:1">${html(R.string.web_btn_hide_all)}</button>
       </div>
-      <div class="add-section" style="display:flex;gap:0.5rem">
+      <div class="add-section" style="display:flex;gap:0.5rem;flex-wrap:wrap">
         <button class="btn" onclick="addCollection()" style="flex:1">${html(R.string.web_btn_new_collection)}</button>
         <button class="btn" onclick="exportCollections()" style="flex:1">${html(R.string.web_btn_export)}</button>
-        <button class="btn" onclick="showImportModal()" style="flex:1">${html(R.string.web_btn_import)}</button>
+        <button class="btn" id="openImportBtn" onclick="showImportModal()" style="flex:1">${html(R.string.web_btn_import)}</button>
       </div>
       <div id="collectionsList"></div>
       <div class="empty-state" id="collectionsEmptyState">${html(R.string.web_no_collections)}</div>
@@ -153,7 +153,7 @@ ${tabButtons}
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${html(R.string.app_name)} - ${PhoneWebEscaping.escapeHtml(pageTitle)}</title>
 <style>
   * {
@@ -162,7 +162,18 @@ ${tabButtons}
     box-sizing: border-box;
     -webkit-tap-highlight-color: transparent;
   }
-  *:focus, *:active { outline: none !important; }
+  html { scroll-padding-top: 4rem; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  ::placeholder { color: rgba(255, 255, 255, 0.6); opacity: 1; }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background: #000;
@@ -191,7 +202,7 @@ ${tabButtons}
   .header p {
     font-size: 0.875rem;
     font-weight: 300;
-    color: rgba(255, 255, 255, 0.4);
+    color: rgba(255, 255, 255, 0.7);
     letter-spacing: 0.02em;
   }
   .add-section {
@@ -201,7 +212,7 @@ ${tabButtons}
     display: block;
     font-size: 0.75rem;
     font-weight: 500;
-    color: rgba(255, 255, 255, 0.3);
+    color: rgba(255, 255, 255, 0.6);
     letter-spacing: 0.1em;
     text-transform: uppercase;
     margin-bottom: 0.75rem;
@@ -213,7 +224,7 @@ ${tabButtons}
   .add-row input {
     flex: 1;
     background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.4);
     border-radius: 100px;
     padding: 0.875rem 1.25rem;
     color: #fff;
@@ -223,13 +234,13 @@ ${tabButtons}
     transition: border-color 0.3s ease;
   }
   .add-row input:focus {
-    border-color: rgba(255, 255, 255, 0.4);
+    border-color: rgba(255, 255, 255, 0.8);
   }
   .add-row input::placeholder {
-    color: rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.6);
   }
   .add-error {
-    color: rgba(207, 102, 121, 0.9);
+    color: #DC7F90;
     font-size: 0.8rem;
     margin-top: 0.75rem;
     display: none;
@@ -273,7 +284,7 @@ ${tabButtons}
   }
   .btn-remove {
     border-color: rgba(207, 102, 121, 0.3);
-    color: rgba(207, 102, 121, 0.8);
+    color: #DC7F90;
     padding: 0.5rem 1rem;
     font-size: 0.75rem;
   }
@@ -295,7 +306,7 @@ ${tabButtons}
   }
   .btn-toggle.disabled {
     border-color: rgba(207, 102, 121, 0.35);
-    color: rgba(207, 102, 121, 0.95);
+    color: #DC7F90;
   }
   .btn-toggle.disabled:hover {
     background: rgba(207, 102, 121, 0.15);
@@ -305,7 +316,7 @@ ${tabButtons}
   .section-label {
     font-size: 0.75rem;
     font-weight: 500;
-    color: rgba(255, 255, 255, 0.3);
+    color: rgba(255, 255, 255, 0.6);
     letter-spacing: 0.1em;
     text-transform: uppercase;
     margin-bottom: 1rem;
@@ -338,7 +349,7 @@ ${tabButtons}
     background: transparent;
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 6px;
-    color: rgba(255, 255, 255, 0.4);
+    color: rgba(255, 255, 255, 0.7);
     font-size: 0.7rem;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -372,7 +383,7 @@ ${tabButtons}
   }
   .addon-url {
     font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.25);
+    color: rgba(255, 255, 255, 0.6);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -380,7 +391,7 @@ ${tabButtons}
   }
   .addon-desc {
     font-size: 0.8rem;
-    color: rgba(255, 255, 255, 0.4);
+    color: rgba(255, 255, 255, 0.7);
     margin-top: 0.15rem;
     white-space: nowrap;
     overflow: hidden;
@@ -407,7 +418,7 @@ ${tabButtons}
   }
   .empty-state {
     text-align: center;
-    color: rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.6);
     padding: 3rem 0;
     font-size: 0.875rem;
     font-weight: 300;
@@ -430,7 +441,7 @@ ${tabButtons}
   }
   .catalog-meta {
     font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.35);
+    color: rgba(255, 255, 255, 0.7);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -442,7 +453,7 @@ ${tabButtons}
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: rgba(207, 102, 121, 0.95);
+    color: #DC7F90;
     border: 1px solid rgba(207, 102, 121, 0.35);
     padding: 0.12rem 0.45rem;
     border-radius: 100px;
@@ -482,6 +493,8 @@ ${tabButtons}
   .status-overlay.visible {
     opacity: 1;
     visibility: visible;
+    /* Not visibility: a button can't take focus until the overlay is visible. */
+    transition: opacity 0.3s ease;
   }
   .status-content {
     text-align: center;
@@ -510,12 +523,12 @@ ${tabButtons}
   .status-message {
     font-size: 0.875rem;
     font-weight: 300;
-    color: rgba(255, 255, 255, 0.4);
+    color: rgba(255, 255, 255, 0.7);
     line-height: 1.6;
   }
   .status-success .status-title { color: #fff; }
-  .status-rejected .status-title { color: rgba(207, 102, 121, 0.9); }
-  .status-error .status-title { color: rgba(207, 102, 121, 0.9); }
+  .status-rejected .status-title { color: #DC7F90; }
+  .status-error .status-title { color: #DC7F90; }
   .status-dismiss {
     margin-top: 1.5rem;
   }
@@ -533,13 +546,13 @@ ${tabButtons}
     top: 0;
     left: 0;
     right: 0;
-    background: rgba(207, 102, 121, 0.15);
+    background: #1F0F12;
     border-bottom: 1px solid rgba(207, 102, 121, 0.3);
     padding: 0.75rem 1.5rem;
     text-align: center;
     font-size: 0.8rem;
     font-weight: 500;
-    color: rgba(207, 102, 121, 0.9);
+    color: #DC7F90;
     z-index: 600;
     display: none;
   }
@@ -562,7 +575,7 @@ ${tabButtons}
     background: transparent;
     border: none;
     border-bottom: 2px solid transparent;
-    color: rgba(255, 255, 255, 0.35);
+    color: rgba(255, 255, 255, 0.7);
     font-family: inherit;
     font-size: 0.85rem;
     font-weight: 500;
@@ -572,7 +585,7 @@ ${tabButtons}
     text-align: center;
     -webkit-tap-highlight-color: transparent;
   }
-  .tab:hover { color: rgba(255, 255, 255, 0.6); }
+  .tab:hover { color: rgba(255, 255, 255, 0.85); }
   .tab.active {
     color: #fff;
     border-bottom-color: #fff;
@@ -588,7 +601,8 @@ ${tabButtons}
     overflow: hidden;
     transition: opacity 0.2s;
   }
-  .collection-disabled { opacity: 0.4; }
+  .collection-disabled .collection-title-input { color: rgba(255, 255, 255, 0.6); }
+  .catalog-disabled .catalog-name { color: rgba(255, 255, 255, 0.6); }
   .collection-header {
     display: flex;
     align-items: center;
@@ -597,9 +611,10 @@ ${tabButtons}
   }
   .collection-title-input {
     flex: 1;
+    min-width: 0;
     background: transparent;
     border: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.4);
     border-radius: 0;
     padding: 0.25rem 0;
     color: #fff;
@@ -608,8 +623,8 @@ ${tabButtons}
     font-weight: 600;
     letter-spacing: -0.01em;
   }
-  .collection-title-input:focus { border-bottom-color: rgba(255, 255, 255, 0.5); outline: none; }
-  .collection-title-input::placeholder { color: rgba(255,255,255,0.2); }
+  .collection-title-input:focus { border-bottom-color: rgba(255, 255, 255, 0.8); }
+  .collection-title-input::placeholder { color: rgba(255,255,255,0.6); }
   .col-actions {
     display: flex;
     align-items: center;
@@ -625,7 +640,7 @@ ${tabButtons}
   .col-meta-label {
     font-size: 0.7rem;
     font-weight: 500;
-    color: rgba(255,255,255,0.3);
+    color: rgba(255,255,255,0.6);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     min-width: 60px;
@@ -633,7 +648,7 @@ ${tabButtons}
   }
   .folder-summary {
     font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.25);
+    color: rgba(255, 255, 255, 0.6);
     padding: 0 1rem 0.75rem;
   }
   .badge-collection-disabled {
@@ -641,7 +656,7 @@ ${tabButtons}
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: rgba(207, 102, 121, 0.9);
+    color: #DC7F90;
     background: rgba(207, 102, 121, 0.12);
     padding: 0.2rem 0.5rem;
     border-radius: 100px;
@@ -654,9 +669,15 @@ ${tabButtons}
     justify-content: center;
     width: 24px;
     height: 24px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 0;
+    font-family: inherit;
+    cursor: pointer;
     transition: transform 0.25s ease;
     font-size: 0.8rem;
-    color: rgba(255,255,255,0.25);
+    color: rgba(255,255,255,0.6);
     flex-shrink: 0;
   }
   .collapse-arrow.open { transform: rotate(90deg); }
@@ -678,7 +699,7 @@ ${tabButtons}
   .col-setting-row select, .col-setting-row input[type="url"] {
     flex: 1;
     background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.4);
     border-radius: 8px;
     padding: 0.45rem 0.6rem;
     color: #fff;
@@ -687,8 +708,7 @@ ${tabButtons}
     min-width: 0;
   }
   .col-setting-row select:focus, .col-setting-row input:focus {
-    border-color: rgba(255,255,255,0.25);
-    outline: none;
+    border-color: rgba(255,255,255,0.8);
   }
   .col-setting-row select option { background: #111; color: #fff; }
   .col-setting-row img {
@@ -715,8 +735,10 @@ ${tabButtons}
     inset: 0;
     background: rgba(255,255,255,0.12);
     border-radius: 11px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.4);
     transition: background 0.2s;
   }
+  .toggle-switch input:focus-visible + .toggle-track { outline: 2px solid #fff; outline-offset: 2px; }
   .toggle-switch input:checked + .toggle-track { background: rgba(255,255,255,0.85); }
   .toggle-thumb {
     position: absolute;
@@ -733,7 +755,7 @@ ${tabButtons}
   .toggle-switch:not(:has(input:checked)) .toggle-thumb { background: rgba(255,255,255,0.6); }
   .toggle-label {
     font-size: 0.8rem;
-    color: rgba(255,255,255,0.5);
+    color: rgba(255,255,255,0.7);
     flex: 1;
   }
 
@@ -753,9 +775,10 @@ ${tabButtons}
   }
   .folder-title-input {
     flex: 1;
+    min-width: 0;
     background: transparent;
     border: none;
-    border-bottom: 1px solid rgba(255,255,255,0.08);
+    border-bottom: 1px solid rgba(255,255,255,0.4);
     border-radius: 0;
     padding: 0.2rem 0;
     color: #fff;
@@ -763,8 +786,8 @@ ${tabButtons}
     font-size: 0.875rem;
     font-weight: 500;
   }
-  .folder-title-input:focus { border-bottom-color: rgba(255,255,255,0.4); outline: none; }
-  .folder-title-input::placeholder { color: rgba(255,255,255,0.2); }
+  .folder-title-input:focus { border-bottom-color: rgba(255,255,255,0.8); }
+  .folder-title-input::placeholder { color: rgba(255,255,255,0.6); }
 
   /* ── Folder expanded settings ── */
   .folder-settings {
@@ -781,7 +804,7 @@ ${tabButtons}
   .folder-settings-group-label {
     font-size: 0.65rem;
     font-weight: 600;
-    color: rgba(255,255,255,0.25);
+    color: rgba(255,255,255,0.6);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     padding: 0.6rem 0.75rem 0.35rem;
@@ -799,7 +822,7 @@ ${tabButtons}
   .folder-setting-item select, .folder-setting-item input[type="url"] {
     flex: 1;
     background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.4);
     border-radius: 8px;
     padding: 0.4rem 0.55rem;
     color: #fff;
@@ -808,8 +831,7 @@ ${tabButtons}
     min-width: 0;
   }
   .folder-setting-item select:focus, .folder-setting-item input:focus {
-    border-color: rgba(255,255,255,0.25);
-    outline: none;
+    border-color: rgba(255,255,255,0.8);
   }
   .folder-setting-item select option { background: #111; color: #fff; }
   .folder-setting-item img {
@@ -822,7 +844,7 @@ ${tabButtons}
   }
   .folder-setting-label {
     font-size: 0.8rem;
-    color: rgba(255,255,255,0.45);
+    color: rgba(255,255,255,0.7);
     min-width: 55px;
     flex-shrink: 0;
   }
@@ -840,7 +862,7 @@ ${tabButtons}
     flex: 1;
     background: transparent;
     border: none;
-    color: rgba(255,255,255,0.4);
+    color: rgba(255,255,255,0.7);
     font-family: inherit;
     font-size: 0.75rem;
     font-weight: 500;
@@ -849,6 +871,8 @@ ${tabButtons}
     transition: all 0.2s;
     -webkit-tap-highlight-color: transparent;
   }
+  /* These sit in clipped or scrolling boxes, so their outline is drawn inside. */
+  .cover-mode-btn:focus-visible, .source-add:focus-visible, .emoji-cell:focus-visible { outline-offset: -2px; }
   .cover-mode-btn + .cover-mode-btn { border-left: 1px solid rgba(255,255,255,0.06); }
   .cover-mode-btn.active {
     background: rgba(255,255,255,0.1);
@@ -864,7 +888,7 @@ ${tabButtons}
     min-width: 36px;
     height: 36px;
     background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.4);
     border-radius: 8px;
     font-size: 1.2rem;
     cursor: pointer;
@@ -885,7 +909,7 @@ ${tabButtons}
   .emoji-grid-search {
     width: 100%;
     background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.4);
     border-radius: 8px;
     padding: 0.5rem 0.65rem;
     color: #fff;
@@ -893,7 +917,7 @@ ${tabButtons}
     font-size: 0.8rem;
     margin-bottom: 0.5rem;
   }
-  .emoji-grid-search:focus { border-color: rgba(255,255,255,0.25); outline: none; }
+  .emoji-grid-search:focus { border-color: rgba(255,255,255,0.8); }
   .emoji-grid { max-height: 220px; overflow-y: auto; }
   .emoji-grid [data-cat] {
     display: grid;
@@ -924,14 +948,22 @@ ${tabButtons}
     gap: 0.4rem;
     padding: 0.4rem 0.75rem;
     font-size: 0.78rem;
-    color: rgba(255,255,255,0.55);
+    color: rgba(255,255,255,0.7);
   }
   .source-item + .source-item { border-top: 1px solid rgba(255,255,255,0.04); }
+  .source-add {
+    width: 100%;
+    background: transparent;
+    border: none;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
   .source-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .source-search-input {
     width: 100%;
     background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.4);
     border-radius: 8px;
     padding: 0.5rem 0.65rem;
     color: #fff;
@@ -939,17 +971,25 @@ ${tabButtons}
     font-size: 0.8rem;
     margin-bottom: 0.25rem;
   }
-  .source-search-input:focus { border-color: rgba(255,255,255,0.25); outline: none; }
+  .source-search-input:focus { border-color: rgba(255,255,255,0.8); }
   .tmdb-source-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem;
   }
-  .tmdb-source-grid input,
+  .tmdb-source-grid input:not([type="checkbox"]),
   .tmdb-source-grid select {
     width: 100%;
     min-width: 0;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.4);
+    border-radius: 8px;
+    padding: 0.5rem 0.65rem;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.8rem;
   }
+  .tmdb-source-grid select option { background: #111; color: #fff; }
   .tmdb-source-wide {
     grid-column: 1 / -1;
   }
@@ -963,7 +1003,7 @@ ${tabButtons}
     background: rgba(255,255,255,0.04);
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 100px;
-    color: rgba(255,255,255,0.5);
+    color: rgba(255,255,255,0.7);
     padding: 0.45rem 0.7rem;
     font-family: inherit;
     font-size: 0.74rem;
@@ -976,13 +1016,13 @@ ${tabButtons}
   }
   .tmdb-helper {
     grid-column: 1 / -1;
-    color: rgba(255,255,255,0.28);
+    color: rgba(255,255,255,0.6);
     font-size: 0.74rem;
     line-height: 1.45;
   }
   .tmdb-preset-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0.5rem;
   }
   .tmdb-preset-card {
@@ -1009,7 +1049,7 @@ ${tabButtons}
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    color: rgba(255,255,255,0.55);
+    color: rgba(255,255,255,0.7);
     font-size: 0.78rem;
   }
   .source-provider {
@@ -1034,7 +1074,7 @@ ${tabButtons}
     background: transparent;
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 6px;
-    color: rgba(255,255,255,0.35);
+    color: rgba(255,255,255,0.7);
     cursor: pointer;
     transition: all 0.2s;
     padding: 0;
@@ -1043,7 +1083,7 @@ ${tabButtons}
   }
   .btn-icon:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); color: #fff; }
   .btn-icon:disabled { opacity: 0.15; cursor: not-allowed; pointer-events: none; }
-  .btn-icon.danger { border-color: rgba(207,102,121,0.25); color: rgba(207,102,121,0.6); }
+  .btn-icon.danger { border-color: rgba(207,102,121,0.25); color: #DC7F90; }
   .btn-icon.danger:hover { background: rgba(207,102,121,0.12); color: #CF6679; }
   .sources-filtering .btn-icon:not(.danger) { opacity: 0.15; pointer-events: none; }
   .import-overlay {
@@ -1067,6 +1107,8 @@ ${tabButtons}
     width: 100%;
     max-width: 500px;
   }
+  .import-modal:focus { outline: none; }
+  #fileDropLabel:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
   .import-tab { display: none; }
   .import-tab.active { display: block; }
   .import-tab-btn { font-size: 0.8rem !important; padding: 0.5rem 1rem !important; flex: 1; }
@@ -1093,44 +1135,45 @@ ${tabButtons}
 
   $collectionsTabHtml
 
-  <div class="import-overlay" id="importOverlay">
-    <div class="import-modal">
-      <div style="font-size:1.1rem;font-weight:700;margin-bottom:1rem">${html(R.string.web_import_collections_title)}</div>
-      <div style="display:flex;gap:0.5rem;margin-bottom:1rem">
-        <button class="btn import-tab-btn active" onclick="switchImportTab('paste')">${html(R.string.web_import_tab_paste)}</button>
-        <button class="btn import-tab-btn" onclick="switchImportTab('file')">${html(R.string.web_import_tab_file)}</button>
-        <button class="btn import-tab-btn" onclick="switchImportTab('url')">${html(R.string.web_import_tab_url)}</button>
+  <button class="btn btn-save" id="saveBtn" onclick="saveChanges()">${html(R.string.web_btn_save)}</button>
+</div>
+
+<div class="import-overlay" id="importOverlay">
+  <div class="import-modal" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle" tabindex="-1">
+    <div id="importTitle" style="font-size:1.1rem;font-weight:700;margin-bottom:1rem">${html(R.string.web_import_collections_title)}</div>
+    <div style="display:flex;gap:0.5rem;margin-bottom:1rem">
+      <button class="btn import-tab-btn active" aria-pressed="true" onclick="switchImportTab('paste')">${html(R.string.web_import_tab_paste)}</button>
+      <button class="btn import-tab-btn" aria-pressed="false" onclick="switchImportTab('file')">${html(R.string.web_import_tab_file)}</button>
+      <button class="btn import-tab-btn" aria-pressed="false" onclick="switchImportTab('url')">${html(R.string.web_import_tab_url)}</button>
 	      </div>
 	      <div id="import-tab-paste" class="import-tab active">
-	        <textarea id="importJsonInput" placeholder="${html(R.string.web_import_paste_placeholder)}" style="width:100%;min-height:120px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:0.75rem;color:#fff;font-family:monospace;font-size:0.8rem;resize:vertical"></textarea>
+	        <textarea id="importJsonInput" aria-label="${html(R.string.web_import_paste_placeholder)}" aria-describedby="importError" placeholder="${html(R.string.web_import_paste_placeholder)}" style="width:100%;min-height:120px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.4);border-radius:8px;padding:0.75rem;color:#fff;font-family:monospace;font-size:0.8rem;resize:vertical"></textarea>
 	      </div>
 	      <div id="import-tab-file" class="import-tab">
-	        <label style="display:block;text-align:center;padding:2rem;border:2px dashed rgba(255,255,255,0.15);border-radius:12px;cursor:pointer;color:rgba(255,255,255,0.4);font-size:0.85rem;transition:border-color 0.2s" id="fileDropLabel">
-	          <input type="file" id="importFileInput" accept=".json,application/json" style="display:none" onchange="onFileSelected(this)">
+	        <label style="display:block;position:relative;text-align:center;padding:2rem;border:2px dashed rgba(255,255,255,0.4);border-radius:12px;cursor:pointer;color:rgba(255,255,255,0.7);font-size:0.85rem;transition:border-color 0.2s" id="fileDropLabel">
+	          <input type="file" id="importFileInput" accept=".json,application/json" class="sr-only" aria-describedby="importError" onchange="onFileSelected(this)">
 	          ${html(R.string.web_import_file_select)}
 	          <div id="fileSelectedName" style="color:#fff;font-weight:600;margin-top:0.5rem;display:none"></div>
 	        </label>
 	      </div>
 	      <div id="import-tab-url" class="import-tab">
-	        <input type="url" id="importUrlInput" placeholder="${html(R.string.collections_import_url_placeholder)}" style="width:100%;background:transparent;border:1px solid rgba(255,255,255,0.12);border-radius:100px;padding:0.875rem 1.25rem;color:#fff;font-family:inherit;font-size:0.9rem">
-      </div>
-      <div id="importError" style="color:rgba(207,102,121,0.9);font-size:0.8rem;margin-top:0.5rem;display:none"></div>
-	      <div id="importSuccess" style="color:rgba(130,200,130,0.9);font-size:0.8rem;margin-top:0.5rem;display:none"></div>
+	        <input type="url" id="importUrlInput" aria-label="${html(R.string.web_import_tab_url)}" aria-describedby="importError" placeholder="${html(R.string.collections_import_url_placeholder)}" style="width:100%;background:transparent;border:1px solid rgba(255,255,255,0.4);border-radius:100px;padding:0.875rem 1.25rem;color:#fff;font-family:inherit;font-size:0.9rem">
+    </div>
+    <div id="importError" role="alert" style="color: #DC7F90;font-size:0.8rem;margin-top:0.5rem;display:none"></div>
+	      <div id="importSuccess" role="status" style="color:rgba(130,200,130,0.9);font-size:0.8rem;margin-top:0.5rem;display:none"></div>
 	      <div style="display:flex;gap:0.75rem;margin-top:1rem">
 	        <button class="btn" onclick="dismissImportModal()" style="flex:1">${html(R.string.collections_cancel)}</button>
 	        <button class="btn" onclick="doImport()" style="flex:1" id="importBtn">${html(R.string.web_btn_import)}</button>
 	      </div>
-    </div>
   </div>
-
-  <button class="btn btn-save" id="saveBtn" onclick="saveChanges()">${html(R.string.web_btn_save)}</button>
 </div>
 
 <div class="status-overlay" id="statusOverlay">
   <div class="status-content" id="statusContent"></div>
 </div>
+<div class="sr-only" id="statusLive" role="status"></div>
 
-<div class="connection-bar" id="connectionBar">${html(R.string.web_connection_lost)}</div>
+<div class="connection-bar" id="connectionBar" role="alert">${html(R.string.web_connection_lost)}</div>
 
 <script>
 var addons = [];
@@ -1292,6 +1335,9 @@ var i18n = {
   sendToBottom: ${jsString(R.string.web_order_send_to_bottom)},
   moveUp: ${jsString(R.string.cd_move_up)},
   moveDown: ${jsString(R.string.cd_move_down)},
+  moveUpNamed: ${jsString(R.string.cd_move_addon_up)},
+  moveDownNamed: ${jsString(R.string.cd_move_addon_down)},
+  removeNamed: ${jsString(R.string.cd_remove_addon)},
   issueSingular: ${jsString(R.string.web_issue_singular)},
   issuePlural: ${jsString(R.string.web_issue_plural)},
   sourceSingular: ${jsString(R.string.web_source_singular)},
@@ -1330,11 +1376,70 @@ var availableTabs = $availableTabsJs;
 var successStatusMessage = ${PhoneWebEscaping.jsString(successStatusMessage)};
 var activeTab = '$defaultTab';
 
+// Screen-reader names. A template may hold the item name as a printf placeholder ("Move X up"),
+// otherwise the name follows it ("Hide: Name").
+function nameWith(template, name) {
+  return template.indexOf('%1') >= 0
+    ? template.replace(/%1[$]s/g, function() { return name; })
+    : template + ': ' + name;
+}
+
+// The aria-label for a control that acts on a renamable item. The scope lets relabel() update it
+// when the item is renamed without a re-render.
+function namedAttrs(template, name, scope) {
+  return ' aria-label="' + escapeAttr(nameWith(template, name)) + '" data-name-template="' + escapeAttr(template) + '" data-name-scope="' + scope + '"';
+}
+
+function relabel(scope, name) {
+  document.querySelectorAll('[data-name-scope="' + scope + '"]').forEach(function(el) {
+    el.setAttribute('aria-label', nameWith(el.getAttribute('data-name-template'), name));
+  });
+}
+
+function collectionName(col) { return col.title || i18n.newCollection; }
+function folderName(folder) { return folder.title || i18n.newFolder; }
+
+// Each render rebuilds its list, which would drop keyboard focus to the top of the page. This puts
+// it back on the same control. data-move-key follows an item that moved; every other control is
+// found by its handler, so removing a row lands on the row that took its place.
+// A title's own handler comes first: its onclick only stops the row from opening, the same on all of them.
+function controlHandler(el) {
+  return el.getAttribute('onchange') || el.getAttribute('oninput') || el.getAttribute('onclick') || '';
+}
+
+function keepFocus(containerId, render) {
+  return function() {
+    var container = document.getElementById(containerId);
+    var active = document.activeElement;
+    if (!container || !active || !container.contains(active)) return render();
+    var handler = controlHandler(active);
+    var moveKey = active.getAttribute('data-move-key');
+    var byKeyboard = active.matches(':focus-visible');
+    var sameAction = function(el) { return controlHandler(el).split('(')[0] === handler.split('(')[0]; };
+    var controls = function() { return Array.prototype.slice.call(container.querySelectorAll('button, input, select')); };
+    var position = controls().filter(sameAction).indexOf(active);
+    render();
+    var now = controls();
+    var peers = now.filter(sameAction);
+    var target = (moveKey && now.find(function(el) { return el.getAttribute('data-move-key') === moveKey; })) ||
+      now.find(function(el) { return controlHandler(el) === handler; }) ||
+      peers[Math.min(position, peers.length - 1)];
+    if (target && target.disabled) target = target.parentElement.querySelector('button:not(:disabled)');
+    if (target) target.focus({ preventScroll: !byKeyboard });
+  };
+}
+
+// Keeps keyboard and screen reader out of the page while an overlay covers it.
+function setPageBlocked(blocked) {
+  document.querySelector('.page').inert = blocked;
+}
+
 function switchTab(tab) {
   if (availableTabs.indexOf(tab) < 0) return;
   activeTab = tab;
   document.querySelectorAll('.tab').forEach(function(t, i) {
     t.classList.toggle('active', availableTabs[i] === tab);
+    t.setAttribute('aria-pressed', String(availableTabs[i] === tab));
   });
   document.querySelectorAll('.tab-content').forEach(function(tc) {
     tc.classList.remove('active');
@@ -1538,6 +1643,9 @@ function toggleEmojiPicker(ci, fi) {
   }
   el.classList.toggle('open');
   openEmojiPicker = el.classList.contains('open') ? id : null;
+  document.querySelectorAll('.emoji-picker-btn').forEach(function(btn) {
+    btn.setAttribute('aria-expanded', String(btn.id === 'emoji-btn-' + ci + '-' + fi && openEmojiPicker === id));
+  });
 }
 
 function selectEmoji(ci, fi, catIdx, emojiIdx) {
@@ -1655,16 +1763,17 @@ function renderAddons() {
   addons.forEach(function(addon, i) {
     var li = document.createElement('li');
     li.className = 'addon-item';
+    var name = addon.name || addon.url;
 
     var isFirst = (i === 0);
     var isLast = (i === addons.length - 1);
 
     li.innerHTML =
       '<div class="addon-order">' +
-        '<button class="btn-order" onclick="moveAddon(' + i + ',-1)"' + (isFirst ? ' disabled' : '') + '>' +
+        '<button class="btn-order" onclick="moveAddon(' + i + ',-1)"' + (isFirst ? ' disabled' : '') + ' aria-label="' + escapeAttr(nameWith(i18n.moveUpNamed, name)) + '" data-move-key="up ' + escapeAttr(addon.url) + '">' +
           '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>' +
         '</button>' +
-        '<button class="btn-order" onclick="moveAddon(' + i + ',1)"' + (isLast ? ' disabled' : '') + '>' +
+        '<button class="btn-order" onclick="moveAddon(' + i + ',1)"' + (isLast ? ' disabled' : '') + ' aria-label="' + escapeAttr(nameWith(i18n.moveDownNamed, name)) + '" data-move-key="down ' + escapeAttr(addon.url) + '">' +
           '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' +
         '</button>' +
       '</div>' +
@@ -1676,7 +1785,7 @@ function renderAddons() {
         '<div class="addon-url">' + escapeHtml(addon.url) + '</div>' +
       '</div>' +
       '<div class="addon-actions">' +
-        '<button class="btn btn-remove" onclick="removeAddon(' + i + ')">${jsHtml(R.string.web_btn_remove)}</button>' +
+        '<button class="btn btn-remove" onclick="removeAddon(' + i + ')" aria-label="' + escapeAttr(nameWith(i18n.removeNamed, name)) + '">${jsHtml(R.string.web_btn_remove)}</button>' +
       '</div>';
 
     list.appendChild(li);
@@ -1706,7 +1815,9 @@ function renderCatalogs() {
   catalogs.forEach(function(catalog, i) {
     var li = document.createElement('li');
     li.className = 'addon-item';
-    if (catalog.isDisabled) li.style.opacity = '0.45';
+    if (catalog.isDisabled) li.className += ' catalog-disabled';
+    var name = formatCatalogTitle(catalog.catalogName, catalog.type);
+    var toggleText = catalog.isDisabled ? ${jsString(R.string.web_btn_enable)} : ${jsString(R.string.web_btn_disable)};
 
     var isFirst = (i === 0);
     var isLast = (i === catalogs.length - 1);
@@ -1723,16 +1834,16 @@ function renderCatalogs() {
 
     li.innerHTML =
       '<div class="addon-order">' +
-        '<button class="btn-order" onclick="moveCatalogToTop(' + i + ')"' + (topDisabled ? ' disabled' : '') + ' title="' + escapeAttr(i18n.sendToTop) + '">' +
+        '<button class="btn-order" onclick="moveCatalogToTop(' + i + ')"' + (topDisabled ? ' disabled' : '') + ' title="' + escapeAttr(i18n.sendToTop) + '" aria-label="' + escapeAttr(nameWith(i18n.sendToTop, name)) + '" data-move-key="sendToTop ' + escapeAttr(catalog.key) + '">' +
           '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11l-6-6-6 6"/><path d="M18 18l-6-6-6 6"/></svg>' +
         '</button>' +
-        '<button class="btn-order" onclick="moveCatalog(' + i + ',-1)"' + (upDisabled ? ' disabled' : '') + ' title="' + escapeAttr(i18n.moveUp) + '">' +
+        '<button class="btn-order" onclick="moveCatalog(' + i + ',-1)"' + (upDisabled ? ' disabled' : '') + ' title="' + escapeAttr(i18n.moveUp) + '" aria-label="' + escapeAttr(nameWith(i18n.moveUpNamed, name)) + '" data-move-key="moveUp ' + escapeAttr(catalog.key) + '">' +
           '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>' +
         '</button>' +
-        '<button class="btn-order" onclick="moveCatalog(' + i + ',1)"' + (downDisabled ? ' disabled' : '') + ' title="' + escapeAttr(i18n.moveDown) + '">' +
+        '<button class="btn-order" onclick="moveCatalog(' + i + ',1)"' + (downDisabled ? ' disabled' : '') + ' title="' + escapeAttr(i18n.moveDown) + '" aria-label="' + escapeAttr(nameWith(i18n.moveDownNamed, name)) + '" data-move-key="moveDown ' + escapeAttr(catalog.key) + '">' +
           '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' +
         '</button>' +
-        '<button class="btn-order" onclick="moveCatalogToBottom(' + i + ')"' + (bottomDisabled ? ' disabled' : '') + ' title="' + escapeAttr(i18n.sendToBottom) + '">' +
+        '<button class="btn-order" onclick="moveCatalogToBottom(' + i + ')"' + (bottomDisabled ? ' disabled' : '') + ' title="' + escapeAttr(i18n.sendToBottom) + '" aria-label="' + escapeAttr(nameWith(i18n.sendToBottom, name)) + '" data-move-key="sendToBottom ' + escapeAttr(catalog.key) + '">' +
           '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6 6-6"/><path d="M6 13l6 6 6-6"/></svg>' +
         '</button>' +
       '</div>' +
@@ -1744,8 +1855,8 @@ function renderCatalogs() {
         '<div class="catalog-meta">' + escapeHtml(catalog.addonName) + '</div>' +
       '</div>' +
       '<div class="addon-actions">' +
-        '<button class="' + toggleClass + '" onclick="toggleCatalog(' + i + ')">' +
-          (catalog.isDisabled ? ${jsString(R.string.web_btn_enable)} : ${jsString(R.string.web_btn_disable)}) +
+        '<button class="' + toggleClass + '" onclick="toggleCatalog(' + i + ')" aria-label="' + escapeAttr(nameWith(toggleText, name)) + '">' +
+          escapeHtml(toggleText) +
         '</button>' +
       '</div>';
 
@@ -1944,6 +2055,7 @@ function removeAddon(index) {
 
 async function saveChanges() {
   var saveBtn = document.getElementById('saveBtn');
+  if (saveBtn.getAttribute('aria-disabled') === 'true') return;
   saveBtn.disabled = true;
 
   var urls = addons.map(function(a) { return a.url; });
@@ -1979,6 +2091,16 @@ async function saveChanges() {
   }
 }
 
+// Reads the overlay out, and moves focus to its Dismiss button when it has one.
+function announceStatus() {
+  setPageBlocked(true);
+  var content = document.getElementById('statusContent');
+  document.getElementById('statusLive').textContent =
+    Array.prototype.map.call(content.querySelectorAll('.status-title, .status-message'), function(el) { return el.textContent; }).join('. ');
+  var dismiss = content.querySelector('button');
+  if (dismiss) dismiss.focus();
+}
+
 function showPendingStatus() {
   var overlay = document.getElementById('statusOverlay');
   var content = document.getElementById('statusContent');
@@ -1988,6 +2110,7 @@ function showPendingStatus() {
     '<div class="status-message">${jsHtml(R.string.web_status_msg_waiting_tv)}</div>';
   content.className = 'status-content';
   overlay.classList.add('visible');
+  announceStatus();
 }
 
 function showSuccessStatus() {
@@ -1997,6 +2120,7 @@ function showSuccessStatus() {
     '<div class="status-title">${jsHtml(R.string.web_status_changes_applied)}</div>' +
     '<div class="status-message">' + escapeHtml(successStatusMessage) + '</div>';
   content.className = 'status-content status-success';
+  announceStatus();
   setTimeout(dismissStatus, 2500);
 }
 
@@ -2007,6 +2131,7 @@ function showRejectedStatus() {
     '<div class="status-title">${jsHtml(R.string.web_status_changes_rejected)}</div>' +
     '<div class="status-message">${jsHtml(R.string.web_status_msg_changes_rejected)}</div>';
   content.className = 'status-content status-rejected';
+  announceStatus();
   setTimeout(function() {
     addons = JSON.parse(JSON.stringify(originalAddons));
     catalogs = JSON.parse(JSON.stringify(originalCatalogs));
@@ -2029,6 +2154,7 @@ function showErrorStatus(msg) {
     '<div class="status-dismiss"><button class="btn" onclick="dismissStatus()">${jsHtml(R.string.web_btn_dismiss)}</button></div>';
   content.className = 'status-content status-error';
   overlay.classList.add('visible');
+  announceStatus();
 }
 
 function showTimeoutStatus() {
@@ -2039,6 +2165,7 @@ function showTimeoutStatus() {
     '<div class="status-message">${jsHtml(R.string.web_status_msg_timeout)}</div>' +
     '<div class="status-dismiss"><button class="btn" onclick="dismissStatus()">${jsHtml(R.string.web_btn_dismiss)}</button></div>';
   content.className = 'status-content status-error';
+  announceStatus();
 }
 
 function showDisconnectedStatus() {
@@ -2049,12 +2176,16 @@ function showDisconnectedStatus() {
     '<div class="status-message">${jsHtml(R.string.web_status_msg_connection_lost)}</div>' +
     '<div class="status-dismiss"><button class="btn" onclick="dismissStatus()">${jsHtml(R.string.web_btn_dismiss)}</button></div>';
   content.className = 'status-content status-error';
+  announceStatus();
 }
 
 function dismissStatus() {
   var overlay = document.getElementById('statusOverlay');
   overlay.classList.remove('visible');
+  setPageBlocked(false);
+  document.getElementById('statusLive').textContent = '';
   document.getElementById('saveBtn').disabled = false;
+  document.getElementById('saveBtn').focus({ preventScroll: true });
   if (pollTimer) {
     clearTimeout(pollTimer);
     pollTimer = null;
@@ -2180,6 +2311,7 @@ function moveCollection(ci, dir) {
 
 function updateCollectionTitle(ci, val) {
   collections[ci].title = val;
+  relabel('collection-' + ci, collectionName(collections[ci]));
 }
 
 function addFolder(ci) {
@@ -2204,6 +2336,7 @@ function moveFolder(ci, fi, dir) {
 
 function updateFolderTitle(ci, fi, val) {
   collections[ci].folders[fi].title = val;
+  relabel('folder-' + ci + '-' + fi, folderName(collections[ci].folders[fi]));
 }
 
 function updateFolderCoverImage(ci, fi, val) {
@@ -2517,7 +2650,7 @@ async function searchTraktSources(ci, fi) {
     var results = Array.isArray(data) ? data : [];
     resultsEl.innerHTML = results.map(function(item) {
       return '<button class="tmdb-preset-card" onclick="addTraktSearchResult(' + ci + ',' + fi + ',' + (Number(item.id) || 0) + ',\'' + escapeJsSingle(item.title || (i18n.traktList + ' ' + item.id)) + '\',\'' + escapeJsSingle(item.coverImageUrl || '') + '\')">' +
-        '<span>' + escapeHtml(item.title || (i18n.traktList + ' ' + item.id)) + '<br><small style="color:rgba(255,255,255,0.35);font-weight:400">' + escapeHtml(item.subtitle || i18n.traktList) + '</small></span>' +
+        '<span>' + escapeHtml(item.title || (i18n.traktList + ' ' + item.id)) + '<br><small style="color:rgba(255,255,255,0.7);font-weight:400">' + escapeHtml(item.subtitle || i18n.traktList) + '</small></span>' +
         '<span style="color:rgba(130,200,130,0.9);font-size:0.72rem;flex-shrink:0">' + escapeHtml(i18n.add) + '</span>' +
       '</button>';
     }).join('');
@@ -2664,16 +2797,16 @@ function tmdbFiltersFromInputs(ci, fi) {
 function tmdbBuilderHtml(ci, fi, folder) {
   var mode = folder._tmdbBuilderMode || 'PRESETS';
   var modes = ['PRESETS', 'LIST', 'COMPANY', 'NETWORK', 'COLLECTION', 'PERSON', 'DIRECTOR', 'DISCOVER'];
-  var html = '<div class="tmdb-mode-picker">';
+  var html = '<div class="tmdb-mode-picker" role="group" aria-label="' + escapeAttr(i18n.addTmdb) + '">';
   modes.forEach(function(item) {
-    html += '<button class="tmdb-mode-btn' + (mode === item ? ' active' : '') + '" onclick="setTmdbBuilderMode(' + ci + ',' + fi + ',\'' + item + '\')">' + tmdbModeLabel(item) + '</button>';
+    html += '<button class="tmdb-mode-btn' + (mode === item ? ' active' : '') + '" aria-pressed="' + (mode === item) + '" onclick="setTmdbBuilderMode(' + ci + ',' + fi + ',\'' + item + '\')">' + tmdbModeLabel(item) + '</button>';
   });
   html += '</div><div class="tmdb-helper">' + escapeHtml(tmdbModeHelp(mode)) + '</div>';
   if (mode === 'PRESETS') {
     html += '<div class="tmdb-preset-grid" style="margin-top:0.65rem">';
     TMDB_PRESETS.forEach(function(preset, index) {
       html += '<button class="tmdb-preset-card" onclick="addTmdbPreset(' + ci + ',' + fi + ',' + index + ')">' +
-        '<span>' + escapeHtml(preset.title) + '<br><small style="color:rgba(255,255,255,0.35);font-weight:400">' + escapeHtml(tmdbSourceSubtitle(preset.source)) + '</small></span>' +
+        '<span>' + escapeHtml(preset.title) + '<br><small style="color:rgba(255,255,255,0.7);font-weight:400">' + escapeHtml(tmdbSourceSubtitle(preset.source)) + '</small></span>' +
         '<span style="color:rgba(130,200,130,0.9);font-size:0.72rem;flex-shrink:0">' + escapeHtml(i18n.add) + '</span>' +
       '</button>';
     });
@@ -2697,15 +2830,15 @@ function tmdbBuilderHtml(ci, fi, folder) {
     (mode === 'PERSON' || mode === 'DIRECTOR') ? i18n.tmdbPersonHelper : i18n.tmdbNetworkHelper;
   html += '<div class="tmdb-source-grid" style="margin-top:0.65rem">';
   if (needsId) {
-    html += '<label class="tmdb-helper">' + escapeHtml(idLabel) + '</label>' +
+    html += '<label class="tmdb-helper" for="tmdb-id-' + ci + '-' + fi + '">' + escapeHtml(idLabel) + '</label>' +
       '<input id="tmdb-id-' + ci + '-' + fi + '" class="tmdb-source-wide" type="text" inputmode="numeric" placeholder="' + escapeAttr(idPlaceholder) + '" onblur="autoFillTmdbSource(' + ci + ',' + fi + ')">' +
       '<div class="tmdb-helper">' + escapeHtml(idHelper) + '</div>';
   }
-  html += '<label class="tmdb-helper">' + escapeHtml(i18n.tmdbDisplayTitle) + '</label>' +
+  html += '<label class="tmdb-helper" for="tmdb-title-' + ci + '-' + fi + '">' + escapeHtml(i18n.tmdbDisplayTitle) + '</label>' +
     '<input id="tmdb-title-' + ci + '-' + fi + '" class="tmdb-source-wide" placeholder="' + escapeAttr(tmdbDefaultTitle(mode)) + '">' +
     '<div class="tmdb-helper">' + escapeHtml(i18n.tmdbTitleHelper) + '</div>';
   if (showMedia) {
-    html += '<label class="tmdb-helper">' + escapeHtml(i18n.filterType) + '</label>' +
+    html += '<label class="tmdb-helper" for="tmdb-media-' + ci + '-' + fi + '">' + escapeHtml(i18n.filterType) + '</label>' +
       '<select id="tmdb-media-' + ci + '-' + fi + '" onchange="refreshTmdbGenreChipLabels(' + ci + ',' + fi + ')">' +
       '<option value="MOVIE">' + escapeHtml(i18n.movie) + '</option>' +
       '<option value="TV">' + escapeHtml(i18n.series) + '</option>' +
@@ -2714,7 +2847,7 @@ function tmdbBuilderHtml(ci, fi, folder) {
   } else {
     html += '<input id="tmdb-media-' + ci + '-' + fi + '" type="hidden" value="' + (mode === 'NETWORK' ? 'TV' : 'MOVIE') + '">';
   }
-  html += '<label class="tmdb-helper">' + escapeHtml(i18n.filterSort) + '</label>' +
+  html += '<label class="tmdb-helper" for="tmdb-sort-' + ci + '-' + fi + '">' + escapeHtml(i18n.filterSort) + '</label>' +
     '<select id="tmdb-sort-' + ci + '-' + fi + '">' +
     ((mode === 'LIST' || mode === 'COLLECTION') ? '<option value="original" selected>' + escapeHtml(i18n.sortOriginal) + '</option>' : '') +
     (mode === 'COLLECTION' ? '' : '<option value="popularity.desc"' + (defaultSort === 'popularity.desc' ? ' selected' : '') + '>' + escapeHtml(i18n.popular) + '</option>') +
@@ -2724,40 +2857,40 @@ function tmdbBuilderHtml(ci, fi, folder) {
   '</select>';
   if (mode === 'DISCOVER') {
     html += tmdbQuickChipsHtml(ci, fi) +
-      '<input id="tmdb-genres-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbGenres) + '">' +
-      '<input id="tmdb-release-gte-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbDateFrom) + '">' +
-      '<input id="tmdb-release-lte-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbDateTo) + '">' +
-      '<input id="tmdb-vote-gte-' + ci + '-' + fi + '" type="number" step="0.1" min="0" max="10" placeholder="' + escapeAttr(i18n.tmdbRatingMin) + '">' +
-      '<input id="tmdb-vote-lte-' + ci + '-' + fi + '" type="number" step="0.1" min="0" max="10" placeholder="' + escapeAttr(i18n.tmdbRatingMax) + '">' +
-      '<input id="tmdb-vote-count-gte-' + ci + '-' + fi + '" type="number" min="0" inputmode="numeric" placeholder="' + escapeAttr(i18n.tmdbVotesMin) + '">' +
-      '<input id="tmdb-language-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbLanguage) + '">' +
-      '<input id="tmdb-country-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbCountry) + '">' +
-      '<input id="tmdb-keywords-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbKeywords) + '">' +
-      '<input id="tmdb-companies-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbCompanies) + '">' +
-      '<input id="tmdb-networks-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbNetworks) + '">' +
-      '<input id="tmdb-year-' + ci + '-' + fi + '" type="number" min="1900" max="2100" inputmode="numeric" placeholder="' + escapeAttr(i18n.tmdbYear) + '">' +
-      '<input id="tmdb-watch-providers-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbWatchProviders) + '">' +
-      '<input id="tmdb-watch-region-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbWatchRegion) + '">';
+      '<input id="tmdb-genres-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbGenres) + '" aria-label="' + escapeAttr(i18n.tmdbGenres) + '">' +
+      '<input id="tmdb-release-gte-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbDateFrom) + '" aria-label="' + escapeAttr(i18n.tmdbDateFrom) + '">' +
+      '<input id="tmdb-release-lte-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbDateTo) + '" aria-label="' + escapeAttr(i18n.tmdbDateTo) + '">' +
+      '<input id="tmdb-vote-gte-' + ci + '-' + fi + '" type="number" step="0.1" min="0" max="10" placeholder="' + escapeAttr(i18n.tmdbRatingMin) + '" aria-label="' + escapeAttr(i18n.tmdbRatingMin) + '">' +
+      '<input id="tmdb-vote-lte-' + ci + '-' + fi + '" type="number" step="0.1" min="0" max="10" placeholder="' + escapeAttr(i18n.tmdbRatingMax) + '" aria-label="' + escapeAttr(i18n.tmdbRatingMax) + '">' +
+      '<input id="tmdb-vote-count-gte-' + ci + '-' + fi + '" type="number" min="0" inputmode="numeric" placeholder="' + escapeAttr(i18n.tmdbVotesMin) + '" aria-label="' + escapeAttr(i18n.tmdbVotesMin) + '">' +
+      '<input id="tmdb-language-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbLanguage) + '" aria-label="' + escapeAttr(i18n.tmdbLanguage) + '">' +
+      '<input id="tmdb-country-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbCountry) + '" aria-label="' + escapeAttr(i18n.tmdbCountry) + '">' +
+      '<input id="tmdb-keywords-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbKeywords) + '" aria-label="' + escapeAttr(i18n.tmdbKeywords) + '">' +
+      '<input id="tmdb-companies-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbCompanies) + '" aria-label="' + escapeAttr(i18n.tmdbCompanies) + '">' +
+      '<input id="tmdb-networks-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbNetworks) + '" aria-label="' + escapeAttr(i18n.tmdbNetworks) + '">' +
+      '<input id="tmdb-year-' + ci + '-' + fi + '" type="number" min="1900" max="2100" inputmode="numeric" placeholder="' + escapeAttr(i18n.tmdbYear) + '" aria-label="' + escapeAttr(i18n.tmdbYear) + '">' +
+      '<input id="tmdb-watch-providers-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbWatchProviders) + '" aria-label="' + escapeAttr(i18n.tmdbWatchProviders) + '">' +
+      '<input id="tmdb-watch-region-' + ci + '-' + fi + '" placeholder="' + escapeAttr(i18n.tmdbWatchRegion) + '" aria-label="' + escapeAttr(i18n.tmdbWatchRegion) + '">';
   }
   html += '<button class="btn tmdb-source-wide" onclick="addTmdbSource(' + ci + ',' + fi + ')" style="padding:0.6rem;font-size:0.8rem">' + i18n.addTmdb + '</button>' +
     '</div>' +
-    '<div id="tmdb-error-' + ci + '-' + fi + '" style="display:none;color:rgba(207,102,121,0.9);font-size:0.75rem;margin-top:0.5rem"></div>';
+    '<div role="alert" id="tmdb-error-' + ci + '-' + fi + '" style="display:none;color: #DC7F90;font-size:0.75rem;margin-top:0.5rem"></div>';
   return html;
 }
 
 function traktBuilderHtml(ci, fi) {
   var html = '<div class="tmdb-source-grid" style="margin-top:0.65rem">';
-  html += '<label class="tmdb-helper">' + escapeHtml(i18n.traktList) + '</label>' +
+  html += '<label class="tmdb-helper" for="trakt-id-' + ci + '-' + fi + '">' + escapeHtml(i18n.traktList) + '</label>' +
     '<input id="trakt-id-' + ci + '-' + fi + '" class="tmdb-source-wide" type="text" placeholder="' + escapeAttr(i18n.traktIdPlaceholder) + '" onblur="autoFillTraktSource(' + ci + ',' + fi + ')">';
-  html += '<label class="tmdb-helper">' + escapeHtml(i18n.tmdbDisplayTitle) + '</label>' +
+  html += '<label class="tmdb-helper" for="trakt-title-' + ci + '-' + fi + '">' + escapeHtml(i18n.tmdbDisplayTitle) + '</label>' +
     '<input id="trakt-title-' + ci + '-' + fi + '" class="tmdb-source-wide" placeholder="' + escapeAttr(i18n.traktNamePlaceholder) + '">';
-  html += '<label class="tmdb-helper">' + escapeHtml(i18n.filterType) + '</label>' +
+  html += '<label class="tmdb-helper" for="trakt-media-' + ci + '-' + fi + '">' + escapeHtml(i18n.filterType) + '</label>' +
     '<select id="trakt-media-' + ci + '-' + fi + '">' +
       '<option value="MOVIE">' + escapeHtml(i18n.movie) + '</option>' +
       '<option value="TV">' + escapeHtml(i18n.series) + '</option>' +
     '</select>' +
     '<label class="tmdb-checkbox"><input id="trakt-both-' + ci + '-' + fi + '" type="checkbox"> ' + escapeHtml(i18n.choiceBoth) + '</label>';
-  html += '<label class="tmdb-helper">' + escapeHtml(i18n.filterSort) + '</label>' +
+  html += '<label class="tmdb-helper" for="trakt-sort-' + ci + '-' + fi + '">' + escapeHtml(i18n.filterSort) + '</label>' +
     '<select id="trakt-sort-' + ci + '-' + fi + '">' +
       '<option value="rank">' + escapeHtml(i18n.sortListOrder) + '</option>' +
       '<option value="added">' + escapeHtml(i18n.sortRecentlyAdded) + '</option>' +
@@ -2766,7 +2899,7 @@ function traktBuilderHtml(ci, fi) {
       '<option value="popularity">' + escapeHtml(i18n.popular) + '</option>' +
       '<option value="votes">' + escapeHtml(i18n.sortVotes) + '</option>' +
     '</select>';
-  html += '<label class="tmdb-helper">' + escapeHtml(i18n.traktDirection) + '</label>' +
+  html += '<label class="tmdb-helper" for="trakt-sort-how-' + ci + '-' + fi + '">' + escapeHtml(i18n.traktDirection) + '</label>' +
     '<select id="trakt-sort-how-' + ci + '-' + fi + '">' +
       '<option value="asc">' + escapeHtml(i18n.traktAscending) + '</option>' +
       '<option value="desc">' + escapeHtml(i18n.traktDescending) + '</option>' +
@@ -2774,7 +2907,7 @@ function traktBuilderHtml(ci, fi) {
   html += '<button class="btn tmdb-source-wide" onclick="searchTraktSources(' + ci + ',' + fi + ')" style="padding:0.6rem;font-size:0.8rem">' + i18n.tmdbSearch + '</button>';
   html += '<button class="btn tmdb-source-wide" onclick="addTraktSource(' + ci + ',' + fi + ')" style="padding:0.6rem;font-size:0.8rem">' + i18n.addTrakt + '</button>' +
     '</div>' +
-    '<div id="trakt-error-' + ci + '-' + fi + '" style="display:none;color:rgba(207,102,121,0.9);font-size:0.75rem;margin-top:0.5rem"></div>' +
+    '<div role="alert" id="trakt-error-' + ci + '-' + fi + '" style="display:none;color: #DC7F90;font-size:0.75rem;margin-top:0.5rem"></div>' +
     '<div class="tmdb-helper" style="margin-top:0.75rem">' + escapeHtml(i18n.traktSearchResults) + '</div>' +
     '<div id="trakt-results-' + ci + '-' + fi + '" class="tmdb-preset-grid" style="margin-top:0.5rem"></div>';
   return html;
@@ -2901,6 +3034,7 @@ function updateSaveButtonState() {
   if (saveBtn && !saveBtn._polling) {
     saveBtn.style.opacity = hasIssues ? '0.35' : '';
     saveBtn.style.pointerEvents = hasIssues ? 'none' : '';
+    saveBtn.setAttribute('aria-disabled', String(hasIssues));
   }
 }
 
@@ -2910,7 +3044,7 @@ function renderCollections() {
   var empty = document.getElementById('collectionsEmptyState');
   if (!container || !empty) return;
   container.innerHTML = '';
-  if (collections.length === 0) { empty.style.display = 'block'; return; }
+  if (collections.length === 0) { empty.style.display = 'block'; updateSaveButtonState(); return; }
   empty.style.display = 'none';
 
   collections.forEach(function(col, ci) {
@@ -2921,25 +3055,27 @@ function renderCollections() {
     var isExpanded = (expandedCollection === ci);
     var folderCount = (col.folders || []).length;
     var errors = getCollectionErrors(col);
+    var colName = collectionName(col);
+    var colScope = 'collection-' + ci;
 
     // ── Collection header: arrow + title + action buttons ──
     var headerHtml =
       '<div class="collection-header collapse-header" onclick="toggleCollectionExpand(' + ci + ')">' +
-        '<span class="collapse-arrow' + (isExpanded ? ' open' : '') + '">&#9654;</span>' +
-        '<input class="collection-title-input" value="' + escapeAttr(col.title) + '" onchange="updateCollectionTitle(' + ci + ',this.value);updateSaveButtonState()" onclick="event.stopPropagation()" placeholder="' + escapeAttr(i18n.collectionNamePlaceholder) + '">' +
+        '<button type="button" class="collapse-arrow' + (isExpanded ? ' open' : '') + '" onclick="event.stopPropagation();toggleCollectionExpand(' + ci + ')" aria-expanded="' + isExpanded + '"' + namedAttrs('%1' + '${'$'}s', colName, colScope) + '>&#9654;</button>' +
+        '<input class="collection-title-input" value="' + escapeAttr(col.title) + '" onchange="updateCollectionTitle(' + ci + ',this.value);updateSaveButtonState()" onclick="event.stopPropagation()" placeholder="' + escapeAttr(i18n.collectionNamePlaceholder) + '" aria-label="' + escapeAttr(i18n.collectionNamePlaceholder) + '">' +
         (disabled ? '<span class="badge-collection-disabled">' + i18n.hidden + '</span>' : '') +
         (errors.length > 0 ? '<span style="font-size:0.6rem;font-weight:700;color:rgba(255,180,60,0.9);background:rgba(255,180,60,0.12);padding:0.2rem 0.5rem;border-radius:100px;flex-shrink:0">' + errors.length + ' ' + (errors.length > 1 ? i18n.issuePlural : i18n.issueSingular) + '</span>' : '') +
         '<div class="col-actions" onclick="event.stopPropagation()">' +
-          '<button class="btn-order" onclick="moveCollection(' + ci + ',-1)"' + (ci === 0 ? ' disabled' : '') + '>' +
+          '<button class="btn-order" onclick="moveCollection(' + ci + ',-1)"' + (ci === 0 ? ' disabled' : '') + namedAttrs(i18n.moveUpNamed, colName, colScope) + ' data-move-key="up ' + escapeAttr(col.id) + '">' +
             '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 15l-6-6-6 6"/></svg>' +
           '</button>' +
-          '<button class="btn-order" onclick="moveCollection(' + ci + ',1)"' + (ci === collections.length - 1 ? ' disabled' : '') + '>' +
+          '<button class="btn-order" onclick="moveCollection(' + ci + ',1)"' + (ci === collections.length - 1 ? ' disabled' : '') + namedAttrs(i18n.moveDownNamed, colName, colScope) + ' data-move-key="down ' + escapeAttr(col.id) + '">' +
             '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>' +
           '</button>' +
-          '<button class="btn-icon" onclick="toggleCollection(' + ci + ')" title="' + escapeAttr(disabled ? i18n.show : i18n.hide) + '">' +
+          '<button class="btn-icon" onclick="toggleCollection(' + ci + ')" title="' + escapeAttr(disabled ? i18n.show : i18n.hide) + '"' + namedAttrs(disabled ? i18n.show : i18n.hide, colName, colScope) + '>' +
             '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="' + (disabled ? 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z M12 9a3 3 0 100 6 3 3 0 000-6z' : 'M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19M1 1l22 22') + '"/></svg>' +
           '</button>' +
-          '<button class="btn-icon danger" onclick="removeCollection(' + ci + ')" title="' + escapeAttr(i18n.remove) + '">' +
+          '<button class="btn-icon danger" onclick="removeCollection(' + ci + ')" title="' + escapeAttr(i18n.remove) + '"' + namedAttrs(i18n.removeNamed, colName, colScope) + '>' +
             '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
           '</button>' +
         '</div>' +
@@ -2957,30 +3093,30 @@ function renderCollections() {
       '<div class="col-settings">' +
         '<div class="col-setting-row">' +
           '<span class="col-meta-label">' + i18n.backdrop + '</span>' +
-          '<img id="col-backdrop-preview-' + ci + '" src="' + escapeAttr(col.backdropImageUrl || '') + '" style="' + (col.backdropImageUrl ? '' : 'display:none') + '" onerror="this.style.display=\'none\'">' +
-          '<input type="url" placeholder="' + escapeAttr(i18n.backdropPlaceholder) + '" value="' + escapeAttr(col.backdropImageUrl || '') + '" oninput="updateCollectionBackdrop(' + ci + ',this.value)">' +
+          '<img alt="" id="col-backdrop-preview-' + ci + '" src="' + escapeAttr(col.backdropImageUrl || '') + '" style="' + (col.backdropImageUrl ? '' : 'display:none') + '" onerror="this.style.display=\'none\'">' +
+          '<input type="url" placeholder="' + escapeAttr(i18n.backdropPlaceholder) + '" aria-label="' + escapeAttr(i18n.backdrop) + '" value="' + escapeAttr(col.backdropImageUrl || '') + '" oninput="updateCollectionBackdrop(' + ci + ',this.value)">' +
         '</div>' +
         '<div class="col-setting-row">' +
           '<span class="toggle-label">' + i18n.pinAbove + '</span>' +
           '<label class="toggle-switch" onclick="event.stopPropagation()">' +
-            '<input type="checkbox"' + (col.pinToTop ? ' checked' : '') + ' onchange="updateCollectionPinToTop(' + ci + ',this.checked)">' +
+            '<input type="checkbox"' + (col.pinToTop ? ' checked' : '') + ' aria-label="' + escapeAttr(i18n.pinAbove) + '" onchange="updateCollectionPinToTop(' + ci + ',this.checked)">' +
             '<span class="toggle-track"></span>' +
             '<span class="toggle-thumb"></span>' +
           '</label>' +
         '</div>' +
         '<div class="col-setting-row">' +
           '<span class="col-meta-label">' + i18n.viewMode + '</span>' +
-          '<div class="cover-mode-picker">' +
-            '<button class="cover-mode-btn' + ((col.viewMode === 'TABBED_GRID' || !col.viewMode) ? ' active' : '') + '" onclick="updateCollectionViewMode(' + ci + ',\'TABBED_GRID\')">' + i18n.tabs + '</button>' +
-            '<button class="cover-mode-btn' + (col.viewMode === 'ROWS' ? ' active' : '') + '" onclick="updateCollectionViewMode(' + ci + ',\'ROWS\')">' + i18n.rows + '</button>' +
-            '<button class="cover-mode-btn' + (col.viewMode === 'FOLLOW_LAYOUT' ? ' active' : '') + '" onclick="updateCollectionViewMode(' + ci + ',\'FOLLOW_LAYOUT\')">' + i18n.followHome + '</button>' +
+          '<div class="cover-mode-picker" role="group" aria-label="' + escapeAttr(i18n.viewMode) + '">' +
+            '<button class="cover-mode-btn' + ((col.viewMode === 'TABBED_GRID' || !col.viewMode) ? ' active' : '') + '" aria-pressed="' + ((col.viewMode === 'TABBED_GRID' || !col.viewMode)) + '" onclick="updateCollectionViewMode(' + ci + ',\'TABBED_GRID\')">' + i18n.tabs + '</button>' +
+            '<button class="cover-mode-btn' + (col.viewMode === 'ROWS' ? ' active' : '') + '" aria-pressed="' + (col.viewMode === 'ROWS') + '" onclick="updateCollectionViewMode(' + ci + ',\'ROWS\')">' + i18n.rows + '</button>' +
+            '<button class="cover-mode-btn' + (col.viewMode === 'FOLLOW_LAYOUT' ? ' active' : '') + '" aria-pressed="' + (col.viewMode === 'FOLLOW_LAYOUT') + '" onclick="updateCollectionViewMode(' + ci + ',\'FOLLOW_LAYOUT\')">' + i18n.followHome + '</button>' +
           '</div>' +
         '</div>' +
         ((col.viewMode === 'TABBED_GRID' || !col.viewMode) ?
         '<div class="col-setting-row">' +
           '<span class="toggle-label">' + i18n.showAllTab + '</span>' +
           '<label class="toggle-switch" onclick="event.stopPropagation()">' +
-            '<input type="checkbox"' + (col.showAllTab !== false ? ' checked' : '') + ' onchange="updateCollectionShowAllTab(' + ci + ',this.checked)">' +
+            '<input type="checkbox"' + (col.showAllTab !== false ? ' checked' : '') + ' aria-label="' + escapeAttr(i18n.showAllTab) + '" onchange="updateCollectionShowAllTab(' + ci + ',this.checked)">' +
             '<span class="toggle-track"></span>' +
             '<span class="toggle-thumb"></span>' +
           '</label>' +
@@ -2993,21 +3129,22 @@ function renderCollections() {
       var activeSources = getFolderSources(folder);
       var sourcesHtml = '';
       activeSources.forEach(function(src, si) {
+        var srcLabel = catalogSourceLabel(src);
         var isFirstSrc = (si === 0);
         var isLastSrc = (si === activeSources.length - 1);
         var provider = String(src.provider || 'addon').toLowerCase();
         var providerLabel = provider === 'tmdb' ? '<span class="source-provider">TMDB</span>' : (provider === 'trakt' ? '<span class="source-provider">TRAKT</span>' : '');
         sourcesHtml +=
           '<div class="source-item">' +
-            '<button class="btn-icon" onclick="moveCatalogSource(' + ci + ',' + fi + ',' + si + ',-1)"' + (isFirstSrc ? ' disabled' : '') + '>' +
+            '<button class="btn-icon" onclick="moveCatalogSource(' + ci + ',' + fi + ',' + si + ',-1)"' + (isFirstSrc ? ' disabled' : '') + ' aria-label="' + escapeAttr(nameWith(i18n.moveUpNamed, srcLabel)) + '" data-move-key="up ' + escapeAttr(folder.id + ' ' + srcLabel) + '">' +
               '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 15l-6-6-6 6"/></svg>' +
             '</button>' +
-            '<button class="btn-icon" onclick="moveCatalogSource(' + ci + ',' + fi + ',' + si + ',1)"' + (isLastSrc ? ' disabled' : '') + '>' +
+            '<button class="btn-icon" onclick="moveCatalogSource(' + ci + ',' + fi + ',' + si + ',1)"' + (isLastSrc ? ' disabled' : '') + ' aria-label="' + escapeAttr(nameWith(i18n.moveDownNamed, srcLabel)) + '" data-move-key="down ' + escapeAttr(folder.id + ' ' + srcLabel) + '">' +
               '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>' +
             '</button>' +
-            '<span class="source-label">' + escapeHtml(catalogSourceLabel(src)) + '</span>' +
+            '<span class="source-label">' + escapeHtml(srcLabel) + '</span>' +
             providerLabel +
-            '<button class="btn-icon danger" onclick="removeCatalogSource(' + ci + ',' + fi + ',' + si + ')">' +
+            '<button class="btn-icon danger" onclick="removeCatalogSource(' + ci + ',' + fi + ',' + si + ')" aria-label="' + escapeAttr(nameWith(i18n.removeNamed, srcLabel)) + '">' +
               '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
             '</button>' +
           '</div>';
@@ -3016,7 +3153,7 @@ function renderCollections() {
       var emojiCellsHtml = '';
       EMOJI_CATEGORIES.forEach(function(cat, catIdx) {
         emojiCellsHtml += '<div data-cat="' + cat.name + '">';
-        emojiCellsHtml += '<div class="emoji-cat-label" style="grid-column:1/-1;font-size:0.65rem;font-weight:600;color:rgba(255,255,255,0.3);text-transform:uppercase;letter-spacing:0.06em;padding:0.5rem 0 0.25rem">' + escapeHtml(cat.name) + '</div>';
+        emojiCellsHtml += '<div class="emoji-cat-label" style="grid-column:1/-1;font-size:0.65rem;font-weight:600;color:rgba(255,255,255,0.6);text-transform:uppercase;letter-spacing:0.06em;padding:0.5rem 0 0.25rem">' + escapeHtml(cat.name) + '</div>';
         cat.emojis.forEach(function(em, emIdx) {
           emojiCellsHtml += '<button class="emoji-cell" onclick="selectEmoji(' + ci + ',' + fi + ',' + catIdx + ',' + emIdx + ')">' + em + '</button>';
         });
@@ -3031,18 +3168,20 @@ function renderCollections() {
         var alreadyAdded = existingSources.some(function(s) { return s.addonId === parts[0] && s.type === parts[1] && s.catalogId === parts[2]; });
         var label = c.catalogName + ' - ' + localizedCatalogType(c.type) + ' (' + c.addonName + ')';
         if (alreadyAdded) {
-          sourceListHtml += '<div class="source-item" data-label="' + escapeAttr(label) + '" style="padding:0.4rem 0.75rem;opacity:0.4">' +
+          sourceListHtml += '<div class="source-item" data-label="' + escapeAttr(label) + '" style="padding:0.4rem 0.75rem">' +
             '<span class="source-label">' + escapeHtml(label) + '</span>' +
             '<span style="font-size:0.7rem;color:rgba(130,200,130,0.85);flex-shrink:0">' + escapeHtml(i18n.added) + '</span>' +
           '</div>';
         } else {
-          sourceListHtml += '<div class="source-item" data-label="' + escapeAttr(label) + '" style="cursor:pointer;padding:0.4rem 0.75rem" onclick="addCatalogSourceByVal(' + ci + ',' + fi + ',\'' + escapeJsSingle(val) + '\')">' +
-            '<span class="source-label" style="color:rgba(255,255,255,0.45)">' + escapeHtml(label) + '</span>' +
-            '<span style="font-size:0.7rem;color:rgba(255,255,255,0.2);flex-shrink:0">' + escapeHtml(i18n.add) + '</span>' +
-          '</div>';
+          sourceListHtml += '<button type="button" class="source-item source-add" data-label="' + escapeAttr(label) + '" style="padding:0.4rem 0.75rem" onclick="addCatalogSourceByVal(' + ci + ',' + fi + ',\'' + escapeJsSingle(val) + '\')">' +
+            '<span class="source-label">' + escapeHtml(label) + '</span>' +
+            '<span style="font-size:0.7rem;color:rgba(255,255,255,0.6);flex-shrink:0">' + escapeHtml(i18n.add) + '</span>' +
+          '</button>';
         }
       });
 
+      var folderTitle = folderName(folder);
+      var folderScope = 'folder-' + ci + '-' + fi;
       var isFolderExpanded = (expandedFolder === ci + '-' + fi);
       var srcCount = getFolderSources(folder).length;
       var coverMode = folder._coverMode || (folder.coverEmoji ? 'emoji' : (folder.coverImageUrl ? 'image' : 'none'));
@@ -3050,17 +3189,17 @@ function renderCollections() {
       foldersHtml +=
         '<div class="folder-card">' +
           '<div class="folder-header collapse-header" onclick="toggleFolderExpand(' + ci + ',' + fi + ')">' +
-            '<span class="collapse-arrow' + (isFolderExpanded ? ' open' : '') + '">&#9654;</span>' +
-            '<input class="folder-title-input" value="' + escapeAttr(folder.title) + '" onchange="updateFolderTitle(' + ci + ',' + fi + ',this.value)" onclick="event.stopPropagation()" placeholder="' + escapeAttr(i18n.folderPlaceholder) + '">' +
-            (!isFolderExpanded ? '<span style="font-size:0.7rem;color:rgba(255,255,255,0.3);background:rgba(255,255,255,0.06);padding:0.15rem 0.5rem;border-radius:100px;flex-shrink:0">' + srcCount + ' ' + (srcCount !== 1 ? i18n.sourcePlural : i18n.sourceSingular) + '</span>' : '') +
+            '<button type="button" class="collapse-arrow' + (isFolderExpanded ? ' open' : '') + '" onclick="event.stopPropagation();toggleFolderExpand(' + ci + ',' + fi + ')" aria-expanded="' + isFolderExpanded + '"' + namedAttrs('%1' + '${'$'}s', folderTitle, folderScope) + '>&#9654;</button>' +
+            '<input class="folder-title-input" value="' + escapeAttr(folder.title) + '" onchange="updateFolderTitle(' + ci + ',' + fi + ',this.value)" onclick="event.stopPropagation()" placeholder="' + escapeAttr(i18n.folderPlaceholder) + '" aria-label="' + escapeAttr(i18n.folderPlaceholder) + '">' +
+            (!isFolderExpanded ? '<span style="font-size:0.7rem;color:rgba(255,255,255,0.6);background:rgba(255,255,255,0.06);padding:0.15rem 0.5rem;border-radius:100px;flex-shrink:0">' + srcCount + ' ' + (srcCount !== 1 ? i18n.sourcePlural : i18n.sourceSingular) + '</span>' : '') +
             '<div class="col-actions" onclick="event.stopPropagation()">' +
-              '<button class="btn-order" onclick="moveFolder(' + ci + ',' + fi + ',-1)"' + (fi === 0 ? ' disabled' : '') + ' style="width:22px;height:22px">' +
+              '<button class="btn-order" onclick="moveFolder(' + ci + ',' + fi + ',-1)"' + (fi === 0 ? ' disabled' : '') + namedAttrs(i18n.moveUpNamed, folderTitle, folderScope) + ' data-move-key="up ' + escapeAttr(folder.id) + '" style="width:24px;height:24px">' +
                 '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 15l-6-6-6 6"/></svg>' +
               '</button>' +
-              '<button class="btn-order" onclick="moveFolder(' + ci + ',' + fi + ',1)"' + (fi === col.folders.length - 1 ? ' disabled' : '') + ' style="width:22px;height:22px">' +
+              '<button class="btn-order" onclick="moveFolder(' + ci + ',' + fi + ',1)"' + (fi === col.folders.length - 1 ? ' disabled' : '') + namedAttrs(i18n.moveDownNamed, folderTitle, folderScope) + ' data-move-key="down ' + escapeAttr(folder.id) + '" style="width:24px;height:24px">' +
                 '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>' +
               '</button>' +
-              '<button class="btn-icon danger" onclick="removeFolder(' + ci + ',' + fi + ')" style="width:22px;height:22px">' +
+              '<button class="btn-icon danger" onclick="removeFolder(' + ci + ',' + fi + ')"' + namedAttrs(i18n.removeNamed, folderTitle, folderScope) + ' style="width:24px;height:24px">' +
                 '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
               '</button>' +
             '</div>' +
@@ -3070,35 +3209,35 @@ function renderCollections() {
             '<div class="folder-settings-group">' +
               '<div class="folder-settings-group-label">' + i18n.cover + '</div>' +
               '<div class="folder-setting-item">' +
-                '<div class="cover-mode-picker">' +
-                  '<button class="cover-mode-btn' + (coverMode === 'none' ? ' active' : '') + '" onclick="setFolderCoverMode(' + ci + ',' + fi + ',\'none\')">' + i18n.coverNone + '</button>' +
-                  '<button class="cover-mode-btn' + (coverMode === 'emoji' ? ' active' : '') + '" onclick="setFolderCoverMode(' + ci + ',' + fi + ',\'emoji\')">' + i18n.coverEmoji + '</button>' +
-                  '<button class="cover-mode-btn' + (coverMode === 'image' ? ' active' : '') + '" onclick="setFolderCoverMode(' + ci + ',' + fi + ',\'image\')">' + i18n.coverImage + '</button>' +
+                '<div class="cover-mode-picker" role="group" aria-label="' + escapeAttr(i18n.cover) + '">' +
+                  '<button class="cover-mode-btn' + (coverMode === 'none' ? ' active' : '') + '" aria-pressed="' + (coverMode === 'none') + '" onclick="setFolderCoverMode(' + ci + ',' + fi + ',\'none\')">' + i18n.coverNone + '</button>' +
+                  '<button class="cover-mode-btn' + (coverMode === 'emoji' ? ' active' : '') + '" aria-pressed="' + (coverMode === 'emoji') + '" onclick="setFolderCoverMode(' + ci + ',' + fi + ',\'emoji\')">' + i18n.coverEmoji + '</button>' +
+                  '<button class="cover-mode-btn' + (coverMode === 'image' ? ' active' : '') + '" aria-pressed="' + (coverMode === 'image') + '" onclick="setFolderCoverMode(' + ci + ',' + fi + ',\'image\')">' + i18n.coverImage + '</button>' +
                 '</div>' +
               '</div>' +
               (coverMode === 'emoji' ?
               '<div class="folder-setting-item">' +
-                '<button class="emoji-picker-btn" onclick="toggleEmojiPicker(' + ci + ',' + fi + ')">' +
+                '<button class="emoji-picker-btn" id="emoji-btn-' + ci + '-' + fi + '" aria-expanded="false" aria-label="' + escapeAttr(folder.coverEmoji ? nameWith(i18n.tapToPickEmoji, folder.coverEmoji) : i18n.tapToPickEmoji) + '" onclick="toggleEmojiPicker(' + ci + ',' + fi + ')">' +
                   (folder.coverEmoji ? escapeHtml(folder.coverEmoji) : '😀') +
                 '</button>' +
-                '<span style="font-size:0.78rem;color:rgba(255,255,255,0.3);flex:1">' + i18n.tapToPickEmoji + '</span>' +
+                '<span style="font-size:0.78rem;color:rgba(255,255,255,0.6);flex:1">' + i18n.tapToPickEmoji + '</span>' +
               '</div>' +
               '<div id="emoji-grid-' + ci + '-' + fi + '" class="emoji-grid-wrap" style="margin:0 0.75rem 0.5rem">' +
-                '<input class="emoji-grid-search" placeholder="' + escapeAttr(i18n.searchEmojiPlaceholder) + '" oninput="filterEmoji(' + ci + ',' + fi + ',this.value)">' +
+                '<input class="emoji-grid-search" placeholder="' + escapeAttr(i18n.searchEmojiPlaceholder) + '" aria-label="' + escapeAttr(i18n.searchEmojiPlaceholder) + '" oninput="filterEmoji(' + ci + ',' + fi + ',this.value)">' +
                 '<div class="emoji-grid" id="emoji-cells-' + ci + '-' + fi + '">' + emojiCellsHtml + '</div>' +
               '</div>' : '') +
               (coverMode === 'image' ?
               '<div class="folder-setting-item">' +
-                '<img id="cover-preview-' + ci + '-' + fi + '" src="' + escapeAttr(folder.coverImageUrl || '') + '" style="' + (folder.coverImageUrl ? '' : 'display:none') + '" onerror="this.style.display=\'none\'">' +
-                '<input type="url" placeholder="' + escapeAttr(i18n.coverImagePlaceholder) + '" value="' + escapeAttr(folder.coverImageUrl || '') + '" oninput="updateFolderCoverImage(' + ci + ',' + fi + ',this.value)">' +
+                '<img alt="" id="cover-preview-' + ci + '-' + fi + '" src="' + escapeAttr(folder.coverImageUrl || '') + '" style="' + (folder.coverImageUrl ? '' : 'display:none') + '" onerror="this.style.display=\'none\'">' +
+                '<input type="url" placeholder="' + escapeAttr(i18n.coverImagePlaceholder) + '" aria-label="' + escapeAttr(i18n.coverImage) + '" value="' + escapeAttr(folder.coverImageUrl || '') + '" oninput="updateFolderCoverImage(' + ci + ',' + fi + ',this.value)">' +
               '</div>' : '') +
               '<div class="folder-setting-item">' +
-                '<input type="url" placeholder="' + escapeAttr(i18n.focusGifPlaceholder) + '" value="' + escapeAttr(folder.focusGifUrl || '') + '" oninput="updateFolderFocusGifUrl(' + ci + ',' + fi + ',this.value)">' +
+                '<input type="url" placeholder="' + escapeAttr(i18n.focusGifPlaceholder) + '" aria-label="' + escapeAttr(i18n.focusGif) + '" value="' + escapeAttr(folder.focusGifUrl || '') + '" oninput="updateFolderFocusGifUrl(' + ci + ',' + fi + ',this.value)">' +
               '</div>' +
               '<div class="folder-setting-item">' +
                 '<span class="toggle-label">' + i18n.playGif + '</span>' +
                 '<label class="toggle-switch">' +
-                  '<input type="checkbox"' + (folder.focusGifEnabled !== false ? ' checked' : '') + ' onchange="updateFolderFocusGifEnabled(' + ci + ',' + fi + ',this.checked)">' +
+                  '<input type="checkbox"' + (folder.focusGifEnabled !== false ? ' checked' : '') + ' aria-label="' + escapeAttr(i18n.playGif) + '" onchange="updateFolderFocusGifEnabled(' + ci + ',' + fi + ',this.checked)">' +
                   '<span class="toggle-track"></span>' +
                   '<span class="toggle-thumb"></span>' +
                 '</label>' +
@@ -3108,7 +3247,7 @@ function renderCollections() {
               '<div class="folder-settings-group-label">' + i18n.display + '</div>' +
               '<div class="folder-setting-item">' +
                 '<span class="folder-setting-label">' + i18n.shape + '</span>' +
-                '<select onchange="updateFolderTileShape(' + ci + ',' + fi + ',this.value)">' +
+                '<select aria-label="' + escapeAttr(i18n.shape) + '" onchange="updateFolderTileShape(' + ci + ',' + fi + ',this.value)">' +
                   '<option value="POSTER"' + (folder.tileShape === 'POSTER' ? ' selected' : '') + '>' + i18n.shapePoster + '</option>' +
                   '<option value="LANDSCAPE"' + (folder.tileShape === 'LANDSCAPE' ? ' selected' : '') + '>' + i18n.shapeWide + '</option>' +
                   '<option value="SQUARE"' + ((folder.tileShape === 'SQUARE' || !folder.tileShape) ? ' selected' : '') + '>' + i18n.shapeSquare + '</option>' +
@@ -3117,7 +3256,7 @@ function renderCollections() {
               '<div class="folder-setting-item">' +
                 '<span class="toggle-label">' + i18n.hideTitle + '</span>' +
                 '<label class="toggle-switch">' +
-                  '<input type="checkbox" id="ht-' + ci + '-' + fi + '"' + (folder.hideTitle ? ' checked' : '') + ' onchange="updateFolderHideTitle(' + ci + ',' + fi + ',this.checked)">' +
+                  '<input type="checkbox" id="ht-' + ci + '-' + fi + '"' + (folder.hideTitle ? ' checked' : '') + ' aria-label="' + escapeAttr(i18n.hideTitle) + '" onchange="updateFolderHideTitle(' + ci + ',' + fi + ',this.checked)">' +
                   '<span class="toggle-track"></span>' +
                   '<span class="toggle-thumb"></span>' +
                 '</label>' +
@@ -3125,33 +3264,33 @@ function renderCollections() {
               (col.viewMode === 'FOLLOW_LAYOUT' ?
               '<div class="folder-setting-item">' +
                 '<span class="folder-setting-label">' + i18n.heroBackdrop + '</span>' +
-                '<img id="hero-backdrop-preview-' + ci + '-' + fi + '" src="' + escapeAttr(folder.heroBackdropUrl || '') + '" style="' + (folder.heroBackdropUrl ? '' : 'display:none') + '" onerror="this.style.display=\'none\'">' +
-                '<input type="url" placeholder="' + escapeAttr(i18n.heroBackdropPlaceholder) + '" value="' + escapeAttr(folder.heroBackdropUrl || '') + '" oninput="updateFolderHeroBackdropUrl(' + ci + ',' + fi + ',this.value)">' +
+                '<img alt="" id="hero-backdrop-preview-' + ci + '-' + fi + '" src="' + escapeAttr(folder.heroBackdropUrl || '') + '" style="' + (folder.heroBackdropUrl ? '' : 'display:none') + '" onerror="this.style.display=\'none\'">' +
+                '<input type="url" placeholder="' + escapeAttr(i18n.heroBackdropPlaceholder) + '" aria-label="' + escapeAttr(i18n.heroBackdrop) + '" value="' + escapeAttr(folder.heroBackdropUrl || '') + '" oninput="updateFolderHeroBackdropUrl(' + ci + ',' + fi + ',this.value)">' +
               '</div>' +
               '<div class="folder-setting-item">' +
                 '<span class="folder-setting-label">' + i18n.heroVideo + '</span>' +
-                '<input type="url" placeholder="' + escapeAttr(i18n.heroVideoPlaceholder) + '" value="' + escapeAttr(folder.heroVideoUrl || '') + '" oninput="updateFolderHeroVideoUrl(' + ci + ',' + fi + ',this.value)">' +
+                '<input type="url" placeholder="' + escapeAttr(i18n.heroVideoPlaceholder) + '" aria-label="' + escapeAttr(i18n.heroVideo) + '" value="' + escapeAttr(folder.heroVideoUrl || '') + '" oninput="updateFolderHeroVideoUrl(' + ci + ',' + fi + ',this.value)">' +
               '</div>' +
               '<div class="folder-setting-item">' +
                 '<span class="folder-setting-label">' + i18n.titleLogo + '</span>' +
-                '<img id="title-logo-preview-' + ci + '-' + fi + '" src="' + escapeAttr(folder.titleLogoUrl || '') + '" style="' + (folder.titleLogoUrl ? '' : 'display:none;') + 'width:52px;height:32px;object-fit:contain" onerror="this.style.display=\'none\'">' +
-                '<input type="url" placeholder="' + escapeAttr(i18n.titleLogoPlaceholder) + '" value="' + escapeAttr(folder.titleLogoUrl || '') + '" oninput="updateFolderTitleLogoUrl(' + ci + ',' + fi + ',this.value)">' +
+                '<img alt="" id="title-logo-preview-' + ci + '-' + fi + '" src="' + escapeAttr(folder.titleLogoUrl || '') + '" style="' + (folder.titleLogoUrl ? '' : 'display:none;') + 'width:52px;height:32px;object-fit:contain" onerror="this.style.display=\'none\'">' +
+                '<input type="url" placeholder="' + escapeAttr(i18n.titleLogoPlaceholder) + '" aria-label="' + escapeAttr(i18n.titleLogo) + '" value="' + escapeAttr(folder.titleLogoUrl || '') + '" oninput="updateFolderTitleLogoUrl(' + ci + ',' + fi + ',this.value)">' +
               '</div>' : '') +
             '</div>' +
             '<div class="folder-settings-group">' +
               '<div class="folder-settings-group-label">' + i18n.catalogs + '</div>' +
               '<div style="padding:0.5rem 0.75rem">' +
-                '<input class="source-search-input" placeholder="' + escapeAttr(i18n.filterActiveSourcesPlaceholder) + '" oninput="filterActiveSources(' + ci + ',' + fi + ',this.value)" id="active-src-search-' + ci + '-' + fi + '">' +
+                '<input class="source-search-input" placeholder="' + escapeAttr(i18n.filterActiveSourcesPlaceholder) + '" aria-label="' + escapeAttr(i18n.filterActiveSourcesPlaceholder) + '" oninput="filterActiveSources(' + ci + ',' + fi + ',this.value)" id="active-src-search-' + ci + '-' + fi + '">' +
                 '<div id="active-src-list-' + ci + '-' + fi + '" style="max-height:180px;overflow-y:auto;border:1px solid rgba(255,255,255,0.05);border-radius:8px;margin-top:0.25rem">' +
                 sourcesHtml +
-                (sourcesHtml ? '' : '<div style="padding:0.4rem 0.5rem;font-size:0.78rem;color:rgba(255,255,255,0.2)">' + escapeHtml(i18n.noSourcesAdded) + '</div>') +
+                (sourcesHtml ? '' : '<div style="padding:0.4rem 0.5rem;font-size:0.78rem;color:rgba(255,255,255,0.6)">' + escapeHtml(i18n.noSourcesAdded) + '</div>') +
                 '</div>' +
               '</div>' +
             '</div>' +
             '<div class="folder-settings-group" style="margin-top:0.5rem">' +
               '<div class="folder-settings-group-label">' + i18n.addCatalog + '</div>' +
               '<div style="padding:0.5rem 0.75rem">' +
-                '<input class="source-search-input" placeholder="' + escapeAttr(i18n.searchCatalogsPlaceholder) + '" oninput="filterCatalogSources(' + ci + ',' + fi + ',this.value)" id="src-search-' + ci + '-' + fi + '">' +
+                '<input class="source-search-input" placeholder="' + escapeAttr(i18n.searchCatalogsPlaceholder) + '" aria-label="' + escapeAttr(i18n.searchCatalogsPlaceholder) + '" oninput="filterCatalogSources(' + ci + ',' + fi + ',this.value)" id="src-search-' + ci + '-' + fi + '">' +
                 '<div id="src-list-' + ci + '-' + fi + '" style="max-height:200px;overflow-y:auto;border:1px solid rgba(255,255,255,0.05);border-radius:8px;margin-top:0.25rem">' + sourceListHtml + '</div>' +
               '</div>' +
             '</div>' +
@@ -3224,10 +3363,16 @@ function showImportModal() {
   importFileContent = null;
   document.getElementById('importError').style.display = 'none';
   document.getElementById('importSuccess').style.display = 'none';
+  setPageBlocked(true);
+  document.getElementById('importModal').focus();
 }
 
 function dismissImportModal() {
-  document.getElementById('importOverlay').classList.remove('visible');
+  var overlay = document.getElementById('importOverlay');
+  if (!overlay.classList.contains('visible')) return;
+  overlay.classList.remove('visible');
+  setPageBlocked(false);
+  document.getElementById('openImportBtn').focus({ preventScroll: true });
 }
 
 var importFileContent = null;
@@ -3236,6 +3381,7 @@ function switchImportTab(tab) {
   activeImportTab = tab;
   document.querySelectorAll('.import-tab-btn').forEach(function(b, i) {
     b.classList.toggle('active', ['paste','file','url'][i] === tab);
+    b.setAttribute('aria-pressed', String(['paste','file','url'][i] === tab));
   });
   document.querySelectorAll('.import-tab').forEach(function(t) { t.classList.remove('active'); });
   document.getElementById('import-tab-' + tab).classList.add('active');
@@ -3332,6 +3478,14 @@ if (addonUrlInput) {
     if (e.key === 'Enter') addAddon();
   });
 }
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && document.getElementById('importOverlay').classList.contains('visible')) dismissImportModal();
+});
+
+renderAddons = keepFocus('addonList', renderAddons);
+renderCatalogs = keepFocus('catalogList', renderCatalogs);
+renderCollections = keepFocus('collectionsList', renderCollections);
 
 loadState();
 </script>

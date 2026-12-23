@@ -406,7 +406,7 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(APPEARANCE, "appearance_title", essential = ON_TV),
     both(APPEARANCE, "appearance_color_theme", "accent", "colour", "theme", "red", "blue", "custom", essential = ON_BOTH),
     both(APPEARANCE, "appearance_high_contrast", "high contrast", "accessibility", "brighter text", essential = ON_BOTH),
-    tv(APPEARANCE, "appearance_reduce_motion", essential = ON_TV),
+    both(APPEARANCE, "appearance_reduce_motion", "accessibility", "animation", "trailer", essential = ON_BOTH),
     both(APPEARANCE, "appearance_amoled_mode", "pure black", "oled", "dark"),
     both(APPEARANCE, "appearance_amoled_surfaces_mode", "amoled", "oled", "cards", "black"),
     tv(APPEARANCE, "appearance_launcher_artwork"),

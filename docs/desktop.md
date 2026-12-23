@@ -104,7 +104,9 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   at 90% (or at the credits, when their start is known), one card per show, and a finished
   episode turns into Next Up for the following one. An episode Up Next moves on from counts as
   finished wherever it stopped, for Trakt, Simkl and the media server too.
-  Right-click a card (or the × on hover) for Go to details, Start from beginning and Remove.
+  Right-click a card for Go to details, Start from beginning and Remove (also the × on hover).
+  This and every other right-click menu below (posters, episodes, sources, YouTube videos) opens
+  from the keyboard too: the Menu key, or Shift+F10, on the focused card.
   Finishing a show's last listed episode makes it caught up: Fetch re-reads its episode list at
   start-up and every six hours, and when a new episode appears the show comes back as Next Up,
   marked "Airs Fri, Nov 7" until it airs and "New episode" after. Layout › Continue Watching
@@ -211,7 +213,10 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   of the length, Home/End, ↑/↓ volume, M mute, `[`/`]`/Backspace speed, hold S for 2×, C next
   subtitle, V subtitles on/off, A next audio track, Z/X subtitle delay, N next episode, F
   fullscreen, I stream info, Shift+S a screenshot to `~/Pictures/Fetch`, Esc closes a panel, then
-  fullscreen, then the player. A click on the picture closes an open panel before it pauses, and
+  fullscreen, then the player. Tab brings the controls back and goes round their buttons, which
+  wear the focus ring and stay while one has the keyboard; Enter presses one, and Esc goes back to
+  the picture so they can hide. A panel opened that way takes the keyboard and gives it back to
+  its button. After a mouse click the keys are the player's again. A click on the picture closes an open panel before it pauses, and
   the controls stay while the pointer rests on them. Also: Start over for the first minute after
   resuming, a mini player (a small window kept above the others), the audio output in the Audio
   panel, and subtitle files dropped on the player (#763). It draws
@@ -371,9 +376,10 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Appearance, TMDB, MDBList and About, no YouTube settings and no addon reordering, and asks for a
   stream addon ("Set up addons") until one is installed or you continue for now. Nothing saved
   changes when you switch.
-- **Appearance extras**, synced with the TV: Increase contrast, AMOLED Mode and Pure Black
-  Surfaces, a Custom theme (a colour from swatches, sliders or a hex code; a TV's custom theme
-  shows here too; colours whose label wouldn't reach 4.5:1 can't be saved, as on TV) and the TV's
+- **Appearance extras**, synced with the TV: Increase contrast, Reduce motion (no trailer or
+  hero video starts by itself, and the hero, Ambient Mode's pictures and cards hold still), AMOLED
+  Mode and Pure Black Surfaces, a Custom theme (a colour from swatches, sliders or a hex code; a
+  TV's custom theme shows here too; colours whose label wouldn't reach 4.5:1 can't be saved, as on TV) and the TV's
   fonts (Fetch, Inter, DM Sans, Open Sans). A theme the TV has retired (Gold, Jade, Crimson…)
   arriving from sync or an old `settings.json` reads as its nearest kept theme.
 - Home rows from every addon catalog that needs no search or genre input. Rows keep the
@@ -420,8 +426,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   boost; skip silence and the audio delay per output device are in Settings › Audio. A stats
   overlay (Settings › Player › Advanced) shows cpu, memory, buffer, bitrate and network.
 - **Trailers** play in the built-in player when it's your Default Player (mpv's window
-  otherwise), at 1080p unless 4K trailers are on, and can auto-play on title pages
-  (Settings › Layout › Trailers, which also holds the focused poster's trailer and the one
+  otherwise), at 1080p unless 4K trailers are on, and can auto-play on title pages, unless
+  Reduce motion is on (Settings › Layout › Trailers, which also holds the focused poster's trailer and the one
   Trailer Delay both use).
 - **Play mode** (Stream Selection › When you press Play): Best match, First source, a pattern,
   or Pick every time; and how long to wait for addons. "Default Player: Ask every time".
@@ -501,8 +507,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   favourites, recordings, reminders, typed channel numbers, and a Live now row of sports on Home.
   Its choices sync with the profile. A profile with limits has no Live TV.
 - **Home rows of your own**: Watchlist, New episodes and any catalog as a Top 10. Pinned rows sync.
-- **Not interested** on a card's right-click menu hides the title from Home, See all, Search and
-  More like this; Layout › Hidden titles brings it back, and can hide watched titles too.
+- **Not interested** on a card's right-click menu, or under More on its page, hides the title from
+  Home, See all, Search and More like this; Layout › Hidden titles brings it back, and can hide watched titles too.
 - **Hidden from Up Next**: a show removed from Continue Watching stays off Next Up on every device
   of the profile until it is watched again, or restored in Layout › Continue Watching.
 - **Calendar and Watch statistics**, from the Library: the Fetch website's when paired, else worked

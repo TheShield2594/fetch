@@ -261,13 +261,13 @@ class PlaybackExtras(private val scope: CoroutineScope, private val host: Host) 
 
     /**
      * The movie ended. With the card up and a trailer, it plays after a five-second countdown,
-     * as on TV ([playTrailer] starts it). True when the card holds the player open.
+     * as on TV ([playTrailer] starts it); with Reduce motion on, only its button plays it. True when the card holds the player open.
      */
     fun onMovieEnded(videoId: String, inPlayer: Boolean, playTrailer: (PostPlayRecommendation) -> Unit): Boolean {
         if (!showPostPlay(videoId, inPlayer)) return false
         val current = postPlay ?: return false
         val recommendation = current.current ?: return true
-        if (!inPlayer || recommendation.trailerYtId == null || current.trailerPlayed) return true
+        if (!inPlayer || recommendation.trailerYtId == null || current.trailerPlayed || host.settings.appearance.reduceMotion) return true
         countdownJob?.cancel()
         countdownJob = scope.launch {
             for (seconds in PostPlayTiming.TRAILER_COUNTDOWN_SECONDS downTo 1) {
@@ -276,6 +276,11 @@ class PlaybackExtras(private val scope: CoroutineScope, private val host: Host) 
             }
             val now = postPlay ?: return@launch
             if (!now.visible || now.dismissed) return@launch
+            // Turned on (or synced from the website) during the countdown.
+            if (host.settings.appearance.reduceMotion) {
+                postPlay = now.copy(endCountdown = null)
+                return@launch
+            }
             postPlay = now.copy(endCountdown = null, trailerPlaying = true, trailerPlayed = true)
             now.current?.let(playTrailer)
         }

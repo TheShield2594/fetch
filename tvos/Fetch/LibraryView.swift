@@ -333,6 +333,9 @@ struct LibraryView: View {
                 }
             }
             .buttonStyle(.card)
+            .accessibilityLabel(item.name)
+            .accessibilityValue(CardSpeech.value(caption(item)))
+            .accessibilityAddTraits(selecting && isChosen ? .isSelected : [])
             .contextMenu { menu(item) }
             if let caption = caption(item) {
                 Text(verbatim: caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)

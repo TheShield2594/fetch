@@ -154,6 +154,14 @@ struct TrailerItem: Identifiable {
     var id: String { ytIds.joined(separator: ",") }
 }
 
+/// Whether a trailer may start by itself: not with this Apple TV's Reduce Motion on, or its
+/// Auto-Play Video Previews off (both in Settings › Accessibility › Motion).
+enum TrailerMotion {
+    @MainActor static var allowed: Bool {
+        !UIAccessibility.isReduceMotionEnabled && UIAccessibility.isVideoAutoplayEnabled
+    }
+}
+
 /// A title page's trailer playing by itself, as on the Android TV (`MetaDetailsViewModel`'s idle
 /// timer): once the page's first button has kept focus for the profile's delay, the trailer plays
 /// in place of the page, or behind it when the profile plays trailers in the background. Pressing
@@ -190,7 +198,7 @@ final class AutoTrailer: ObservableObject {
     func focused(kit: FetchKit, ytIds: [String], settings: TrailerAutoplaySummary) {
         waiting?.cancel()
         lookup?.cancel()
-        guard settings.enabled, !played, mode == .off, !ytIds.isEmpty else { return }
+        guard settings.enabled, TrailerMotion.allowed, !played, mode == .off, !ytIds.isEmpty else { return }
         pauseOnScroll = settings.pauseOnScroll
         self.kit = kit
         remaining = ytIds
@@ -202,7 +210,7 @@ final class AutoTrailer: ObservableObject {
         waiting = Task { [weak self] in
             try? await Task.sleep(nanoseconds: delay)
             let url = await lookup.value
-            guard !Task.isCancelled, let self, let url else { return }
+            guard !Task.isCancelled, TrailerMotion.allowed, let self, let url else { return }
             self.start(url: url, background: background)
         }
     }

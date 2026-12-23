@@ -117,6 +117,7 @@ internal val desktopSettingsChanges: Map<String, (DesktopSettings) -> Any?> = ma
     "discover_location" to { it.discoverInSidebar },
     // Appearance
     "appearance_color_theme" to { it.theme },
+    "appearance_reduce_motion" to { it.appearance.reduceMotion },
     // About
     "about_check_updates" to { it.checkForUpdates },
     "include_beta_releases" to { it.betaUpdates }

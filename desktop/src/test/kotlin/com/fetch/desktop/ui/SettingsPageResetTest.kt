@@ -106,7 +106,7 @@ class SettingsPageResetTest {
             ),
             tmdb = d.tmdb.copy(enabled = true, useArtwork = false),
             mdblist = d.mdblist.copy(enabled = true, apiKey = "mdb-key", showOnHero = true),
-            appearance = d.appearance.copy(highContrast = true, amoledMode = true, customThemeColors = "custom-colors"),
+            appearance = d.appearance.copy(highContrast = true, reduceMotion = true, amoledMode = true, customThemeColors = "custom-colors"),
             layout = d.layout.copy(heroEnabled = false, homeOrder = listOf("row"), followAddonsOrder = true, trailerDelaySeconds = 3),
             youtube = d.youtube.copy(showShorts = false),
             tracking = d.tracking.copy(showComments = false)

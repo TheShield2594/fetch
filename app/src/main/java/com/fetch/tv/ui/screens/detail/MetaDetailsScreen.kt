@@ -465,6 +465,7 @@ fun MetaDetailsScreen(
     DisposableEffect(viewModel) {
         onDispose { viewModel.pauseBestMatchPreview() }
     }
+    val fullMotion = FetchTheme.fullMotion
     val effectiveAutoplayEnabled by viewModel.effectiveAutoplayEnabled.collectAsStateWithLifecycle(
         initialValue = false
     )
@@ -1015,7 +1016,8 @@ fun MetaDetailsScreen(
                         )
                     },
                     showManualPlayOption = effectiveAutoplayEnabled,
-                    onPlayButtonFocused = { viewModel.onEvent(MetaDetailsEvent.OnPlayButtonFocused) },
+                    // Starts the trailer's idle timer, so not with motion reduced.
+                    onPlayButtonFocused = { if (fullMotion) viewModel.onEvent(MetaDetailsEvent.OnPlayButtonFocused) },
                     onToggleLibrary = { viewModel.onEvent(MetaDetailsEvent.OnToggleLibrary) },
                     onLibraryLongPress = { viewModel.onEvent(MetaDetailsEvent.OnLibraryLongPress) },
                     userRating = uiState.userRating,

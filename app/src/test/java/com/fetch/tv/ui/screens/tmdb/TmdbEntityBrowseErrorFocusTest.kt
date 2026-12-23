@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 
 /**
- * A company, network or person page that didn't load has only Retry to select, so the remote must
+ * A company or network page that didn't load has only Retry to select, so the remote must
  * already be on it, and again when the retry fails too.
  */
 @RunWith(RobolectricTestRunner::class)

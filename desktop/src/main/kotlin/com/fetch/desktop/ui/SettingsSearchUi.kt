@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -166,7 +167,7 @@ internal fun SettingsSearchField(modifier: Modifier = Modifier) {
                     field()
                 }
             },
-            modifier = Modifier.weight(1f).focusRequester(focus)
+            modifier = Modifier.named(tr("Search settings")).weight(1f).focusRequester(focus)
                 .onFocusChanged { SettingsSearchState.fieldFocused = it.isFocused }
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -198,7 +199,8 @@ internal fun SettingsChangedOnlyToggle(modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(10.dp))
             .fetchFocusRing(interaction, RoundedCornerShape(10.dp))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null) { SettingsSearchState.changedOnly = !on }
+            .onOff(on)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Checkbox) { SettingsSearchState.changedOnly = !on }
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
@@ -252,7 +254,7 @@ private fun SearchResultRow(entry: SettingsSearchEntry, onClick: () -> Unit, mod
             .background(if (hovered) FetchPalette.TextPrimary.copy(alpha = 0.05f) else Color.Transparent)
             .fetchFocusRing(interaction, RoundedCornerShape(12.dp))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {

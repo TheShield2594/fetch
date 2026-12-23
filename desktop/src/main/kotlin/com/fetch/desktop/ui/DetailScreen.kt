@@ -1,5 +1,11 @@
 package com.fetch.desktop.ui
 
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.fetch.desktop.accessibility.ScreenReader
 import com.fetch.desktop.i18n.tr
 import com.fetch.desktop.poster.withCustomPosterUrls
 import com.fetch.desktop.poster.posterPatternFor
@@ -82,6 +88,7 @@ import com.fetch.desktop.Screen
 import com.fetch.desktop.tmdb.TmdbEntityKind
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.Video
+import kotlinx.coroutines.delay
 
 /**
  * A title's page, laid out like the TV detail page: backdrop, title art, facts, a Play button
@@ -290,50 +297,23 @@ fun DetailScreen(state: AppState, preview: MetaPreview) {
             }
         }
 
-        // The full list slides in from the right over a dimmed page.
-        AnimatedVisibility(visible = state.sourcesPanelOpen, enter = fadeIn(), exit = fadeOut()) {
-            // Layout › Episode Options Overlay: the episode's artwork, blurred or not, behind its sources.
-            val artwork = state.sources?.video?.thumbnail?.takeIf { !state.settings.layout.blurUnwatchedEpisodes || state.isWatched(state.sources?.videoId.orEmpty()) }
-            if (artwork != null && state.settings.layout.episodeOptionsOverlay != com.fetch.tv.domain.model.EpisodeOptionsOverlayStyle.NONE) {
-                EpisodeOptionsScrim(state.settings.layout.episodeOptionsOverlay, artwork) { state.sourcesPanelOpen = false }
-            } else {
-                Box(
-                    Modifier.fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.55f))
-                        .clickAway { state.sourcesPanelOpen = false }
-                )
-            }
-        }
-        AnimatedVisibility(
-            visible = state.sourcesPanelOpen,
-            enter = slideInHorizontally { it } + fadeIn(),
-            exit = slideOutHorizontally { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.CenterEnd)
-        ) {
-            val sources = state.sources
-            if (sources != null) {
-                SourcesPanel(
-                    sources = sources,
-                    onPlay = state::play,
-                    onClose = { state.sourcesPanelOpen = false },
-                    menu = { sourceMenu(state, it) },
-                    modifier = Modifier.width(560.dp).fillMaxHeight()
-                )
-            }
-        }
+        SourcesLayer(state)
         // Play pressed while the addons answer: the TV's fetching panel.
-        val waiting = state.sources?.takeIf { state.extras.autoPlayWaiting && !state.sourcesPanelOpen }
+        val waiting = state.sources?.takeIf { state.extras.autoPlayWaiting && !state.sourcesPanelOpen && state.playerSession == null }
         if (waiting != null) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
-                FetchingPanel(
-                    sources = waiting,
-                    deadlineMs = state.extras.autoPlayDeadlineMs,
-                    onPlayNow = state::playBestSoFar,
-                    onShowAllSources = state::showAllSourcesNow,
-                    modifier = Modifier.padding(32.dp)
-                )
+            PanelLayer(onDismiss = state::back, passKeys = true) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickAway(), contentAlignment = Alignment.Center) {
+                    FetchingPanel(
+                        sources = waiting,
+                        deadlineMs = state.extras.autoPlayDeadlineMs,
+                        onPlayNow = state::playBestSoFar,
+                        onShowAllSources = state::showAllSourcesNow,
+                        modifier = Modifier.padding(32.dp)
+                    )
+                }
             }
         }
+        AnnounceSources(state.sources)
     }
     watchedOn?.let { request -> WatchedOnDialog(request, onDismiss = { watchedOn = null }) }
     }
@@ -588,7 +568,7 @@ private fun SourceCard(
             // An unplayable one still takes the keyboard, for its menu.
             .focusable(enabled = !playable, interactionSource = interaction)
             // A ruled-out source still plays when picked by hand; only unplayable links are disabled.
-            .clickable(enabled = playable, interactionSource = interaction, indication = null, onClick = onPlay)
+            .clickable(enabled = playable, interactionSource = interaction, indication = null, role = Role.Button, onClick = onPlay)
             .then(if (playable) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .padding(horizontal = 24.dp, vertical = 20.dp)
     ) {
@@ -646,6 +626,60 @@ private fun SpecChips(ranked: RankedStream) {
     }
 }
 
+/** The full list, sliding in from the right over a dimmed page. Not over the player, where the page itself isn't seen. */
+@Composable
+private fun SourcesLayer(state: AppState) {
+    val visible = remember { MutableTransitionState(false) }
+    visible.targetState = state.sourcesPanelOpen && state.playerSession == null
+    if (state.playerSession != null || (!visible.currentState && !visible.targetState)) return
+    val slide = rememberTransition(visible)
+    val close = { state.sourcesPanelOpen = false }
+    PanelLayer(onDismiss = close, open = visible.targetState, passKeys = true) {
+        slide.AnimatedVisibility({ it }, enter = fadeIn(), exit = fadeOut()) {
+            // Layout › Episode Options Overlay: the episode's artwork, blurred or not, behind its sources.
+            val artwork = state.sources?.video?.thumbnail?.takeIf { !state.settings.layout.blurUnwatchedEpisodes || state.isWatched(state.sources?.videoId.orEmpty()) }
+            if (artwork != null && state.settings.layout.episodeOptionsOverlay != com.fetch.tv.domain.model.EpisodeOptionsOverlayStyle.NONE) {
+                EpisodeOptionsScrim(state.settings.layout.episodeOptionsOverlay, artwork, onClick = close)
+            } else {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickAway(close))
+            }
+        }
+        slide.AnimatedVisibility(
+            { it },
+            enter = slideInHorizontally { it } + fadeIn(),
+            exit = slideOutHorizontally { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.CenterEnd)
+        ) {
+            state.sources?.let { sources ->
+                SourcesPanel(
+                    sources = sources,
+                    onPlay = state::play,
+                    onClose = close,
+                    menu = { sourceMenu(state, it) },
+                    modifier = Modifier.width(560.dp).fillMaxHeight()
+                )
+            }
+        }
+    }
+}
+
+/** Says when the addons are being asked, and what came of it. Not each answer: that is a lot of talking. */
+@Composable
+private fun AnnounceSources(sources: SourcesState?) {
+    val said = when {
+        sources == null || sources.idle -> null
+        sources.loading -> tr("Asking your addons…")
+        sources.ranked.isEmpty() -> tr("No sources found")
+        sources.ranked.size == 1 -> tr("1 source found")
+        else -> tr("%1\$s sources found", sources.ranked.size)
+    }
+    // Sources that come straight from the cache only say how many.
+    LaunchedEffect(sources?.videoId, said) {
+        delay(400)
+        said?.let(ScreenReader::announce)
+    }
+}
+
 @Composable
 private fun SourcesPanel(
     sources: SourcesState,
@@ -664,6 +698,7 @@ private fun SourcesPanel(
             .clickAway()
             .padding(top = 24.dp, start = 24.dp, end = 12.dp)
     ) {
+        Announce("${tr("All sources")}, ${sources.label}")
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(tr("All sources"), style = MaterialTheme.typography.headlineSmall)
@@ -786,6 +821,7 @@ private fun SeasonTab(label: String, selected: Boolean, onClick: () -> Unit) {
                     else -> Color.White.copy(alpha = 0.08f)
                 }
             )
+            .choice(selected, Role.Tab)
             .fetchClickable(interaction, RoundedCornerShape(50), onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 9.dp)
     )
@@ -801,7 +837,7 @@ private fun EpisodeCard(video: Video, selected: Boolean, watched: Boolean, progr
         modifier = Modifier
             .width(300.dp)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
     ) {
         Box(
@@ -834,7 +870,7 @@ private fun EpisodeCard(video: Video, selected: Boolean, watched: Boolean, progr
                     Modifier.align(Alignment.Center).size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(FetchIcons.Play, contentDescription = tr("Play"), tint = Color.White, modifier = Modifier.size(30.dp))
+                    Icon(FetchIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
                 }
             }
             if (watched) {
@@ -842,7 +878,7 @@ private fun EpisodeCard(video: Video, selected: Boolean, watched: Boolean, progr
                     Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.7f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(FetchIcons.Check, contentDescription = tr("Watched"), tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(FetchIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp).readAsText(tr("Watched")))
                 }
             }
             if (progress != null && progress > 0f) {
@@ -925,11 +961,14 @@ private fun Cast(cast: List<MetaCastMember>, onOpen: (MetaCastMember) -> Unit) {
                                 .fetchFocusRing(interaction, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(member.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, color = FetchPalette.TextMuted)
+                            Text(
+                                member.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, color = FetchPalette.TextMuted,
+                                modifier = Modifier.clearAndSetSemantics {}
+                            )
                             if (member.photo != null) {
                                 AsyncImage(
                                     model = member.photo,
-                                    contentDescription = member.name,
+                                    contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )

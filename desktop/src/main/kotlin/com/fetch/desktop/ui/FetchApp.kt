@@ -111,6 +111,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
     val messageAction = state.messageAction?.takeIf { it.text == message }
     LaunchedEffect(message, messageAction) {
         if (message != null) {
+            com.fetch.desktop.accessibility.ScreenReader.announce(tr(message))
             // A button only for the message it was set with ("Copy link" for a link mpv couldn't play).
             val action = messageAction
             val result = snackbar.showSnackbar(
@@ -160,7 +161,30 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
         }
         onDispose { UnfocusedKeys.handler = null }
     }
+    val messages = @Composable {
+        SnackbarHost(snackbar) { data ->
+            Snackbar(
+                data,
+                containerColor = FetchPalette.SurfaceHigh,
+                contentColor = FetchPalette.TextPrimary,
+                actionColor = FetchPalette.Accent
+            )
+        }
+    }
+    val panelHost = remember(state) {
+        PanelHost(
+            onInput = {
+                val wasShowing = ambient
+                input()
+                wasShowing
+            },
+            hidden = { ambient },
+            // The player has its own notes, and covers the app's.
+            messages = { if (state.playerSession == null) messages() }
+        )
+    }
     FetchTheme {
+        androidx.compose.runtime.CompositionLocalProvider(LocalPanelHost provides panelHost) {
         @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
         Box(
             Modifier.fillMaxSize()
@@ -183,16 +207,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
             LocalRailFocus provides railFocus
         ) {
         Scaffold(
-            snackbarHost = {
-                SnackbarHost(snackbar) { data ->
-                    Snackbar(
-                        data,
-                        containerColor = FetchPalette.SurfaceHigh,
-                        contentColor = FetchPalette.TextPrimary,
-                        actionColor = FetchPalette.Accent
-                    )
-                }
-            },
+            snackbarHost = messages,
             containerColor = MaterialTheme.colorScheme.background,
             modifier = Modifier.onPreviewKeyEvent { appShortcut(state, it) }
         ) { padding ->
@@ -304,6 +319,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
         }
         // First run on a fresh install, then Essential's addon setup (FirstRunWizard.kt).
         FirstRunHost(state)
+        }
         }
     }
 }

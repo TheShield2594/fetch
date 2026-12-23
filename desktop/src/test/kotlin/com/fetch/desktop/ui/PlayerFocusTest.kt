@@ -28,6 +28,8 @@ import com.fetch.desktop.AppState
 import com.fetch.desktop.PlayerControls
 import com.fetch.desktop.PlayerPanel
 import com.fetch.desktop.PlayerSession
+import com.fetch.desktop.StillWatchingPrompt
+import com.fetch.desktop.player.PlaybackFailure
 import com.fetch.desktop.player.embedded.EmbeddedMpv
 import com.fetch.desktop.player.embedded.LibMpv
 import com.fetch.desktop.youtube.YouTubePlayerExtras
@@ -268,5 +270,61 @@ class PlayerFocusTest {
         assertEquals("Escape still closes the panel", null, extras.panel)
         press(Key.I)
         assertEquals(true, it.session.showInfo)
+    }
+
+    @Test
+    fun `still watching takes Enter and Escape itself`() = player {
+        var on = 0
+        press(Key.Tab)
+        it.state.javaClass.getDeclaredMethod("setStillWatching", StillWatchingPrompt::class.java).apply { isAccessible = true }
+            .invoke(it.state, StillWatchingPrompt("S1 E4") { on++ })
+        waitForIdle()
+        assertEquals("Keep watching", focused())
+        pressOnTop(Key.Enter)
+        assertEquals(1, on)
+        assertEquals(null, it.state.stillWatching)
+        press(Key.Spacebar)
+        assertEquals("the player has the keys again", 1, it.controls.pauses)
+    }
+
+    @Test
+    fun `an error starts on its first button, with the player's keys still working`() = player {
+        it.session.mpv.javaClass.getDeclaredMethod("setFailure", PlaybackFailure::class.java).apply { isAccessible = true }
+            .invoke(it.session.mpv, PlaybackFailure.plain("Couldn't play this"))
+        waitForIdle()
+        onNode(hasText("Close") and hasClickAction()).assertIsFocused()
+        pressOnTop(Key.I)
+        assertEquals(true, it.session.showInfo)
+        pressOnTop(Key.I)
+        assertEquals("let go again, so not a held key", false, it.session.showInfo)
+    }
+
+    @Test
+    fun `the sleep timer's question comes before an error, and help opens over one`() = player {
+        it.session.mpv.javaClass.getDeclaredMethod("setFailure", PlaybackFailure::class.java).apply { isAccessible = true }
+            .invoke(it.session.mpv, PlaybackFailure.plain("Couldn't play this"))
+        waitForIdle()
+        it.state.sleepTimer.let { timer ->
+            timer.javaClass.getDeclaredMethod("setPromptSecondsLeft", Int::class.javaObjectType).apply { isAccessible = true }.invoke(timer, 60)
+        }
+        waitForIdle()
+        assertEquals("Keep watching", focused())
+        onNode(hasText("Keep watching") and hasClickAction()).performMouseInput { click() }
+        waitForIdle()
+        assertEquals(null, it.state.sleepTimer.promptSecondsLeft)
+        onNode(hasText("Close") and hasClickAction()).assertExists()
+        onAllNodes(isRoot()).let { roots -> roots[roots.fetchSemanticsNodes().lastIndex].performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Slash) } } }
+        waitForIdle()
+        onNode(hasText("Keyboard shortcuts")).assertExists()
+        pressOnTop(Key.Escape)
+        onNode(hasText("Keyboard shortcuts")).assertDoesNotExist()
+        onNode(hasText("Close") and hasClickAction()).assertExists()
+    }
+
+    /** To the prompt over the player, as the window sends it. */
+    private fun ComposeUiTest.pressOnTop(key: Key) {
+        val roots = onAllNodes(isRoot())
+        roots[roots.fetchSemanticsNodes().lastIndex].performKeyInput { pressKey(key) }
+        waitForIdle()
     }
 }

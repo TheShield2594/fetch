@@ -2,6 +2,7 @@ package com.fetch.desktop.ui
 
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -126,7 +127,8 @@ private fun ProfileEntry(profile: DesktopProfile, expanded: Boolean, onClick: ()
         modifier = modifier
             .fillMaxWidth()
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .named("${tr("Switch profile")}, ${profile.name}")
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
     ) {
         Box(
@@ -155,7 +157,8 @@ private fun SidebarEntry(item: SidebarItem, expanded: Boolean, focus: Modifier =
             .fillMaxWidth()
             .then(focus)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = item.onClick)
+            .choice(item.selected, Role.Tab)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = item.onClick)
             .pointerHoverIcon(PointerIcon.Hand)
     ) {
         Box(

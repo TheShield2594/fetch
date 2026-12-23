@@ -50,26 +50,30 @@ import com.fetch.desktop.playback.SleepTimer
 @Composable
 internal fun PlayerErrorOverlay(state: AppState, session: PlayerSession, failure: PlaybackFailure, onClose: () -> Unit) {
     val recoverable = state.canRecoverPlayback(session)
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.78f)), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = 32.dp)
-        ) {
-            Text(tr(failure.headline), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            failure.advice?.let {
-                Text(tr(it), color = FetchPalette.TextSecondary, fontSize = 16.sp, textAlign = TextAlign.Center)
-            }
-            failure.detail?.let {
-                Text(it, color = FetchPalette.TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
-                if (recoverable) {
-                    PrimaryButton("Retry", onClick = state::retryPlayback, icon = null)
-                    SecondaryButton("Try next source", onClick = state::tryNextSourceNow, icon = FetchIcons.ChevronRight)
-                    SecondaryButton("All sources", onClick = { session.panel = PlayerPanel.SOURCES }, icon = FetchIcons.List)
+    Announce(listOfNotNull(tr(failure.headline), failure.advice?.let { tr(it) }).joinToString(". "))
+    // The player's keys still work, for the next channel or to leave with Escape.
+    PanelLayer(onDismiss = null, passKeys = true) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.78f)), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = 32.dp)
+            ) {
+                Text(tr(failure.headline), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                failure.advice?.let {
+                    Text(tr(it), color = FetchPalette.TextSecondary, fontSize = 16.sp, textAlign = TextAlign.Center)
                 }
-                SecondaryButton("Close", onClick = onClose)
+                failure.detail?.let {
+                    Text(it, color = FetchPalette.TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    if (recoverable) {
+                        PrimaryButton("Retry", onClick = state::retryPlayback, icon = null)
+                        SecondaryButton("Try next source", onClick = state::tryNextSourceNow, icon = FetchIcons.ChevronRight)
+                        SecondaryButton("All sources", onClick = { session.panel = PlayerPanel.SOURCES }, icon = FetchIcons.List)
+                    }
+                    SecondaryButton("Close", onClick = onClose)
+                }
             }
         }
     }
@@ -164,6 +168,7 @@ internal fun SleepTimerButton(state: AppState, session: PlayerSession) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = FetchPalette.SurfaceRaised) {
             SleepTimer.MENU.forEach { choice ->
                 FetchMenuItem(
+                    selected = choice == current,
                     text = { Text(tr(SleepTimer.choiceLabel(choice, isMovie)), color = if (choice == current) FetchPalette.Accent else Color.White) },
                     onClick = {
                         open = false
@@ -181,23 +186,27 @@ internal fun SleepTimerButton(state: AppState, session: PlayerSession) {
  */
 @Composable
 internal fun SleepTimerPrompt(secondsLeft: Int, onKeepWatching: () -> Unit, onExtend: () -> Unit, onStop: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = 32.dp)
-        ) {
-            Text(tr("Are you still watching?"), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(
-                tr("The sleep timer paused playback. The player closes in %d seconds.", secondsLeft),
-                color = FetchPalette.TextSecondary,
-                fontSize = 17.sp,
-                textAlign = TextAlign.Center
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryButton("Keep watching", onClick = onKeepWatching)
-                SecondaryButton(tr("%d more minutes", SleepTimer.EXTEND_MINUTES), onClick = onExtend)
-                SecondaryButton("Stop", onClick = onStop)
+    val opened = remember { secondsLeft }
+    Announce("${tr("Are you still watching?")} ${tr("The sleep timer paused playback. The player closes in %d seconds.", opened)}")
+    PanelLayer(onDismiss = onStop) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = 32.dp)
+            ) {
+                Text(tr("Are you still watching?"), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(
+                    tr("The sleep timer paused playback. The player closes in %d seconds.", secondsLeft),
+                    color = FetchPalette.TextSecondary,
+                    fontSize = 17.sp,
+                    textAlign = TextAlign.Center
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PrimaryButton("Keep watching", onClick = onKeepWatching)
+                    SecondaryButton(tr("%d more minutes", SleepTimer.EXTEND_MINUTES), onClick = onExtend)
+                    SecondaryButton("Stop", onClick = onStop)
+                }
             }
         }
     }

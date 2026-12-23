@@ -5,9 +5,11 @@ import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.DBus
 import org.freedesktop.dbus.interfaces.Properties
 import java.awt.EventQueue
+import java.awt.KeyboardFocusManager
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import javax.accessibility.Accessible
 import javax.accessibility.AccessibleContext
 import kotlin.concurrent.thread
 
@@ -31,6 +33,23 @@ object ScreenReader {
     /** Whether the bridge is loaded. */
     @Volatile var connected = false
         private set
+
+    /** The bridge's call that has the reader say something; null while it isn't loaded. */
+    @Volatile private var say: ((AccessibleContext, String) -> Unit)? = null
+
+    /**
+     * Has the reader say [text], for a message that appears without the focus going to it: a note
+     * over the player, a wrong PIN. Nothing happens without a reader, while another app has the
+     * keyboard, or where the system's ATK is older than 2.46 and has no way to say it.
+     */
+    fun announce(text: String) {
+        val say = say ?: return
+        if (text.isBlank()) return
+        EventQueue.invokeLater {
+            val window = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow as? Accessible
+            window?.accessibleContext?.let { runCatching { say(it, text.trim()) } }
+        }
+    }
 
     /** Asks the desktop, off the main thread; give the answer to [connect]. */
     fun ask(): CompletableFuture<Boolean> {
@@ -61,6 +80,8 @@ object ScreenReader {
                     dispatch.invoke(null, control)
                 }.start()
             }
+            val announce = wrapper.getMethod("announce", AccessibleContext::class.java, ByteArray::class.java)
+            say = { window, text -> announce.invoke(null, window, text.toByteArray()) }
             connected = true
         } catch (e: Throwable) {
             // ATK's own libraries missing from the system, say.

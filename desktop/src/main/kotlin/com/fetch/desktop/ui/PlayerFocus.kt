@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -18,6 +19,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 
@@ -133,4 +136,16 @@ internal fun Modifier.playerTextField(): Modifier {
     val focus = LocalPlayerFocus.current ?: return this
     DisposableEffect(focus) { onDispose { focus.typing = false } }
     return onFocusChanged { focus.typing = it.isFocused }
+}
+
+/** The player's own keys, which a panel over the player also passes on ([PanelLayer]). */
+@Composable
+internal fun Modifier.playerKeys(onKey: (KeyEvent) -> Boolean): Modifier {
+    val keys by rememberUpdatedState(onKey)
+    DisposableEffect(Unit) {
+        val player: (KeyEvent) -> Boolean = { keys(it) }
+        UnfocusedKeys.player = player
+        onDispose { if (UnfocusedKeys.player === player) UnfocusedKeys.player = null }
+    }
+    return onKeyEvent(onKey)
 }

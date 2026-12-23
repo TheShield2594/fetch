@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -213,7 +214,8 @@ internal fun ViewChip(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier.clip(shape)
             .background(if (selected) FetchPalette.Accent else FetchPalette.TextPrimary.copy(alpha = 0.08f))
             .fetchFocusRing(interaction, shape)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .choice(selected)
+            .clickable(interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 16.dp, vertical = 9.dp)
     )
@@ -235,7 +237,7 @@ private fun GuideSearch(value: String, onChange: (String) -> Unit, modifier: Mod
                 value, onChange, singleLine = true,
                 textStyle = TextStyle(color = FetchPalette.TextPrimary, fontSize = 14.sp),
                 cursorBrush = SolidColor(FetchPalette.Accent),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.named(tr("Search the guide")).fillMaxWidth()
             )
         }
     }
@@ -295,7 +297,7 @@ private fun GuideRow(state: AppState, channel: LiveChannel, onPlay: () -> Unit, 
                 .background(if (hovered) FetchPalette.SurfaceHigh else FetchPalette.Surface)
                 .fetchFocusRing(interaction, shape)
                 .hoverable(interaction)
-                .clickable(interactionSource = interaction, indication = null, onClickLabel = tr("Watch %1\$s now", channel.name), onClick = onPlay)
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = tr("Watch %1\$s now", channel.name), onClick = onPlay)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .padding(start = 12.dp, end = 4.dp)
         ) {
@@ -307,7 +309,7 @@ private fun GuideRow(state: AppState, channel: LiveChannel, onPlay: () -> Unit, 
                 channel.name, color = FetchPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
             )
-            FavouriteStar(favourite) { live.toggleFavourite(channel) }
+            FavouriteStar(favourite, channel.name) { live.toggleFavourite(channel) }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(shape).background(FetchPalette.Surface.copy(alpha = 0.45f))) {
             val width = maxWidth
@@ -328,13 +330,14 @@ private fun GuideRow(state: AppState, channel: LiveChannel, onPlay: () -> Unit, 
 }
 
 @Composable
-private fun FavouriteStar(on: Boolean, onClick: () -> Unit) {
+private fun FavouriteStar(on: Boolean, channel: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(50)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier.size(36.dp).clip(shape).fetchFocusRing(interaction, shape)
-            .clickable(interactionSource = interaction, indication = null, onClickLabel = tr("Favourite"), onClick = onClick)
+            .named("${tr("Favourite")}, $channel").onOff(on)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Checkbox, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
     ) {
         Text(if (on) "★" else "☆", color = if (on) FetchPalette.Accent else FetchPalette.TextMuted, fontSize = 18.sp)
@@ -352,7 +355,9 @@ private fun ProgrammeCell(programme: LiveProgramme, on: Boolean, reminded: Boole
             .background(if (hovered) FetchPalette.SurfaceHigh else if (on) FetchPalette.SurfaceRaised else FetchPalette.Surface)
             .fetchFocusRing(interaction, shape)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            // Named here, as a narrow cell shows no words.
+            .named(listOfNotNull(programme.title, programmeTimes(programme), tr("Reminder set").takeIf { reminded }).joinToString(", "))
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 10.dp)
     ) {
@@ -440,7 +445,7 @@ private fun LiveCard(
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier.hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
     ) {
         Box(
@@ -542,7 +547,12 @@ private fun GameCard(game: LiveSportsProgram, time: String, progress: Float?, on
 fun LiveTvPrompts(state: AppState) {
     val live = state.liveTv
     live.dueReminder?.let { reminder ->
-        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.TopEnd) {
+        NoticeLayer(
+            Alignment.TopEnd,
+            name = tr("%1\$s has started", reminder.title) + ", " + reminder.channelName,
+            onDismiss = { live.reminderDone(reminder) },
+            margin = 24.dp
+        ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(14.dp)).background(FetchPalette.SurfaceRaised).padding(20.dp)

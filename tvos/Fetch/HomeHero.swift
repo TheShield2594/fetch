@@ -316,7 +316,7 @@ final class HeroTrailerPlayer: ObservableObject {
     @MainActor
     func rest(on title: HeroTitle?, kit: FetchKit) async {
         stop()
-        guard let title else { return }
+        guard let title, TrailerMotion.allowed else { return }
         guard kit.heroTrailer.enabled || kit.heroTrailer.inCard else { return }
         try? await Task.sleep(nanoseconds: UInt64(kit.heroTrailerSettleMs) * 1_000_000)
         guard !Task.isCancelled, let ids = try? await kit.loadHeroTrailerIds(type: title.type, id: title.id) else { return }

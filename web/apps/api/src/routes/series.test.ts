@@ -691,6 +691,15 @@ describe("GET /series/progress — next up from the furthest episode", () => {
       updatedAt: new Date(),
     });
 
+  it("fails rather than guessing when the profile's settings can't be read", async () => {
+    prismaMock.profileDocument.findUnique.mockRejectedValue(new Error("connection lost"));
+
+    const app = await buildApp();
+    const response = await app.inject({ method: "GET", url: "/series/progress" });
+
+    expect(response.statusCode).toBe(500);
+  });
+
   it("continues after the furthest regular episode by default, ignoring specials", async () => {
     const app = await buildApp();
     const response = await app.inject({ method: "GET", url: "/series/progress" });
@@ -798,6 +807,17 @@ describe("POST /series/:imdbId/watch-next — the episode the card offered", () 
         orderBy: [{ season: "desc" }, { episode: "desc" }],
       })
     );
+  });
+
+  it("marks nothing when the profile's settings can't be read", async () => {
+    prismaMock.profileDocument.findUnique.mockRejectedValue(new Error("connection lost"));
+
+    const app = await buildApp();
+    const response = await app.inject({ method: "POST", url: "/series/tt-buffy/watch-next" });
+
+    expect(response.statusCode).toBe(500);
+    expect(prismaMock.watchEvent.create).not.toHaveBeenCalled();
+    expect(seriesProgressLibMock.upsertSeriesProgressIfNewer).not.toHaveBeenCalled();
   });
 
   it("follows the most recent episode when the profile turned the setting off", async () => {

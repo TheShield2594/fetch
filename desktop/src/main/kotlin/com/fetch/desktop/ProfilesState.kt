@@ -25,13 +25,27 @@ class ProfilesState(
     var file: ProfilesFile by mutableStateOf(store.load())
         private set
 
-    var active: DesktopProfile? by mutableStateOf(initialProfile(file))
+    /** Profiles or title lists that couldn't be read or saved, for the picker or snackbar to show. */
+    var problem: String? by mutableStateOf(UNREADABLE.takeIf { store.unreadable })
+        private set
+
+    /** Unreadable profiles may have had PINs, so the stand-in one isn't opened without asking. */
+    var active: DesktopProfile? by mutableStateOf(if (store.unreadable) null else initialProfile(file))
         private set
 
     val profiles: List<DesktopProfile> get() = file.profiles
 
     /** Titles hidden from or allowed on each profile, set from a poster's menu. */
-    val titleLists = com.fetch.desktop.parental.TitleListsState(com.fetch.desktop.parental.titleListsFile(root))
+    val titleLists = com.fetch.desktop.parental.TitleListsState(com.fetch.desktop.parental.titleListsFile(root), ::report)
+
+    private fun report(text: String) {
+        val shown = problem
+        // The same failure again: its reason can name a new temporary file each time.
+        if (shown == null || text.substringBefore(": ") !in shown) problem = listOfNotNull(shown, text).joinToString(" ")
+    }
+
+    /** Returns [problem] and clears it, so the next failure is shown again. */
+    fun takeProblem(): String? = problem.also { problem = null }
 
     fun select(profile: DesktopProfile) {
         active = profile
@@ -180,9 +194,13 @@ class ProfilesState(
     private fun save(updated: ProfilesFile) {
         file = updated
         runCatching { store.save(updated) }
+            .onFailure { report("Couldn't save the profiles: ${it.message}. PINs, limits and other profile changes may be lost when the app quits.") }
     }
 
     companion object {
+        const val UNREADABLE = "Couldn't read the saved profiles, so their PINs and limits aren't in place. " +
+            "The old file is kept as profiles.json.unreadable once anything changes."
+
         /** The profile to open at start-up, or null to ask. */
         fun initialProfile(file: ProfilesFile): DesktopProfile? {
             val candidate = when {

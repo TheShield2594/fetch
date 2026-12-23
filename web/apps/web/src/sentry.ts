@@ -21,8 +21,8 @@ let sentryPromise: Promise<SentryModule | null> | null = null;
 
 function loadSentry(): Promise<SentryModule | null> {
   if (!dsn) return Promise.resolve(null);
-  sentryPromise ??= import("@sentry/react")
-    .then((mod) => {
+  sentryPromise ??= Promise.all([import("@sentry/react"), import("./sentryScrub")])
+    .then(([mod, { scrubBreadcrumb, scrubEvent }]) => {
       mod.init({
         dsn,
         environment: import.meta.env.MODE,
@@ -30,7 +30,11 @@ function loadSentry(): Promise<SentryModule | null> {
         // Error tracking only — no performance tracing or session replay, to
         // keep this a lightweight, privacy-conscious opt-in for self-hosted
         // deployments.
-        tracesSampleRate: 0
+        tracesSampleRate: 0,
+        // The page's address says which title is open, and a click's label can
+        // be a title: neither leaves the browser (the front page promises it).
+        beforeSend: (event) => scrubEvent(event),
+        beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb)
       });
       return mod;
     })

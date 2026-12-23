@@ -52,6 +52,8 @@ class SyncedSettingRowsTest {
         val page = SyncedSettingRows.page(SyncedSettingRows.TMDB_PAGE).flatMap { it.rows }
         val artwork = page.first { it.key == "tmdb_use_artwork" }
         assertFalse(SyncedSettingRows.available(settings("{}"), artwork, page))
+        // Trailers are looked up with TMDB metadata off too, so their switch works then (#1730).
+        assertTrue(SyncedSettingRows.available(settings("{}"), page.first { it.key == "tmdb_use_trailers" }, page))
         val on = SyncedSettingRows.withToggle(settings("{}"), page.first { it.key == "tmdb_enabled" } as SyncedSettingRow.Toggle, true)
         assertTrue(SyncedSettingRows.available(on, artwork, page))
         assertTrue(SyncedTmdbSettings.of(on).enabled)

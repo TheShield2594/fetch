@@ -2,7 +2,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { AutoPlayPatternEditor } from "./AutoPlayPatternEditor";
-import { autoPlayPatternBlocksSave } from "./TvSettingsForm";
+import { refuseAutoPlayPattern } from "./TvSettingsForm";
 
 function Harness({ initial = "" }: { initial?: string }) {
   const [value, setValue] = useState(initial);
@@ -41,25 +41,25 @@ describe("AutoPlayPatternEditor", () => {
   });
 });
 
-describe("autoPlayPatternBlocksSave", () => {
+describe("refuseAutoPlayPattern", () => {
   const doc = (mode: string, pattern: string) => ({
     features: {
       player_settings: { stream_auto_play_mode: { value: mode }, stream_auto_play_regex: { value: pattern } },
     },
   });
 
-  it("blocks Regex match with a blank or unrunnable pattern, and nothing else", () => {
-    expect(autoPlayPatternBlocksSave(doc("REGEX_MATCH", ""))).toBe(true);
-    expect(autoPlayPatternBlocksSave(doc("REGEX_MATCH", "(a)\\1"))).toBe(true);
-    expect(autoPlayPatternBlocksSave(doc("REGEX_MATCH", "1080p"))).toBe(false);
-    expect(autoPlayPatternBlocksSave(doc("BEST_MATCH", ""))).toBe(false);
+  it("blocks Regex match with a blank or unrunnable pattern, and nothing else", async () => {
+    expect(await refuseAutoPlayPattern(doc("REGEX_MATCH", ""), {})).toMatch(/^Fix the auto-play pattern first/);
+    expect(await refuseAutoPlayPattern(doc("REGEX_MATCH", "(a)\\1"), {})).toMatch(/^Fix the auto-play pattern first/);
+    expect(await refuseAutoPlayPattern(doc("REGEX_MATCH", "1080p"), {})).toBeNull();
+    expect(await refuseAutoPlayPattern(doc("BEST_MATCH", ""), {})).toBeNull();
   });
 
-  it("doesn't hold up other edits over a pattern that was already saved unusable", () => {
+  it("doesn't hold up other edits over a pattern that was already saved unusable", async () => {
     const saved = doc("REGEX_MATCH", "(a)\\1");
     const edited = { ...saved, features: { ...saved.features, appearance: { theme: { value: "dark" } } } };
-    expect(autoPlayPatternBlocksSave(edited, saved)).toBe(false);
-    expect(autoPlayPatternBlocksSave(doc("REGEX_MATCH", "(b)\\1"), saved)).toBe(true);
-    expect(autoPlayPatternBlocksSave(doc("REGEX_MATCH", ""), doc("BEST_MATCH", ""))).toBe(true);
+    expect(await refuseAutoPlayPattern(edited, saved)).toBeNull();
+    expect(await refuseAutoPlayPattern(doc("REGEX_MATCH", "(b)\\1"), saved)).toMatch(/^Fix the auto-play pattern first/);
+    expect(await refuseAutoPlayPattern(doc("REGEX_MATCH", ""), doc("BEST_MATCH", ""))).toMatch(/^Fix the auto-play pattern first/);
   });
 });

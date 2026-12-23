@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
 import com.fetch.tv.core.player.BitrateAwareLoadControl
 import com.fetch.tv.core.player.LastPlaybackDiagnostics
+import com.fetch.tv.core.player.MpvMidPlaybackStallPolicy
 import com.fetch.tv.core.tracking.TrackingMediaReference
 import com.fetch.tv.core.tracking.TrackingScrobbleCoordinator
 import com.fetch.tv.core.util.runSuspendCatching

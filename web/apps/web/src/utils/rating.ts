@@ -42,8 +42,3 @@ export function toStars(rating: number): number {
 export function formatStars(rating: number): string {
   return String(Math.round(toStars(rating) * 10) / 10);
 }
-
-/** `Rated 4.5 out of 5` — for star rows and chips that can't carry the suffix. */
-export function starsLabel(rating: number): string {
-  return `Rated ${formatStars(rating)} out of ${STARS_MAX}`;
-}

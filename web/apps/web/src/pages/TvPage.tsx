@@ -1,6 +1,6 @@
 import { type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Activity, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, LifeBuoy, ListFilter, Monitor, Palette, Puzzle, Share2, SlidersHorizontal, Wand2, X } from "lucide-react";
+import { Activity, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, LifeBuoy, ListFilter, Monitor, Palette, Puzzle, Share2, SlidersHorizontal, Tv, X } from "lucide-react";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { DevicesSettings } from "../components/settings/DevicesSettings";
 import { HomeLayoutSettings } from "../components/tv/HomeLayoutSettings";
@@ -471,7 +471,7 @@ export function TvPage() {
           aria-hidden="true"
           className="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-surface-strong [color:rgb(var(--accent-rgb))]"
         >
-          <Wand2 size={22} />
+          <Tv size={22} />
         </span>
         <div className="min-w-0 flex-1 basis-56">
           <h2 id="tv-setup" className="text-base font-semibold text-ink">

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -29,6 +30,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.DragAndDropEvent
@@ -43,7 +46,7 @@ import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.DragData
 import androidx.compose.ui.draganddrop.dragData
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
-import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.isShiftPressed
@@ -59,12 +62,14 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -172,7 +177,8 @@ private const val PAUSE_OVERLAY_AFTER_MS = 5_000L
 
 /** An invisible cursor, for while the controls are hidden. */
 private val HiddenCursor: PointerIcon by lazy {
-    PointerIcon(Toolkit.getDefaultToolkit().createCustomCursor(BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB), Point(0, 0), "hidden"))
+    if (java.awt.GraphicsEnvironment.isHeadless()) PointerIcon.Default
+    else PointerIcon(Toolkit.getDefaultToolkit().createCustomCursor(BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB), Point(0, 0), "hidden"))
 }
 
 /**
@@ -183,7 +189,8 @@ private val HiddenCursor: PointerIcon by lazy {
  * Keys ([PlayerKeys], listed by `?` in the player and in docs/desktop.md, #763): Space or K
  * play/pause, ←/→ (J/L) 10 s, Shift+←/→ 1 s, `,`/`.` a frame, 0–9 a tenth of the length,
  * Home/End, ↑/↓ volume, M mute, [ ] speed, hold S for 2×, C/V subtitles, A audio, F fullscreen,
- * Esc closes a panel, leaves fullscreen, then the player. With Ctrl, Alt or Meta held a key is
+ * Tab the buttons (they stay while one has focus), Esc closes a panel, goes back from the buttons
+ * to the picture, leaves fullscreen, then the player. With Ctrl, Alt or Meta held a key is
  * left alone, and holding a key repeats only seeks, volume and frame steps. Media keys, where the
  * system passes them to the window: play/pause, play, pause, stop (leaves), next episode,
  * fast-forward/rewind 10 s. Mouse: click play/pause (or closes an open panel), double-click
@@ -220,7 +227,8 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     }
     // When the last live seek went to mpv while the seek bar is dragged (#763).
     var lastScrubSeekMs by remember { mutableStateOf(0L) }
-    val focus = remember { FocusRequester() }
+    val focus = remember { PlayerFocus() }
+    val focusManager = LocalFocusManager.current
     var helpOpen by remember { mutableStateOf(false) }
     val held = remember { HeldKeys() }
     // The speed to go back to when S is let go; null while S isn't held.
@@ -254,7 +262,6 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     var showRemaining by remember { mutableStateOf(false) }
     fun leave() = state.closePlayer()
 
-    LaunchedEffect(Unit) { focus.requestFocus() }
     // The sleep timer, once a second while the player is open (#764).
     LaunchedEffect(session) {
         state.sleepTimerPlayerOpened()
@@ -292,9 +299,9 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
     val pauseOverlay = state.settings.player.pauseOverlay
     // Any side panel, the player's or YouTube's own (which keeps its panel apart).
     val panelOpen = session.panel != null || session.youTube?.panel != null
-    LaunchedEffect(lastActivity, mpv.paused, pauseOverlay, panelOpen, overControls) {
-        // The pointer resting on the control bar keeps it (#763).
-        if (overControls) return@LaunchedEffect
+    LaunchedEffect(lastActivity, mpv.paused, pauseOverlay, panelOpen, overControls, focus.byKeyboard) {
+        // The pointer resting on the control bar keeps it (#763), and so does the keyboard on a button.
+        if (overControls || focus.byKeyboard) return@LaunchedEffect
         if (!mpv.paused) {
             delay(3_000)
             controlsVisible = false
@@ -304,12 +311,49 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
         }
     }
     val controlsShown = controlsVisible || (mpv.paused && !pauseOverlay)
+    PlayerFocusEffects(
+        focus,
+        panelOpen = panelOpen || state.extras.queuePanelOpen || session.extras.stylePanelOpen || session.extras.lineSyncAtMs != null,
+        prompt = sleepPrompt != null || state.stillWatching != null || (mpv.failure != null && !session.tuning)
+    )
+    // Tab with the controls hidden: they come back first, then it moves to one of them.
+    var tabInto by remember { mutableStateOf<FocusDirection?>(null) }
+    LaunchedEffect(tabInto) {
+        val direction = tabInto ?: return@LaunchedEffect
+        withFrameNanos {}
+        focus.move(focusManager, direction)
+        tabInto = null
+    }
+    /** Closes the open side panel, whichever it is; false when none is. */
+    fun closePanel(): Boolean {
+        when {
+            closeExtraPanels(session) -> Unit
+            state.extras.queuePanelOpen -> state.extras.queuePanelOpen = false
+            session.panel != null -> session.panel = null
+            session.youTube?.panel != null -> session.youTube?.panel = null
+            else -> return false
+        }
+        return true
+    }
 
+    CompositionLocalProvider(LocalPlayerFocus provides focus) {
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .focusRequester(focus)
+            .onFocusChanged {
+                focus.inPlayer = it.hasFocus
+                focus.onControl = it.hasFocus && !it.isFocused
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.key != Key.Tab || !event.isPlainKeyDown()) return@onPreviewKeyEvent false
+                val direction = if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next
+                val hidden = !controlsShown
+                poke()
+                if (hidden) tabInto = direction else focus.move(focusManager, direction)
+                true
+            }
+            .focusRequester(focus.picture)
             .focusable()
             .onPointerEvent(PointerEventType.Move) { poke() }
             .pointerHoverIcon(if (controlsVisible) PointerIcon.Default else HiddenCursor)
@@ -345,6 +389,8 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                     return@onKeyEvent true
                 }
                 press ?: return@onKeyEvent false
+                // Letters go into a panel's text field, not to the player.
+                if (focus.typing && press.action != PlayerKeyAction.BACK) return@onKeyEvent false
                 // A held key repeats only what's meant to repeat; the rest is still the player's.
                 if (!PlayerKeys.accepts(press, isRepeat)) return@onKeyEvent true
                 if (helpOpen && press.action != PlayerKeyAction.HELP && press.action != PlayerKeyAction.BACK) helpOpen = false
@@ -452,9 +498,9 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                     PlayerKeyAction.HELP -> helpOpen = !helpOpen
                     PlayerKeyAction.BACK -> when {
                         helpOpen -> helpOpen = false
-                        closeExtraPanels(session) -> Unit
-                        state.extras.queuePanelOpen -> state.extras.queuePanelOpen = false
-                        session.panel != null -> session.panel = null
+                        closePanel() -> Unit
+                        // From a button back to the picture, and the controls can hide again.
+                        focus.byKeyboard && mpv.failure == null && state.stillWatching == null -> focus.picture.requestFocus()
                         window?.placement == WindowPlacement.Fullscreen -> toggleFullscreen()
                         mini.active -> mini.exit()
                         else -> leave()
@@ -470,6 +516,8 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
             Modifier
                 .fillMaxSize()
                 .onSizeChanged { mpv.setViewSize(it.width, it.height) }
+                // The player has the keys already; this would only be a stop on Tab's way with nothing to show.
+                .focusProperties { canFocus = false }
                 .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -483,9 +531,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         // pausing (#763).
                         when {
                             helpOpen -> helpOpen = false
-                            closeExtraPanels(session) -> Unit
-                            state.extras.queuePanelOpen -> state.extras.queuePanelOpen = false
-                            session.panel != null -> session.panel = null
+                            closePanel() -> Unit
                             else -> controls.togglePause()
                         }
                     }
@@ -606,13 +652,16 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                             LiveBadge(Modifier.padding(start = 8.dp))
                             if (mpv.position > 0) Text(clock(mpv.position), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
                         } else {
+                            val timeInteraction = remember { MutableInteractionSource() }
                             Text(
                                 if (showRemaining) "−${clock(duration - shown)} / ${clock(duration)}" else "${clock(shown.toDouble())} / ${clock(duration)}",
                                 color = Color.White,
                                 fontSize = 15.sp,
                                 modifier = Modifier.padding(start = 8.dp)
                                     .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showRemaining = !showRemaining }
+                                    .fetchFocusRing(timeInteraction, RoundedCornerShape(6.dp))
+                                    .clickable(interactionSource = timeInteraction, indication = null) { showRemaining = !showRemaining }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
                             )
                             // Resumed: back to the start, for the first minute after (#763).
                             val resumedFrom = session.resumedFromSec
@@ -651,13 +700,13 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         ValueMenu(tr("Picture"), tr(session.fit.label), VideoFit.entries.map { it to tr(it.label) }, session.fit) { state.setFit(it) }
                         YouTubePlayerButtons(session)
                         PlayerPanel.entries.filter { panelAvailable(state, session, it) }.forEach { panel ->
-                            SecondaryButton(panel.label, onClick = {
+                            SecondaryButton(panel.label, modifier = Modifier.playerPanelButton(), onClick = {
                                 session.panel = if (session.panel == panel) null else panel
                             })
                         }
                         // Built-in player titles only (not a trailer or YouTube), as on TV's More row.
                         if (session.target != null && session.youTube == null) SleepTimerButton(state, session)
-                        SecondaryButton("Queue", icon = FetchIcons.List, onClick = {
+                        SecondaryButton("Queue", modifier = Modifier.playerPanelButton(), icon = FetchIcons.List, onClick = {
                             session.panel = null
                             state.extras.queuePanelOpen = !state.extras.queuePanelOpen
                         })
@@ -701,6 +750,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                 onStop = { state.answerSleepTimer(keepWatching = false) }
             )
         }
+    }
     }
 }
 

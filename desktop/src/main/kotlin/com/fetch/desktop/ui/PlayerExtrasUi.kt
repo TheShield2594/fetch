@@ -8,6 +8,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -276,6 +277,7 @@ private fun SkipSegmentButton(
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.Black.copy(alpha = 0.72f))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                .fetchFocusRing(interaction, RoundedCornerShape(12.dp))
                 .clickable(interactionSource = interaction, indication = null) {
                     session.controls.seekTo(SkipButtonRules.target(segment, session.segments, mpv.duration))
                 }
@@ -290,6 +292,7 @@ private fun SkipSegmentButton(
                 Text(SkipButtonRules.label(segment, targetsPostCredits), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 // An AniSkip marker can be reported as wrong (the TV's long press on the button).
                 if (com.fetch.desktop.skip.SkipMarkerRules.canReport(segment)) {
+                    val report = remember { MutableInteractionSource() }
                     Text(
                         tr("Wrong?"),
                         color = Color.White.copy(alpha = 0.7f),
@@ -297,7 +300,8 @@ private fun SkipSegmentButton(
                         modifier = Modifier
                             .padding(start = 8.dp)
                             .clip(RoundedCornerShape(6.dp))
-                            .clickable { onReport(segment) }
+                            .fetchFocusRing(report, RoundedCornerShape(6.dp))
+                            .clickable(interactionSource = report, indication = LocalIndication.current) { onReport(segment) }
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -620,7 +624,7 @@ private fun SubtitleStylePanel(state: AppState, session: PlayerSession, modifier
             .width(440.dp)
             .fillMaxHeight()
             .background(FetchPalette.Background.copy(alpha = 0.96f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .playerPanel()
             .padding(top = 24.dp, start = 24.dp, end = 24.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 12.dp)) {
@@ -742,13 +746,15 @@ private fun ToggleChip(on: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ColorChip(hex: String, selected: Boolean, dim: Boolean = false, onClick: () -> Unit) {
     val argb = com.fetch.desktop.player.Argb.parse(hex) ?: com.fetch.desktop.player.Argb.WHITE
+    val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier
             .size(30.dp)
             .clip(CircleShape)
             .background(Color(argb).copy(alpha = if (dim) 0.35f else 1f))
             .border(if (selected) 3.dp else 1.dp, if (selected) FetchPalette.Accent else Color.White.copy(alpha = 0.3f), CircleShape)
-            .clickable(onClick = onClick)
+            .fetchFocusRing(interaction, CircleShape)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
     )
 }
@@ -784,6 +790,7 @@ private fun SubtitleLineSyncPanel(session: PlayerSession, capturedMs: Long, modi
             .width(440.dp)
             .fillMaxHeight()
             .background(FetchPalette.Background.copy(alpha = 0.96f))
+            .playerPanel()
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {

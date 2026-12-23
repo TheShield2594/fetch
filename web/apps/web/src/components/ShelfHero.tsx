@@ -88,6 +88,7 @@ export function ShelfHero({
         alt=""
         variant={artIsBackdrop ? "backdrop" : "poster"}
         eager={eager}
+        lead={eager}
         sizes={HERO_BACKDROP_SIZES}
         className="absolute inset-0 h-full w-full"
       />

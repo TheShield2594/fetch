@@ -826,7 +826,7 @@ final class PlayerExtrasModel: ObservableObject {
         guard !offered.isEmpty else { return }
         preferSuggestions = offered
         preferTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            try? await Task.sleep(nanoseconds: UInt64(PlayerSpeech.linger(12)) * 1_000_000_000)
             guard !Task.isCancelled else { return }
             self?.preferSuggestions = nil
         }
@@ -1190,9 +1190,9 @@ struct PostPlayView: View {
 
     /// The suggestion's trailer, after the countdown, behind its details; once.
     private func playTrailer(of title: PostPlaySummary) async {
-        guard trailerAllowed, trailer == nil else { return }
+        guard trailerAllowed, TrailerMotion.allowed, trailer == nil else { return }
         try? await Task.sleep(for: trailerDelay)
-        guard !Task.isCancelled, trailerAllowed, let url = await trailerOf(title), !Task.isCancelled, trailerAllowed else { return }
+        guard !Task.isCancelled, trailerAllowed, let url = await trailerOf(title), !Task.isCancelled, trailerAllowed, TrailerMotion.allowed else { return }
         let player = AVPlayer(url: url)
         player.play()
         withAnimation(.easeInOut(duration: 0.6)) { trailer = player }

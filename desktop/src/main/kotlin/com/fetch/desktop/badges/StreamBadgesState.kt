@@ -64,6 +64,7 @@ class StreamBadgesState(
     private val scope: CoroutineScope,
     file: File,
     private val http: OkHttpClient = OkHttpClient(),
+    private val onMessage: (String) -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val store = JsonFile(file, StreamBadgesFile.serializer()) { StreamBadgesFile() }
@@ -265,7 +266,7 @@ class StreamBadgesState(
             sources = updated.sources.filter { info -> rules.imports.any { it.sourceUrl.equals(info.url, ignoreCase = true) } }
         )
         data = kept
-        runCatching { store.save(kept) }
+        runCatching { store.save(kept) }.onFailure { onMessage("Couldn't save your stream badges: ${it.message}") }
         if (report) settings.takeIf { it != before }?.let { after -> onChanged?.invoke(before, after) }
     }
 

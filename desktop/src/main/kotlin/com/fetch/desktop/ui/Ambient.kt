@@ -119,15 +119,16 @@ fun AmbientHost(state: AppState, lastInput: Long, onDismiss: () -> Unit, showing
                     val slides = remember {
                         ambientSlides(state.rows.map { it.key to it.items.filter(state::allowed) }, settings.catalogKeys, state.settings.hideUnreleased)
                     }
-                    if (slides.isEmpty()) AmbientClock(state.continueWatching.firstOrNull()) else AmbientSlideshow(slides)
+                    if (slides.isEmpty()) AmbientClock(state.continueWatching.firstOrNull()) else AmbientSlideshow(slides, still = state.settings.appearance.reduceMotion)
                 }
             }
         }
     }
 }
 
+/** [still]: the pictures fade from one to the next without drifting (Reduce motion). */
 @Composable
-private fun AmbientSlideshow(slides: List<AmbientSlide>) {
+private fun AmbientSlideshow(slides: List<AmbientSlide>, still: Boolean) {
     var index by remember { mutableStateOf(0) }
     var motion by remember { mutableStateOf(Motions.random()) }
     val backdrop = remember { Animatable(0f) }
@@ -158,13 +159,14 @@ private fun AmbientSlideshow(slides: List<AmbientSlide>) {
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().graphicsLayer {
+                alpha = backdrop.value
+                if (still) return@graphicsLayer
                 val p = progress.value
                 val scale = lerp(motion[0], motion[1], p)
                 scaleX = scale
                 scaleY = scale
                 translationX = lerp(motion[2], motion[3], p) * size.width
                 translationY = lerp(motion[4], motion[5], p) * size.height
-                alpha = backdrop.value
             }
         )
         Box(

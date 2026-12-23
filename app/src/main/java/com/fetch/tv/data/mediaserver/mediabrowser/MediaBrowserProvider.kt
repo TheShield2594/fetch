@@ -14,9 +14,9 @@ import com.fetch.tv.data.mediaserver.ServerIndexEntry
 import com.fetch.tv.data.mediaserver.ServerItemDetails
 import com.fetch.tv.data.mediaserver.ServerLibrary
 import com.fetch.tv.data.mediaserver.ServerLinkCode
-import com.fetch.tv.data.mediaserver.ServerLiveChannel
-import com.fetch.tv.data.mediaserver.ServerLiveProgram
-import com.fetch.tv.data.mediaserver.ServerLiveSchedule
+import com.fetch.tv.data.mediaserver.client.ServerLiveChannel
+import com.fetch.tv.data.mediaserver.client.ServerLiveProgram
+import com.fetch.tv.data.mediaserver.client.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.ServerMediaKind
 import com.fetch.tv.data.mediaserver.ServerPage
 import com.fetch.tv.data.mediaserver.ServerPlayMethod

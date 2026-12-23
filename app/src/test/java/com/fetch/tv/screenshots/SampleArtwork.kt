@@ -2,11 +2,13 @@ package com.fetch.tv.screenshots
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import coil3.ImageLoader
@@ -22,8 +24,12 @@ import java.net.URLDecoder
 
 /**
  * Stand-in artwork for the README screenshots. Image URLs look like
- * `sample://poster/The%20Long%20Field?hue=24`; this draws a poster, backdrop, thumbnail or title
+ * `sample://poster/The%20Long%20Field?hue=24`; this makes a poster, backdrop, thumbnail or title
  * logo for them instead of going to the network, so no real show's art is used.
+ *
+ * The pictures are stills from Blender's open films in `app/src/test/resources/sample-stills/`,
+ * named after the made-up title (credits: docs/third-party/film-stills.md). A title without one
+ * gets a drawn landscape in its hue.
  */
 internal object SampleArtwork {
     fun poster(title: String, hue: Int) = "sample://poster/${enc(title)}?hue=$hue"
@@ -73,11 +79,41 @@ internal object SampleArtwork {
     private fun color(hue: Int, sat: Float, value: Float) =
         Color.HSVToColor(floatArrayOf(((hue % 360) + 360) % 360f, sat, value))
 
-    /** A dusk landscape: sky gradient, a sun and two hill layers, tinted by [hue]. */
+    /** The film still filed under [title], or null when there is none. */
+    private fun still(title: String): Bitmap? {
+        val slug = title.lowercase().replace(' ', '-')
+        return SampleArtwork::class.java.getResourceAsStream("/sample-stills/$slug.jpg")?.use(BitmapFactory::decodeStream)
+    }
+
+    /** The title's still cropped to fill, or a dusk landscape (sky, sun, two hills) tinted by [hue]. */
     private fun scene(w: Int, h: Int, title: String, hue: Int, withTitle: Boolean): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val still = still(title)
+        if (still != null) drawCropped(c, still, w, h, p) else drawLandscape(c, w, h, title, hue, p)
+        if (withTitle) {
+            p.shader = LinearGradient(0f, h * 0.55f, 0f, h.toFloat(), Color.TRANSPARENT, Color.argb(220, 0, 0, 0), Shader.TileMode.CLAMP)
+            c.drawRect(0f, h * 0.55f, w.toFloat(), h.toFloat(), p)
+            p.shader = null
+            p.color = Color.WHITE
+            p.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            p.textSize = w * 0.11f
+            wrap(title, w * 0.84f, p).asReversed().forEachIndexed { i, line ->
+                c.drawText(line, w * 0.08f, h * 0.93f - i * p.textSize * 1.08f, p)
+            }
+        }
+        return bmp
+    }
+
+    private fun drawCropped(c: Canvas, still: Bitmap, w: Int, h: Int, p: Paint) {
+        val scale = maxOf(w / still.width.toFloat(), h / still.height.toFloat())
+        val dx = (w - still.width * scale) / 2
+        val dy = (h - still.height * scale) / 2
+        c.drawBitmap(still, null, RectF(dx, dy, dx + still.width * scale, dy + still.height * scale), p)
+    }
+
+    private fun drawLandscape(c: Canvas, w: Int, h: Int, title: String, hue: Int, p: Paint) {
         p.shader = LinearGradient(
             0f, 0f, 0f, h.toFloat(),
             color(hue + 20, 0.55f, 0.55f), color(hue - 15, 0.65f, 0.22f), Shader.TileMode.CLAMP
@@ -106,18 +142,6 @@ internal object SampleArtwork {
         }
         hill(0.68f, 0.05f, color(hue - 30, 0.55f, 0.18f), title.length.toFloat())
         hill(0.80f, 0.04f, color(hue - 40, 0.6f, 0.10f), title.length * 2f)
-        if (withTitle) {
-            p.shader = LinearGradient(0f, h * 0.55f, 0f, h.toFloat(), Color.TRANSPARENT, Color.argb(220, 0, 0, 0), Shader.TileMode.CLAMP)
-            c.drawRect(0f, h * 0.55f, w.toFloat(), h.toFloat(), p)
-            p.shader = null
-            p.color = Color.WHITE
-            p.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            p.textSize = w * 0.11f
-            wrap(title, w * 0.84f, p).asReversed().forEachIndexed { i, line ->
-                c.drawText(line, w * 0.08f, h * 0.93f - i * p.textSize * 1.08f, p)
-            }
-        }
-        return bmp
     }
 
     private fun drawLogo(title: String): Bitmap {

@@ -197,7 +197,10 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
             containerColor = MaterialTheme.colorScheme.background,
             modifier = Modifier.onPreviewKeyEvent { appShortcut(state, it) }
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
+            Box(
+                Modifier.fillMaxSize().underPlayer { state.playerSession != null }
+                    .padding(padding).background(MaterialTheme.colorScheme.background)
+            ) {
                 AnimatedContent(
                     targetState = state.screen,
                     // Detail pages share one key, so going from one title to another doesn't fade;
@@ -306,7 +309,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
     }
 }
 
-/** The TV's poster long-press options, as a right-click menu. */
+/** The TV's poster long-press options, as its [ActionsMenuArea]. */
 private class AppPosterActions(private val state: AppState) : PosterActions {
     override fun menu(item: com.fetch.tv.domain.model.MetaPreview) = buildList {
         add(androidx.compose.foundation.ContextMenuItem(tr("Play")) { state.navigate(Screen.Detail(item, autoPlay = true)) })
@@ -321,7 +324,7 @@ private class AppPosterActions(private val state: AppState) : PosterActions {
         add(androidx.compose.foundation.ContextMenuItem(if (watched) tr("Mark as unwatched") else tr("Mark as watched")) {
             state.withImdbId(item) { state.setTitleWatched(it, !watched) }
         })
-        add(androidx.compose.foundation.ContextMenuItem(tr("Not interested")) { state.hideTitle(item) })
+        add(RemovingMenuItem(tr("Not interested")) { state.hideTitle(item) })
         addAll(parentalTitleMenu(state, item))
     }
 

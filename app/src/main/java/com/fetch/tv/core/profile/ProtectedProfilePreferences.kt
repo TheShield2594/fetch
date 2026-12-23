@@ -54,10 +54,6 @@ class ProtectedProfilePreferences(
         if (!editor.commit()) throw IOException("Unable to save protected credentials")
     }
 
-    fun clear() = synchronized(lock) {
-        if (!preferences.edit().clear().commit()) throw IOException("Unable to clear protected credentials")
-    }
-
     private fun secretKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { return it }

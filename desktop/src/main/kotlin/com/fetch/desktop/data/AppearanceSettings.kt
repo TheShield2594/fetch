@@ -7,13 +7,15 @@ import kotlinx.serialization.Serializable
 
 /**
  * The TV app's `theme_settings` beyond the theme itself (Settings › Appearance there): Increase
- * contrast, AMOLED Mode and Pure Black Surfaces, the Custom theme's colours and the app font.
+ * contrast, Reduce motion, AMOLED Mode and Pure Black Surfaces, the Custom theme's colours and the app font.
  * Synced with the TV under its keys.
  */
 @Serializable
 data class AppearanceSettings(
     /** `high_contrast`: brighter secondary text and borders. */
     val highContrast: Boolean = TvSyncDefaults.ThemeSettings.HIGH_CONTRAST,
+    /** `reduce_motion`: no trailer or video starts by itself, and the hero, Ambient Mode's pictures and cards hold still. */
+    val reduceMotion: Boolean = TvSyncDefaults.ThemeSettings.REDUCE_MOTION,
     /** `amoled_mode`: pure black backgrounds. */
     val amoledMode: Boolean = TvSyncDefaults.ThemeSettings.AMOLED_MODE,
     /** `amoled_surfaces_mode`: cards and panels pure black too; only with [amoledMode]. */

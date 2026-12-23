@@ -73,6 +73,9 @@ struct MPVPlayer: View {
     /// "Keep the seek time up for".
     @State private var seekFeedback: String?
     @State private var seekFeedbackTask: Task<Void, Never>?
+    /// Where the last skip lands and when it was made, for VoiceOver to say.
+    @State private var lastSkipTarget = 0.0
+    @State private var lastSkipAt = Date.distantPast
     /// What mpv says about the file playing, for the panel's Stream info, read as it opens.
     @State private var streamInfo: [MPVViewController.InfoRow] = []
     /// The sleep timer's custom lengths are listed.
@@ -214,6 +217,7 @@ struct MPVPlayer: View {
         .background(Color.black)
         .focusable(!panelOpen)
         .focused($focus, equals: .player)
+        .modifier(voiceOver)
         .onPlayPauseCommand {
             hidePauseOverlay()
             playOrConfirm()
@@ -351,6 +355,65 @@ struct MPVPlayer: View {
         }
     }
 
+    // MARK: - VoiceOver
+
+    private var voiceOver: PlayerVoiceOver {
+        PlayerVoiceOver(title: title, value: spokenState, hint: spokenHint, panelOpen: panelOpen,
+                        prompt: spokenPrompt, note: lineSyncNote ?? extras.note, scrubTarget: scrubTarget)
+    }
+
+    /// "Paused, 12 minutes": in whole minutes, so it doesn't change every second. A channel has no place in it.
+    private var spokenState: String {
+        guard state.started else { return tr("Starting stream…") }
+        var parts: [String] = []
+        // For VoiceOver turned on, or moved here, after the card was announced.
+        if let spokenPrompt { parts.append(spokenPrompt.text) }
+        if state.paused { parts.append(tr("Paused")) }
+        if let scrubTarget {
+            parts.append(PlayerSpeech.time(scrubTarget, exact: true))
+        } else if !extras.isLive {
+            parts.append(PlayerSpeech.time(state.position, exact: false))
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    private var spokenHint: String {
+        // Any button only takes the overlay away.
+        if pauseOverlayShown { return "" }
+        if scrubTarget != nil { return tr("Play to go there · Menu to stay") }
+        return spokenPrompt?.hint ?? tr("Select to play or pause. Press Down for audio and subtitles, Up for sources.")
+    }
+
+    /// The card on screen that the remote answers, in the order they're drawn.
+    private var spokenPrompt: PlayerSpeech.Prompt? {
+        guard !panelOpen, scrubTarget == nil else { return nil }
+        if let next = extras.next, let left = extras.stillWatching {
+            return PlayerSpeech.Prompt(text: tr("Are you still watching?") + " " + Self.spoken(next),
+                                       hint: tr("Select to play · Menu to stop"),
+                                       countdown: tr("Stopping in %@", String(left)))
+        }
+        if let next = extras.upNext {
+            return PlayerSpeech.Prompt(text: tr("Up Next") + ". " + Self.spoken(next),
+                                       hint: tr("Select to play now · Menu to keep watching"),
+                                       countdown: extras.countdown.map { tr("Next episode in %@", String($0)) })
+        }
+        if extras.recommending, let first = extras.recommendations.first {
+            return PlayerSpeech.Prompt(text: tr("Watch next: %@", first.name), hint: tr("Select for more · Menu to keep watching"))
+        }
+        if let skip = extras.skipButton {
+            return PlayerSpeech.Prompt(text: tr(skip.label), hint: tr("Select to skip"))
+        }
+        if let suggestions = extras.preferSuggestions {
+            let names = suggestions.map(PlayerExtrasModel.preferenceLabel).joined(separator: ", ")
+            return PlayerSpeech.Prompt(text: tr("Prefer this next time?") + " " + names, hint: tr("Press Up to choose"))
+        }
+        return nil
+    }
+
+    private static func spoken(_ episode: EpisodeSummary) -> String {
+        "S\(episode.season) E\(episode.episode), \(episode.title)"
+    }
+
     // MARK: - Over the video: clock, pause overlay, advisory, loading
 
     /// The clock shows with the controls, not for a channel, nor over the pause overlay or a panel.
@@ -395,6 +458,7 @@ struct MPVPlayer: View {
         guard !parentalGuideDone, state.started, !extras.parentalLines.isEmpty else { return }
         parentalGuideDone = true
         parentalGuideShown = true
+        PlayerSpeech.announce(extras.parentalLines.map { tr($0.label) + ", " + tr($0.severity) }.joined(separator: ". "))
         Task {
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             parentalGuideShown = false
@@ -1426,6 +1490,7 @@ struct MPVPlayer: View {
     private func playOrConfirm() {
         if let target = scrubTarget {
             state.seek(to: target)
+            PlayerSpeech.announce(PlayerSpeech.time(target, exact: true))
             scrubTarget = nil
             state.controller?.setPaused(false)
         } else {
@@ -1442,6 +1507,13 @@ struct MPVPlayer: View {
     private func skip(by seconds: Double) {
         state.seek(by: seconds)
         seekFeedback = Self.offset(seconds)
+        if state.duration > 0 {
+            // Presses in quick succession add up before mpv reports the new position.
+            let from = Date().timeIntervalSince(lastSkipAt) < 1.5 ? lastSkipTarget : state.position
+            lastSkipTarget = min(max(from + seconds, 0), state.duration)
+            lastSkipAt = Date()
+            PlayerSpeech.announce(PlayerSpeech.time(lastSkipTarget, exact: true))
+        }
         seekFeedbackTask?.cancel()
         let linger = UInt64(max(Int(extras.controls.seekFeedbackLingerMs), 0)) * 1_000_000
         seekFeedbackTask = Task {
@@ -1451,11 +1523,11 @@ struct MPVPlayer: View {
         }
     }
 
-    /// Shows the controls, and hides them again after the profile's "Hide controls after".
+    /// Shows the controls, and hides them again after the profile's "Hide controls after" (later with VoiceOver).
     private func poke() {
         withAnimation { controlsVisible = true }
         hideTask?.cancel()
-        let wait = UInt64(max(Int(extras.controls.controlsAutoHideSeconds), 1)) * 1_000_000_000
+        let wait = UInt64(PlayerSpeech.linger(max(Int(extras.controls.controlsAutoHideSeconds), 1))) * 1_000_000_000
         hideTask = Task {
             try? await Task.sleep(nanoseconds: wait)
             guard !Task.isCancelled else { return }

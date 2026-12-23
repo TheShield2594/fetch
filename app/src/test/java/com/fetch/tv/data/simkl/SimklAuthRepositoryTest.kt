@@ -276,13 +276,6 @@ class SimklAuthRepositoryTest {
             }
         }
 
-        override fun clearAllProfiles() {
-            profiles.clear()
-            generation += 1L
-            profiles[activeProfileId] = StoredProfile()
-            publish()
-        }
-
         fun switchProfile(profileId: Int) {
             if (profileId != activeProfileId) {
                 activeProfileId = profileId

@@ -496,7 +496,7 @@ class AppState(
     /** "More time (parent)": extra minutes today, or no limit for the rest of it. */
     fun addScreenTime(minutes: Int?) {
         screenTime = Parental.withMoreTime(Parental.today(screenTime, LocalDate.now()), minutes, System.currentTimeMillis())
-        profileWrites.run { runCatching { screenTimeStore.save(screenTime) } }
+        saveScreenTime()
         screenTimeBlock = null
     }
 
@@ -510,10 +510,24 @@ class AppState(
     val settingsGuarded: Boolean
         get() = com.fetch.tv.core.parental.ParentPinGate.guarded(profile.id, limits.isRestricted, profiles.primary.isLocked)
 
+    private var screenTimeSaveFailed = false
+
+    /** Saved every few seconds of playback, so a failure is said once until a save works again. */
+    private fun saveScreenTime() {
+        profileWrites.run {
+            runCatching { screenTimeStore.save(screenTime) }
+                .onSuccess { screenTimeSaveFailed = false }
+                .onFailure {
+                    if (!screenTimeSaveFailed) message = "Couldn't save today's screen time: ${it.message}. It may start over when the app restarts."
+                    screenTimeSaveFailed = true
+                }
+        }
+    }
+
     private fun countWatched(deltaMs: Long) {
         if (deltaMs <= 0) return
         screenTime = Parental.today(screenTime, LocalDate.now()).let { it.copy(watchedMs = it.watchedMs + deltaMs) }
-        profileWrites.run { runCatching { screenTimeStore.save(screenTime) } }
+        saveScreenTime()
         // "Stop right away at the limit": what's playing ends now. Without it, it may finish.
         if (kidsRules?.hardStop == true && screenTimeBlock == null) currentBlock()?.let {
             screenTimeBlock = it
@@ -556,7 +570,7 @@ class AppState(
     }
 
     /** Fusion stream badges (Settings › Stream Selection › Stream badges), per profile. */
-    val badges = StreamBadgesState(scope, File(profileDir(profile), "stream-badges.json"))
+    val badges = StreamBadgesState(scope, File(profileDir(profile), "stream-badges.json"), onMessage = { message = it })
 
     /** The Fetch website as a tracking provider for this profile, while this computer is paired with one. */
     val websiteTracking = com.fetch.desktop.website.FetchWebsiteTracker(website, profile.id, scope)
@@ -594,7 +608,7 @@ class AppState(
         available = { com.fetch.desktop.ui.availableProgressSources(this) },
         effectiveSource = { watchProgressSource },
         progress = { progress },
-        saveProgress = ::saveImportedProgress,
+        saveProgress = ::storeProgress,
         episodes = { id -> withContext(Dispatchers.IO) { client.meta(activeAddons, "series", id) }?.videos },
         onImported = ::syncTracking
     )
@@ -738,6 +752,12 @@ class AppState(
     init {
         // Badge packs and how badges show sync through the settings blob, as on TV.
         badges.onChanged = { before, _ -> queueBadgesPush(before) }
+        if (screenTimeStore.unreadable) message = "Couldn't read today's screen time, so it starts from zero."
+        scope.launch {
+            androidx.compose.runtime.snapshotFlow { profiles.problem }.collect { problem ->
+                if (problem != null) message = listOfNotNull(message, profiles.takeProblem()).distinct().joinToString(" ")
+            }
+        }
         // A waiting change that couldn't be written to disk is lost on restart: say so once.
         scope.launch {
             androidx.compose.runtime.snapshotFlow { website?.saveError }.collect { error ->
@@ -1149,7 +1169,7 @@ class AppState(
         }
         if (merged == progress) return
         val moved = WatchHistory.changedCaughtUp(progress, merged)
-        saveImportedProgress(merged)
+        storeProgress(merged)
         // A show that moved on there finds its next episode now, not at the next airing check.
         if (moved.isNotEmpty()) scope.launch { refreshAiring(force = moved) }
     }
@@ -1182,7 +1202,7 @@ class AppState(
         appliedProgressSource = source
         val keep = source.takeIf { it in available }?.name?.lowercase()
         val dropped = WatchHistory.dropRemoteSources(progress, keep)
-        if (dropped != progress) saveImportedProgress(dropped)
+        if (dropped != progress) storeProgress(dropped)
     }
 
     /**
@@ -1225,7 +1245,7 @@ class AppState(
         val merged = FetchWebsiteProgress.merge(progress, playback, FetchWebsiteProgress.watchedIds(projection), nextUp, FetchWebsiteProgress.movieWatchedAt(projection))
         if (merged == progress) return
         val moved = WatchHistory.changedCaughtUp(progress, merged)
-        saveImportedProgress(merged)
+        storeProgress(merged)
         // A show the website moved on finds its next episode now, not at the next airing check.
         if (moved.isNotEmpty()) scope.launch { refreshAiring(force = moved) }
     }
@@ -1238,7 +1258,7 @@ class AppState(
         if (servers.enabled.isEmpty()) return
         scope.launch {
             val resume = servers.resume()
-            if (resume.isNotEmpty()) saveImportedProgress(WatchHistory.mergeRemote(progress, resume, emptySet()))
+            if (resume.isNotEmpty()) storeProgress(WatchHistory.mergeRemote(progress, resume, emptySet()))
         }
     }
 
@@ -1620,7 +1640,7 @@ class AppState(
             )
         }
         if (open) {
-            saveProgress(TvBackupFormat.mergeProgress(progress, backedUp.progress))
+            storeProgress(TvBackupFormat.mergeProgress(progress, backedUp.progress))
             val items = DesktopBackup.mergeLibrary(library.toList(), backedUp.library)
             library.addAll(items.drop(library.size))
             profileWrites.run { libraryStore.save(LibraryFile(library.toList())) }
@@ -2209,7 +2229,7 @@ class AppState(
                 video = null,
                 episodes = meta.videos
             )
-            saveProgress(WatchHistory.refreshShow(progress, target, System.currentTimeMillis(), fromFurthest = settings.nextUpFromFurthest))
+            storeProgress(WatchHistory.refreshShow(progress, target, System.currentTimeMillis(), fromFurthest = settings.nextUpFromFurthest))
         }
         returnUndismissed()
     }
@@ -2247,11 +2267,13 @@ class AppState(
     private fun returnUndismissed() {
         val back = NextUpHiding.returning(settings.nextUpDismissedHere, progress, nextUpDismissals, LocalDate.now().toKotlinLocalDate())
         if (back.isEmpty()) return
-        saveProgress(back.fold(progress) { held, id -> WatchHistory.unhideNextUp(held, id) })
+        storeProgress(back.fold(progress) { held, id -> WatchHistory.unhideNextUp(held, id) })
         updateSettings { it.copy(nextUpDismissedHere = it.nextUpDismissedHere - back) }
     }
 
     fun removeFromContinueWatching(entry: ProgressEntry) {
+        // Warnings from the saves below share the snackbar with Undo, which would replace them.
+        message = null
         // The synced dismissal keeps the show's Next Up off the profile's other devices too.
         NextUpHiding.dismissalOf(entry, LocalDate.now().toKotlinLocalDate(), System.currentTimeMillis())?.let { dismissal ->
             updateSettings {
@@ -2262,17 +2284,20 @@ class AppState(
             }
         }
         val before = progress.entries.filter { it.contentId == entry.contentId }
-        saveProgress(WatchHistory.hide(progress, entry.contentId, System.currentTimeMillis()))
+        storeProgress(WatchHistory.hide(progress, entry.contentId, System.currentTimeMillis()))
         // The website's and every connected tracker's resume points go too, as on TV, so the next
         // sync doesn't bring the title back; they wait out the Undo first.
+        val saveWarning = message
+        message = null
         val removals = tracking.forgetPositions(entry.contentId, entry.contentType, CW_REMOVAL_UNDO_MS)
         val removedAt = System.currentTimeMillis()
-        messageWithAction("Removed ${entry.name} from Continue Watching", "Undo") {
+        val removed = listOfNotNull("Removed ${entry.name} from Continue Watching", saveWarning, message).joinToString(". ")
+        messageWithAction(removed, "Undo") {
             // Too late once the trackers have been told: the title is gone there.
             if (System.currentTimeMillis() - removedAt >= CW_REMOVAL_UNDO_MS) return@messageWithAction
             tracking.keepPositions(removals)
             clearNextUpDismissal(entry.contentId)
-            saveProgress(WatchHistory.unhide(progress, entry.contentId, before))
+            storeProgress(WatchHistory.unhide(progress, entry.contentId, before))
         }
         // The button goes when its time is up.
         val action = messageAction
@@ -2299,7 +2324,7 @@ class AppState(
 
     /** Clears [contentId]'s position here. */
     private fun startOver(contentId: String) {
-        saveProgress(WatchHistory.clearPosition(progress, contentId))
+        storeProgress(WatchHistory.clearPosition(progress, contentId))
     }
 
     // --- Watched state ---
@@ -2343,7 +2368,7 @@ class AppState(
         val changed = if (resend) ids else ids.filter { (it in watchedSet) != watched }
         if (changed.isEmpty()) return
         val now = System.currentTimeMillis()
-        saveProgress(WatchHistory.setWatched(progress, base, ids, watched, now))
+        storeProgress(WatchHistory.setWatched(progress, base, ids, watched, now))
         if (watched) clearNextUpDismissal(preview.id)
         // Each one at its own time where that is its release date: an episode's own air date
         // (never the series' premiere — an undated episode falls back to now), or the film's,
@@ -2378,7 +2403,7 @@ class AppState(
             val played = states.filterValues { it }.keys.filter { it !in watchedSet }
             val unplayed = states.filterValues { !it }.keys.filter { it in watchedSet }
             if (played.isEmpty() && unplayed.isEmpty()) return@launch
-            saveProgress(progress.copy(watched = progress.watched.filter { it !in unplayed } + played))
+            storeProgress(progress.copy(watched = progress.watched.filter { it !in unplayed } + played))
         }
     }
 
@@ -2421,16 +2446,6 @@ class AppState(
         }
         setWatched(preview, videos, watched, meta?.videos.orEmpty(), resend = true)
         return true
-    }
-
-    /** Saves a change made on this computer. */
-    private fun saveProgress(file: ProgressFile) {
-        storeProgress(file)
-    }
-
-    /** Saves what Trakt, Simkl, the Fetch website or a media server reported. */
-    private fun saveImportedProgress(file: ProgressFile) {
-        storeProgress(file)
     }
 
     /**
@@ -4213,7 +4228,7 @@ class AppState(
         val durationMs = (sample.durationSec * 1000).toLong()
         speedTest.playedLength(target.videoId, durationMs)
         val before = progress
-        saveProgress(
+        storeProgress(
             WatchHistory.record(
                 progress,
                 target,

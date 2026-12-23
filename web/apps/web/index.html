@@ -126,11 +126,11 @@
         } catch (e) {}
       })();
     </script>
-    <!-- Starts the Shelf's opening requests during HTML parse, before the app
-         bundle has finished downloading. Without this the first byte of data
-         cannot be asked for until the entry chunk has arrived and been parsed,
-         React has mounted, and the Shelf's effect has run — on a phone that
-         ordering leaves the connection idle for several hundred milliseconds.
+    <!-- Starts the opened page's first requests and its code during HTML parse,
+         before the app bundle has finished downloading. Without this neither
+         can be asked for until the entry chunk has arrived and been parsed and
+         React has mounted, and the data not until the page's own code has come
+         too: on a phone, one round trip after another with the connection idle.
 
          Inline rather than a <script src>: an external classic script blocks the
          parser until it has been fetched and run, which would delay discovery of
@@ -144,9 +144,60 @@
         "use strict";
 
         try {
-          // Only the landing route. Any other entry point renders a different page,
-          // and these responses would be fetched for nothing.
-          if (window.location.pathname !== "/") return;
+          // The pages worth a head start, and what each one always opens with.
+          // A page left out here just starts when the app does.
+          //
+          // These must stay character-for-character what the api modules
+          // request, since that is how api/client.ts recognises them. A
+          // mismatch is not a breakage — the response goes unclaimed and the
+          // app fetches again — but it is a wasted request.
+          var path = window.location.pathname.replace(/\/+$/, "") || "/";
+          var trendingWindow = function (profileId) {
+            // Discover's own choice, kept per profile (DiscoverPage.tsx).
+            return window.localStorage.getItem("fetch:discover-trending-window:" + profileId + "#0") === "day" ? "day" : "week";
+          };
+          var pages = {
+            // The Shelf draws once all of these have answered (ShelfPage's
+            // `load`), so one left out sets the pace: the lists, the whole
+            // library, what is part-way watched (Up next), the check-in, the
+            // last watch, playback positions and the watched marks.
+            "/": function () {
+              return [
+                "/lists?fields=summary",
+                "/lists/items",
+                "/series/progress",
+                "/checkin",
+                "/watch/history?limit=1&offset=0",
+                "/playback",
+                "/watch/titles",
+              ];
+            },
+            // What the lead waits for (`featureSourcesSettled`).
+            "/discover": function (profileId) {
+              return [
+                "/trending?type=movie&window=" + trendingWindow(profileId),
+                "/trending?type=series&window=" + trendingWindow(profileId),
+                "/lists?fields=summary",
+                "/series/progress",
+                "/watch/history?limit=20&offset=0",
+                "/watch/titles",
+                "/checkin",
+                "/scrobble/now-playing",
+              ];
+            },
+            "/lists": function () {
+              return ["/lists", "/lists/shared"];
+            },
+            // The TV page opens on Your TVs unless the address names a section.
+            "/tv": function () {
+              return /[?&]section=/.test(window.location.search) ? [] : ["/devices"];
+            },
+          };
+          var page = Object.prototype.hasOwnProperty.call(pages, path) ? pages[path] : null;
+          // Each page's own chunk and what it imports, filled in by the build
+          // (vite.config.ts); empty in development.
+          var code = {/* page code */}[path];
+          if (!page && !code) return;
 
           // As api/runtime.ts: the configured address, else /api on this
           // origin. Entries are keyed by full URL, so if the app settles on a
@@ -172,35 +223,64 @@
             "x-profile-id": profileId,
           };
 
-          // These must stay character-for-character what api.ts requests, since that
-          // is how it recognises them. A mismatch is not a breakage — the response
-          // goes unclaimed and the app fetches again — but it is a wasted request.
-          //
-          // Every request the Shelf opens with: it draws once all of them have
-          // answered (ShelfPage's `load`), so one left out sets the pace. The
-          // lists, the whole library, what is part-way watched (Up next), the
-          // check-in, the last watch, playback positions and the watched marks.
-          var paths = [
-            "/lists?fields=summary",
-            "/lists/items",
-            "/series/progress",
-            "/checkin",
-            "/watch/history?limit=1&offset=0",
-            "/playback",
-            "/watch/titles",
-          ];
+          // The shell asks for these two on every page, and the TV and Settings
+          // pages show nothing until they know the profile isn't a child's.
+          var paths = ["/profiles", "/auth/me"].concat(page ? page(profileId) : []);
 
           var preloaded = {};
-          for (var i = 0; i < paths.length; i++) {
-            (function (path) {
-              preloaded[base + path] = fetch(base + path, { headers: headers, credentials: "include" }).catch(function () {
-                // Claimed and discarded by api.ts, which then fetches normally.
-                return null;
-              });
-            })(paths[i]);
+          var ask = function (path) {
+            return (preloaded[base + path] = fetch(base + path, { headers: headers, credentials: "include" }).catch(function () {
+              // Claimed and discarded by api/client.ts, which then fetches normally.
+              return null;
+            }));
+          };
+          paths.forEach(ask);
+
+          // What Discover's lead can only ask for once another answer is in:
+          // titles like the last one watched (`seedFrom`), and what is on the
+          // watchlist. Not when the page already has that first answer, as it
+          // is then asking for itself.
+          var follow = function (path, next) {
+            preloaded[base + path]
+              .then(function (response) {
+                return response && response.ok && preloaded[base + path] ? response.clone().json() : null;
+              })
+              .then(function (body) {
+                var then = body && preloaded[base + path] && next(body);
+                if (then) ask(then);
+              })
+              .catch(function () {});
+          };
+          if (path === "/discover") {
+            follow("/watch/history?limit=20&offset=0", function (body) {
+              var last = body.history[0];
+              if (!last) return null;
+              var movie = last.type === "movie";
+              var id = (!movie && last.seriesImdbId) || last.imdbId;
+              return "/recommendations?type=" + (movie ? "movie" : "series") + "&imdbId=" + encodeURIComponent(id);
+            });
+            follow("/lists?fields=summary", function (body) {
+              var watchlist = body.lists.filter(function (list) {
+                return list.kind === "watchlist";
+              })[0];
+              return watchlist ? "/lists/" + encodeURIComponent(watchlist.id) + "/items" : null;
+            });
           }
 
           window.__FETCH_PRELOAD__ = preloaded;
+          // Whose answers these are: api/client.ts leaves them once it isn't them.
+          window.__FETCH_PRELOAD_FOR__ = sessionId + " " + profileId;
+
+          // After the requests above, which are small, and at low priority: the
+          // app's own bundle is needed first.
+          for (var j = 0; code && j < code.length; j++) {
+            var link = document.createElement("link");
+            link.rel = "modulepreload";
+            link.crossOrigin = "";
+            link.setAttribute("fetchpriority", "low");
+            link.href = "/assets/" + code[j];
+            document.head.appendChild(link);
+          }
         } catch {
           // Private-mode localStorage, a blocked fetch, anything at all — startup
           // matters more than this optimisation.

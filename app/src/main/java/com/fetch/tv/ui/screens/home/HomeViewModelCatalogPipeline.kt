@@ -119,10 +119,13 @@ internal fun HomeViewModel.observeTmdbSettingsPipeline() {
         tmdbSettingsDataStore.settings
             .collectLatest { settings ->
                 val languageChanged = currentTmdbSettings.language != settings.language
+                // Trailers already found would otherwise go on playing from YouTube, and titles
+                // tried before would stay without one, after the switch changes.
+                if (currentTmdbSettings.useTrailers != settings.useTrailers) clearTrailerPreviews()
                 currentTmdbSettings = settings
                 val tmdbEnabledForLayout = settings.enabled && settings.modernHomeEnabled
                 val enrichEnabled = tmdbEnabledForLayout || externalMetaPrefetchEnabled
-                _uiState.update { it.copy(heroEnrichmentEnabled = enrichEnabled) }
+                _uiState.update { it.copy(heroEnrichmentEnabled = enrichEnabled, trailersEnabled = settings.useTrailers) }
                 if (languageChanged) {
                     // Allow re-enrichment with the updated TMDB metadata selection on next focus.
                     prefetchedTmdbIds.clear()
@@ -151,6 +154,16 @@ internal fun HomeViewModel.observeInstalledAddonsPipeline() {
                 loadAllCatalogsPipeline(addons)
             }
     }
+}
+
+private fun HomeViewModel.clearTrailerPreviews() {
+    trailerPreviewJob?.cancel()
+    trailerPreviewJob = null
+    trailerPreviewJobItemId = null
+    trailerPreviewNegativeCache.clear()
+    trailerPreviewUrlsState.clear()
+    trailerPreviewAudioUrlsState.clear()
+    activeTrailerPreviewItemId = null
 }
 
 internal suspend fun HomeViewModel.loadAllCatalogsPipeline(
@@ -193,13 +206,7 @@ internal suspend fun HomeViewModel.loadAllCatalogsPipeline(
     reconcilePosterStatusObserversPipeline(emptyList())
     _fullCatalogRows.value = emptyList()
     hasRenderedFirstCatalog = false
-    trailerPreviewJob?.cancel()
-    trailerPreviewJob = null
-    trailerPreviewJobItemId = null
-    trailerPreviewNegativeCache.clear()
-    trailerPreviewUrlsState.clear()
-    trailerPreviewAudioUrlsState.clear()
-    activeTrailerPreviewItemId = null
+    clearTrailerPreviews()
     prefetchedExternalMetaIds.clear()
     externalMetaPrefetchInFlightIds.clear()
     prefetchedTmdbIds.clear()

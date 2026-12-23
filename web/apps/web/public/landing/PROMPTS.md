@@ -23,7 +23,7 @@ high-density screens.
 
 ## room-evening (hero)
 
-- Files: `room-evening.avif`, `room-evening.webp`
+- Files: `room-evening.avif`, `room-evening.webp`, and the `-2x` pair
 - Size: 1600×900. Keep the AVIF under about 120 kB: it is the first thing on
   the page.
 - Where: behind the first row (the big FETCH and the sign-in tiles). Cropped
@@ -35,6 +35,11 @@ high-density screens.
 > across the sofa back, a rug and a low table. The rest of the room falls off
 > to near-black. A small spot of red light on the TV screen itself; nothing
 > else red. No faces, no logos, no readable text.
+
+The prompt gives a sunset on the screen. `scripts/make-hero-tv.py` then puts
+Fetch's Home (`docs/screenshots/home.png`) there and writes all four files, with
+the clock and finish time painted out because the page's evening hasn't reached
+them yet. Run it again whenever `home.png` changes.
 
 ## kids-corner
 
@@ -79,7 +84,7 @@ ffmpeg -i remote.mov -frames:v 1 -vf scale=960:540 remote-poster.png
 
 - Files: `room-midnight.avif`, `room-midnight.webp`
 - Size: 1600×900. Under about 100 kB.
-- Where: behind the last row, "Nothing about tonight left the house". It fades
+- Where: behind the last row, "Your history lives on your own server". It fades
   into the page at the top and bottom, so keep the middle band readable.
 
 > The same living room at midnight, from the same angle as the evening shot.
@@ -102,7 +107,12 @@ convert room.png -resize 1600x900^ -gravity center -extent 1600x900 -quality 80 
 - `home`: 1280×720, all of `home.png`.
 - `detail`: 1080×315, the episode row of `detail.png`. It is cropped to leave
   out the button that counts sources, which the public page must not show.
-- `pick`: 440×248, a slice of `home.png`'s backdrop. The Press Play row draws
-  it as a dot mosaic for its four copies and resolves the winner into it.
+- `pick`: 880×496, shown at 440×248. The still used for S2 E5, from
+  `app/src/test/resources/sample-stills/the-long-field-5.jpg`. The Press Play
+  row draws it as a dot mosaic for its four copies and resolves the winner
+  into it, so it has to be a picture with detail in it.
 - `/og.png` (in `public/`): 1200×630, the share card. Built from `home.png`
   and the wordmark by `scripts/make-og-image.mjs`.
+
+The pictures in these are stills from Blender's open films, which ask for a
+credit: the page's footer links to `docs/third-party/film-stills.md`.

@@ -146,15 +146,6 @@ class AndroidSimklAuthStorage @Inject constructor(
         }
     }
 
-    override fun clearAllProfiles() {
-        preferences.edit { clear() }
-        synchronized(stateLock) {
-            val current = activeCredentials
-            activeCredentials = current.copy(generation = current.generation + 1L, accessToken = null)
-            publish(metadata = SimklStoredAuthMetadata())
-        }
-    }
-
     private fun load(profileId: Int) {
         val metadata = preferences.getString(profileKey(METADATA_KEY, profileId), null)
             ?.let { runCatching { json.decodeFromString<SimklStoredAuthMetadata>(it) }.getOrNull() }

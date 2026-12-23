@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import packageJson from "./package.json";
@@ -94,13 +95,97 @@ const inlineThemeInit = {
   },
 };
 
+/** The pages index.html gives a head start, by route: the same modules App.tsx loads for them. */
+const PAGE_MODULES: Record<string, string> = {
+  "/search": "SearchPage",
+  "/discover": "DiscoverPage",
+  "/lists": "ListsPage",
+  "/calendar": "CalendarPage",
+  "/history": "HistoryPage",
+  "/stats": "StatsPage",
+  "/settings": "SettingsPage",
+  "/profile": "ProfilePage",
+  "/tv": "TvPage",
+};
+
+/**
+ * Tells index.html's head-start script which files each page is made of: its
+ * chunk and everything that imports, less what the page preloads anyway. The
+ * names are only known once the build has hashed them.
+ */
+const pageCode: Plugin = {
+  name: "fetch-page-code",
+  transformIndexHtml: {
+    order: "post",
+    handler(html, { bundle }) {
+      const slot = "{/* page code */}";
+      if (!bundle) return html;
+      if (!html.includes(slot)) throw new Error("index.html has no slot for the pages' code");
+      const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
+      const imports = new Map(chunks.map((chunk) => [chunk.fileName, chunk.imports]));
+      const pages = Object.entries(PAGE_MODULES).map(([route, name]) => {
+        const chunk = chunks.find((c) => c.facadeModuleId?.endsWith(`/src/pages/${name}.tsx`));
+        if (!chunk) throw new Error(`no chunk for ${name}: ${route} would lose its head start`);
+        const files = new Set([chunk.fileName]);
+        // A Set visits what is added to it on the way.
+        for (const file of files) for (const next of imports.get(file) ?? []) if (!html.includes(next)) files.add(next);
+        return [route, [...files].map((file) => file.replace(/^assets\//, ""))];
+      });
+      return html.replace(slot, () => JSON.stringify(Object.fromEntries(pages)));
+    },
+  },
+};
+
+const LICENSES_FILE = "licenses.txt";
+
+/**
+ * Vite lists the packages in the page's bundle (`build.license`). The service
+ * worker is a build of its own that it doesn't see, so what it's made of, the
+ * Workbox packages and what those need in turn, is added here.
+ */
+const serviceWorkerPackages = (): string[] => {
+  const found = new Map<string, string>();
+  const add = (name: string, from: string) => {
+    const file = createRequire(from).resolve(`${name}/package.json`);
+    if (found.has(file)) return;
+    const { version, license, dependencies = {} } = JSON.parse(readFileSync(file, "utf8")) as {
+      version: string;
+      license: string;
+      dependencies?: Record<string, string>;
+    };
+    const text = readFileSync(join(dirname(file), "LICENSE"), "utf8").trim();
+    found.set(file, `## ${name} - ${version} (${license})\n\n${text}\n`);
+    for (const dependency of Object.keys(dependencies)) add(dependency, file);
+  };
+  const here = fileURLToPath(import.meta.url);
+  const worker = readFileSync(join(dirname(here), "src/sw.js"), "utf8");
+  for (const [, name] of worker.matchAll(/from "(workbox-[a-z-]+)"/g)) if (name) add(name, here);
+  return [...found.values()];
+};
+
+
+const serviceWorkerLicenses: Plugin = {
+  name: "service-worker-licenses",
+  enforce: "post",
+  generateBundle: {
+    order: "post",
+    handler(_options, bundle) {
+      const licenses = bundle[LICENSES_FILE];
+      if (licenses?.type !== "asset") this.error(`${LICENSES_FILE} was not generated`);
+      licenses.source = [licenses.source, ...serviceWorkerPackages()].join("\n");
+    },
+  },
+};
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version)
   },
   plugins: [
     inlineThemeInit,
+    pageCode,
     react(),
+    serviceWorkerLicenses,
     VitePWA({
       registerType: "prompt",
       strategies: "injectManifest",
@@ -113,7 +198,10 @@ export default defineConfig({
         // would just push ~2.5 MB at every install for no benefit. The install
         // screenshots are the same bargain: Chrome fetches them while showing
         // the install dialog, which is before there is a service worker at all.
-        globIgnores: ["config.js", "splash/**", "screenshots/**"]
+        // The share card's picture is for link crawlers, which never run the
+        // app, and error reporting is opt-in and has nothing to send offline:
+        // together they were a third of what every install downloaded.
+        globIgnores: ["config.js", "splash/**", "screenshots/**", "og.png", "assets/sentry-sdk-*.js"]
       },
       includeAssets: [
         "favicon.ico",
@@ -188,6 +276,7 @@ export default defineConfig({
     })
   ],
   build: {
+    license: { fileName: LICENSES_FILE },
     rolldownOptions: {
       output: {
         codeSplitting: {
@@ -208,6 +297,9 @@ export default defineConfig({
               test: /[\\/]node_modules[\\/](react|react-dom|react-router|scheduler|cookie|set-cookie-parser)[\\/]/,
               priority: 10,
             },
+            // Named so the service worker's precache can leave it out (see
+            // globIgnores above); src/sentry.ts loads it only with a DSN set.
+            { name: "sentry-sdk", test: /[\\/]node_modules[\\/]@sentry(-internal)?[\\/]/, priority: 5 },
           ],
         },
       },

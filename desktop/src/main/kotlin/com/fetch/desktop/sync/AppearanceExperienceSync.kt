@@ -24,7 +24,8 @@ data class RemoteAppearance(
     val font: String? = null,
     val amoledMode: Boolean? = null,
     val amoledSurfaces: Boolean? = null,
-    val highContrast: Boolean? = null
+    val highContrast: Boolean? = null,
+    val reduceMotion: Boolean? = null
 ) {
     val isEmpty: Boolean get() = this == RemoteAppearance()
 }
@@ -59,7 +60,8 @@ object AppearanceExperienceSync {
         font = string(blob, SyncSettingsBlob.THEME, "selected_font"),
         amoledMode = boolean(blob, SyncSettingsBlob.THEME, "amoled_mode"),
         amoledSurfaces = boolean(blob, SyncSettingsBlob.THEME, "amoled_surfaces_mode"),
-        highContrast = boolean(blob, SyncSettingsBlob.THEME, "high_contrast")
+        highContrast = boolean(blob, SyncSettingsBlob.THEME, "high_contrast"),
+        reduceMotion = boolean(blob, SyncSettingsBlob.THEME, "reduce_motion")
     ).takeUnless { it.isEmpty }
 
     fun experience(blob: JsonObject?): RemoteExperience? = RemoteExperience(
@@ -75,6 +77,7 @@ object AppearanceExperienceSync {
             a.amoledMode?.let { add(Triple(SyncSettingsBlob.THEME, "amoled_mode", booleanValue(it))) }
             a.amoledSurfaces?.let { add(Triple(SyncSettingsBlob.THEME, "amoled_surfaces_mode", booleanValue(it))) }
             a.highContrast?.let { add(Triple(SyncSettingsBlob.THEME, "high_contrast", booleanValue(it))) }
+            a.reduceMotion?.let { add(Triple(SyncSettingsBlob.THEME, "reduce_motion", booleanValue(it))) }
         }
         settings.experience?.let { e ->
             e.mode?.let { add(Triple(EXPERIENCE, "mode", stringValue(it))) }
@@ -96,7 +99,8 @@ fun RemoteAppearance?.changedFrom(before: RemoteAppearance?): RemoteAppearance? 
         font = pick(now.font, before?.font),
         amoledMode = pick(now.amoledMode, before?.amoledMode),
         amoledSurfaces = pick(now.amoledSurfaces, before?.amoledSurfaces),
-        highContrast = pick(now.highContrast, before?.highContrast)
+        highContrast = pick(now.highContrast, before?.highContrast),
+        reduceMotion = pick(now.reduceMotion, before?.reduceMotion)
     ).takeUnless { it.isEmpty }
 }
 
@@ -118,6 +122,7 @@ fun RemoteAppearance.applyTo(a: AppearanceSettings): AppearanceSettings {
     amoledMode?.let { out = out.copy(amoledMode = it) }
     amoledSurfaces?.let { out = out.copy(amoledSurfaces = it) }
     highContrast?.let { out = out.copy(highContrast = it) }
+    reduceMotion?.let { out = out.copy(reduceMotion = it) }
     return out
 }
 
@@ -133,7 +138,8 @@ fun AppearanceSettings.toRemote() = RemoteAppearance(
     font = font,
     amoledMode = amoledMode,
     amoledSurfaces = amoledSurfaces,
-    highContrast = highContrast
+    highContrast = highContrast,
+    reduceMotion = reduceMotion
 )
 
 /** A mode not chosen yet (the first-run wizard is open) isn't sent, so it can't clear the TV's. */

@@ -202,6 +202,11 @@ struct YouTubeVideoCard: View {
 
     @FocusState private var focused: Bool
 
+    /// "42%", as the bar shows it.
+    private var watched: String? {
+        video.watchedPercent > 0 ? (Double(min(video.watchedPercent, 100)) / 100).formatted(.percent.precision(.fractionLength(0))) : nil
+    }
+
     var body: some View {
         let size = portrait ? CGSize(width: 220, height: 390) : CGSize(width: 400, height: 225)
         VStack(alignment: .leading, spacing: 10) {
@@ -226,6 +231,9 @@ struct YouTubeVideoCard: View {
                 .frame(width: size.width, height: size.height)
             }
             .buttonStyle(.card)
+            .accessibilityLabel(video.title)
+            .accessibilityValue(CardSpeech.value(
+                [video.channelName, video.detail, video.duration, watched].compactMap { $0 }.joined(separator: " · ")))
             .focused($focused)
             .onAppear { if takesFocus { focused = true } }
             .onChange(of: focused) { _, now in
@@ -262,6 +270,8 @@ private struct YouTubeLinkCard: View {
                     .clipShape(round ? AnyShape(Circle()) : AnyShape(Rectangle()))
             }
             .buttonStyle(.card)
+            .accessibilityLabel(Self.title(of: link))
+            .accessibilityValue(CardSpeech.value(link.subtitle))
             Text(verbatim: Self.title(of: link)).font(.caption).lineLimit(2).frame(width: round ? 225 : 400)
             if let subtitle = link.subtitle {
                 Text(verbatim: subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)

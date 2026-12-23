@@ -104,8 +104,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2006
-        versionName = "2.0.0-beta.6"
+        versionCode = 2007
+        versionName = "2.0.0-beta.7"
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", buildConfigString(resolveProperty(devProperties, localProperties, "PARENTAL_GUIDE_API_URL")))
         buildConfigField("String", "INTRODB_API_URL", buildConfigString(resolveProperty(devProperties, localProperties, "INTRODB_API_URL")))
@@ -440,7 +440,7 @@ dependencies {
 
     // libass-android for ASS/SSA subtitle support (from Maven Central)
     implementation(libs.ass.media)
-    // Local nextlib-mediainfo fork (static FFmpeg; no libav*.so in final AAR)
+    // nextlib-mediainfo with FFmpeg linked in, so no libav*.so clashes with mpv's (app/libs/README.md)
     implementation(files("libs/nextlib-mediainfo-local.aar"))
     implementation(libs.mpv.android.lib)
 

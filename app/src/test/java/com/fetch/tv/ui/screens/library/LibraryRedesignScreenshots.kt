@@ -44,7 +44,7 @@ import java.io.File
 /**
  * Reference shots of the reworked Library and the Servers page, from the real screens. Titles
  * are real films and shows so the layout reads like a real library; the artwork is still
- * [SampleArtwork]'s drawn stand-ins, so no studio's art is used. Opt-in:
+ * [SampleArtwork]'s stand-ins, so no studio's art is used. Opt-in:
  * `FETCH_LIBRARY_SHOTS=<dir> ./gradlew :app:testDebugUnitTest --tests '*LibraryRedesignScreenshots*'`.
  */
 @RunWith(RobolectricTestRunner::class)

@@ -75,6 +75,7 @@ class PlayerViewModel @Inject constructor(
     private val trailerPlayerPool: com.fetch.tv.core.player.TrailerPlayerPool,
     private val trailerService: TrailerService,
     private val trailerSettingsDataStore: TrailerSettingsDataStore,
+    private val themeDataStore: com.fetch.tv.data.local.ThemeDataStore,
     private val traktRelatedService: TraktRelatedService,
     private val traktAuthDataStore: TraktAuthDataStore,
     private val traktSettingsDataStore: TraktSettingsDataStore,
@@ -160,6 +161,7 @@ class PlayerViewModel @Inject constructor(
         trailerService = trailerService,
         trailerSettingsDataStore = trailerSettingsDataStore,
         trailerPlayerPool = trailerPlayerPool,
+        fullMotionAllowed = { com.fetch.tv.ui.theme.isFullMotionAllowed(context, themeDataStore.reduceMotion.first()) },
         scope = viewModelScope
     )
 

@@ -19,6 +19,13 @@ import com.fetch.tv.domain.model.stableKey
 import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.core.util.filterReleasedItems
 import com.fetch.tv.domain.repository.AddonRepository
+import com.fetch.tv.domain.search.LibraryIds
+import com.fetch.tv.domain.search.MergedSearchResults
+import com.fetch.tv.domain.search.SearchResultMerger
+import com.fetch.tv.domain.search.SearchTypeFilter
+import com.fetch.tv.domain.search.addonTypeDisplayName
+import com.fetch.tv.domain.search.isLibraryItem
+import com.fetch.tv.domain.search.libraryIdSet
 import java.time.LocalDate
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview

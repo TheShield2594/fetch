@@ -191,8 +191,10 @@ fun ModernHomeContent(
     val alwaysShowLandscapeClearlogo = uiState.alwaysShowLandscapeClearlogo
     val fullScreenBackdrop = uiState.modernHeroFullScreenBackdropEnabled
     val trailerPlaybackTarget = uiState.focusedPosterBackdropTrailerPlaybackTarget
+    // No trailer or hero video starts by itself with motion reduced.
+    val fullMotion = FetchTheme.fullMotion
     val effectiveAutoplayEnabled =
-        uiState.focusedPosterBackdropTrailerEnabled &&
+        fullMotion && uiState.focusedPosterBackdropTrailerEnabled &&
             (useLandscapePosters || uiState.focusedPosterBackdropExpandEnabled)
     val landscapeExpandedCardMode =
         useLandscapePosters &&
@@ -456,9 +458,11 @@ fun ModernHomeContent(
         LaunchedEffect(
             focusedCatalogSelection.value?.focusKey,
             effectiveAutoplayEnabled,
+            uiState.trailersEnabled,
             verticalRowListState.isScrollInProgress
         ) {
-            if (!effectiveAutoplayEnabled) {
+            // Forgotten while trailers are off, so turning them on asks again for the focused card.
+            if (!effectiveAutoplayEnabled || !uiState.trailersEnabled) {
                 lastRequestedTrailerFocusKey = null
                 return@LaunchedEffect
             }
@@ -967,10 +971,12 @@ fun ModernHomeContent(
                 collectionHeroVideoUrl,
                 collectionHeroVideoPlaybackKey,
                 endedCollectionHeroVideoPlaybackKey,
-                isSidebarExpanded
+                isSidebarExpanded,
+                fullMotion
             ) {
                 derivedStateOf {
-                    showHero &&
+                    fullMotion &&
+                        showHero &&
                         isScrollStoppedState.value &&
                         !isSidebarExpanded.value &&
                         !collectionHeroVideoUrl.isNullOrBlank() &&

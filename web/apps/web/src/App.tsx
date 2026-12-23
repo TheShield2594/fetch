@@ -532,7 +532,7 @@ function AppShell({
   useIdleLock(profile ? Boolean(profile.hasPin) : true, lockActiveProfile);
 
   // Warm the title panel and ⌘K, which open with no hover to warn us first.
-  // Runs on idle, so it queues behind the page's own render and requests.
+  // Waits for the page to settle, so it queues behind the page's own code and requests.
   useEffect(() => { schedulePrefetchOnIdle(); }, []);
 
   // W, M and 1–5 on a focused card (utils/cardShortcuts). The listener is

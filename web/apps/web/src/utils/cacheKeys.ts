@@ -202,6 +202,8 @@ export const storageKeys = {
   sidebarHintSeen: "fetch:sidebar-hint-seen",
   homeFoldersIntroHidden: "fetch:home-folders-intro-hidden",
   skipWatchDate: "fetch:skipWatchDate",
+  /** "1" while Trending last answered that TMDB has no key. */
+  discoverNeedsTmdb: "fetch:discover-needs-tmdb",
 
   // ─── Per-feature memory ───
   /** The addon each collection came from, by collection id. */

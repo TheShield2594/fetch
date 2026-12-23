@@ -52,6 +52,9 @@ object FetchPalette {
     /** Appearance › Increase contrast. */
     val HighContrast: Boolean get() = highContrastState.value
     private val highContrastState = mutableStateOf(false)
+    /** Appearance › Reduce motion: cards don't grow under the pointer or the keyboard. */
+    val ReduceMotion: Boolean get() = reduceMotionState.value
+    private val reduceMotionState = mutableStateOf(false)
 
     /** The theme's accent. Reading it in composition follows theme changes. */
     val Accent: Color get() = accentState.value
@@ -70,6 +73,7 @@ object FetchPalette {
     fun setAppearance(appearance: com.fetch.desktop.data.AppearanceSettings) {
         this.appearance = appearance
         highContrastState.value = appearance.highContrast
+        reduceMotionState.value = appearance.reduceMotion
         fontState.value = appearance.appFont
         setTheme(theme)
     }

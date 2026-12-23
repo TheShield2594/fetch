@@ -106,6 +106,7 @@ class LayoutExtrasLogicTest {
         // The trailer delay counts from the pointer landing; the expand delay already took 3 s of it.
         assertEquals(4_000L, trailer.delayAfterExpandMs)
         assertNull(CardStyle.from(card, playerOpen = true).trailer)
+        assertNull(CardStyle.from(card, reduceMotion = true).trailer)
         assertNull(CardStyle.from(card.copy(focusedPosterTrailerTarget = com.fetch.tv.domain.model.FocusedPosterTrailerPlaybackTarget.HERO_MEDIA)).trailer)
         assertNull(CardStyle.from(card.copy(focusedPosterTrailer = false)).trailer)
     }

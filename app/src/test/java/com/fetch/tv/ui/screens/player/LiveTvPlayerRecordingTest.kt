@@ -11,7 +11,7 @@ import com.fetch.tv.core.livetv.LiveTvSource
 import com.fetch.tv.core.livetv.LiveTvZapSession
 import com.fetch.tv.data.mediaserver.ServerException
 import com.fetch.tv.data.mediaserver.ServerFailure
-import com.fetch.tv.data.mediaserver.ServerLiveSchedule
+import com.fetch.tv.data.mediaserver.client.ServerLiveSchedule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

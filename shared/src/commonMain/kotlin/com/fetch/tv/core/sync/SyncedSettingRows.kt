@@ -246,7 +246,9 @@ object SyncedSettingRows {
             tmdbPart("tmdb_use_productions", "Productions", "Production companies from TMDB", T.TMDB_USE_PRODUCTIONS),
             tmdbPart("tmdb_use_networks", "Networks", "Networks with logos from TMDB", T.TMDB_USE_NETWORKS),
             tmdbPart("tmdb_use_episodes", "Episodes", "Episode titles, overviews, thumbnails, and runtime from TMDB", T.TMDB_USE_EPISODES),
-            tmdbPart("tmdb_use_trailers", "Trailers", "Trailer candidates from TMDB videos for the detail trailer section", T.TMDB_USE_TRAILERS),
+            // Trailers are looked up with TMDB metadata off too, so this doesn't need it (#1730).
+            SyncedSettingRow.Toggle(TMDB, "tmdb_use_trailers", "Trailers",
+                "Trailer candidates from TMDB videos for the detail trailer section", T.TMDB_USE_TRAILERS),
             tmdbPart("tmdb_use_more_like_this", "More Like This", "TMDB recommendations on Home, detail and post-play screens", T.TMDB_USE_MORE_LIKE_THIS),
             tmdbPart("tmdb_use_collections", "Collections", "TMDB movie collections in release order", T.TMDB_USE_COLLECTIONS),
         )),

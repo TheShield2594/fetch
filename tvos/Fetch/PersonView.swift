@@ -97,6 +97,7 @@ struct PersonView: View {
                         PosterLabel(name: item.name, poster: item.poster)
                     }
                     .buttonStyle(.card)
+                    .accessibilityValue(CardSpeech.value(item.releaseInfo))
                     Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
                     if let caption = item.releaseInfo, !caption.isEmpty {
                         Text(verbatim: caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)

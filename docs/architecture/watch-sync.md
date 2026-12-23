@@ -91,6 +91,10 @@ or a resume point is never cleared by the watch that finishes it.
    has overtaken (`withoutOvertakenPlayback`), which covers imports.
 6. `/watch/state` reports each title's latest watch. "Date unknown" plays carry the time the
    client chose for ordering; the website's own Up next orders by the same time, so both agree.
+7. **Next Up is never guessed.** `GET /series/progress` and `POST /series/:imdbId/watch-next`
+   (`routes/series.ts`) read the profile's "next up from furthest" setting and Next Up dismissals
+   from its TV settings. When that read fails the request fails: taking the default instead could
+   mark a different episode from the one the card showed, or bring a dismissed show back.
 
 ### TV (app/, shared/)
 
@@ -206,7 +210,9 @@ with the same limits and account rule, for Trakt, Simkl and MDBList: a finish (a
 also a watched mark made by hand, with its own time. A mark taken off again drops its waiting one;
 an unmark that fails isn't kept. It is tried when the profile opens, every 15 minutes while
 anything waits, and after a scrobble that got through. The website's finishes and marks wait in its
-tracker's queue, as above.
+tracker's queue, as above. When `outbox.json` can't be written, the entries still wait in memory and
+are still sent, and the app says so once until a save works again: until then a restart can lose
+them, or send again what was already taken.
 
 **Removing a card from Continue Watching on the desktop** hides it here at once and removes the
 title's resume points, every episode's, from the paired website and every connected tracker,
@@ -423,7 +429,7 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
 
 ## Where it lives
 
-- API: `web/apps/api/src/routes/{scrobble,playback,watch}.ts`, `src/lib/{playback,watch-event,series-progress}.ts`
+- API: `web/apps/api/src/routes/{scrobble,playback,watch,series}.ts`, `src/lib/{playback,watch-event,series-progress}.ts`
 - Website: `web/apps/web/src/sw.js`, `src/api/runtime.ts`, `src/pages/{ShelfPage,DiscoverPage}.tsx`,
   `src/hooks/{useRefreshWhileVisible,useRefreshOnReturn}.ts`, `packages/shared/src/api-cache-routes.ts`
 - Shared (TV + desktop): `shared/src/{commonMain,jvmMain}/kotlin/com/fetch/tv/data/website/*`,
@@ -465,7 +471,7 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
 ## Tests that guard it (run all of them after any change here)
 
 ```bash
-cd web/apps/api && npx vitest run src/routes/scrobble.test.ts src/routes/playback.test.ts src/routes/watch.test.ts src/lib/playback.test.ts src/lib/watch-event.test.ts
+cd web/apps/api && npx vitest run src/routes/scrobble.test.ts src/routes/playback.test.ts src/routes/watch.test.ts src/routes/series.test.ts src/lib/playback.test.ts src/lib/watch-event.test.ts
 ```
 
 ```bash

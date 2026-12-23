@@ -1,6 +1,7 @@
 package com.fetch.tv.ui.screens.player
 
 import `is`.xyz.mpv.MPVNode
+import com.fetch.tv.core.player.MpvStartupWatchdogPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

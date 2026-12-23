@@ -2,6 +2,7 @@ import { DotSpinner } from "../components/DotSpinner";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, type To, useSearchParams } from "react-router";
 import {
+  ListFilter,
   AlertTriangle,
   ArrowLeft,
   ArrowDownUp,
@@ -25,7 +26,6 @@ import {
   RefreshCw,
   Search,
   Snowflake,
-  Sparkles,
   Trash2,
   Tv,
   Users,
@@ -668,7 +668,7 @@ function smartRulesKey(rules: SmartListRules | null): string {
  */
 function ListBadges({ list }: { list: CatalogList }) {
   const badges = [
-    list.kind === "smart" ? { key: "smart", icon: Sparkles, label: "Smart" } : null,
+    list.kind === "smart" ? { key: "smart", icon: ListFilter, label: "Smart" } : null,
     // A list shared with this profile (#1016): whose it is and what it may do.
     list.owner ? { key: "owner", icon: Users, label: list.role === "edit" ? `${list.owner.name} · Can edit` : `${list.owner.name} · Can view` } : null,
     list.sharePath ? { key: "shared", icon: Link2, label: "Shared" } : null,
@@ -1859,7 +1859,7 @@ function ListView({
                       }}
                       className={`${menuItemClass} text-ink-dim`}
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
+                      <ListFilter className="h-3.5 w-3.5" />
                       Edit rules
                     </button>
                   )}

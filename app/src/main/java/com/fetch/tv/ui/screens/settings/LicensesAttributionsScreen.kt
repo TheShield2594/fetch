@@ -104,7 +104,8 @@ private val playbackLibraryNotices = listOf(
         "https://github.com/peerless2012/libass-android",
         listOf(R.raw.license_libass, R.raw.license_libass_android)
     ),
-    LibraryNotice("NextLib MediaInfo", "GNU General Public License v3.0", "https://github.com/anilbeesetti/nextlib")
+    LibraryNotice("NextLib MediaInfo", "GNU General Public License v3.0", "https://github.com/anilbeesetti/nextlib"),
+    LibraryNotice("Mbed TLS (in NextLib MediaInfo)", Apache2, "https://github.com/Mbed-TLS/mbedtls")
 )
 
 private val libraryNotices = listOf(

@@ -469,7 +469,7 @@
     <string name="appearance_high_contrast">Increase contrast</string>
     <string name="appearance_high_contrast_subtitle">Brighter secondary text and borders, and a heavier focus outline</string>
     <string name="appearance_reduce_motion">Reduce motion</string>
-    <string name="appearance_reduce_motion_subtitle">Hold shimmers, slides and the rotating hero still. Turning off animations in Android settings does the same</string>
+    <string name="appearance_reduce_motion_subtitle">Hold shimmers, slides and the rotating hero still, and don\'t start trailers by themselves. Turning off animations in Android settings does the same</string>
     <string name="appearance_amoled_mode">AMOLED mode</string>
     <string name="appearance_amoled_mode_subtitle">Use pure black for app backgrounds</string>
     <string name="appearance_amoled_surfaces_mode">Pure black surfaces</string>
@@ -3353,7 +3353,6 @@
     <string name="shuffle_only_episode">This is the only episode in your selection.</string>
     <string name="shuffle_artwork_hidden">Artwork hidden to avoid spoilers</string>
     <string name="shuffle_stop">Stop shuffle</string>
-    <string name="shuffle_pending">Working…</string>
     <string name="shuffle_enabled_all">Shuffle on · All episodes</string>
     <string name="shuffle_enabled_unwatched">Shuffle on · Unwatched episodes</string>
     <string name="shuffle_disabled">Shuffle off</string>

@@ -76,14 +76,19 @@ class TmdbMetadataService(
         }
     }
 
+    /**
+     * [includeTrailers] is the user's Trailers switch (#1730): TMDB isn't asked for a title's videos
+     * unless the caller says so.
+     */
     suspend fun fetchEnrichment(
         tmdbId: String,
         contentType: ContentType,
-        language: String = "en"
+        language: String = "en",
+        includeTrailers: Boolean = false
     ): TmdbEnrichment? =
         withContext(ioDispatcher) {
             val normalizedLanguage = normalizeTmdbLanguage(language)
-            val cacheKey = "$tmdbId:${contentType.name}:$normalizedLanguage"
+            val cacheKey = "$tmdbId:${contentType.name}:$normalizedLanguage:trailers=$includeTrailers"
             enrichmentCache[cacheKey]?.let { return@withContext it }
             enrichmentInFlight[cacheKey]?.let { return@withContext it.await() }
 
@@ -151,6 +156,7 @@ class TmdbMetadataService(
                         }.getOrDefault(emptyList())
                     }
                     val trailersDeferred = async {
+                        if (!includeTrailers) return@async emptyList()
                         fetchTmdbTrailers(
                             tmdbId = numericId,
                             tmdbType = tmdbType,

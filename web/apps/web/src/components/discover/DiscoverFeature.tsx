@@ -361,6 +361,7 @@ function FeatureSlide({
             alt=""
             variant={isBackdrop ? "backdrop" : "poster"}
             eager={position === 0}
+            lead={position === 0}
             sizes={HERO_BACKDROP_SIZES}
             className="absolute inset-0 h-full w-full"
           />

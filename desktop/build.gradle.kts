@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 // Fetch for desktop: a Compose Multiplatform (JVM) app built on :shared. Linux only for now:
@@ -58,6 +59,35 @@ val resourceValues = mapOf(
     "imdbRatingsApiBaseUrl" to credential("IMDB_RATINGS_API_BASE_URL")
 )
 
+// Settings › About › Licenses & attribution: licenses/libraries.tsv with the packaged versions, and
+// the license texts. Every library that is packaged has to have a row, so none goes uncredited.
+val licenseNotices by tasks.registering {
+    val table = layout.projectDirectory.file("licenses/libraries.tsv")
+    val packaged = configurations.runtimeClasspath.flatMap { it.incoming.artifacts.resolvedArtifacts }.map { artifacts ->
+        artifacts.mapNotNull { it.id.componentIdentifier as? ModuleComponentIdentifier }.map { "${it.group}\t${it.version}" }.distinct().sorted()
+    }
+    val out = layout.buildDirectory.file("generated/licenses/libraries.tsv")
+    inputs.file(table)
+    inputs.property("packaged", packaged)
+    outputs.file(out)
+    doLast {
+        val rows = table.asFile.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split("\t") }
+        rows.forEach { check(it.size == 5) { "licenses/libraries.tsv: expected 5 columns in $it" } }
+        val versions = packaged.get().groupBy({ entry ->
+            val group = entry.substringBefore("\t")
+            // The longest match, so org.jetbrains.compose.ui isn't taken for another org.jetbrains library.
+            rows.map { it[0] }.filter { it == group || it.endsWith(".") && "$group.".startsWith(it) }.maxByOrNull { it.length }
+                ?: error("$group is packaged but has no license in desktop/licenses/libraries.tsv")
+        }, { it.substringAfter("\t") })
+        val lines = rows.map { row ->
+            val version = if (row[0] == "-") "" else versions[row[0]]?.distinct()?.singleOrNull().orEmpty()
+            check(row[0] == "-" || row[0] in versions) { "${row[0]} is in desktop/licenses/libraries.tsv but isn't packaged any more" }
+            (listOf(row[1], version) + row.drop(2)).joinToString("\t")
+        }
+        out.get().asFile.apply { parentFile.mkdirs() }.writeText(lines.sortedBy { it.lowercase() }.joinToString("\n", postfix = "\n"))
+    }
+}
+
 // Settings › About shows the version; the accounts read their client IDs from here.
 tasks.processResources {
     inputs.properties(resourceValues)
@@ -72,6 +102,18 @@ tasks.processResources {
     from(rootProject.file("app/src/main/res")) {
         into("i18n/tv")
         include("values/strings.xml", "values-*/strings.xml")
+    }
+    from(licenseNotices) { into("licenses") }
+    from("licenses/texts") { into("licenses") }
+    from(rootProject.file("app/src/main/res/raw")) {
+        into("licenses")
+        include("license_apache_2_0.txt", "license_re2j.txt")
+        rename("license_apache_2_0.txt", "apache-2.0.txt")
+        rename("license_re2j.txt", "re2j.txt")
+    }
+    from(rootProject.file("LICENSE")) {
+        into("licenses")
+        rename { "gpl-3.0.txt" }
     }
 }
 

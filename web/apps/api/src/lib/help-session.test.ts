@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyRequest } from "fastify";
 
 const prismaMock = {
-  helpSession: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  helpSession: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
   profile: { findUnique: vi.fn(), findFirst: vi.fn() },
 };
 vi.mock("./prisma.js", () => ({ prisma: prismaMock }));
@@ -17,6 +17,7 @@ const {
   markHelpChangedReliably,
   normalizeHelpCode,
   parseHelpReport,
+  sweepOldHelpSessions,
   MAX_HELP_REPORT_BYTES,
 } = await import("./help-session.js");
 
@@ -40,6 +41,17 @@ describe("isOpen", () => {
     expect(isOpen({ endedAt: null, expiresAt: new Date("2026-12-09T12:30:00Z") }, now)).toBe(true);
     expect(isOpen({ endedAt: now, expiresAt: new Date("2026-12-09T12:30:00Z") }, now)).toBe(false);
     expect(isOpen({ endedAt: null, expiresAt: now }, now)).toBe(false);
+  });
+});
+
+describe("sweepOldHelpSessions", () => {
+  it("deletes sessions, and their reports, a day past their hour", async () => {
+    prismaMock.helpSession.deleteMany.mockResolvedValue({ count: 2 });
+
+    expect(await sweepOldHelpSessions(new Date("2026-12-09T12:00:00Z"))).toBe(2);
+    expect(prismaMock.helpSession.deleteMany).toHaveBeenCalledWith({
+      where: { expiresAt: { lte: new Date("2026-12-08T12:00:00Z") } },
+    });
   });
 });
 

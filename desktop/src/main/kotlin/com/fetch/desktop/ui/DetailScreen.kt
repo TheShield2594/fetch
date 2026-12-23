@@ -9,8 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.ContextMenuArea
 import androidx.compose.foundation.ContextMenuItem
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.background
@@ -20,8 +20,6 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -177,7 +175,9 @@ fun DetailScreen(state: AppState, preview: MetaPreview) {
                         minHeight = heroMinHeight,
                         extraMore = listOfNotNull(
                             queueMenuItem(state, preview, state.sources?.takeIf { it.preview.id == preview.id }?.video),
-                            shuffleMenuItem(state, meta) { shuffleOpen = true }
+                            shuffleMenuItem(state, meta) { shuffleOpen = true },
+                            ContextMenuItem(tr("Not interested")) { state.hideTitle(preview) }
+                                .takeUnless { state.titleVisibility.isNotInterested(preview) }
                         )
                     )
                 }
@@ -471,14 +471,7 @@ private fun Hero(
                 var moreOpen by remember { mutableStateOf(false) }
                 Box {
                     SecondaryButton("More", onClick = { moreOpen = true }, icon = FetchIcons.More)
-                    DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }, containerColor = FetchPalette.SurfaceRaised) {
-                        more.forEach { item ->
-                            DropdownMenuItem(text = { Text(item.label, color = FetchPalette.TextPrimary) }, onClick = {
-                                moreOpen = false
-                                item.onClick()
-                            })
-                        }
-                    }
+                    ActionsDropdown(more, expanded = moreOpen, onDismiss = { moreOpen = false })
                 }
             }
         }
@@ -583,7 +576,7 @@ private fun SourceCard(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val shape = RoundedCornerShape(14.dp)
-    ContextMenuArea(items = { menu }) {
+    ActionsMenuArea(items = { menu }) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
@@ -594,7 +587,10 @@ private fun SourceCard(
                 if (hovered && playable) Color.White else FetchPalette.SurfaceHigh,
                 shape
             )
+            .fetchFocusRing(interaction, shape)
             .hoverable(interaction)
+            // An unplayable one still takes the keyboard, for its menu.
+            .focusable(enabled = !playable, interactionSource = interaction)
             // A ruled-out source still plays when picked by hand; only unplayable links are disabled.
             .clickable(enabled = playable, interactionSource = interaction, indication = null, onClick = onPlay)
             .then(if (playable) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
@@ -769,7 +765,7 @@ private fun Episodes(
                 .filter { season == null || it.season == season }
                 .sortedBy { it.episode ?: 0 }
                 .forEach { video ->
-                    ContextMenuArea(items = { menu(video) }) {
+                    ActionsMenuArea(items = { menu(video) }) {
                         EpisodeCard(video, selected = video.id == selectedId, watched = watched(video.id), progress = progress(video.id), onClick = { onPick(video) })
                     }
                 }
@@ -827,6 +823,7 @@ private fun EpisodeCard(video: Video, selected: Boolean, watched: Boolean, progr
                         else -> Modifier
                     }
                 )
+                .fetchFocusRing(interaction, shape)
         ) {
             val layout = LocalDetailLayout.current
             if (video.thumbnail != null) {
@@ -979,7 +976,7 @@ internal fun sourceGroups(ranked: List<RankedStream>, best: RankedStream?): List
     }
 }
 
-/** A source's right-click menu: where to play it, a rule from it, its link. */
+/** A source's menu ([ActionsMenuArea]): where to play it, a rule from it, its link. */
 @Composable
 private fun sourceMenu(state: AppState, ranked: RankedStream): List<ContextMenuItem> {
     val clipboard = LocalClipboardManager.current

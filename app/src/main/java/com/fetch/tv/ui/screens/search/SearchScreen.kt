@@ -2,6 +2,9 @@ package com.fetch.tv.ui.screens.search
 
 import androidx.compose.runtime.mutableFloatStateOf
 import com.fetch.tv.core.util.runSuspendCatching
+import com.fetch.tv.domain.search.MERGED_ROW_ADDON_ID
+import com.fetch.tv.domain.search.SearchResultMerger
+import com.fetch.tv.domain.search.availableTypeFilters
 import com.fetch.tv.ui.components.FetchButton
 import com.fetch.tv.ui.components.FetchButtonStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle

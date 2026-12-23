@@ -14,5 +14,4 @@ class AndroidMdbListAuthPersistence @Inject constructor(
 
     override fun read(profileId: Int): String? = preferences.read(profileId)
     override fun write(profileId: Int, value: String?) = preferences.write(profileId, value)
-    override fun clear() = preferences.clear()
 }

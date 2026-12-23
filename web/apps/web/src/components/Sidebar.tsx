@@ -5,7 +5,7 @@ import { List, Pin, PinOff } from "lucide-react";
 import { NAV_DESTINATIONS } from "./navDestinations";
 import { api, type CatalogList } from "../api";
 import { BrandMark, BrandWordmark } from "./BrandMark";
-import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
+import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/healthTone";
 import { isShownList, listDisplayName, listTint, orderListsForRail } from "./sidebar-data";
 import { SharedRailLists } from "./SidebarSharedLists";
 import { useCachedState } from "../hooks/useCachedState";

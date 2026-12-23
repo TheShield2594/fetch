@@ -61,6 +61,8 @@ internal class PostPlayRecommendationController(
     private val trailerService: TrailerService,
     private val trailerSettingsDataStore: TrailerSettingsDataStore,
     private val trailerPlayerPool: TrailerPlayerPool,
+    /** False with motion reduced: the trailer then plays only from its button. */
+    private val fullMotionAllowed: suspend () -> Boolean,
     private val scope: CoroutineScope
 ) {
     private data class PlaybackIdentity(
@@ -379,7 +381,7 @@ internal class PostPlayRecommendationController(
             val mdbSettings = mdbListSettingsDataStore.settings.first()
             _uiState.update { it.copy(mdbListRatingOrder = mdbSettings.enabledRatingOrder()) }
             autoPlayTrailerEnabled = runSuspendCatching {
-                trailerSettingsDataStore.settings.first().enabled
+                trailerSettingsDataStore.settings.first().enabled && fullMotionAllowed()
             }.getOrDefault(true)
             candidates.indices.forEach(::startCandidateResolution)
             val resolvedCandidate = awaitCandidateResolution(0)
@@ -527,8 +529,7 @@ internal class PostPlayRecommendationController(
                             title = recommendation.title,
                             year = recommendation.releaseInfo,
                             tmdbId = recommendation.tmdbId,
-                            type = recommendation.contentType,
-                            ignoreUseTrailersGate = true
+                            type = recommendation.contentType
                         )
                     }
                 } catch (cancelled: CancellationException) {

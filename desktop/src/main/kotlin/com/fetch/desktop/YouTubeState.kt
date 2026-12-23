@@ -532,9 +532,17 @@ class YouTubeState(
         if (searchQuery.isNotBlank() && (search?.loaded == true || search?.loading == true)) load(key)
     }
 
+    private var localSaveFailed = false
+
+    /** Saved as videos play, so a failure is said once until a save works again. */
     private fun saveLocal(data: YouTubeLocalData) {
         localData = data
         runCatching { dataStore.save(data) }
+            .onSuccess { localSaveFailed = false }
+            .onFailure {
+                if (!localSaveFailed) host.message("Couldn't save your YouTube data on this computer: ${it.message}")
+                localSaveFailed = true
+            }
     }
 
     // --- Home row ---

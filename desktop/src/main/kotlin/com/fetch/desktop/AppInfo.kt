@@ -13,5 +13,4 @@ object AppInfo {
 
     const val REPO_URL = "https://github.com/TheShield2594/fetch"
     const val PRIVACY_URL = "$REPO_URL/blob/main/PRIVACY.md"
-    const val LICENSE_URL = "$REPO_URL/blob/main/LICENSE"
 }

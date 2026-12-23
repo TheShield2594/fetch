@@ -27,6 +27,10 @@ describe("redactUrl: secrets in the path (#636)", () => {
     expect(redactUrl("/u/abc/k3y?token=t&x=1")).toBe("/u/abc/REDACTED?token=REDACTED&x=1");
   });
 
+  it("masks a shared setup's code", () => {
+    expect(redactUrl("/shared/setups/ABCD-EFGH-JKMN/home-folders.json")).toBe("/shared/setups/REDACTED/home-folders.json");
+  });
+
   it("leaves other paths alone", () => {
     expect(redactUrl("/p/abc/manifest.json")).toBe("/p/abc/manifest.json");
     expect(redactUrl("/u/abc")).toBe("/u/abc");

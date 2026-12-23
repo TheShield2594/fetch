@@ -19,8 +19,8 @@ import com.fetch.tv.domain.model.skipStep
 import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.domain.repository.AddonRepository
 import com.fetch.tv.domain.repository.CatalogRepository
-import com.fetch.tv.ui.screens.search.LibraryIds
-import com.fetch.tv.ui.screens.search.libraryIdSet
+import com.fetch.tv.domain.search.LibraryIds
+import com.fetch.tv.domain.search.libraryIdSet
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException

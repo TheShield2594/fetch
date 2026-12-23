@@ -7,6 +7,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ContextMenuItem
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -123,7 +124,7 @@ fun BoxScope.PlayerExtrasLayer(state: AppState, session: PlayerSession) {
         LaunchedEffect(due) { if (due) extras.showPostPlay(target.videoId, inPlayer = true) }
         if (postPlay.visible && postPlay.inPlayer) {
             val countdown = postPlay.endCountdown
-                ?: PostPlayTiming.countdownSeconds(mpv.position, mpv.duration)?.takeIf { postPlay.current?.trailerYtId != null && !postPlay.trailerPlayed }
+                ?: PostPlayTiming.countdownSeconds(mpv.position, mpv.duration)?.takeIf { postPlay.current?.trailerYtId != null && !postPlay.trailerPlayed && !state.settings.appearance.reduceMotion }
             PostPlayOverlay(state, postPlay, countdown, Modifier.align(Alignment.BottomStart))
         }
     }
@@ -254,7 +255,7 @@ fun QueueSidePanel(state: AppState, currentVideoId: String?, modifier: Modifier 
             .width(460.dp)
             .fillMaxHeight()
             .background(FetchPalette.Background.copy(alpha = 0.96f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .playerPanel()
             .padding(top = 24.dp, start = 24.dp, end = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp, bottom = 16.dp)) {
@@ -273,7 +274,7 @@ fun QueueSidePanel(state: AppState, currentVideoId: String?, modifier: Modifier 
         }
         if (upcoming.isEmpty()) {
             Text(
-                tr("Nothing in your queue. Right-click a title, an episode or a Continue Watching card and choose Add to queue."),
+                tr("Nothing in your queue. Right-click a title, an episode or a Continue Watching card (or press Shift+F10 on it) and choose Add to queue."),
                 color = FetchPalette.TextMuted,
                 modifier = Modifier.padding(end = 12.dp)
             )
@@ -299,11 +300,13 @@ fun QueueSidePanel(state: AppState, currentVideoId: String?, modifier: Modifier 
 
 @Composable
 private fun QueueRow(item: EpisodeQueueItem, canMoveUp: Boolean, canMoveDown: Boolean, onPlay: () -> Unit, onMove: (Boolean) -> Unit, onRemove: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(FetchPalette.Surface)
-            .clickable(onClick = onPlay).padding(10.dp)
+            .fetchFocusRing(interaction, RoundedCornerShape(12.dp))
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onPlay).padding(10.dp)
     ) {
         QueueThumb(item)
         Column(Modifier.weight(1f)) {

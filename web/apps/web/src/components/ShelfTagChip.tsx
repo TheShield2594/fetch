@@ -17,6 +17,7 @@ const clearTag = (prev: URLSearchParams) => {
  *
  * A tag that isn't the profile's (deleted, or a link from another profile)
  * clears the param rather than showing an empty library under a nameless chip.
+ * One that couldn't be fetched keeps it, and says so with a Retry.
  */
 export function ShelfTagChip({
   tagId,
@@ -29,9 +30,12 @@ export function ShelfTagChip({
   // By id, so a chip that moves to another tag says nothing until it knows.
   const [named, setNamed] = useState<{ id: string; name: string } | null>(null);
   const name = named?.id === tagId ? named.name : null;
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setFailed(false);
     Promise.all([api.getTagItems(tagId), api.getTags()])
       .then(([{ items }, { tags }]) => {
         if (cancelled) return;
@@ -47,10 +51,12 @@ export function ShelfTagChip({
         });
       })
       .catch((err: unknown) => {
-        // A malformed id or someone else's tag; a network failure keeps the
-        // param, so a reload can try again.
-        if (!cancelled && err instanceof ApiError && (err.status === 400 || err.status === 404)) {
+        if (cancelled) return;
+        // A malformed id or someone else's tag.
+        if (err instanceof ApiError && (err.status === 400 || err.status === 404)) {
           setSearchParams(clearTag, { replace: true });
+        } else {
+          setFailed(true);
         }
       });
     return () => {
@@ -59,8 +65,23 @@ export function ShelfTagChip({
     // By the tag alone: `setSearchParams` changes with every param, and
     // changing the sort or the list is no reason to fetch the tag again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tagId]);
+  }, [tagId, attempt]);
 
+  if (failed) {
+    const action =
+      "font-medium underline underline-offset-2 hover:no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11";
+    return (
+      <span role="alert" className="inline-flex flex-wrap items-center gap-x-2 text-sm text-danger">
+        Couldn't load this tag.
+        <button type="button" onClick={() => setAttempt((n) => n + 1)} className={action}>
+          Retry
+        </button>
+        <button type="button" onClick={() => setSearchParams(clearTag, { replace: true })} className={action}>
+          Show all titles
+        </button>
+      </span>
+    );
+  }
   if (!name) return null;
   return (
     <span

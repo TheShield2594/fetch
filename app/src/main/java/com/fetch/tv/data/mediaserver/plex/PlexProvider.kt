@@ -11,9 +11,15 @@ import com.fetch.tv.data.mediaserver.ServerItemDetails
 import com.fetch.tv.data.mediaserver.ServerLibrary
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.ServerLinkCode
-import com.fetch.tv.data.mediaserver.ServerLiveChannel
-import com.fetch.tv.data.mediaserver.ServerLiveProgram
-import com.fetch.tv.data.mediaserver.ServerLiveSchedule
+import com.fetch.tv.data.mediaserver.client.PlexDvr
+import com.fetch.tv.data.mediaserver.client.PlexEpgChannel
+import com.fetch.tv.data.mediaserver.client.PlexLiveChannelId
+import com.fetch.tv.data.mediaserver.client.PlexLiveTv
+import com.fetch.tv.data.mediaserver.client.PlexLiveTvContainer
+import com.fetch.tv.data.mediaserver.client.PlexLiveTvResponse
+import com.fetch.tv.data.mediaserver.client.ServerLiveChannel
+import com.fetch.tv.data.mediaserver.client.ServerLiveProgram
+import com.fetch.tv.data.mediaserver.client.ServerLiveSchedule
 import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
 import com.fetch.tv.data.mediaserver.ServerQuality
 import com.fetch.tv.domain.model.ContentType
@@ -368,13 +374,14 @@ internal class PlexProvider(
             throw error
         }
         val mapper = mapper(session)
-        return PlexLiveTv.recordings(subscriptions).take(limit).map { item ->
+        return PlexLiveTv.recordings(subscriptions).take(limit).mapNotNull { item ->
+            val itemId = item.ratingKey ?: return@mapNotNull null
             ServerTitle(
                 MetaPreview(
-                    id = mapper.ref(item.ratingKey!!),
+                    id = mapper.ref(itemId),
                     type = ContentType.MOVIE,
                     name = listOfNotNull(item.grandparentTitle, item.title).filter { it.isNotBlank() }
-                        .distinct().joinToString(": ").ifBlank { item.ratingKey },
+                        .distinct().joinToString(": ").ifBlank { itemId },
                     poster = mapper.image(item.thumb ?: item.grandparentThumb, width = 640),
                     posterShape = PosterShape.LANDSCAPE,
                     background = mapper.image(item.art, width = 1920),

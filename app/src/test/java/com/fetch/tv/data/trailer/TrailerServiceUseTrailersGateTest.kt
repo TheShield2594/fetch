@@ -14,7 +14,9 @@ import io.mockk.unmockkStatic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -74,6 +76,13 @@ class TrailerServiceUseTrailersGateTest {
         assertNull("External trailer URL must be null when useTrailers is disabled", result)
         coVerify(exactly = 0) { tmdbApi.getMovieVideos(any(), any(), any()) }
         coVerify(exactly = 0) { tmdbApi.getTvVideos(any(), any(), any()) }
+    }
+
+    @Test
+    fun `automatic lookups follow the Trailers switch, with TMDB metadata off too`() = runTest {
+        // The harness leaves TmdbSettings.enabled at its default, off.
+        assertTrue(newServiceWithUseTrailers(enabled = true).target.automaticLookupsEnabled())
+        assertFalse(newServiceWithUseTrailers(enabled = false).target.automaticLookupsEnabled())
     }
 
     private data class HarnessedService(

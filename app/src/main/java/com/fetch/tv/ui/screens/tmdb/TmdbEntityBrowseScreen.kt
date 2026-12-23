@@ -129,7 +129,8 @@ fun TmdbEntityBrowseScreen(
                     val errorState = uiState as? TmdbEntityBrowseUiState.Error
                     ErrorState(
                         message = errorState?.message ?: stringResource(R.string.tmdb_entity_error_load),
-                        onRetry = { viewModel.retry() }
+                        onRetry = { viewModel.retry() },
+                        requestInitialFocus = true
                     )
                 }
 

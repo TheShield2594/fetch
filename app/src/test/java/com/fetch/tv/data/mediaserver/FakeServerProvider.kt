@@ -214,7 +214,6 @@ internal class MemoryServerPersistence : ServerPersistence {
     override fun write(profileId: Int, value: String?) {
         if (value == null) values.remove(profileId) else values[profileId] = value
     }
-    override fun clear() = values.clear()
 }
 
 internal fun fakeServerRepository(

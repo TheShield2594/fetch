@@ -27,6 +27,8 @@ class FocusRingSourceTest {
         assertEquals(listOf(2), offenders("fun a() {\n  DropdownMenuItem(text = {}, onClick = b)\n}"))
         // A card that puts the ring on its picture has to do so.
         assertEquals(listOf(2), offenders("fun a() {\n  Modifier.fetchClickable(i, shape = null, onClick = b)\n}"))
+        assertEquals(listOf(2), offenders("fun a() {\n  Modifier.fetchClickable(\n    i,\n    shape = null,\n    onClick = b,\n  )\n}"))
+        assertEquals(emptyList<Int>(), offenders("fun a() {\n  Modifier.fetchClickable(\n    interaction = i,\n    shape = null,\n    onClick = b,\n  )\n  Modifier.fetchFocusRing(i, s)\n}"))
         assertEquals(emptyList<Int>(), offenders("fun a() {\n  Modifier.fetchClickable(i, shape = null) { b() }\n  Modifier.fetchFocusRing(i, s)\n}"))
         assertEquals(emptyList<Int>(), offenders("fun a() {\n  Modifier.fetchClickable(i, s) { b() }\n}"))
     }
@@ -34,12 +36,12 @@ class FocusRingSourceTest {
     /** The lines of [source] with a control that hides the focus. */
     private fun offenders(source: String): List<Int> {
         val functions = Regex("""(?m)^(?:\w+ )*fun """).findAll(source).map { it.range.first }.toList()
-        return Regex("""\.(?:combinedClickable|clickable|toggleable|selectable)\b|(?<!fun )\bDropdownMenuItem\(|\.fetchClickable\([^)\n]*shape = null""").findAll(source).filter { control ->
+        return Regex("""\.(?:combinedClickable|clickable|toggleable|selectable)\b|(?<!fun )\bDropdownMenuItem\(|\.fetchClickable\([^)]*shape = null""").findAll(source).filter { control ->
             val at = control.range.first
             if (source.substring(0, at).substringAfterLast('\n').startsWith("import ")) return@filter false
             val function = source.substring(functions.lastOrNull { it <= at } ?: 0, functions.firstOrNull { it > at } ?: source.length)
             val before = source.substring(0, at).lines().takeLast(3).joinToString("\n")
-            val interaction = Regex("""(?:interactionSource = |^\.fetchClickable\()(\w+)""").find(source.substring(at, minOf(source.length, at + 300)).substringBefore("\n\n"))?.groupValues?.get(1)
+            val interaction = Regex("""(?:interactionSource = |^\.fetchClickable\(\s*(?:interaction = )?)(\w+)""").find(source.substring(at, minOf(source.length, at + 300)).substringBefore("\n\n"))?.groupValues?.get(1)
             val shown = interaction != null && interaction != "remember" &&
                 Regex("""fetchFocusRing\($interaction\b|\b$interaction\.collectIsFocusedAsState""").containsMatchIn(function)
             !shown && "canFocus = false" !in before

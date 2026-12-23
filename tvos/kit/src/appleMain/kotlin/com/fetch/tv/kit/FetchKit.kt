@@ -2,10 +2,15 @@ package com.fetch.tv.kit
 
 import platform.Foundation.NSBundle
 import kotlinx.datetime.LocalDate
+import com.fetch.tv.core.player.autosync.AutoSyncCandidate
+import com.fetch.tv.core.player.autosync.AutoSyncLiveRun
+import com.fetch.tv.core.player.autosync.CueParser
 import com.fetch.tv.core.util.formatFixed
 import com.fetch.tv.core.util.releaseWatchedAt
 import com.fetch.tv.core.util.watchedAtFor
 import com.fetch.tv.core.util.WatchedWhen
+import com.fetch.tv.data.history.DevicePosition
+import com.fetch.tv.data.history.ResumeChoices
 import com.fetch.tv.data.ratings.EpisodeRatingsClient
 import com.fetch.tv.data.home.HomeChartMemory
 import com.fetch.tv.data.history.NewEpisodes
@@ -568,6 +573,12 @@ class FetchKit internal constructor(
     private var progressStore = progressStoreFor(currentSlot)
 
     private var progress: ProgressFile = progressStore.load()
+
+    /** Where this Apple TV itself stopped each video, for "Resume from where?"; never synced. */
+    private var devicePositions = devicePositionStoreFor(currentSlot)
+
+    /** The answers to "Resume from where?" since the app opened: true for this Apple TV's position. */
+    private val resumeAnswers = HashMap<String, Boolean>()
 
     /**
      * Each profile's watch state on the website, by slot and website profile, for as long as the
@@ -1374,6 +1385,7 @@ class FetchKit internal constructor(
         serverGuideReads.clear()
         progressStore = progressStoreFor(slot)
         progress = progressStore.load()
+        devicePositions = devicePositionStoreFor(slot)
         airingChecked.clear()
         showEpisodes.clear()
         hiddenBySlot.clear()
@@ -1517,6 +1529,8 @@ class FetchKit internal constructor(
         PairingOutcome.Expired -> PairingResult(paired = false, deviceName = null, expired = true, hubUnavailable = false, message = "The code expired.")
         is PairingOutcome.Failed -> PairingResult(paired = false, deviceName = null, expired = false, hubUnavailable = outcome.hubUnavailable, message = outcome.message)
     }
+
+    private fun devicePositionStoreFor(slot: Int) = DevicePositionStore(files, DeviceProfile.folderOf(slot) + DEVICE_POSITIONS_FILE)
 
     private fun progressStoreFor(slot: Int) = ProgressStore(files, DeviceProfile.folderOf(slot) + DeviceAccount.PROGRESS)
 
@@ -5101,6 +5115,9 @@ class FetchKit internal constructor(
     /** Turns one of the profile's YouTube settings ([YouTubeSettingKeys]) on or off. */
     fun setYouTubeSetting(key: String, on: Boolean) = youtube.set(key, on)
 
+    /** The tallest picture the profile's YouTube videos play in, one of [YouTubeVideoHeights]. */
+    fun setYouTubeMaxVideoHeight(height: Int) = youtube.setMaxVideoHeight(height)
+
     /** Starts the device sign-in: a code to enter at youtube.com/activate (or the QR). */
     fun startYouTubeSignIn(completion: (YouTubeSignInCode?, String?) -> Unit): FetchRequest = run(completion) { youtube.startSignIn() }
 
@@ -5735,11 +5752,12 @@ class FetchKit internal constructor(
     }
 
     /**
-     * Night mode on mpv: the commands that put the Android TV's compressor in mpv's audio filters
-     * ([on]) or take it out ([MpvAudioDynamicsFilter]), each as one mpv command's words.
+     * Night mode and the volume boost on mpv: the commands that put the Android TV's compressor
+     * ([nightMode]) and its limited boost of [boostDb] in mpv's audio filters, or take them out
+     * when neither is on ([MpvAudioDynamicsFilter]), each as one mpv command's words.
      */
-    fun nightModeCommands(on: Boolean): List<List<String>> =
-        MpvAudioDynamicsFilter.commands(amplificationDb = 0, nightMode = on).map { it.toList() }
+    fun audioDynamicsCommands(nightMode: Boolean, boostDb: Int): List<List<String>> =
+        MpvAudioDynamicsFilter.commands(amplificationDb = boostDb, nightMode = nightMode).map { it.toList() }
 
     /**
      * The source to try after [failedUrls] wouldn't open, out of [answers]: the next one Best
@@ -7902,6 +7920,10 @@ class FetchKit internal constructor(
         val target = targetFor(contentId, videoId) ?: return
         val before = progress
         update(WatchHistory.record(progress, target, positionMs, durationMs, now = now()))
+        // Only what progress.json took: opening a stream and closing it straight away isn't a place to resume.
+        if (progress != before) {
+            devicePositions.update { it.with(DevicePosition(target.contentId, target.videoId, positionMs, durationMs, now())) }
+        }
         // Playing the show again brings its Next Up back, as on the Android TV.
         if (progress != before) clearNextUpDismissal(target.contentId, target.contentType)
         // The website's resume point follows, at most every 30 s, between started and 80%.
@@ -8391,11 +8413,33 @@ class FetchKit internal constructor(
      * knows the stream's. Both 0 to start from the beginning.
      */
     fun resumePoint(videoId: String): ResumePoint {
+        // "This Apple TV" answered to "Resume from where?", while the other position still leads.
+        if (resumeAnswers[resumeAnswerKey(videoId)] == true) {
+            ResumeChoices.choice(progress, devicePositions.positions, videoId)?.let { return ResumePoint(it.deviceMs / 1_000.0, 0.0) }
+        }
         WatchHistory.resumeSeconds(progress, videoId)?.let { return ResumePoint(it.toDouble(), 0.0) }
         val start = WatchHistory.resumeStart(progress, videoId)
         val percent = start?.takeIf { it.endsWith("%") }?.dropLast(1)?.toDoubleOrNull() ?: 0.0
         return ResumePoint(0.0, percent)
     }
+
+    /**
+     * "Resume from where?", as the Android TV asks: [videoId] would resume from a newer position
+     * set elsewhere, more than two minutes from where this Apple TV stopped it. Null when there's
+     * nothing to ask, or it was answered since the app opened. It only chooses where one playback
+     * starts: the progress kept and synced stays as it is until that playback reports its own.
+     */
+    fun resumeChoice(videoId: String): ResumeChoiceSummary? {
+        if (resumeAnswers.containsKey(resumeAnswerKey(videoId))) return null
+        return ResumeChoices.choice(progress, devicePositions.positions, videoId)?.toSummary()
+    }
+
+    /** The answer to [resumeChoice]: [thisDevice] resumes from this Apple TV's position ([resumePoint]). */
+    fun answerResumeChoice(videoId: String, thisDevice: Boolean) {
+        resumeAnswers[resumeAnswerKey(videoId)] = thisDevice
+    }
+
+    private fun resumeAnswerKey(videoId: String) = "$currentSlot|$videoId"
 
     /**
      * Marks [videoIds] of [contentId] (a show's episodes; none for a movie) watched or unwatched
@@ -8445,6 +8489,7 @@ class FetchKit internal constructor(
         val unknown = whenWatched == WatchedWhen.Unknown
         if (changed.isNotEmpty()) {
             update(WatchHistory.setWatched(progress, base, targets.map { it.videoId }, watched, now()))
+            devicePositions.update { kept -> kept.without(targets.map { it.videoId }) }
             if (watched) clearNextUpDismissal(contentId, base.contentType)
             if (tracker.paired) {
                 // The profile marking now, even if another opens before this runs.
@@ -8566,6 +8611,7 @@ class FetchKit internal constructor(
             editDismissals(contentId) { it.dismissing(dismissal) }
         }
         update(WatchHistory.hide(progress, contentId, now = now()))
+        devicePositions.update { it.withoutTitle(contentId) }
         forgetResumePoints(contentId)
         return noted
     }
@@ -9065,6 +9111,41 @@ class FetchKit internal constructor(
         PlayerSubtitleCueParser.parseFromText(response.body, url).ifEmpty { error(SUBTITLE_LINES_NONE) }.map { it.toSummary() }
     }
 
+    /**
+     * Auto Sync for the addon subtitle at [url], compared in mpv with a text track inside the video
+     * ([AutoSyncs.referenceTrack]). [offered] are the addons' subtitles for this video, the others
+     * in its language tried when it matches nothing. [thorough] waits for two timings that agree;
+     * a correction within [toleranceMs] isn't made. Fails when the file can't be read.
+     */
+    fun autoSync(
+        url: String, offered: List<AddonSubtitleSummary>, thorough: Boolean, toleranceMs: Int,
+        completion: (AutoSyncSession?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val target = autoSyncCandidate(url) ?: error(AUTO_SYNC_UNSUPPORTED)
+        val others = AutoSyncs.alternatives(offered.firstOrNull { it.url == url }, offered)
+        val session = AutoSyncLiveRun(target, thorough, {
+            coroutineScope { others.map { other -> async { autoSyncCandidate(other.url) } }.awaitAll().filterNotNull() }
+        })
+        AutoSyncSession(session, toleranceMs) { block, answer ->
+            FetchRequest(scope.launch { answer(attempt { block() }) })
+        }
+    }
+
+    /** [block]'s answer, or null when it fails. */
+    private suspend fun <T : Any> attempt(block: suspend () -> T?): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun autoSyncCandidate(url: String): AutoSyncCandidate? = attempt {
+        val response = withTimeoutOrNull(SUBTITLE_LINES_TIMEOUT_MS) { subtitleHttp.execute(HttpRequest.get(url)) }
+        val raw = response?.takeIf { it.isSuccessful }?.body ?: return@attempt null
+        CueParser.parse(raw).takeIf { it.isNotEmpty() }?.let { AutoSyncCandidate(url, raw, it) }
+    }
+
     private fun <T : Any> run(completion: (T?, String?) -> Unit, block: suspend () -> T): FetchRequest =
         FetchRequest(scope.launch {
             val result = try {
@@ -9086,6 +9167,7 @@ class FetchKit internal constructor(
 
         /** How long Sync Line waits for a subtitle file, and why it has no lines, in the Android TV's words. */
         const val SUBTITLE_LINES_TIMEOUT_MS = 25_000L
+        const val AUTO_SYNC_UNSUPPORTED = "Sync failed: Auto Sync doesn’t support this subtitle format."
         const val SUBTITLE_LINES_FAILED = "Failed to load subtitle lines."
         const val SUBTITLE_LINES_NONE = "No subtitle lines were found in this file."
 

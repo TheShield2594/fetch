@@ -30,7 +30,7 @@ struct SettingsSearchView: View {
             "Auto stream selection", "Best match", "Auto-play first source", "Auto-play regex match", "Regex pattern", "Allowed addons",
             "Stream selection timeout", "Start without waiting for every addon", "Skip back", "Skip forward",
             "Hide controls after", "Keep the seek time up for", "Audio", "Preferred audio language", "Secondary audio language",
-            "Night mode", "Number of channels",
+            "Night mode", "Number of channels", "Auto Sync Subtitles", "Auto Sync Tolerance", "Thorough Auto Sync Search",
         ]),
         (.playerInterface, "Player interface", []),
         (.subtitles, "Subtitles", []),

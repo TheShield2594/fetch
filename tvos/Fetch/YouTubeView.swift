@@ -484,6 +484,9 @@ struct YouTubePlayerView: View {
                 extras = YouTubeExtrasModel(video: starting, kids: kids, kidsFeed: kidsFeed, kit: store.kit)
             }
             playback = found
+            if found.isHls, let link = found.url, let extras {
+                Task { await extras.loadQualities(of: link) }
+            }
             await extras?.load()
         } catch is CancellationError {
             return
@@ -602,6 +605,13 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
                 onAbout: { present { extras.aboutController(kit: kit, onClose: $0) } }
             )
         }
+        // The size a height caps the picture at, as for any HLS stream (PlayerView).
+        extras.applyMaxHeight = { [weak controller] height in
+            controller?.player?.currentItem?.preferredMaximumResolution = height > 0
+                ? CGSize(width: (Double(height) * 16 / 9).rounded(.up), height: Double(height))
+                : .zero
+        }
+        extras.chooseQuality(extras.qualityChoice)
         coordinator.extrasChanges = extras.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { _ in MainActor.assumeIsolated { refresh() } }

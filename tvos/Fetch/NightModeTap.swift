@@ -2,11 +2,11 @@ import AVFoundation
 import FetchShared
 import MediaToolbox
 
-/// Night mode in Apple's player, as the Android TV's: an audio tap on each audio track of the
+/// Night mode and the volume boost (`AudioBoost`) in Apple's player, as the Android TV's: an audio tap on each audio track of the
 /// item that runs the Android TV's compressor and limiter (shared `AudioDynamics`, its numbers
 /// read from `NightModeDynamics`). Apple's player takes a tap only on a file it reads itself (MP4,
-/// MOV): an HLS stream has no tracks to tap, so with Night mode on it opens in mpv instead
-/// (`PlayerView.engine(for:)`). The tap is attached only while Night mode is on, so with it off
+/// MOV): an HLS stream has no tracks to tap, so with either on it opens in mpv instead
+/// (`PlayerView.engine(for:)`). The tap is attached only while one of them is on, so with both off
 /// the sound reaches the TV as Apple's player sends it.
 enum NightModeAudio {
     /// Whether Night mode is on (Settings › Playback, or the player's menu), this Apple TV's own.
@@ -14,33 +14,38 @@ enum NightModeAudio {
 
     static func setOn(_ on: Bool) { UserDefaults.standard.set(on, forKey: MPVAudioOutput.nightModeKey) }
 
-    /// Whether Apple's player can take Night mode for [link]: not for an HLS stream.
+    /// Whether the sound is changed at all: Night mode, or a boost.
+    static var isProcessing: Bool { isOn || AudioBoost.db > 0 }
+
+    /// Whether Apple's player can take Night mode or a boost for [link]: not for an HLS stream.
     static func supports(_ link: String) -> Bool { !link.lowercased().contains(".m3u8") }
 
-    /// Puts the compressor on [item]'s audio, or takes it off. Nothing happens when the item has
-    /// no audio tracks to tap (an HLS stream).
+    /// Puts Night mode and the boost, as set now, on [item]'s audio, or takes the tap off when both
+    /// are off. Nothing happens when the item has no audio tracks to tap (an HLS stream).
     @MainActor
-    static func apply(_ on: Bool, to item: AVPlayerItem) async {
-        guard on else {
+    static func apply(to item: AVPlayerItem) async {
+        let nightMode = isOn
+        let boostDb = AudioBoost.db
+        guard isProcessing else {
             item.audioMix = nil
             return
         }
         guard let tracks = try? await item.asset.loadTracks(withMediaType: .audio), !tracks.isEmpty else { return }
         let parameters: [AVMutableAudioMixInputParameters] = tracks.compactMap { track in
-            guard let tap = makeTap() else { return nil }
+            guard let tap = makeTap(nightMode: nightMode, boostDb: boostDb) else { return nil }
             let input = AVMutableAudioMixInputParameters(track: track)
             input.audioTapProcessor = tap
             return input
         }
-        // Turned off while the tracks loaded: the off stands.
-        guard !parameters.isEmpty, isOn else { return }
+        // Changed while the tracks loaded: the later change stands.
+        guard !parameters.isEmpty, isOn == nightMode, AudioBoost.db == boostDb else { return }
         let mix = AVMutableAudioMix()
         mix.inputParameters = parameters
         item.audioMix = mix
     }
 
-    private static func makeTap() -> MTAudioProcessingTap? {
-        let processor = NightModeProcessor()
+    private static func makeTap(nightMode: Bool, boostDb: Int) -> MTAudioProcessingTap? {
+        let processor = NightModeProcessor(nightMode: nightMode, boostDb: boostDb)
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
             clientInfo: UnsafeMutableRawPointer(Unmanaged.passRetained(processor).toOpaque()),
@@ -74,11 +79,13 @@ enum NightModeAudio {
     }
 }
 
-/// The Android TV's `AudioDynamics.frameGain` with Night mode on and no boost, ported to run on
-/// the audio thread: an RMS compressor with a soft knee and 6 dB of makeup, then a zero-latency
+/// The Android TV's `AudioDynamics.frameGain`, ported to run on the audio thread: the volume
+/// boost, with Night mode an RMS compressor with a soft knee and 6 dB of makeup, then a zero-latency
 /// peak limiter under -0.5 dBFS. Every channel of a frame gets the same gain. Only 32-bit float
 /// audio is touched; anything else passes as it is.
 final class NightModeProcessor {
+    private let nightMode: Bool
+    private let boost: Float
     private var supported = false
     private var interleaved = false
     private var channels = 0
@@ -102,8 +109,10 @@ final class NightModeProcessor {
     private var envelope: Float = 0
     private var holdRemaining = 0
 
-    init() {
+    init(nightMode: Bool, boostDb: Int) {
         let values = NightModeDynamics.shared
+        self.nightMode = nightMode
+        boost = values.boostGain(db: Int32(boostDb))
         thresholdDb = values.thresholdDb
         ratio = values.ratio
         kneeDb = values.kneeDb
@@ -169,12 +178,15 @@ final class NightModeProcessor {
     }
 
     private func frameGain(peak: Float, maxSquare: Float) -> Float {
-        meanSquare += rmsCoeff * (maxSquare - meanSquare)
-        let levelDb = 10 * log10(meanSquare + floor)
-        let target = reductionDb(levelDb)
-        let coeff = target > gainReductionDb ? attackCoeff : releaseCoeff
-        gainReductionDb += coeff * (target - gainReductionDb)
-        let preGain = Self.dbToLinear(makeupDb - gainReductionDb)
+        var preGain = boost
+        if nightMode {
+            meanSquare += rmsCoeff * (maxSquare - meanSquare)
+            let levelDb = 10 * log10(meanSquare + floor)
+            let target = reductionDb(levelDb)
+            let coeff = target > gainReductionDb ? attackCoeff : releaseCoeff
+            gainReductionDb += coeff * (target - gainReductionDb)
+            preGain *= Self.dbToLinear(makeupDb - gainReductionDb)
+        }
 
         let level = peak * preGain
         if level >= envelope {

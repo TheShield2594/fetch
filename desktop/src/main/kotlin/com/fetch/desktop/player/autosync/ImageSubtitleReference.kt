@@ -1,5 +1,7 @@
 package com.fetch.desktop.player.autosync
 
+import com.fetch.tv.core.player.autosync.Cue
+import com.fetch.tv.core.player.autosync.Span
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit

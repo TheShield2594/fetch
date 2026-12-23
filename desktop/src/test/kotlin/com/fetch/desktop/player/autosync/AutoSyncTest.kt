@@ -1,5 +1,10 @@
 package com.fetch.desktop.player.autosync
 
+import com.fetch.tv.core.player.autosync.AutoSyncAligner
+import com.fetch.tv.core.player.autosync.AutoSyncResult
+import com.fetch.tv.core.player.autosync.Cue
+import com.fetch.tv.core.player.autosync.CueParser
+import com.fetch.tv.core.player.autosync.LiveReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

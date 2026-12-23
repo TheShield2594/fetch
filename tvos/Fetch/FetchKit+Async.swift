@@ -205,6 +205,13 @@ extension FetchKit {
         try await bridge { completion in self.subtitleLines(url: url, completion: completion) }
     }
 
+    /// Auto Sync for the addon subtitle at `url`, against a text track inside the video.
+    func autoSync(url: String, offered: [AddonSubtitleSummary], thorough: Bool, toleranceMs: Int) async throws -> AutoSyncSession {
+        try await bridge { completion in
+            self.autoSync(url: url, offered: offered, thorough: thorough, toleranceMs: Int32(toleranceMs), completion: completion)
+        }
+    }
+
     /// A Stremio link code for `importFromStremio(code:)`, and the page a phone approves it on.
     func stremioLinkCode() async throws -> StremioCodeSummary {
         try await bridge { completion in self.stremioLinkCode(completion: completion) }

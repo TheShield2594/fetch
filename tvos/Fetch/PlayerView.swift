@@ -104,11 +104,11 @@ struct PlayerView: View {
 
     /// AVPlayer for HLS and MP4/MOV, judged from the address (an HLS playlist named anywhere in
     /// it, as in `play?file=index.m3u8`); mpv for the rest, which plays HLS too, and for HLS
-    /// while Night mode is on.
+    /// while Night mode or a volume boost is on.
     static func engine(for link: String) -> Engine {
         let path = (URL(string: link)?.path ?? link).lowercased()
-        // Apple's player gives an HLS stream's sound no way in for Night mode; mpv compresses it.
-        if link.lowercased().contains(".m3u8") { return NightModeAudio.isOn ? .mpv : .apple }
+        // Apple's player gives an HLS stream's sound no way in for either; mpv's filters have both.
+        if link.lowercased().contains(".m3u8") { return NightModeAudio.isProcessing ? .mpv : .apple }
         return [".mp4", ".m4v", ".mov"].contains { path.hasSuffix($0) } ? .apple : .mpv
     }
 }
@@ -147,9 +147,10 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         item.textStyleRules = SubtitleTextStyle.rules(for: extras.display.subtitles)
 
         let player = AVPlayer(playerItem: item)
-        // Night mode: the Android TV's compressor on the file's audio (a file Apple's player reads itself).
-        if NightModeAudio.isOn {
-            Task { @MainActor in await NightModeAudio.apply(true, to: item) }
+        // Night mode and the volume boost: the Android TV's compressor and limiter on the file's
+        // audio (a file Apple's player reads itself).
+        if NightModeAudio.isProcessing {
+            Task { @MainActor in await NightModeAudio.apply(to: item) }
         }
         // The profile's audio languages, best first ("Preferred" and "Secondary audio language"),
         // as the Android TV asks its player for them; none leaves the file's default track.
@@ -458,6 +459,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             if let quality = qualityMenu(extras) { menus.append(quality) }
             menus.append(aspectMenu(extras))
             if let night = nightModeAction(extras, on: controller) { menus.append(night) }
+            if let boost = boostMenu(extras, on: controller) { menus.append(boost) }
             menus.append(menu)
             controller.transportBarCustomMenuItems = menus
         }
@@ -505,10 +507,35 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             ) { [weak controller, weak item] _ in
                 NightModeAudio.setOn(!on)
                 Task { @MainActor in
-                    if let item { await NightModeAudio.apply(!on, to: item) }
+                    if let item { await NightModeAudio.apply(to: item) }
                     if let controller { showExtras(extras, on: controller) }
                 }
             }
+        }
+
+        /// The volume boost, as in mpv's Audio column: 0 to 10 dB, and whether it's kept. Not for
+        /// an HLS stream, as Night mode.
+        @MainActor
+        private static func boostMenu(_ extras: PlayerExtrasModel, on controller: AVPlayerViewController) -> UIMenu? {
+            guard let item = controller.player?.currentItem, let asset = item.asset as? AVURLAsset,
+                  NightModeAudio.supports(asset.url.absoluteString) else { return nil }
+            let rows: [UIAction] = (0...AudioBoost.maxDb).map { db in
+                UIAction(title: AudioBoost.label(db), state: AudioBoost.db == db ? .on : .off) { [weak controller, weak item] _ in
+                    AudioBoost.set(db)
+                    Task { @MainActor in
+                        if let item { await NightModeAudio.apply(to: item) }
+                        if let controller { showExtras(extras, on: controller) }
+                    }
+                }
+            }
+            let persists = AudioBoost.persists
+            let keep = UIAction(title: tr(persists ? "Persist between sessions: ON" : "Persist between sessions: OFF"),
+                                state: persists ? .on : .off) { [weak controller] _ in
+                AudioBoost.persists = !persists
+                if let controller { showExtras(extras, on: controller) }
+            }
+            let choices = UIMenu(title: "", options: [.displayInline, .singleSelection], children: rows)
+            return UIMenu(title: tr("Amplification (PCM)"), image: UIImage(systemName: "speaker.wave.3"), children: [keep, choices])
         }
 
         /// Video quality for an HLS stream: Auto, then its sizes highest first (the Android TV's

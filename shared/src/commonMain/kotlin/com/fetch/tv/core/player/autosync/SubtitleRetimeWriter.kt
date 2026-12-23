@@ -1,4 +1,4 @@
-package com.fetch.desktop.player.autosync
+package com.fetch.tv.core.player.autosync
 
 /**
  * Writes a subtitle with its times moved by a [TimeMap], keeping everything else as it was
@@ -8,8 +8,8 @@ package com.fetch.desktop.player.autosync
  */
 object SubtitleRetimeWriter {
     // Timing lines only: a time range inside a line's text stays as written.
-    private val srtLine = Regex("""(?m)^([ \t]*)(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})(\s*-->\s*)(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})""")
-    private val vttLine = Regex("""(?m)^([ \t]*)((?:\d{1,2}:)?\d{2}:\d{2}\.\d{1,3})(\s+-->\s+)((?:\d{1,2}:)?\d{2}:\d{2}\.\d{1,3})""")
+    private val srtLine = Regex("""^([ \t]*)(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})(\s*-->\s*)(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})""", RegexOption.MULTILINE)
+    private val vttLine = Regex("""^([ \t]*)((?:\d{1,2}:)?\d{2}:\d{2}\.\d{1,3})(\s+-->\s+)((?:\d{1,2}:)?\d{2}:\d{2}\.\d{1,3})""", RegexOption.MULTILINE)
     private val assTime = Regex("""(\d+):(\d{2}):(\d{2})[.:](\d{1,2})""")
 
     /** [raw] retimed, in its own format; null when it's none Fetch can write. */
@@ -101,7 +101,9 @@ object SubtitleRetimeWriter {
         return intArrayOf((ms / 3_600_000).toInt(), (ms / 60_000 % 60).toInt(), (ms / 1000 % 60).toInt(), (ms % 1000).toInt())
     }
 
-    private fun srt(t: Long) = split(t).let { (h, m, s, f) -> "%02d:%02d:%02d,%03d".format(java.util.Locale.ROOT, h, m, s, f) }
-    private fun vtt(t: Long) = split(t).let { (h, m, s, f) -> "%02d:%02d:%02d.%03d".format(java.util.Locale.ROOT, h, m, s, f) }
-    private fun ass(t: Long) = split(t).let { (h, m, s, f) -> "%d:%02d:%02d.%02d".format(java.util.Locale.ROOT, h, m, s, f / 10) }
+    private fun two(value: Int) = value.toString().padStart(2, '0')
+    private fun three(value: Int) = value.toString().padStart(3, '0')
+    private fun srt(t: Long) = split(t).let { (h, m, s, f) -> "${two(h)}:${two(m)}:${two(s)},${three(f)}" }
+    private fun vtt(t: Long) = split(t).let { (h, m, s, f) -> "${two(h)}:${two(m)}:${two(s)}.${three(f)}" }
+    private fun ass(t: Long) = split(t).let { (h, m, s, f) -> "$h:${two(m)}:${two(s)}.${two(f / 10)}" }
 }

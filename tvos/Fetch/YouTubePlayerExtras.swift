@@ -31,6 +31,15 @@ final class YouTubeExtrasModel: ObservableObject {
     @Published private(set) var canSubscribe = false
     @Published private(set) var subscribed = false
     @Published private(set) var subscribePending = false
+    /// The heights the video comes in, tallest first, when it's an HLS stream with two or more;
+    /// a single file has one size and nothing to choose.
+    @Published private(set) var qualityOptions: [Int] = []
+    /// The height picked for this video, or 0 for Auto (the profile's Video quality).
+    @Published private(set) var qualityChoice = 0
+    /// The profile's Video quality, the most Auto plays.
+    let maxVideoHeight: Int
+    /// Holds Apple's player under a height.
+    var applyMaxHeight: ((Int) -> Void)?
     private var channelName: String?
     /// What plays after this one, and what else the end card offers.
     private(set) var next: YouTubeVideoSummary?
@@ -46,6 +55,7 @@ final class YouTubeExtrasModel: ObservableObject {
         playlistIndex = video.playlistIndex
         self.kids = kids
         self.kit = kit
+        maxVideoHeight = Int(kit.youTubeSettings().maxVideoHeight)
         if kids, let index = kidsFeed.firstIndex(where: { $0.videoId == video.videoId }) {
             let after = Array(kidsFeed.dropFirst(index + 1).prefix(9))
             next = after.first
@@ -69,6 +79,29 @@ final class YouTubeExtrasModel: ObservableObject {
         if let first = extras.defaultTrackId { select(first) }
         // Extra: the counts show when they come.
         if !kids { votes = await kit.loadYouTubeVotes(videoId: videoId) }
+    }
+
+    /// Reads [link]'s HLS master playlist for the Quality menu.
+    func loadQualities(of link: String) async {
+        guard let url = URL(string: link), let answer = try? await URLSession.shared.data(from: url),
+              let playlist = String(data: answer.0, encoding: .utf8) else { return }
+        qualityOptions = kit.hlsQualityOptions(playlist: playlist).map(\.intValue)
+    }
+
+    /// A height from the Quality menu for this video, or 0 for Auto.
+    func chooseQuality(_ height: Int) {
+        qualityChoice = height
+        applyMaxHeight?(Int(kit.hlsMaxHeight(choice: Int32(height), capHeight: Int32(maxVideoHeight))))
+    }
+
+    /// Auto, with its cap, and each height, as the Android TV's Quality list.
+    private var qualityMenu: UIMenu? {
+        guard !qualityOptions.isEmpty else { return nil }
+        let auto = UIAction(title: tr("Auto (up to %@p)", String(maxVideoHeight)), state: qualityChoice == 0 ? .on : .off) { [weak self] _ in self?.chooseQuality(0) }
+        let rows = qualityOptions.map { height in
+            UIAction(title: "\(height)p", state: qualityChoice == height ? .on : .off) { [weak self] _ in self?.chooseQuality(height) }
+        }
+        return UIMenu(title: tr("Quality"), image: UIImage(systemName: "slider.horizontal.3"), options: .singleSelection, children: [auto] + rows)
     }
 
     /// Shows track `id`, or turns captions off with nil. Remembered for the next video.
@@ -174,7 +207,7 @@ final class YouTubeExtrasModel: ObservableObject {
         return track.name
     }
 
-    /// The transport bar's items: Captions, then Like, Dislike, Subscribe, Save to playlist and
+    /// The transport bar's items: Captions and Quality, then Like, Dislike, Subscribe, Save to playlist and
     /// About this video outside YouTube Kids.
     func menuItems(onSave: @escaping () -> Void, onAbout: @escaping () -> Void) -> [UIMenuElement] {
         var items: [UIMenuElement] = []
@@ -186,6 +219,7 @@ final class YouTubeExtrasModel: ObservableObject {
             let title = tracks.first { $0.id == selectedTrackId }.map(trackLabel) ?? tr("Captions")
             items.append(UIMenu(title: title, image: UIImage(systemName: "captions.bubble"), options: .singleSelection, children: [off] + rows))
         }
+        if let qualityMenu { items.append(qualityMenu) }
         if kids { return items }
         if let rating {
             let likes = YouTubeRatings.shared

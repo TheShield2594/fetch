@@ -26,6 +26,8 @@ struct EpisodePlayback: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openRoute) private var openRoute
     @State private var playing: Playing?
+    /// "Resume from where?", asked before the player opens.
+    @State private var choosing: ResumeChoiceSummary?
     /// What to watch next, in the player's place.
     @State private var recommending: [PostPlaySummary]?
     @State private var finding: EpisodeSummary?
@@ -81,6 +83,12 @@ struct EpisodePlayback: View {
             if let playing {
                 player(for: playing)
                     .id(playing.id)
+            } else if let choosing {
+                ResumeChoiceView(choice: choosing, title: title) { thisDevice in
+                    store.kit.answerResumeChoice(videoId: videoId, thisDevice: thisDevice)
+                    self.choosing = nil
+                    begin()
+                }
             } else if let recommending {
                 PostPlayView(titles: recommending, open: { title, play in openRecommended(title, play: play) }, close: { dismiss() },
                              ratingsOf: { [kit = store.kit] title in (try? await kit.loadRatings(type: title.type, id: title.imdbId ?? title.id)) ?? [] },
@@ -132,10 +140,15 @@ struct EpisodePlayback: View {
             }
         }
         .onAppear {
-            if playing == nil && finding == nil && tuning == nil && retrying == nil && failure == nil && blocked == nil {
+            if playing == nil && choosing == nil && finding == nil && tuning == nil && retrying == nil && failure == nil && blocked == nil {
+                AudioBoost.begin()
                 let start = {
-                    open(videoId: videoId, title: title, stream: stream, resumeAt: resumeAt, reusedSavedAtMs: reusedSavedAtMs)
-                    if let note { playing?.extras.show(note: tr(note)) }
+                    // Only for what you opened: one that follows on its own goes by the newest position.
+                    if resumeAt == nil, !isLive, let choice = store.kit.resumeChoice(videoId: videoId) {
+                        choosing = choice
+                    } else {
+                        begin()
+                    }
                 }
                 if let block = store.kit.screenTimeBlock() {
                     afterGrant = start
@@ -156,6 +169,12 @@ struct EpisodePlayback: View {
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
             }
         }
+    }
+
+    /// Opens the title in the player.
+    private func begin() {
+        open(videoId: videoId, title: title, stream: stream, resumeAt: resumeAt, reusedSavedAtMs: reusedSavedAtMs)
+        if let note { playing?.extras.show(note: tr(note)) }
     }
 
     /// A channel from Live TV: playing it isn't watching a title, so it keeps no resume point and
@@ -687,5 +706,40 @@ struct ScreenTimeLimitView: View {
                 choosing = true
             }
         }
+    }
+}
+
+/// "Resume from where?", as on the Android TV: this Apple TV's own position, or the newer one from
+/// a tracker, a media server or another device, which is focused first.
+private struct ResumeChoiceView: View {
+    let choice: ResumeChoiceSummary
+    let title: String
+    let choose: (_ thisDevice: Bool) -> Void
+
+    @FocusState private var otherFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 32) {
+            Text(verbatim: title).font(.title3).foregroundStyle(.secondary).lineLimit(1)
+            Text("Resume from where?").font(.title2.bold())
+            VStack(spacing: 20) {
+                Button { choose(false) } label: {
+                    Text(verbatim: Self.clock(choice.otherSeconds) + " · " + tr(choice.origin)).frame(minWidth: 520)
+                }
+                .focused($otherFocused)
+                Button { choose(true) } label: {
+                    Text(tr("%@ · this TV", Self.clock(choice.deviceSeconds))).frame(minWidth: 520)
+                }
+            }
+        }
+        .padding(80)
+        .defaultFocus($otherFocused, true)
+    }
+
+    /// "12:34", or "1:02:03" past an hour.
+    private static func clock(_ seconds: Double) -> String {
+        let total = max(Int(seconds), 0)
+        let hours = total / 3600, minutes = (total % 3600) / 60, rest = total % 60
+        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
     }
 }

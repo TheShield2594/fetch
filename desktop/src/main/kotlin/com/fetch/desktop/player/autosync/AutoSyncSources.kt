@@ -1,5 +1,8 @@
 package com.fetch.desktop.player.autosync
 
+import com.fetch.tv.core.player.autosync.AutoSyncAligner
+import com.fetch.tv.core.player.autosync.Cue
+import com.fetch.tv.core.player.autosync.TimeMap
 import com.fetch.desktop.AddonSubtitle
 import com.fetch.desktop.player.SubtitleOrganisation
 import com.fetch.desktop.player.embedded.MpvTrack

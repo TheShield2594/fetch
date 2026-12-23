@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Settings › YouTube, as the Android TV's YouTube settings page: the profile's YouTube sign-in
 /// (by code or QR, as Trakt's), the channel it acts as, SponsorBlock, watch history, what the feeds
-/// leave out, Home's YouTube row, autoplay, DeArrow and dislike counts. Each profile keeps its own.
+/// leave out, Home's YouTube row, video quality, autoplay, DeArrow and dislike counts. Each profile keeps its own.
 struct YouTubeSettingsView: View {
     @EnvironmentObject private var store: AddonStore
     @State private var settings: YouTubeSettingsSummary?
@@ -49,6 +49,18 @@ struct YouTubeSettingsView: View {
                     toggle("Show live streams", YouTubeSettingKeys.shared.SHOW_LIVE, settings.showLive)
                     toggle("Hide watched videos", YouTubeSettingKeys.shared.HIDE_WATCHED, settings.hideWatched)
                     toggle("YouTube row on Home", YouTubeSettingKeys.shared.HOME_ROW, settings.homeRow)
+                }
+                Section {
+                    Picker("Video quality", selection: Binding(get: { Int(settings.maxVideoHeight) }, set: { height in
+                        store.kit.setYouTubeMaxVideoHeight(height: Int32(height))
+                        reload()
+                    })) {
+                        ForEach(YouTubeVideoHeights.shared.options.map(\.intValue), id: \.self) { height in
+                            Text(tr("Up to %@p", String(height))).tag(height)
+                        }
+                    }
+                } footer: {
+                    Text("The highest quality to play, when the video and this device have it")
                 }
                 Section {
                     toggle("Auto-play next video", YouTubeSettingKeys.shared.AUTOPLAY, settings.autoplay)

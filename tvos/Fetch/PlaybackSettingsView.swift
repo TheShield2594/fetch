@@ -20,6 +20,10 @@ struct PlaybackSettingsView: View {
     @State private var regexInvalid = false
     /// Night mode and the speaker layout are this Apple TV's own, as they are each Android TV's.
     @AppStorage(MPVAudioOutput.nightModeKey) private var nightMode = false
+    /// Auto Sync too (`AutoSyncRunner`).
+    @AppStorage(AutoSyncRunner.enabledKey) private var autoSync = false
+    @AppStorage(AutoSyncRunner.toleranceKey) private var autoSyncTolerance = 0
+    @AppStorage(AutoSyncRunner.thoroughKey) private var autoSyncThorough = true
     @AppStorage(MPVAudioOutput.channelsKey) private var outputChannels = MPVAudioOutput.defaultChannels
 
     var body: some View {
@@ -119,6 +123,7 @@ struct PlaybackSettingsView: View {
                 NavigationLink("Streams") { SyncedSettingsView(page: "streams", title: "Streams") }
                 NavigationLink("Stream ranking") { RankingRulesView() }
             }
+            autoSyncSection
             audioSection
         }
         .navigationTitle("Playback")
@@ -271,6 +276,30 @@ struct PlaybackSettingsView: View {
                 Text("One press of the remote's arrows, its rewind and fast-forward keys, or the on-screen buttons.")
                 Text("How long the player's controls stay on screen with no button pressed.")
                 Text("How long the time bubble stays on screen after a seek lands.")
+            }
+        }
+    }
+
+    // MARK: Auto Sync
+
+    private var autoSyncSection: some View {
+        Section {
+            Toggle("Auto Sync Subtitles", isOn: $autoSync)
+            if autoSync {
+                Picker("Auto Sync Tolerance", selection: $autoSyncTolerance) {
+                    ForEach(AutoSyncs.shared.tolerancesMs.map(\.intValue), id: \.self) { ms in
+                        Text(ms == 0 ? tr("Off") : tr("%@ ms", String(ms))).tag(ms)
+                    }
+                }
+                Toggle("Thorough Auto Sync Search", isOn: $autoSyncThorough)
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Match the selected addon subtitle to the timing of the subtitles embedded in the video.")
+                if autoSync {
+                    Text("Keep the original timing when the correction needed is this small or smaller.")
+                    Text("Keep comparing other subtitles and embedded tracks for a closer match before syncing. When off, the first strong match is used sooner. Only confident matches are ever applied.")
+                }
             }
         }
     }

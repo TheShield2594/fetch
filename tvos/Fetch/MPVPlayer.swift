@@ -69,6 +69,11 @@ struct MPVPlayer: View {
     @State private var chosenAudioLanguage: String?
     /// Night mode, this Apple TV's own (Settings › Playback, or the panel's switch).
     @AppStorage(MPVAudioOutput.nightModeKey) private var nightMode = false
+    /// The volume boost, for what's being watched or kept (`AudioBoost`).
+    @State private var boostDb = AudioBoost.db
+    @State private var boostPersists = AudioBoost.persists
+    /// Auto Sync for the addon subtitle showing, when it's on.
+    @StateObject private var autoSync = AutoSyncRunner()
     /// The skip a press of Left or Right just made ("+0:30"), shown for the profile's
     /// "Keep the seek time up for".
     @State private var seekFeedback: String?
@@ -103,7 +108,7 @@ struct MPVPlayer: View {
                        audio: MPVViewController.Audio(
                            languages: extras.audioLanguages,
                            channels: MPVAudioOutput.mpvChannels,
-                           nightMode: nightMode ? extras.nightModeCommands(true) : []
+                           dynamics: NightModeAudio.isProcessing ? extras.audioDynamicsCommands(nightMode: nightMode, boostDb: boostDb) : []
                        ),
                        isLive: extras.isLive,
                        onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure) {
@@ -307,6 +312,7 @@ struct MPVPlayer: View {
             state.onSwipe = nil
             thumbnails.close()
             pauseOverlayTask?.cancel()
+            autoSync.close()
         }
         .onChange(of: scrubTarget) { _, target in
             // The profile's "Seek thumbnails" turns them off.
@@ -327,6 +333,7 @@ struct MPVPlayer: View {
         // The list arrives once the file is open, and changes as tracks are picked: the open panel follows.
         .onChange(of: state.tracks) { _, latest in
             if tracks != nil { tracks = latest }
+            followAutoSync(latest)
         }
         // Subtitles in the profile's language, once the file's tracks are known; an addon still
         // answering can have them, so the choice may wait for it.
@@ -783,7 +790,7 @@ struct MPVPlayer: View {
                 // Night mode, as in the Android TV's Audio panel; kept for every video.
                 Button {
                     nightMode.toggle()
-                    state.controller?.setNightMode(extras.nightModeCommands(nightMode))
+                    applyDynamics()
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(nightMode ? "Night mode: ON" : "Night mode: OFF")
@@ -792,6 +799,7 @@ struct MPVPlayer: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .focused($focus, equals: .track("audio:night"))
+                boostControls
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 12) {
@@ -854,6 +862,87 @@ struct MPVPlayer: View {
         }
     }
 
+    /// The volume boost, as in the Android TV's Audio panel: a step quieter or louder, and whether it's kept.
+    private var boostControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Amplification (PCM)").font(.headline).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Button { boost(by: -1) } label: { Image(systemName: "minus") }
+                    .disabled(boostDb <= 0)
+                    .accessibilityLabel(tr("Quieter"))
+                    .focused($focus, equals: .track("audio:boost:down"))
+                Text(AudioBoost.label(boostDb)).font(.callout.monospacedDigit())
+                Button { boost(by: 1) } label: { Image(systemName: "plus") }
+                    .disabled(boostDb >= AudioBoost.maxDb)
+                    .accessibilityLabel(tr("Louder"))
+                    .focused($focus, equals: .track("audio:boost:up"))
+            }
+            Button(boostPersists ? "Persist between sessions: ON" : "Persist between sessions: OFF") {
+                boostPersists.toggle()
+                AudioBoost.persists = boostPersists
+            }
+            .focused($focus, equals: .track("audio:boost:persist"))
+        }
+    }
+
+    private func boost(by step: Int) {
+        AudioBoost.set(boostDb + step)
+        boostDb = AudioBoost.db
+        applyDynamics()
+    }
+
+    private func applyDynamics() {
+        state.controller?.setAudioDynamics(extras.audioDynamicsCommands(nightMode: nightMode, boostDb: boostDb))
+    }
+
+    // MARK: Auto Sync
+
+    /// Another subtitle shows, or none: Auto Sync goes with it.
+    private func followAutoSync(_ tracks: [MPVTrack]) {
+        autoSync.follow(tracks, extras: extras, position: { [state] in state.position }, controller: state.controller,
+                        resetDelay: { setSubtitleDelay(0) }, say: { noteSync($0) },
+                        apply: { outcome, announce in applyAutoSync(outcome, announce: announce) })
+    }
+
+    /// Shows what Auto Sync found: a delay, or a copy of the subtitle with every line moved;
+    /// for another subtitle in the language when the one chosen matched nothing.
+    private func applyAutoSync(_ outcome: AutoSyncOutcome, announce: Bool) {
+        let subtitle = extras.addonSubtitles.first { $0.url == outcome.url }
+        if !outcome.retimed.isEmpty {
+            guard let path = autoSync.writeCopy(of: outcome) else { return }
+            setSubtitleDelay(0)
+            wantedAddonSubtitle = path
+            let name = [subtitle?.addonName, tr("Auto synced")].compactMap { $0 }.joined(separator: " · ")
+            state.controller?.addSubtitle(url: path, title: name, language: subtitle?.language ?? "")
+        } else {
+            if outcome.switched {
+                if let loaded = state.tracks.first(where: { $0.externalUrl == outcome.url }) {
+                    state.controller?.selectSubtitles(loaded.id)
+                } else if let subtitle {
+                    load(subtitle)
+                }
+            }
+            setSubtitleDelay(Double(outcome.delayMs) / 1000)
+            autoSync.applied(delay: subtitleDelay)
+        }
+        guard announce else { return }
+        noteSync(outcome.label.isEmpty ? tr("Auto synced") : tr("Sync applied: %@", outcome.label))
+    }
+
+    private func setSubtitleDelay(_ seconds: Double) {
+        subtitleDelay = seconds
+        state.controller?.setSubtitleDelay(seconds)
+    }
+
+    /// Says what Sync Line or Auto Sync did, for a moment.
+    private func noteSync(_ text: String) {
+        withAnimation { lineSyncNote = text }
+        Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if lineSyncNote == text { withAnimation { lineSyncNote = nil } }
+        }
+    }
+
     private func load(_ subtitle: AddonSubtitleSummary) {
         failedAddonSubtitle = nil
         wantedAddonSubtitle = subtitle.url
@@ -873,7 +962,15 @@ struct MPVPlayer: View {
             }
             return
         }
-        if wanted { state.controller?.selectSubtitles(trackId) }
+        guard wanted else { return }
+        state.controller?.selectSubtitles(trackId)
+        guard autoSync.isCopy(load.url) else { return }
+        // A better timing replaces the copy before it, and Auto Sync goes on comparing.
+        let old = autoSync.copies(besides: load.url)
+        for track in state.tracks where track.externalUrl.map(old.contains) == true {
+            state.controller?.removeSubtitle(track.id)
+        }
+        autoSync.watch()
     }
 
     /// The Android TV's automatic choice: the file's track or an addon's in the profile's
@@ -1272,17 +1369,13 @@ struct MPVPlayer: View {
     private func pickLine(_ line: SubtitleLineSummary) {
         guard let captured = lineSync?.capturedMs else { return }
         let delayMs = LineSyncs.shared.delayForLine(captureMs: captured, cueStartTimeMs: line.startTimeMs)
-        subtitleDelay = Double(delayMs) / 1000
-        state.controller?.setSubtitleDelay(subtitleDelay)
+        autoSync.delayChosenByHand()
+        setSubtitleDelay(Double(delayMs) / 1000)
         closeLineSync()
         let sign = delayMs >= 0 ? "+" : "-"
         let magnitude = abs(Int(delayMs))
         let applied = "\(sign)\(magnitude / 1000).\(String(format: "%03d", magnitude % 1000))s"
-        withAnimation { lineSyncNote = tr("Sync applied: %@", applied) }
-        Task {
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            withAnimation { lineSyncNote = nil }
-        }
+        noteSync(tr("Sync applied: %@", applied))
     }
 
     private func lineSyncPanel(_ sync: LineSync) -> some View {
@@ -1352,8 +1445,8 @@ struct MPVPlayer: View {
     }
 
     private func shiftSubtitles(by seconds: Double) {
-        subtitleDelay = (subtitleDelay + seconds).rounded(toPlaces: 2)
-        state.controller?.setSubtitleDelay(subtitleDelay)
+        autoSync.delayChosenByHand()
+        setSubtitleDelay((subtitleDelay + seconds).rounded(toPlaces: 2))
     }
 
     private func trackColumn(_ heading: String, tracks: [MPVTrack], empty: String) -> some View {
@@ -2031,7 +2124,8 @@ final class MPVEngine {
                 isDefault: get(prefix + "default") == "yes",
                 isForced: get(prefix + "forced") == "yes",
                 isExternal: get(prefix + "external") == "yes",
-                selected: get(prefix + "selected") == "yes",
+                // Not the second subtitle, which Auto Sync has mpv play hidden.
+                selected: get(prefix + "selected") == "yes" && get(prefix + "main-selection") != "1",
                 externalUrl: get(prefix + "external-filename")
             )
         }
@@ -2143,8 +2237,8 @@ final class MPVViewController: UIViewController {
         var languages: [String] = []
         /// mpv's `audio-channels`, or nil for its own.
         var channels: String?
-        /// Night mode's `af` commands ([PlayerExtrasModel.nightModeCommands]), when it's on.
-        var nightMode: [[String]] = []
+        /// Night mode's and the boost's `af` commands ([PlayerExtrasModel.audioDynamicsCommands]), when either is on.
+        var dynamics: [[String]] = []
     }
     private let audio: Audio
     private let isLive: Bool
@@ -2226,7 +2320,7 @@ final class MPVViewController: UIViewController {
             onFailure("The player couldn't start.")
             return
         }
-        audio.nightMode.forEach { engine.command($0) }
+        audio.dynamics.forEach { engine.command($0) }
         if skipSilence { startSkippingSilence() }
         watchdogTimer = Timer.scheduledTimer(withTimeInterval: Double(watchdog.pollIntervalMs) / 1000, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkWatchdog() }
@@ -2340,8 +2434,8 @@ final class MPVViewController: UIViewController {
         CATransaction.commit()
     }
 
-    /// Night mode turned on or off in the player's panel.
-    func setNightMode(_ commands: [[String]]) { commands.forEach { engine?.command($0) } }
+    /// Night mode or the volume boost changed in the player's panel.
+    func setAudioDynamics(_ commands: [[String]]) { commands.forEach { engine?.command($0) } }
 
     // MARK: Watchdog
 
@@ -2408,7 +2502,29 @@ final class MPVViewController: UIViewController {
     func selectAudio(_ id: Int) { engine?.set("aid", String(id)) }
 
     /// Shows subtitle track [id], or none.
-    func selectSubtitles(_ id: Int?) { engine?.set("sid", id.map(String.init) ?? "no") }
+    func selectSubtitles(_ id: Int?) {
+        // mpv won't show a track that Auto Sync has it playing hidden.
+        engine?.set("secondary-sid", "no")
+        engine?.set("sid", id.map(String.init) ?? "no")
+    }
+
+    func removeSubtitle(_ id: Int) { engine?.command(["sub-remove", String(id)]) }
+
+    /// Plays subtitle track [id] of the file without showing it, for Auto Sync to read; nil ends that.
+    func setHiddenSubtitle(_ id: Int?) {
+        engine?.set("secondary-sub-visibility", "no")
+        engine?.set("secondary-sid", id.map(String.init) ?? "no")
+    }
+
+    /// What the hidden subtitle track says now: when its line starts and ends, and its text ("" for none).
+    func readHiddenSubtitle() async -> (start: String, end: String, text: String) {
+        guard let engine else { return ("", "", "") }
+        return await withCheckedContinuation { continuation in
+            engine.read(["secondary-sub-start", "secondary-sub-end", "secondary-sub-text"]) { values in
+                continuation.resume(returning: (values[0] ?? "", values[1] ?? "", values[2] ?? ""))
+            }
+        }
+    }
 
     func apply(_ style: SubtitleStyleSummary) {
         subtitleStyle = style

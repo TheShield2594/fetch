@@ -1,5 +1,13 @@
 package com.fetch.desktop.player.autosync
 
+import com.fetch.tv.core.player.autosync.AutoSyncRetimer
+import com.fetch.tv.core.player.autosync.Cue
+import com.fetch.tv.core.player.autosync.CueParser
+import com.fetch.tv.core.player.autosync.LiveReference
+import com.fetch.tv.core.player.autosync.RetimeResult
+import com.fetch.tv.core.player.autosync.Span
+import com.fetch.tv.core.player.autosync.SubtitleRetimeWriter
+import com.fetch.tv.core.player.autosync.TimeMap
 import com.fetch.desktop.AddonSubtitle
 import com.fetch.desktop.player.embedded.MpvTrack
 import org.junit.Assert.assertEquals

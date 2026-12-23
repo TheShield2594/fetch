@@ -2272,6 +2272,8 @@ class AppState(
     }
 
     fun removeFromContinueWatching(entry: ProgressEntry) {
+        // Warnings from the saves below share the snackbar with Undo, which would replace them.
+        message = null
         // The synced dismissal keeps the show's Next Up off the profile's other devices too.
         NextUpHiding.dismissalOf(entry, LocalDate.now().toKotlinLocalDate(), System.currentTimeMillis())?.let { dismissal ->
             updateSettings {
@@ -2285,11 +2287,11 @@ class AppState(
         storeProgress(WatchHistory.hide(progress, entry.contentId, System.currentTimeMillis()))
         // The website's and every connected tracker's resume points go too, as on TV, so the next
         // sync doesn't bring the title back; they wait out the Undo first.
+        val saveWarning = message
         message = null
         val removals = tracking.forgetPositions(entry.contentId, entry.contentType, CW_REMOVAL_UNDO_MS)
         val removedAt = System.currentTimeMillis()
-        // A warning that they couldn't be saved shares the snackbar: it is only said once.
-        val removed = listOfNotNull("Removed ${entry.name} from Continue Watching", message).joinToString(". ")
+        val removed = listOfNotNull("Removed ${entry.name} from Continue Watching", saveWarning, message).joinToString(". ")
         messageWithAction(removed, "Undo") {
             // Too late once the trackers have been told: the title is gone there.
             if (System.currentTimeMillis() - removedAt >= CW_REMOVAL_UNDO_MS) return@messageWithAction

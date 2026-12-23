@@ -826,7 +826,7 @@ final class PlayerExtrasModel: ObservableObject {
         guard !offered.isEmpty else { return }
         preferSuggestions = offered
         preferTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            try? await Task.sleep(nanoseconds: UInt64(PlayerSpeech.linger(12)) * 1_000_000_000)
             guard !Task.isCancelled else { return }
             self?.preferSuggestions = nil
         }

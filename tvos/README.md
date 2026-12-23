@@ -566,6 +566,10 @@ In mpv:
     video's length.
   - **Pause overlay:** a while after you pause (the profile's delay), "You're watching" with the
     title's logo, the episode, its plot and the cast cover the video. Any button takes it away.
+  - **VoiceOver:** the mpv player says the title, whether it's paused and how far it is, and what
+    the remote does. Skip, Up Next, "Are you still watching?" and the other cards are announced as
+    they appear, and so is where a skip or scrub lands. The controls and "Prefer this next time?"
+    stay up three times as long, at least 15 seconds.
   - **Parental guide:** as the video starts, IMDb's parents guide for the title (nudity,
     violence, profanity, alcohol and drugs, frightening scenes, each with how much) shows at the
     top left for five seconds. Off unless the profile turns it on.

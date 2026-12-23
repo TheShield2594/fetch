@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.lerp
 import com.fetch.tv.domain.model.AppTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,9 +63,11 @@ object FetchPalette {
      * The accent as the colour of words: lifted until it has 4.5:1 on every surface, the accent's own
      * tint included (#1753). Fetch's red needs it; the other built-in accents are light enough.
      */
-    val AccentText: Color get() = Accent.liftedForContrast(listOf(Background, Surface, SurfaceRaised, SurfaceHigh, AccentDim), MIN_TEXT_CONTRAST)
+    val AccentText: Color get() = Accent.liftedForContrast(listOf(Background, Surface, SurfaceRaised, SurfaceHigh, AccentDim, PointedAt), MIN_TEXT_CONTRAST)
     /** The edge of a field or a check box, which is all that shows where it is: 3:1 on what it sits on (#1753). */
-    val ControlOutline: Color get() = Outline.liftedForContrast(listOf(Background, Surface, SurfaceRaised), MIN_CONTROL_CONTRAST)
+    val ControlOutline: Color get() = Outline.liftedForContrast(listOf(Background, Surface, SurfaceRaised, PointedAt), MIN_CONTROL_CONTRAST)
+    /** A raised row with the pointer on it: the lightest thing either of them is on. */
+    private val PointedAt: Color get() = TextPrimary.copy(alpha = 0.08f).compositeOver(SurfaceRaised)
     /** The accent sunk into the background, for the selected sidebar tile. */
     val AccentDim: Color get() = lerp(Background, Accent, 0.22f)
     /** Text on the accent: dark on the light accents (White, Graphite, Amber…). */

@@ -558,7 +558,7 @@ private fun CheckRow(label: String, detail: String?, on: Boolean, onClick: () ->
         Box(
             Modifier.size(22.dp).clip(RoundedCornerShape(5.dp))
                 .background(if (on) FetchPalette.Accent else Color.Transparent)
-                .border(2.dp, if (on) FetchPalette.Accent else FetchPalette.ControlOutline, RoundedCornerShape(5.dp)),
+                .border(2.dp, if (on) FetchPalette.AccentText else FetchPalette.ControlOutline, RoundedCornerShape(5.dp)),
             contentAlignment = Alignment.Center
         ) { if (on) Icon(FetchIcons.Check, contentDescription = null, tint = FetchPalette.OnAccent, modifier = Modifier.size(16.dp)) }
         Column(Modifier.weight(1f)) {

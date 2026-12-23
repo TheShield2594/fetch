@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -343,11 +344,14 @@ private fun GuideRow(state: AppState, channel: LiveChannel, onPlay: () -> Unit, 
             live.programmes[channel.key].orEmpty().forEach { programme ->
                 val span = guideSpan(programme, live.windowStart) ?: return@forEach
                 val on = live.clock in programme.startMs until programme.endMs
-                ProgrammeCell(
-                    programme, on, reminded = live.hasReminder(channel, programme),
-                    x = width * span.start, width = width * (span.endInclusive - span.start),
-                    onClick = { if (on) onPlay() else onDetails(programme) }
-                )
+                // By what it is, not its place in the row: the guide moves on while the user is away.
+                key(programme.startMs, programme.title) {
+                    ProgrammeCell(
+                        programme, on, reminded = live.hasReminder(channel, programme),
+                        x = width * span.start, width = width * (span.endInclusive - span.start),
+                        onClick = { if (on) onPlay() else onDetails(programme) }
+                    )
+                }
             }
             // Now.
             val at = (live.clock - live.windowStart).toFloat() / LiveGuideWindow.WIDTH_MS

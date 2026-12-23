@@ -308,7 +308,7 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                     profile = state.profiles.active,
                     onProfile = state.profiles::switchProfile,
                     profileFirst = state.limits.kidsProfile,
-                    modifier = Modifier.align(Alignment.CenterStart)
+                    modifier = Modifier.settlesPage(state.place).align(Alignment.CenterStart)
                 )
             }
         }

@@ -89,6 +89,12 @@ class PagePlace {
 
     internal fun arrived() { wanted = null }
 
+    private val kept = HashMap<String, Any>()
+
+    /** [key]'s value for as long as Back leads here: what the page was showing, for its scrolling to fit. */
+    @Suppress("UNCHECKED_CAST")
+    internal fun <T : Any> keep(key: String, make: () -> T): T = kept.getOrPut(key, make) as T
+
     /** The user is on their way again. */
     internal fun settle() {
         wanted = null
@@ -182,6 +188,21 @@ fun Modifier.remembersFocus(): Modifier {
     }
     return focusRequester(requester).onFocusChanged { if (it.isFocused) place.onFocused(control) }
 }
+
+/** [remember] that is still there when the user comes back to the page: its filters and its open tab. */
+@Composable
+internal fun <T : Any> rememberOnPage(key: String, make: () -> T): T {
+    val place = LocalPagePlace.current
+    return remember(place, key) { place?.keep(key, make) ?: make() }
+}
+
+/** The keyboard on the rail: a page still loading what the user came back to doesn't take it from there. */
+internal fun Modifier.settlesPage(place: PagePlace): Modifier = this
+    .onFocusChanged { if (it.hasFocus) place.settle() }
+    .onPreviewKeyEvent {
+        if (it.type == KeyEventType.KeyDown) place.settle()
+        false
+    }
 
 /**
  * Puts a page's list back where it was when the user comes back to it before its items have

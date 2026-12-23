@@ -56,6 +56,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.fetch.desktop.badges.StreamBadgesState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -780,7 +781,7 @@ private fun Episodes(
     val seasons = videos.mapNotNull { it.season }.distinct().sorted()
     // Season 0 holds specials; start on the season of the selected episode, else the first real one.
     val selectedSeason = videos.firstOrNull { it.id == selectedId }?.season
-    var season by remember(videos) {
+    var season by rememberOnPage("season ${videos.map { it.id }.hashCode()}") {
         mutableStateOf(selectedSeason ?: seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull())
     }
     Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(horizontal = PageGutter)) {
@@ -797,8 +798,10 @@ private fun Episodes(
                 .filter { season == null || it.season == season }
                 .sortedBy { it.episode ?: 0 }
                 .forEach { video ->
-                    ActionsMenuArea(items = { menu(video) }) {
-                        EpisodeCard(video, selected = video.id == selectedId, watched = watched(video.id), progress = progress(video.id), onClick = { onPick(video) })
+                    key(video.id) {
+                        ActionsMenuArea(items = { menu(video) }) {
+                            EpisodeCard(video, selected = video.id == selectedId, watched = watched(video.id), progress = progress(video.id), onClick = { onPick(video) })
+                        }
                     }
                 }
         }

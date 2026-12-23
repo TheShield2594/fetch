@@ -57,18 +57,18 @@ import com.fetch.desktop.typeLabel
  */
 @Composable
 fun LibraryScreen(state: AppState) {
-    var query by remember { mutableStateOf(LibraryQuery()) }
+    var query by rememberOnPage("query") { mutableStateOf(LibraryQuery()) }
     // "Local", a connected account's watchlist, or a media server library, as the TV Library's
     // source picker ("Saved" and "Servers").
     // Opens on Settings › Tracking › Library source, as on TV.
-    var source by remember { mutableStateOf(initialLibrarySource(state)) }
+    var source by rememberOnPage("source") { mutableStateOf(initialLibrarySource(state)) }
     val serverSources = state.servers.enabled.flatMap { account ->
         account.libraries.filter { it.selected }.map { LibrarySource.Server(account.id, it.id, "${it.name} · ${account.name}") }
     }
     val sources = state.lists.providers.map { LibrarySource.Lists(it) } + serverSources
     if (source !in sources) source = LibrarySource.Local
     // The provider's list tab; the local Library shows tabs only once you've made a list, as on TV.
-    var listKey by remember { mutableStateOf<String?>(null) }
+    var listKey by rememberOnPage("list") { mutableStateOf<String?>(null) }
     var managing by remember { mutableStateOf(false) }
     val picker: @Composable () -> Unit = {
         if (sources.size > 1) {
@@ -215,9 +215,9 @@ sealed interface LibrarySource {
 /** A media server library, a page at a time, sorted as the server sorts it. */
 @Composable
 private fun ServerLibraryGrid(state: AppState, source: LibrarySource.Server, picker: @Composable () -> Unit) {
-    var sort by remember(source) { mutableStateOf(ServerSort.ADDED) }
-    val items = remember(source, sort) { mutableStateListOf<MetaPreview>() }
-    var total by remember(source, sort) { mutableStateOf<Int?>(null) }
+    var sort by rememberOnPage("sort $source") { mutableStateOf(ServerSort.ADDED) }
+    val items = rememberOnPage("items $source $sort") { mutableStateListOf<MetaPreview>() }
+    var total by rememberOnPage("total $source $sort") { mutableStateOf<Int?>(null) }
     var loading by remember(source, sort) { mutableStateOf(false) }
     var error by remember(source, sort) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()

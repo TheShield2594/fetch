@@ -65,16 +65,24 @@ class ThemeLookTest {
         }
     }
 
+    /** A raised row with the pointer on it. */
+    private fun pointedAt() = FetchPalette.TextPrimary.copy(alpha = 0.08f).compositeOver(FetchPalette.SurfaceRaised)
+
+    @Test
+    fun `accent words over a bright picture read on their own backing`() = withEachTheme { look ->
+        assertTrue(look, contrastRatio(FetchPalette.AccentText, Color.Black.copy(alpha = 0.88f).compositeOver(Color.White)) >= 4.5f)
+    }
+
     @Test
     fun `accent words read on every surface`() = withEachTheme { look ->
-        listOf(FetchPalette.Background, FetchPalette.Surface, FetchPalette.SurfaceRaised, FetchPalette.SurfaceHigh, FetchPalette.AccentDim).forEach {
+        listOf(FetchPalette.Background, FetchPalette.Surface, FetchPalette.SurfaceRaised, FetchPalette.SurfaceHigh, FetchPalette.AccentDim, pointedAt()).forEach {
             assertTrue("$look: ${contrastRatio(FetchPalette.AccentText, it)}", contrastRatio(FetchPalette.AccentText, it) >= 4.5f)
         }
     }
 
     @Test
     fun `the edges of fields and check boxes can be seen`() = withEachTheme { look ->
-        listOf(FetchPalette.Background, FetchPalette.Surface, FetchPalette.SurfaceRaised).forEach {
+        listOf(FetchPalette.Background, FetchPalette.Surface, FetchPalette.SurfaceRaised, pointedAt()).forEach {
             assertTrue("$look: ${contrastRatio(FetchPalette.ControlOutline, it)}", contrastRatio(FetchPalette.ControlOutline, it) >= 3f)
         }
     }

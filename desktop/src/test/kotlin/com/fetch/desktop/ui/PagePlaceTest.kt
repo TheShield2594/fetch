@@ -59,7 +59,7 @@ class PagePlaceTest {
             val saved = rememberSaveableStateHolder()
             CompositionLocalProvider(LocalRailFocus provides app.rail) {
                 Row(Modifier.width(900.dp).height(600.dp)) {
-                    SecondaryButton("Rail", onClick = {}, modifier = Modifier.focusRequester(app.rail))
+                    SecondaryButton("Rail", onClick = {}, modifier = Modifier.settlesPage(app.place).focusRequester(app.rail))
                     saved.SaveableStateProvider(app.place.id) {
                         PageHost(app.place) {
                             if (app.place !== app.home) SecondaryButton("Play", onClick = {})
@@ -130,6 +130,32 @@ class PagePlaceTest {
         runOnIdle { it.cards = 30 }
         waitForIdle()
         assertEquals(card, focused())
+    }
+
+    @Test
+    fun `a card that loads late doesn't take the keyboard from the rail`() = app {
+        goDeep(it)
+        press(Key.Enter)
+        runOnIdle {
+            it.cards = 0
+            it.back()
+        }
+        mainClock.advanceTimeBy(500)
+        runOnIdle { it.rail.requestFocus() }
+        runOnIdle { it.cards = 30 }
+        waitForIdle()
+        mainClock.advanceTimeBy(6_000)
+        waitForIdle()
+        assertEquals("Rail", focused())
+    }
+
+    @Test
+    fun `what a page keeps lasts as long as its place`() {
+        val place = PagePlace()
+        val filter = place.keep("filter") { mutableStateOf("all") }
+        filter.value = "films"
+        assertEquals("films", place.keep("filter") { mutableStateOf("all") }.value)
+        assertEquals("all", PagePlace().keep("filter") { mutableStateOf("all") }.value)
     }
 
     @Test

@@ -346,7 +346,10 @@ private fun PostPlayOverlay(state: AppState, postPlay: PlaybackExtras.PostPlay, 
                 AsyncImage(model = recommendation.backdrop, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("Because you watched %1\$s", postPlay.movieTitle).uppercase(), style = OverlineStyle, color = FetchPalette.AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("Because you watched %1\$s", postPlay.movieTitle).uppercase(), style = OverlineStyle, color = FetchPalette.AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    // The picture behind it can be bright.
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.88f)).padding(horizontal = 6.dp, vertical = 2.dp)
+                )
                 if (recommendation.logo != null) {
                     AsyncImage(model = recommendation.logo, contentDescription = recommendation.title, modifier = Modifier.height(64.dp).widthIn(max = 360.dp), alignment = Alignment.CenterStart)
                 } else {

@@ -150,7 +150,7 @@ internal fun SettingsSearchField(modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(FetchPalette.Background)
-            .border(1.dp, if (query.isNotEmpty()) FetchPalette.Accent else FetchPalette.ControlOutline, RoundedCornerShape(10.dp))
+            .border(1.dp, if (query.isNotEmpty()) FetchPalette.AccentText else FetchPalette.ControlOutline, RoundedCornerShape(10.dp))
             .fetchFocusRing(SettingsSearchState.fieldFocused, RoundedCornerShape(10.dp))
             .heightIn(min = 40.dp)
             .padding(horizontal = 10.dp)
@@ -209,7 +209,7 @@ internal fun SettingsChangedOnlyToggle(modifier: Modifier = Modifier) {
         Box(
             Modifier.size(16.dp).clip(RoundedCornerShape(4.dp))
                 .background(if (on) FetchPalette.Accent else Color.Transparent)
-                .border(1.dp, if (on) FetchPalette.Accent else FetchPalette.ControlOutline, RoundedCornerShape(4.dp))
+                .border(1.dp, if (on) FetchPalette.AccentText else FetchPalette.ControlOutline, RoundedCornerShape(4.dp))
         )
     }
 }

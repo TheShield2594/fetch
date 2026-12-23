@@ -206,9 +206,9 @@ private fun HomeContent(state: AppState) {
     val heroReady = showHero && hero != null
     // First-run setup over Home keeps the focus until it's done. Coming back, the card it was on has it.
     val place = LocalPagePlace.current
-    val comingBack = place?.wanted != null
-    LaunchedEffect(heroReady, FirstRunState.covering, comingBack) {
-        if (!heroReady || heroFocused || FirstRunState.covering || comingBack) return@LaunchedEffect
+    val cameBack = remember(place) { place?.wanted != null }
+    LaunchedEffect(heroReady, FirstRunState.covering) {
+        if (!heroReady || heroFocused || FirstRunState.covering || cameBack) return@LaunchedEffect
         if (place?.hasFocus == true) return@LaunchedEffect
         withFrameNanos { }
         runCatching { heroFocus.requestFocus() }

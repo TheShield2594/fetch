@@ -98,7 +98,7 @@ private fun ChoiceRow(label: String, on: Boolean, radio: Boolean, onClick: () ->
         val shape = if (radio) CircleShape else RoundedCornerShape(5.dp)
         Box(
             Modifier.size(22.dp).clip(shape).background(if (on) FetchPalette.Accent else Color.Transparent)
-                .border(2.dp, if (on) FetchPalette.Accent else FetchPalette.ControlOutline, shape),
+                .border(2.dp, if (on) FetchPalette.AccentText else FetchPalette.ControlOutline, shape),
             contentAlignment = Alignment.Center
         ) {
             if (on) Icon(FetchIcons.Check, contentDescription = null, tint = FetchPalette.OnAccent, modifier = Modifier.size(16.dp))

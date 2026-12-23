@@ -48,7 +48,7 @@ sealed interface TrailerResult {
  * Android TV (#953): what those clients don't give can't be played.
  *
  * The Android TV's InAppYouTubeExtractor does the same for ExoPlayer, which needs separate video
- * and audio streams; its watch-page config, rate-limit pause and failure reasons are kept here.
+ * and audio streams; its visitor id, rate-limit pause and failure reasons are kept here.
  * Requests are anonymous: no account, no cookies.
  */
 class YouTubeTrailers(
@@ -57,7 +57,7 @@ class YouTubeTrailers(
 ) {
     private class Client(val key: String, val id: String, val version: String, val userAgent: String, val context: Map<String, String>)
 
-    private class Config(val apiKey: String, val visitorData: String?, val fetchedAt: Long, val ttlMs: Long)
+    private class Config(val visitorData: String?, val fetchedAt: Long, val ttlMs: Long)
 
     private class RateLimited : Exception()
 
@@ -78,10 +78,21 @@ class YouTubeTrailers(
         val strikesWhenAdmitted = strikes
         return try {
             val result = withTimeout(TIMEOUT_MS) {
-                attempt(ytId, locale, refresh = false).let { first ->
-                    // Every client asking to sign in is what a stale visitor id looks like: one fresh try.
-                    if (first is Attempt.Stale) attempt(ytId, locale, refresh = true) else first
+                var config = config()
+                var refreshes = 0
+                var lastTry = false
+                var result = attempt(ytId, locale, config, lastTry)
+                // A new visitor id fixes a bot check, and a sign-in refusal from every client.
+                while (!lastTry && (result is Attempt.BotRefused || (result is Attempt.Stale && refreshes == 0))) {
+                    val refused = config
+                    config = config(replacing = refused)
+                    refreshes++
+                    // Without a different id another try would end the same way.
+                    lastTry = refreshes == YouTubeVisitorId.MAX_REFRESHES ||
+                        config.visitorData == null || config.visitorData == refused.visitorData
+                    result = attempt(ytId, locale, config, lastTry)
                 }
+                result
             }
             when (result) {
                 is Attempt.Done -> {
@@ -92,6 +103,7 @@ class YouTubeTrailers(
                     result.result
                 }
                 Attempt.Stale -> TrailerResult.Failed(TrailerFailure.SIGN_IN_REQUIRED)
+                Attempt.BotRefused -> throw RateLimited()
             }
         } catch (e: TimeoutCancellationException) {
             TrailerResult.Failed(TrailerFailure.FAILED)
@@ -108,17 +120,20 @@ class YouTubeTrailers(
 
     private sealed interface Attempt {
         data class Done(val result: TrailerResult) : Attempt
+        /** Every client asked to sign in. */
         data object Stale : Attempt
+        /** YouTube took this visitor id for a bot. */
+        data object BotRefused : Attempt
     }
 
-    private suspend fun attempt(ytId: String, locale: Pair<String, String>, refresh: Boolean): Attempt {
-        val config = config(refresh)
+    private suspend fun attempt(ytId: String, locale: Pair<String, String>, config: Config, lastTry: Boolean): Attempt {
         val refusals = mutableListOf<TrailerFailure>()
         var loginRequired = 0
         var progressive: String? = null
         var ciphered = 0
-        // A client that fails (an error status, a broken answer) or turns the request away as a
-        // bot leaves the other client to try; a 429 stops at once.
+        // A client that fails (an error status, a broken answer) leaves the other client to try, and
+        // so does a bot check on the last try. Before that a bot check stops here: the id is
+        // refused by the other client too, so a new one comes first. A 429 stops at once.
         var failedRequest: Exception? = null
         var botRefused = false
         for (client in CLIENTS) {
@@ -135,6 +150,7 @@ class YouTubeTrailers(
             val failure = failureFor(response, locale.second)
             if (failure != null) {
                 if (failure == TrailerFailure.RATE_LIMITED) {
+                    if (!lastTry && progressive == null) return Attempt.BotRefused
                     botRefused = true
                     continue
                 }
@@ -157,8 +173,12 @@ class YouTubeTrailers(
             }
         }
         progressive?.let { return Attempt.Done(TrailerResult.Playable(it, isHls = false)) }
-        if (botRefused) throw RateLimited()
-        if (loginRequired == CLIENTS.size && !refresh) return Attempt.Stale
+        if (botRefused) {
+            // The next play asks for a new id rather than start from this one.
+            configLock.withLock { if (this.config === config) this.config = null }
+            return Attempt.BotRefused
+        }
+        if (loginRequired == CLIENTS.size) return Attempt.Stale
         // Nothing but failed requests: the network's fault, not the video's.
         if (refusals.isEmpty() && ciphered == 0) failedRequest?.let { throw it }
         val reason = mostSpecific(if (ciphered > 0) refusals + TrailerFailure.NO_PLAYABLE_STREAM else refusals)
@@ -166,22 +186,22 @@ class YouTubeTrailers(
         return Attempt.Done(TrailerResult.Failed(reason))
     }
 
-    /** The watch page's InnerTube key and visitor id, cached; YouTube's published key when the page can't be read. */
-    private suspend fun config(refresh: Boolean): Config = configLock.withLock {
+    /**
+     * The visitor id to ask with, cached. [replacing] is a config YouTube refused: a new id is asked
+     * for, unless another play already did.
+     */
+    private suspend fun config(replacing: Config? = null): Config = configLock.withLock {
         val cached = config
-        if (!refresh && cached != null && now() - cached.fetchedAt < cached.ttlMs) return@withLock cached
-        val response = http.execute(HttpRequest.get(WATCH_URL, mapOf("accept-language" to "en-US,en;q=0.9", "user-agent" to WEB_USER_AGENT)))
-        if (response.code == HTTP_TOO_MANY_REQUESTS) throw RateLimited()
-        val fresh = if (response.isSuccessful) {
-            Config(
-                apiKey = quoted(response.body, "\"INNERTUBE_API_KEY\":\"") ?: FALLBACK_API_KEY,
-                visitorData = quoted(response.body, "\"VISITOR_DATA\":\""),
-                fetchedAt = now(),
-                ttlMs = CONFIG_TTL_MS,
-            )
+        if (cached != null && cached !== replacing && now() - cached.fetchedAt < cached.ttlMs) return@withLock cached
+        val response = http.execute(
+            HttpRequest("POST", YouTubeVisitorId.URL, YouTubeVisitorId.headers, YouTubeVisitorId.body, "application/json"),
+        )
+        val id = if (response.isSuccessful) YouTubeVisitorId.parse(response.body) else null
+        val fresh = if (id != null) {
+            Config(id, now(), CONFIG_TTL_MS)
         } else {
-            // A consent or bot-check page in its place: the player API may still answer. Briefly.
-            cached ?: Config(FALLBACK_API_KEY, null, now(), FALLBACK_CONFIG_TTL_MS)
+            // The player API may still answer, even without an id. Briefly, then ask again.
+            Config(cached?.visitorData, now(), FALLBACK_CONFIG_TTL_MS)
         }
         config = fresh
         fresh
@@ -213,7 +233,7 @@ class YouTubeTrailers(
             config.visitorData?.takeIf { it.isNotBlank() }?.let { put("x-goog-visitor-id", it) }
         }
         val response = http.execute(
-            HttpRequest("POST", "${YouTubeInnerTube.INNERTUBE_URL}/player?key=${config.apiKey}", headers, body.toString(), "application/json"),
+            HttpRequest("POST", "${YouTubeInnerTube.INNERTUBE_URL}/player?key=$API_KEY", headers, body.toString(), "application/json"),
         )
         if (response.code == HTTP_TOO_MANY_REQUESTS) throw RateLimited()
         if (!response.isSuccessful) error("player ${client.key} answered ${response.code}")
@@ -221,8 +241,8 @@ class YouTubeTrailers(
     }
 
     companion object {
-        internal const val WATCH_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&hl=en"
-        internal const val FALLBACK_API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+        /** YouTube's published InnerTube key. */
+        internal const val API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
         private const val WEB_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
         private const val TIMEOUT_MS = 30_000L
         private const val CONFIG_TTL_MS = 3 * 60 * 60 * 1000L
@@ -257,13 +277,6 @@ class YouTubeTrailers(
         /** An 11-character YouTube video id. */
         fun isVideoId(id: String): Boolean =
             id.length == 11 && id.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' }
-
-        /** The text after [marker] up to the next quote; null when the page has none. */
-        internal fun quoted(page: String, marker: String): String? {
-            val start = page.indexOf(marker).takeIf { it >= 0 }?.plus(marker.length) ?: return null
-            val end = page.indexOf('"', start).takeIf { it > start } ?: return null
-            return page.substring(start, end)
-        }
 
         private fun statusOf(response: JsonObject): String? = (response["playabilityStatus"] as? JsonObject)?.string("status")
 

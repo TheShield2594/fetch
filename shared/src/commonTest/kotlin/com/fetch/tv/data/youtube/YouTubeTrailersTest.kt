@@ -13,17 +13,25 @@ import kotlin.test.assertTrue
 
 class YouTubeTrailersTest {
 
-    private val watchPage = """<script>ytcfg.set({"INNERTUBE_API_KEY":"KEY123","VISITOR_DATA":"VIS456"})</script>"""
+    private fun visitor(id: String) = HttpResponse(200, """{"responseContext":{"visitorData":"$id"}}""")
+    private val bot = HttpResponse(200, """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you're not a bot"}}""")
+    private val hls = HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://ios/hls.m3u8"}"""))
 
     private fun ok(status: String = "OK", extra: String = "") = """{"playabilityStatus":{"status":"$status"}$extra}"""
 
-    /** Answers the watch page with [watch], then each player request in turn with [players]. */
-    private class Fake(val watch: HttpResponse, players: List<HttpResponse>) : HttpTransport {
+    /** Answers visitor id requests in turn with [visitors] (the last one repeats), and player requests with [players]. */
+    private class Fake(visitors: List<HttpResponse>, players: List<HttpResponse>) : HttpTransport {
+        constructor(visitor: HttpResponse, players: List<HttpResponse>) : this(listOf(visitor), players)
+
         val sent = mutableListOf<HttpRequest>()
+        val players get() = sent.filter { "/player?" in it.url }
+        val idRequests get() = sent.count { it.url == YouTubeVisitorId.URL }
+        private val ids = ArrayDeque(visitors)
         private val queue = ArrayDeque(players)
         override suspend fun execute(request: HttpRequest): HttpResponse {
             sent += request
-            return if (request.method == "GET") watch else queue.removeFirst()
+            if (request.url != YouTubeVisitorId.URL) return queue.removeFirst()
+            return if (ids.size > 1) ids.removeFirst() else ids.first()
         }
     }
 
@@ -31,14 +39,14 @@ class YouTubeTrailersTest {
     private fun trailers(http: HttpTransport) = YouTubeTrailers(http, now = { clock })
 
     @Test
-    fun `the visionOS client's HLS manifest plays - asked with the watch page's key and visitor id`() = runTest {
+    fun `the visionOS client's HLS manifest plays - asked with YouTube's visitor id`() = runTest {
         val http = Fake(
-            HttpResponse(200, watchPage),
+            visitor("VIS456"),
             listOf(HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://manifest.googlevideo.com/hls.m3u8"}"""))),
         )
         assertEquals(TrailerResult.Playable("https://manifest.googlevideo.com/hls.m3u8", isHls = true), trailers(http).resolve("dQw4w9WgXcQ", "de", "DE"))
         val player = http.sent.last()
-        assertEquals("https://www.youtube.com/youtubei/v1/player?key=KEY123", player.url)
+        assertEquals("https://www.youtube.com/youtubei/v1/player?key=${YouTubeTrailers.API_KEY}", player.url)
         assertEquals("VIS456", player.headers["x-goog-visitor-id"])
         assertEquals("101", player.headers["x-youtube-client-name"])
         val client = Json.parseToJsonElement(player.body!!).jsonObject["context"]!!.jsonObject["client"]!!.jsonObject
@@ -50,9 +58,9 @@ class YouTubeTrailersTest {
     }
 
     @Test
-    fun `the iOS client is asked when visionOS refuses - and the watch page is read once`() = runTest {
+    fun `the iOS client is asked when visionOS refuses - and the visitor id is asked for once`() = runTest {
         val http = Fake(
-            HttpResponse(200, watchPage),
+            visitor("VIS456"),
             listOf(
                 HttpResponse(200, ok("UNPLAYABLE")),
                 HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://ios/hls.m3u8"}""")),
@@ -62,7 +70,7 @@ class YouTubeTrailersTest {
         val trailers = trailers(http)
         assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
         assertEquals(TrailerResult.Playable("https://second/hls.m3u8", true), trailers.resolve("aaaaaaaaaaa", "de", "DE"))
-        assertEquals(1, http.sent.count { it.method == "GET" })
+        assertEquals(1, http.sent.count { it.url == YouTubeVisitorId.URL })
     }
 
     @Test
@@ -71,28 +79,28 @@ class YouTubeTrailersTest {
             {"mimeType":"video/mp4; codecs=\"avc1\"","height":360,"url":"https://v/360.mp4"},
             {"mimeType":"video/mp4; codecs=\"avc1\"","height":720,"url":"https://v/720.mp4?x=1&n=abc"},
             {"mimeType":"video/mp4; codecs=\"avc1\"","height":1080,"signatureCipher":"s=1"}]}"""
-        val http = Fake(HttpResponse(200, watchPage), listOf(HttpResponse(200, ok(extra = ",$formats")), HttpResponse(200, ok("UNPLAYABLE"))))
+        val http = Fake(visitor("VIS456"), listOf(HttpResponse(200, ok(extra = ",$formats")), HttpResponse(200, ok("UNPLAYABLE"))))
         assertEquals(TrailerResult.Playable("https://v/360.mp4", isHls = false), trailers(http).resolve("dQw4w9WgXcQ", "de", "DE"))
     }
 
     @Test
     fun `the most specific refusal is reported`() = runTest {
         val region = ""","microformat":{"playerMicroformatRenderer":{"availableCountries":["US","CA"]}}"""
-        val http = Fake(HttpResponse(200, watchPage), listOf(HttpResponse(200, ok("UNPLAYABLE")), HttpResponse(200, ok("UNPLAYABLE", region))))
+        val http = Fake(visitor("VIS456"), listOf(HttpResponse(200, ok("UNPLAYABLE")), HttpResponse(200, ok("UNPLAYABLE", region))))
         assertEquals(TrailerResult.Failed(TrailerFailure.REGION_BLOCKED), trailers(http).resolve("dQw4w9WgXcQ", "de", "DE"))
     }
 
     @Test
-    fun `every client asking to sign in reads a fresh watch page once`() = runTest {
+    fun `every client asking to sign in asks for a new visitor id once`() = runTest {
         val login = HttpResponse(200, ok("LOGIN_REQUIRED"))
-        val http = Fake(HttpResponse(200, watchPage), listOf(login, login, login, login))
+        val http = Fake(visitor("VIS456"), listOf(login, login, login, login))
         assertEquals(TrailerResult.Failed(TrailerFailure.SIGN_IN_REQUIRED), trailers(http).resolve("dQw4w9WgXcQ", "de", "DE"))
-        assertEquals(2, http.sent.count { it.method == "GET" })
+        assertEquals(2, http.sent.count { it.url == YouTubeVisitorId.URL })
     }
 
     @Test
     fun `a 429 pauses YouTube for a while without asking again`() = runTest {
-        val http = Fake(HttpResponse(200, watchPage), listOf(HttpResponse(429, "")))
+        val http = Fake(visitor("VIS456"), listOf(HttpResponse(429, "")))
         val trailers = trailers(http)
         assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
         val asked = http.sent.size
@@ -105,10 +113,10 @@ class YouTubeTrailersTest {
     }
 
     @Test
-    fun `a watch page that can't be read falls back to the published key`() = runTest {
+    fun `without a visitor id the player is still asked`() = runTest {
         val http = Fake(HttpResponse(503, ""), listOf(HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://h"}"""))))
         trailers(http).resolve("dQw4w9WgXcQ", "de", "DE")
-        assertEquals("https://www.youtube.com/youtubei/v1/player?key=${YouTubeTrailers.FALLBACK_API_KEY}", http.sent.last().url)
+        assertEquals("https://www.youtube.com/youtubei/v1/player?key=${YouTubeTrailers.API_KEY}", http.sent.last().url)
         assertEquals(null, http.sent.last().headers["x-goog-visitor-id"])
     }
 
@@ -117,44 +125,70 @@ class YouTubeTrailersTest {
         val hls = HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://ios/hls.m3u8"}"""))
         assertEquals(
             TrailerResult.Playable("https://ios/hls.m3u8", true),
-            trailers(Fake(HttpResponse(200, watchPage), listOf(HttpResponse(500, ""), hls))).resolve("dQw4w9WgXcQ", "de", "DE"),
+            trailers(Fake(visitor("VIS456"), listOf(HttpResponse(500, ""), hls))).resolve("dQw4w9WgXcQ", "de", "DE"),
         )
         assertEquals(
             TrailerResult.Playable("https://ios/hls.m3u8", true),
-            trailers(Fake(HttpResponse(200, watchPage), listOf(HttpResponse(200, "not json"), hls))).resolve("dQw4w9WgXcQ", "de", "DE"),
+            trailers(Fake(visitor("VIS456"), listOf(HttpResponse(200, "not json"), hls))).resolve("dQw4w9WgXcQ", "de", "DE"),
         )
         val mp4 = HttpResponse(200, ok(extra = ""","streamingData":{"formats":[{"mimeType":"video/mp4","height":360,"url":"https://v/360.mp4"}]}"""))
         assertEquals(
             TrailerResult.Playable("https://v/360.mp4", false),
-            trailers(Fake(HttpResponse(200, watchPage), listOf(mp4, HttpResponse(500, "")))).resolve("dQw4w9WgXcQ", "de", "DE"),
+            trailers(Fake(visitor("VIS456"), listOf(mp4, HttpResponse(500, "")))).resolve("dQw4w9WgXcQ", "de", "DE"),
         )
         // Both failing is the network's fault.
         assertEquals(
             TrailerResult.Failed(TrailerFailure.FAILED),
-            trailers(Fake(HttpResponse(200, watchPage), listOf(HttpResponse(500, ""), HttpResponse(502, "")))).resolve("dQw4w9WgXcQ", "de", "DE"),
+            trailers(Fake(visitor("VIS456"), listOf(HttpResponse(500, ""), HttpResponse(502, "")))).resolve("dQw4w9WgXcQ", "de", "DE"),
         )
     }
 
     @Test
-    fun `one client turned away as a bot leaves the other to try - both pause YouTube`() = runTest {
-        val bot = HttpResponse(200, """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you're not a bot"}}""")
-        val hls = HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://ios/hls.m3u8"}"""))
-        val trailers = trailers(Fake(HttpResponse(200, watchPage), listOf(bot, hls, hls)))
+    fun `a bot check is retried with a new visitor id - which later plays keep`() = runTest {
+        val http = Fake(listOf(visitor("OLD"), visitor("NEW")), listOf(bot, hls, hls))
+        val trailers = trailers(http)
         assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
-        // No pause followed: the next one is asked.
         assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
+        assertEquals(listOf<String?>("OLD", "NEW", "NEW"), http.players.map { it.headers["x-goog-visitor-id"] })
+        assertEquals(2, http.idRequests)
+    }
 
-        val http = Fake(HttpResponse(200, watchPage), listOf(bot, bot))
+    @Test
+    fun `two new ids refused ask the other client - and all refused pause YouTube`() = runTest {
+        val ids = listOf(visitor("A"), visitor("B"), visitor("C"), visitor("D"))
+        val other = Fake(ids, listOf(bot, bot, bot, hls))
+        assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), trailers(other).resolve("dQw4w9WgXcQ", "de", "DE"))
+        assertEquals(listOf<String?>("A", "B", "C", "C"), other.players.map { it.headers["x-goog-visitor-id"] })
+
+        val http = Fake(ids, listOf(bot, bot, bot, bot, hls))
         val refused = trailers(http)
         assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), refused.resolve("dQw4w9WgXcQ", "de", "DE"))
         val asked = http.sent.size
         assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), refused.resolve("dQw4w9WgXcQ", "de", "DE"))
         assertEquals(asked, http.sent.size)
+        // Once the pause is over it starts from a new id, not the refused one.
+        clock += YouTubeTrailers.BASE_COOLDOWN_MS
+        assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), refused.resolve("dQw4w9WgXcQ", "de", "DE"))
+        assertEquals("D", http.sent.last().headers["x-goog-visitor-id"])
+    }
+
+    @Test
+    fun `a bot check without a new id to be had asks each client once more at most`() = runTest {
+        val http = Fake(HttpResponse(429, ""), listOf(bot, bot, bot))
+        assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), trailers(http).resolve("dQw4w9WgXcQ", "de", "DE"))
+        assertEquals(3, http.players.size)
+    }
+
+    @Test
+    fun `the visitor id is read from the endpoint's answer`() {
+        assertEquals("Cgt%3D", YouTubeVisitorId.parse("""{"responseContext": {"visitorData": "Cgt%3D"}}"""))
+        assertEquals(null, YouTubeVisitorId.parse("""{"responseContext":{}}"""))
+        assertEquals(null, YouTubeVisitorId.parse("<html>sorry</html>"))
     }
 
     @Test
     fun `a malformed id isn't sent`() = runTest {
-        val http = Fake(HttpResponse(200, watchPage), emptyList())
+        val http = Fake(visitor("VIS456"), emptyList())
         assertEquals(TrailerResult.Failed(TrailerFailure.UNAVAILABLE), trailers(http).resolve("not an id", "de", "DE"))
         assertTrue(http.sent.isEmpty())
     }
@@ -174,12 +208,10 @@ class YouTubeTrailersTest {
     }
 
     @Test
-    fun `video ids and page values are read without regular expressions`() {
+    fun `video ids are checked`() {
         assertTrue(YouTubeTrailers.isVideoId("dQw4w9WgXcQ"))
         assertFalse(YouTubeTrailers.isVideoId("dQw4w9WgXc"))
         assertFalse(YouTubeTrailers.isVideoId("dQw4w9WgXc!"))
-        assertEquals("KEY123", YouTubeTrailers.quoted(watchPage, "\"INNERTUBE_API_KEY\":\""))
-        assertEquals(null, YouTubeTrailers.quoted(watchPage, "\"MISSING\":\""))
     }
 
     @Test

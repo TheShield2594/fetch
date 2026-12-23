@@ -3,6 +3,7 @@ package com.fetch.tv.data.trailer
 import android.util.Log
 import androidx.core.net.toUri
 import com.fetch.tv.core.network.SharedHttpClient
+import com.fetch.tv.data.youtube.YouTubeVisitorId
 import com.google.gson.Gson
 import com.fetch.tv.BuildConfig
 import kotlinx.coroutines.CompletableDeferred
@@ -17,6 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withTimeout
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URL
@@ -32,11 +34,9 @@ private const val DEFAULT_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 " +
         "(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36"
 private const val PREFERRED_SEPARATE_CLIENT = "visionos"
-private const val FALLBACK_API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+private const val API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
 
 private val VIDEO_ID_REGEX = Regex("^[a-zA-Z0-9_-]{11}$")
-private val API_KEY_REGEX = Regex("\"INNERTUBE_API_KEY\":\"([^\"]+)\"")
-private val VISITOR_DATA_REGEX = Regex("\"VISITOR_DATA\":\"([^\"]+)\"")
 private val QUALITY_LABEL_REGEX = Regex("(\\d{2,4})p")
 private val BOT_CHECK_REGEX = Regex("\\bbot\\b", RegexOption.IGNORE_CASE)
 private val AGE_CHECK_REGEX = Regex("\\bage\\b", RegexOption.IGNORE_CASE)
@@ -46,8 +46,11 @@ private const val HTTP_TOO_MANY_REQUESTS = 429
 /** YouTube is refusing requests from this device; see [YouTubeRateLimitGate]. */
 private class RateLimitedException(message: String) : Exception(message)
 
-/** Every client asked to sign in, which a fresh visitor id from the watch page can fix. */
-private class StaleConfigException : Exception()
+/** Every client asked to sign in, which a new visitor id can fix. */
+private class SignInRefusedException : Exception()
+
+/** YouTube took the visitor id for a bot, which a new one usually fixes; see [YouTubeVisitorId]. */
+private class BotCheckException : Exception()
 
 /**
  * Why the extractor found nothing to play (TheShield2594/fetch#741), so the screen can say what
@@ -238,11 +241,6 @@ private data class YouTubeClient(
     val priority: Int
 )
 
-private data class WatchConfig(
-    val apiKey: String?,
-    val visitorData: String?
-)
-
 internal data class StreamCandidate(
     val client: String,
     val priority: Int,
@@ -370,8 +368,7 @@ private class ClientStreams {
     }
 }
 
-// English for the watch page, which is only read for the API key and visitor id. Player requests
-// ask in the device language instead (#953).
+// English for manifests and probes. Player requests ask in the device language instead (#953).
 private val DEFAULT_HEADERS = mapOf(
     "accept-language" to "en-US,en;q=0.9",
     "user-agent" to DEFAULT_USER_AGENT
@@ -431,6 +428,8 @@ private val CLIENTS = listOf(
 class InAppYouTubeExtractor internal constructor(
     /** The device locale, read per request for `hl`, `gl` and `accept-language` (#953). */
     private val locale: () -> Locale = { Locale.getDefault() },
+    /** For tests: the client requests go through, in place of the app's. */
+    private val testHttpClient: OkHttpClient? = null,
     private val canDecodeVideo: (codecs: String, width: Int, height: Int, fps: Int) -> Boolean
 ) {
     @Inject
@@ -439,7 +438,7 @@ class InAppYouTubeExtractor internal constructor(
     private val gson = Gson()
 
     private val httpClient by lazy {
-        SharedHttpClient.root.newBuilder()
+        testHttpClient ?: SharedHttpClient.root.newBuilder()
             .dns(com.fetch.tv.core.network.IPv4FirstDns())
             .socketFactory(com.fetch.tv.core.network.NoDelaySocketFactory)
             .connectTimeout(20, TimeUnit.SECONDS)
@@ -450,24 +449,25 @@ class InAppYouTubeExtractor internal constructor(
             .build()
     }
 
-    // --- Cached watch config (api key + visitor data) ---
-    private data class CachedConfig(
-        val apiKey: String,
+    /** A visitor id and how long to use it; null when YouTube gave none. */
+    private class VisitorConfig(
         val visitorData: String?,
-        val fetchedAt: Long = System.currentTimeMillis(),
-        val ttlMs: Long = CONFIG_TTL_MS
-    )
+        val ttlMs: Long
+    ) {
+        private val fetchedAt: Long = System.currentTimeMillis()
+        fun isStale(): Boolean = System.currentTimeMillis() - fetchedAt > ttlMs
+    }
 
-    private val cachedConfig = AtomicReference<CachedConfig?>(null)
+    private val cachedConfig = AtomicReference<VisitorConfig?>(null)
     private val configMutex = Mutex()
 
     private val rateLimitGate = YouTubeRateLimitGate()
 
     companion object {
-        /** How long cached visitor_data stays valid before a proactive refresh. */
+        /** How long a visitor id is used before a proactive refresh. */
         private const val CONFIG_TTL_MS = 3 * 60 * 60 * 1000L // 3 hours
 
-        /** How long the fallback key is used before the watch page is tried again. */
+        /** How long to go without a new id before asking for one again. */
         private const val FALLBACK_CONFIG_TTL_MS = 10 * 60 * 1000L // 10 minutes
     }
 
@@ -478,80 +478,36 @@ class InAppYouTubeExtractor internal constructor(
     fun isRateLimited(): Boolean = rateLimitGate.isBlocked()
 
     /**
-     * Returns cached watch config, fetching from watch page only if:
-     *  - No cached config exists yet (first call)
-     *  - Cache is older than CONFIG_TTL_MS
-     *  - [forceRefresh] is true (e.g. after LOGIN_REQUIRED)
+     * The visitor id to ask with, cached for [CONFIG_TTL_MS]. [replacing] is a config YouTube
+     * refused: a new id is asked for, unless another extraction already did.
      */
-    private suspend fun ensureWatchConfig(forceRefresh: Boolean = false): CachedConfig {
-        // Fast path: return valid cache without locking
-        if (!forceRefresh) {
-            val current = cachedConfig.get()
-            if (current != null && !isConfigStale(current)) {
-                return current
-            }
-        }
+    private suspend fun visitorConfig(replacing: VisitorConfig? = null): VisitorConfig {
+        fun usable() = cachedConfig.get()?.takeIf { it !== replacing && !it.isStale() }
 
-        // Slow path: fetch new config under mutex (only one fetch at a time)
+        usable()?.let { return it }
+        // Only one request at a time; the others use its answer.
         return configMutex.withLock {
-            // Double-check after acquiring lock
-            if (!forceRefresh) {
-                val current = cachedConfig.get()
-                if (current != null && !isConfigStale(current)) {
-                    return@withLock current
-                }
-            }
+            usable()?.let { return@withLock it }
 
-            Log.d(TAG, "Fetching watch page for visitor_data (forceRefresh=$forceRefresh)")
-            val watchUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&hl=en"
-            val watchResponse = performRequest(
-                url = watchUrl,
-                method = "GET",
-                headers = DEFAULT_HEADERS
+            Log.d(TAG, "Asking for a visitor id (replacing=${replacing != null})")
+            val response = performRequest(
+                url = YouTubeVisitorId.URL,
+                method = "POST",
+                headers = YouTubeVisitorId.headers,
+                body = YouTubeVisitorId.body
             )
-            if (watchResponse.status == HTTP_TOO_MANY_REQUESTS) {
-                throw RateLimitedException("watch page returned 429")
+            val visitorData = if (response.ok) YouTubeVisitorId.parse(response.body) else null
+            val config = if (visitorData != null) {
+                VisitorConfig(visitorData, CONFIG_TTL_MS)
+            } else {
+                // The player API may still answer, with the old id or none, so carry on. Kept only
+                // briefly, so a new id is asked for soon, but not on every extraction.
+                Log.w(TAG, "No visitor id (${response.status}), carrying on with the last one")
+                VisitorConfig(cachedConfig.get()?.visitorData, FALLBACK_CONFIG_TTL_MS)
             }
-            if (!watchResponse.ok) {
-                // If we have a stale config, prefer it over failing
-                val stale = cachedConfig.get()
-                if (stale != null) {
-                    Log.w(TAG, "Watch page failed (${watchResponse.status}), using stale config")
-                    return@withLock stale
-                }
-                // The watch page can be replaced by a consent or bot-check page while the player
-                // API still answers, so continue with the fallback key. It is cached only briefly,
-                // so the watch page is tried again soon, but not on every extraction.
-                Log.w(TAG, "Watch page failed (${watchResponse.status}), using the fallback key")
-                val fallback = CachedConfig(
-                    apiKey = FALLBACK_API_KEY,
-                    visitorData = null,
-                    ttlMs = FALLBACK_CONFIG_TTL_MS
-                )
-                cachedConfig.set(fallback)
-                return@withLock fallback
-            }
-
-            val parsed = getWatchConfig(watchResponse.body)
-            val apiKey = parsed.apiKey ?: FALLBACK_API_KEY
-            val newConfig = CachedConfig(
-                apiKey = apiKey,
-                visitorData = parsed.visitorData
-            )
-            cachedConfig.set(newConfig)
-            Log.d(TAG, "Watch config cached (visitor=${!parsed.visitorData.isNullOrBlank()})")
-            newConfig
+            cachedConfig.set(config)
+            config
         }
-    }
-
-    private fun isConfigStale(config: CachedConfig): Boolean {
-        return System.currentTimeMillis() - config.fetchedAt > config.ttlMs
-    }
-
-    /** Invalidate cached config so next extraction re-fetches watch page. */
-    private fun invalidateConfig() {
-        cachedConfig.set(null)
-        Log.d(TAG, "Watch config invalidated")
     }
 
     /**
@@ -602,14 +558,7 @@ class InAppYouTubeExtractor internal constructor(
         var source: TrailerPlaybackSource? = null
         var failure = YouTubeExtractionFailure.NO_PLAYABLE_STREAM
         try {
-            source = try {
-                attemptExtraction(youtubeUrl, forceRefreshConfig = false, singleUrl, maxVideoHeight, audioTrackId)
-            } catch (e: StaleConfigException) {
-                // Only a stale visitor id is fixed by a fresh watch page. Other failures would
-                // fail the same way again, and every extra request counts toward YouTube's limit.
-                Log.d(TAG, "Every client asked to sign in, retrying with a fresh watch config")
-                attemptExtraction(youtubeUrl, forceRefreshConfig = true, singleUrl, maxVideoHeight, audioTrackId)
-            }
+            source = extractWithFreshIds(youtubeUrl, singleUrl, maxVideoHeight, audioTrackId)
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             // A timeout is a failed attempt, not a cancellation of the caller.
             Log.w(TAG, "Kotlin extractor timed out for $youtubeUrl")
@@ -620,8 +569,8 @@ class InAppYouTubeExtractor internal constructor(
             val cooldownMs = rateLimitGate.onRateLimited()
             Log.w(TAG, "YouTube is rate limiting (${e.message}), pausing extraction for ${cooldownMs / 1000}s")
             failure = YouTubeExtractionFailure.RATE_LIMITED
-        } catch (e: StaleConfigException) {
-            Log.w(TAG, "Every client still asks to sign in with a fresh watch config for $youtubeUrl")
+        } catch (e: SignInRefusedException) {
+            Log.w(TAG, "Every client still asks to sign in with a new visitor id for $youtubeUrl")
             failure = YouTubeExtractionFailure.SIGN_IN_REQUIRED
         } catch (e: ExtractionFailedException) {
             Log.w(TAG, "YouTube won't play ${summarizeUrl(youtubeUrl)}: ${e.reason}")
@@ -645,28 +594,56 @@ class InAppYouTubeExtractor internal constructor(
         source?.let { YouTubeExtractionResult.Success(it) } ?: YouTubeExtractionResult.Failure(failure)
     }
 
-    private suspend fun attemptExtraction(
+    /**
+     * Extracts with the cached visitor id, and again with a new one when YouTube refuses it: up to
+     * [YouTubeVisitorId.MAX_REFRESHES] times for a bot check, once when every client asks to sign
+     * in. Other failures would fail the same way again, and every extra request counts toward
+     * YouTube's limit.
+     */
+    private suspend fun extractWithFreshIds(
         youtubeUrl: String,
-        forceRefreshConfig: Boolean,
         singleUrl: Boolean,
         maxVideoHeight: Int,
         audioTrackId: String?
-    ): TrailerPlaybackSource? = withTimeout(EXTRACTOR_TIMEOUT_MS) {
-        extractPlaybackSourceInternal(youtubeUrl, forceRefreshConfig, singleUrl, maxVideoHeight, audioTrackId)
+    ): TrailerPlaybackSource? {
+        var refused: VisitorConfig? = null
+        var refreshes = 0
+        while (true) {
+            try {
+                return withTimeout(EXTRACTOR_TIMEOUT_MS) {
+                    val config = visitorConfig(replacing = refused)
+                    // Without a different id another try would end the same way.
+                    val sameId = refused?.let { config.visitorData == null || config.visitorData == it.visitorData } == true
+                    refused = config
+                    extractPlaybackSourceInternal(
+                        youtubeUrl = youtubeUrl,
+                        config = config,
+                        lastTry = sameId || refreshes == YouTubeVisitorId.MAX_REFRESHES,
+                        singleUrl = singleUrl,
+                        maxVideoHeight = maxVideoHeight,
+                        audioTrackId = audioTrackId
+                    )
+                }
+            } catch (e: BotCheckException) {
+                Log.w(TAG, "Bot check, retrying with a new visitor id")
+            } catch (e: SignInRefusedException) {
+                if (refreshes > 0) throw e
+                Log.d(TAG, "Every client asked to sign in, retrying with a new visitor id")
+            }
+            refreshes++
+        }
     }
 
+    /** [lastTry]: no new visitor id follows, so a bot check from one client leaves the others to try. */
     private suspend fun extractPlaybackSourceInternal(
         youtubeUrl: String,
-        forceRefreshConfig: Boolean,
+        config: VisitorConfig,
+        lastTry: Boolean,
         singleUrl: Boolean,
         maxVideoHeight: Int,
         audioTrackId: String?
     ): TrailerPlaybackSource? {
         val videoId = extractVideoId(youtubeUrl) ?: return null
-
-        // Use cached config instead of fetching watch page every time
-        val config = ensureWatchConfig(forceRefresh = forceRefreshConfig)
-        Log.d(TAG, "Using config: apiKey=${config.apiKey.take(10)}... visitor=${!config.visitorData.isNullOrBlank()}")
 
         val streams = ClientStreams()
         val country = innertubeLocale(locale()).gl
@@ -681,7 +658,7 @@ class InAppYouTubeExtractor internal constructor(
             val client = pendingClients.next()
             try {
                 val playerResponse = fetchPlayerResponse(
-                    apiKey = config.apiKey,
+                    apiKey = API_KEY,
                     videoId = videoId,
                     client = client,
                     visitorData = config.visitorData
@@ -737,17 +714,20 @@ class InAppYouTubeExtractor internal constructor(
         // covered. The rest are only asked if that source turns out to be unplayable.
         while (pendingClients.hasNext() && !streams.covers(sourcePreference(singleUrl, streams.isLive).first(), ::playableVideo)) {
             queryNextClient()
+            // The other clients refuse the same id too, so get a new one before asking them.
+            if (botCheckCount > 0 && !lastTry && streams.isEmpty()) throw BotCheckException()
         }
 
         if (streams.isEmpty()) {
             // Every client was asked and none returned anything.
             if (botCheckCount > 0) {
+                // The next extraction asks for a new id rather than start from this one.
+                cachedConfig.compareAndSet(config, null)
                 throw RateLimitedException("$botCheckCount of ${CLIENTS.size} clients hit the bot check")
             }
             if (loginRequiredCount == CLIENTS.size) {
-                Log.w(TAG, "All ${CLIENTS.size} clients returned LOGIN_REQUIRED, invalidating config")
-                invalidateConfig()
-                throw StaleConfigException()
+                Log.w(TAG, "All ${CLIENTS.size} clients returned LOGIN_REQUIRED")
+                throw SignInRefusedException()
             }
             // Every client that answered refused the video, or offered only ciphered formats:
             // say why. With no answer at all, the requests themselves failed.
@@ -1013,12 +993,6 @@ class InAppYouTubeExtractor internal constructor(
 
             null
         }.getOrNull()
-    }
-
-    private fun getWatchConfig(html: String): WatchConfig {
-        val apiKey = API_KEY_REGEX.find(html)?.groupValues?.getOrNull(1)
-        val visitorData = VISITOR_DATA_REGEX.find(html)?.groupValues?.getOrNull(1)
-        return WatchConfig(apiKey = apiKey, visitorData = visitorData)
     }
 
     /** The player request [fetchPlayerResponse] sends for the client named [clientKey]; for tests. */

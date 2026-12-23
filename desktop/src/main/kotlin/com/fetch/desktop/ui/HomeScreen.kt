@@ -205,8 +205,9 @@ private fun HomeContent(state: AppState) {
     val heroFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var heroFocused by remember { mutableStateOf(false) }
     val heroReady = showHero && hero != null
-    LaunchedEffect(heroReady) {
-        if (!heroReady || heroFocused) return@LaunchedEffect
+    // First-run setup over Home keeps the focus until it's done.
+    LaunchedEffect(heroReady, FirstRunState.covering) {
+        if (!heroReady || heroFocused || FirstRunState.covering) return@LaunchedEffect
         withFrameNanos { }
         runCatching { heroFocus.requestFocus() }
         heroFocused = true

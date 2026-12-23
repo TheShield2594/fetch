@@ -239,9 +239,7 @@ private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
                     else -> Color.White.copy(alpha = 0.07f)
                 }
             )
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .fetchClickable(interaction, RoundedCornerShape(50), onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 9.dp)
     )
 }
@@ -301,8 +299,8 @@ private fun YouTubeSearchBar(yt: YouTubeState) {
                         tr("Clear recent searches"),
                         color = FetchPalette.TextSecondary,
                         fontSize = 13.sp,
-                        modifier = Modifier.align(Alignment.CenterVertically).clickable(onClick = yt::clearRecentSearches)
-                            .pointerHoverIcon(PointerIcon.Hand).padding(start = 8.dp)
+                        modifier = Modifier.align(Alignment.CenterVertically).fetchClickable(shape = RoundedCornerShape(6.dp), onClick = yt::clearRecentSearches)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -329,8 +327,8 @@ private fun YouTubeSearchFilters(filter: YouTubeSearchFilter, onChange: (YouTube
                 tr("Clear filters"),
                 color = FetchPalette.TextSecondary,
                 fontSize = 13.sp,
-                modifier = Modifier.align(Alignment.CenterVertically).clickable { onChange(YouTubeSearchFilter()) }
-                    .pointerHoverIcon(PointerIcon.Hand).padding(start = 8.dp)
+                modifier = Modifier.align(Alignment.CenterVertically).fetchClickable(shape = RoundedCornerShape(6.dp)) { onChange(YouTubeSearchFilter()) }
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             )
         }
     }
@@ -373,7 +371,7 @@ private fun <T> FilterMenu(label: String, selected: T, options: List<Pair<T, Str
         TabChip("$label: ${tr(current)}", selected = selected != options.first().first, onClick = { open = true })
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = FetchPalette.SurfaceRaised) {
             options.forEach { (value, text) ->
-                androidx.compose.material3.DropdownMenuItem(
+                FetchMenuItem(
                     text = { Text(tr(text), color = if (value == selected) FetchPalette.Accent else Color.White) },
                     onClick = {
                         open = false
@@ -529,7 +527,7 @@ fun YouTubeShelfRow(
                         tr("View all"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (rowHovered) FetchPalette.TextPrimary else FetchPalette.TextMuted,
-                        modifier = Modifier.padding(bottom = 2.dp).clickable(onClick = onViewAll).pointerHoverIcon(PointerIcon.Hand)
+                        modifier = Modifier.fetchClickable(shape = RoundedCornerShape(6.dp), onClick = onViewAll).padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -658,9 +656,7 @@ fun YouTubeLinkCard(link: YouTubeLink, onClick: () -> Unit, fillWidth: Boolean =
         horizontalAlignment = if (channel) Alignment.CenterHorizontally else Alignment.Start,
         modifier = Modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(if (channel) 180.dp else VideoCardWidth))
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .fetchClickable(interaction, shape = null, onClick = onClick)
     ) {
         val shape = if (channel) CircleShape else RoundedCornerShape(10.dp)
         Box(
@@ -668,7 +664,8 @@ fun YouTubeLinkCard(link: YouTubeLink, onClick: () -> Unit, fillWidth: Boolean =
                 .then(if (channel) Modifier.size(140.dp) else Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                 .clip(shape)
                 .background(FetchPalette.SurfaceRaised)
-                .then(if (hovered) Modifier.border(3.dp, Color.White, shape) else Modifier),
+                .then(if (hovered) Modifier.border(3.dp, Color.White, shape) else Modifier)
+                .fetchFocusRing(interaction, shape),
             contentAlignment = Alignment.Center
         ) {
             if (link.thumbnailUrl != null) {

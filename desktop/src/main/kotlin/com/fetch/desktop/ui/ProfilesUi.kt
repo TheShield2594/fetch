@@ -3,8 +3,6 @@ package com.fetch.desktop.ui
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,7 +76,7 @@ fun ProfilePicker(profiles: ProfilesState) {
     var pin by remember { mutableStateOf<PinStep?>(null) }
     var nudgeFor by remember { mutableStateOf<DesktopProfile?>(null) }
     var hovered by remember { mutableStateOf<DesktopProfile?>(null) }
-    Box(Modifier.fillMaxSize().background(FetchPalette.Background), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().trackKeyboardFocus().background(FetchPalette.Background), contentAlignment = Alignment.Center) {
         val background = hovered?.profileBackgroundUrl?.takeIf { it.isNotBlank() }
         if (background != null) {
             AsyncImage(background, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -205,12 +201,11 @@ private fun PickerTile(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .width(140.dp)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .fetchClickable(interaction, shape = null, onClick = onClick)
     ) {
         Box(
             Modifier.clip(CircleShape).border(if (hovered) 4.dp else 0.dp, if (hovered) Color.White else Color.Transparent, CircleShape)
+                .fetchFocusRing(interaction, CircleShape)
                 .padding(6.dp)
         ) { avatar() }
         Text(

@@ -131,6 +131,8 @@ dependencies {
     implementation(libs.dbus.java.core)
     implementation(libs.dbus.java.transport.native.unixsocket)
     runtimeOnly(libs.slf4j.nop)
+    // The screen reader bridge (Orca), with its library in resources/: scripts/rebuild_atk_wrapper.sh.
+    runtimeOnly(files("libs/java-atk-wrapper.jar"))
 
     testImplementation("junit:junit:4.13.2")
     // Settings' keyboard focus is checked on a real composition, with keys sent to it (#889).
@@ -160,10 +162,12 @@ compose.desktop {
             description = "A Stremio-addon media player"
             vendor = "Fetch"
             licenseFile.set(rootProject.file("LICENSE"))
+            appResourcesRootDir.set(layout.projectDirectory.dir("resources"))
             // `./gradlew :desktop:suggestRuntimeModules`, plus jdk.crypto.ec, which HTTPS needs on
             // JDK 17 and which jdeps can't see. dbus-java (MPRIS, #762) needs java.xml,
             // jdk.security.auth (the bus's EXTERNAL login by uid) and jdk.net (the socket's peer).
-            modules("java.instrument", "jdk.unsupported", "jdk.crypto.ec", "java.xml", "jdk.security.auth", "jdk.net")
+            // The screen reader bridge needs java.management.
+            modules("java.instrument", "java.management", "jdk.unsupported", "jdk.crypto.ec", "java.xml", "jdk.security.auth", "jdk.net")
 
             linux {
                 iconFile.set(project.file("icons/fetch.png"))

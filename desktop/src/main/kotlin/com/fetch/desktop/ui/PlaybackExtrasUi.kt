@@ -148,7 +148,7 @@ fun BoxScope.AppExtrasLayer(state: AppState) {
     }
     val postPlay = extras.postPlay
     if (postPlay != null && postPlay.visible && !postPlay.inPlayer && state.playerSession == null) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)).clickAway()) {
             PostPlayOverlay(state, postPlay, countdown = null, Modifier.align(Alignment.BottomStart))
         }
     }

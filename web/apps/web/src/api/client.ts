@@ -9,6 +9,7 @@
 
 import { ApiContractError } from "@fetch/shared/contracts";
 import { captureException } from "../sentry";
+import { trackLoad } from "../utils/pageSettled";
 import {
   currentIdentity,
   invalidatedCachePrefixes,
@@ -117,8 +118,12 @@ declare global {
   interface Window {
     /** Set by the inline preload script in index.html: in-flight responses started during HTML parse, keyed by full URL. */
     __FETCH_PRELOAD__?: Record<string, Promise<Response | null>> | undefined;
+    /** The session and profile that script asked as. */
+    __FETCH_PRELOAD_FOR__?: string | undefined;
   }
 }
+
+const PRELOAD_MAX_AGE_MS = 30_000;
 
 /**
  * Claims the response that the inline preload script in index.html started for `path`, if there
@@ -128,7 +133,10 @@ declare global {
  */
 function claimPreloadedResponse(path: string): Promise<Response | null> | null {
   const preloaded = window.__FETCH_PRELOAD__;
-  if (!preloaded) return null;
+  // One nobody claimed while the page opened is no answer for a visit later on.
+  if (!preloaded || performance.now() > PRELOAD_MAX_AGE_MS) return null;
+  // Nor one asked as someone else: the profile can be switched while a page's code loads.
+  if (window.__FETCH_PRELOAD_FOR__ !== `${runtimeConfig.getSessionId()} ${runtimeConfig.getProfileId()}`) return null;
   // Keyed by full URL: a preload sent to another base is not this request.
   const url = `${runtimeConfig.getApiBase()}${path}`;
   const pending = preloaded[url];
@@ -507,12 +515,12 @@ const shareableKey = (path: string, method: string, init?: RequestOptions): stri
 export function request<T>(path: string, init?: RequestOptions): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
   const key = shareableKey(path, method, init);
-  if (key === null) return performRequest<T>(path, init);
+  if (key === null) return trackLoad(performRequest<T>(path, init));
 
   const existing = sharedGets.get(key);
   if (existing) return existing as Promise<T>;
 
-  const pending = performRequest<unknown>(path, init);
+  const pending = trackLoad(performRequest<unknown>(path, init));
   const drop = () => {
     if (sharedGets.get(key) === pending) sharedGets.delete(key);
   };

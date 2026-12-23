@@ -76,6 +76,31 @@ type AiRecommendationsResponse = { metas: TrendingMeta[]; reasons?: Record<strin
 type Watchlist = DiscoverWatchlist;
 
 
+/** Whether `value` has been true yet, for this `resetKey`. */
+const useOnceTrue = (value: boolean, resetKey: string | null): boolean => {
+  const [trueFor, setTrueFor] = useState<{ key: string | null } | null>(null);
+  const already = trueFor !== null && trueFor.key === resetKey;
+  // During render, as `useFrozenCandidates` does, so no frame misses it.
+  if (value && !already) setTrueFor({ key: resetKey });
+  return value || already;
+};
+
+let listsAsked: ReturnType<typeof api.getLists> | null = null;
+/**
+ * The profile's lists, asked for once by the two sections that want them in the
+ * same moment. Never shared any longer: a read after a list changed has to be a
+ * new one.
+ */
+const getListsOnce = () => {
+  if (!listsAsked) {
+    listsAsked = api.getLists();
+    queueMicrotask(() => {
+      listsAsked = null;
+    });
+  }
+  return listsAsked;
+};
+
 const fromListItem = (item: ListItemWithMeta): TrendingMeta => ({
   id: item.imdbId,
   type: item.type,
@@ -118,6 +143,30 @@ const windowWords = (window: TrendingWindow) => (window === "day" ? "today" : "t
  * that refuses (private mode, a full quota) costs the memory of the choice,
  * never the page.
  */
+/**
+ * Whether TMDB had no key the last time Trending was asked, kept in the browser
+ * so the next visit opens on the note about it rather than on placeholders for
+ * a lead and rails that never come.
+ */
+const loadNeedsTmdb = () => {
+  try {
+    return window.localStorage.getItem(storageKeys.discoverNeedsTmdb) === "1";
+  } catch {
+    return false;
+  }
+};
+const saveNeedsTmdb = (needs: boolean) => {
+  try {
+    if (needs) window.localStorage.setItem(storageKeys.discoverNeedsTmdb, "1");
+    else window.localStorage.removeItem(storageKeys.discoverNeedsTmdb);
+  } catch {
+    // Storage refused: the next visit finds out again.
+  }
+};
+
+/** The Watchlist rail's most cards: a taste of it. All of a long one is thousands of elements, off screen. */
+const WATCHLIST_RAIL_MAX = 24;
+
 const trendingWindowKey = () => storageKeys.discoverTrendingWindow(getCacheScope());
 
 function loadTrendingWindow(): TrendingWindow {
@@ -171,7 +220,11 @@ export function DiscoverPage() {
 
   const [error, setError] = useState<string | null>(null);
 
-  const [trendingNeedsTmdb, setTrendingNeedsTmdb] = useState(false);
+  const [trendingNeedsTmdb, setNeedsTmdb] = useState(loadNeedsTmdb);
+  const setTrendingNeedsTmdb = useCallback((needs: boolean) => {
+    setNeedsTmdb(needs);
+    saveNeedsTmdb(needs);
+  }, []);
   // Today or this week, one choice for both trending rails (#1299). Read once
   // per mount — per profile, via the scope in the key — and written through on
   // every change; it never goes near the section cache, which is for answers.
@@ -227,7 +280,7 @@ export function DiscoverPage() {
       },
       // An unconfigured TMDB key is the one failure worth naming: the page then
       // says what to go and set rather than offering a Retry that cannot work.
-      onError: useCallback((err: unknown) => setTrendingNeedsTmdb(isTmdbMissing(err)), [isTmdbMissing]),
+      onError: useCallback((err: unknown) => setTrendingNeedsTmdb(isTmdbMissing(err)), [isTmdbMissing, setTrendingNeedsTmdb]),
     },
   );
 
@@ -251,7 +304,7 @@ export function DiscoverPage() {
     cacheKeys.watchlist,
     { list: null, items: [] },
     useCallback(async () => {
-      const { lists } = await api.getLists();
+      const { lists } = await getListsOnce();
       const list = lists.find((l) => l.kind === "watchlist");
       if (!list) return { list: null, items: [] };
       const { items } = await api.getListItems(list.id);
@@ -443,7 +496,7 @@ export function DiscoverPage() {
     async (signal?: AbortSignal) => {
       const scope = getCacheScope();
       try {
-        const [{ lists }, { items }] = await Promise.all([api.getLists(signal), api.getAllListItems(signal)]);
+        const [{ lists }, { items }] = await Promise.all([getListsOnce(), api.getAllListItems(signal)]);
         if (signal?.aborted || scope !== getCacheScope()) return;
         const members: Record<string, string[]> = {};
         for (const row of items) {
@@ -786,6 +839,29 @@ export function DiscoverPage() {
   const unseen = useCallback(
     (items: TrendingMeta[]) => items.filter((m) => !seen.has(m.id) && m.id !== lead?.id),
     [seen, lead]
+  );
+
+  // Whether each section is here at all is unknown until it has answered: with
+  // no TMDB key the lead and its rails give way to a short note, and "Because
+  // you watched" and "Coming up" are left out with nothing to show. So each
+  // one waits for those above it, and is drawn once in its place instead of
+  // jumping up or down the page. With a lead, all of them start below the fold.
+  // Once open, a section stays: a later refresh, or a switch of the trending
+  // window, is no reason to take away what is being looked at.
+  const trendingAnswered = useOnceTrue(
+    trendingNeedsTmdb || !trendingMovies.loading || trendingMovies.value.length > 0,
+    profileId
+  );
+  const becauseAnswered = useOnceTrue(
+    trendingAnswered &&
+      seenSettled &&
+      (!seedId || becauseValue.seed?.imdbId === seedId || becauseFailedFor === seedId),
+    profileId
+  );
+  const upcomingAnswered = useOnceTrue(becauseAnswered && (!calendar.loading || calendar.value.length > 0), profileId);
+  const watchlistAnswered = useOnceTrue(
+    upcomingAnswered && (!watchlistSection.loading || watchlist.list !== null),
+    profileId
   );
 
   if (error && !hasContent) {
@@ -1131,7 +1207,7 @@ export function DiscoverPage() {
         </>
       )}
 
-      {seed && (
+      {trendingAnswered && seed && (
         <DiscoverRail
           title={`Because you watched ${seed.name}`}
           reason="Titles people who liked it went on to watch"
@@ -1144,7 +1220,7 @@ export function DiscoverPage() {
         />
       )}
 
-      {hasUpcoming && (
+      {becauseAnswered && hasUpcoming && (
         <section>
           <SectionHeader title="Coming up">
             {seeAll("/calendar", "Full calendar")}
@@ -1176,21 +1252,25 @@ export function DiscoverPage() {
         </section>
       )}
 
-      {(watchlist.list || watchlistSection.failed) && (
+      {upcomingAnswered && (watchlist.list || watchlistSection.failed) && (
         <DiscoverRail
           title="From your Watchlist"
           reason="Saved and not started yet"
-          items={watchlistRail}
+          items={watchlistRail.slice(0, WATCHLIST_RAIL_MAX)}
           loading={watchlistSection.loading}
           failed={watchlistSection.failed}
           onRetry={() => void loadWatchlist()}
-          action={seeAll("/lists", "All lists")}
+          action={
+            watchlist.list && watchlistRail.length > WATCHLIST_RAIL_MAX
+              ? seeAll(`/lists?list=${watchlist.list.id}`, "Full watchlist")
+              : seeAll("/lists", "All lists")
+          }
           onSelect={openMeta}
           cardState={cardState}
         />
       )}
 
-      {!isKids && (
+      {watchlistAnswered && !isKids && (
         <>
           <DiscoverRail
             title="Films picked for you"

@@ -29,7 +29,7 @@ import {
   TV_SETTING_GROUPS,
   type TvSettingsDocument,
 } from "@fetch/shared/tv-settings";
-import { STREAM_BADGE_IMPORT_LIMIT, STREAM_BADGE_RULES_KEY, encodeBadgeRules, readBadgeRules } from "@fetch/shared/stream-badges";
+import { STREAM_BADGE_IMPORT_LIMIT, STREAM_BADGE_RULES_KEY, encodeBadgeRules, readBadgeRules } from "@fetch/shared/stream-badge-rules";
 import type { Collection, HomeRow } from "../../api";
 import { mergeJson } from "./jsonMerge";
 

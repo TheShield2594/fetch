@@ -22,6 +22,10 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ### Changed
 
+- **Pages open sooner on a phone.** The title panel's code and the integrations' status checks now load after the page you opened, instead of competing with it for the connection.
+- **Lists, Discover and TV start loading at once.** Each page's code and first answers are asked for while the app itself still downloads, and the big picture on the Shelf and Discover shows as soon as it arrives. On a phone they open about half a second to a second and a half sooner.
+- **TV settings load less.** The pattern matcher behind stream badges and "Regex match" auto-play, about as big as the rest of that page's code, is fetched only when one of them is on screen.
+- **Smaller downloads.** Over https the website's code is sent with Brotli, about 14% smaller than gzip, and installing the app no longer downloads the link-preview picture or the optional error reporter, about a third of what it fetched.
 - **The TV's Trailers switch no longer needs TMDB metadata on.** The TV looks trailers up either way, so TV settings now always shows it. On a TV with this version, off stops every automatic trailer lookup.
 - **AI picks refresh weekly, as Discover says.** The server remade the first profile's picks, and dropped everyone else's, every day. `AI_REFRESH_INTERVAL_SEC` is now how often it checks whether they are due.
 - **New profile pictures.** All 40 are redrawn as flat white shapes in the style of the Fetch logo, each with a play button hidden in it. Profiles keep the picture they picked; a few of the lighter circles are darker so the white shows.
@@ -33,6 +37,7 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ### Fixed
 
+- **Discover no longer jumps while it loads.** Without a TMDB key, the rows under Trending moved up the page once it answered; each row now waits for those above it. The Watchlist row shows its first 24 titles, with a link to the full list, so a long watchlist no longer slows the page.
 - **"Ask a helper" reports are deleted.** The report a TV sends when someone presses Get help was kept until the TV or profile was removed. It now goes about a day after the session's hour is up.
 - **Error reports no longer say what you had open.** On a server with `SENTRY_DSN` set, title IDs, searches and share codes are taken out of addresses, and clicks and request contents aren't sent.
 - **What a kids profile watches is no longer sent to your AI provider.** Kids profiles get no AI picks, the Home folders assistant leaves out what they watched and rated, and Settings › AI recommendations now says what is sent for everyone else.

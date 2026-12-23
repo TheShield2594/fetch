@@ -126,6 +126,7 @@ export function NowWatchingHero({
           alt=""
           variant="backdrop"
           eager
+          lead
           sizes={HERO_BACKDROP_SIZES}
           className="absolute inset-0 h-full w-full"
         />

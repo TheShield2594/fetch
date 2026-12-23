@@ -54,6 +54,15 @@ describe("Poster", () => {
     expect(new Set(tints).size).toBeGreaterThan(1);
   });
 
+  it("draws a page's lead picture without waiting for React to hear it loaded", () => {
+    const src = "https://image.tmdb.org/t/p/w1280/a.jpg";
+    const { rerender } = render(<Poster src={src} alt="A" eager lead />);
+    expect(image()).not.toHaveClass("opacity-0");
+    // Anything else still fades in over its blur.
+    rerender(<Poster src={src} alt="A" eager />);
+    expect(image()).toHaveClass("opacity-0");
+  });
+
   it("shows a blurred w92 of the same picture until the picture arrives", () => {
     const { container } = render(<Poster src="https://image.tmdb.org/t/p/w500/a.jpg" alt="A" />);
 

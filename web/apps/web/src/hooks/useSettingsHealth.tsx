@@ -1,20 +1,8 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "../api";
 import { useAccount } from "./useAccount";
 import { ProfileContext } from "./useProfile";
-import { timeAgo } from "../utils/timeAgo";
-import {
-  combineHealth,
-  jobsHealth,
-  mediaServersHealth,
-  optionalKeyHealth,
-  trackerHealth,
-  webhookHealth,
-  tmdbHealth,
-  traktHealth,
-  type JobStatus,
-  type SectionHealth,
-} from "../components/settings/health";
+import { whenPageSettled } from "../utils/pageSettled";
+import type { SectionHealth } from "../components/settings/healthTone";
 
 /**
  * The state of every integration the app can report on, keyed by the Settings
@@ -48,6 +36,13 @@ import {
  * calls on mount, so the status board a reader has deliberately navigated to is
  * always current, while the rail's at-a-glance dots ride along on whatever the
  * last read said.
+ *
+ * ── When it asks ──
+ *
+ * Not until the page that was opened has settled (utils/pageSettled.ts): dots in
+ * the rail are nothing anyone is waiting for, and ten requests beside a page's
+ * own made it wait for them. The Settings page is the exception, whose content
+ * this is: its `refresh()` on mount starts the first load at once.
  */
 export type SettingsHealth = {
   sections: Record<string, SectionHealth>;
@@ -64,6 +59,8 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
   const [epoch, setEpoch] = useState(0);
   // Whether a load has ever landed. Gates `refresh` — see below.
   const settledRef = useRef(false);
+  const [started, setStarted] = useState(false);
+  useEffect(() => whenPageSettled(() => setStarted(true)), []);
 
   const refresh = useCallback(() => {
     /*
@@ -80,6 +77,7 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
      * After that, every refresh is real — which is the case that matters, a
      * reader coming back to the status board later in the session.
      */
+    setStarted(true);
     if (!settledRef.current) return;
     setEpoch((n) => n + 1);
   }, []);
@@ -92,62 +90,20 @@ export function SettingsHealthProvider({ children }: { children: ReactNode }) {
   const profileId = useContext(ProfileContext)?.profile?.id ?? null;
 
   useEffect(() => {
+    if (!started) return;
     let cancelled = false;
 
-    // A request that throws — or a client method that isn't there — is the
-    // same "could not ask", and becomes `null` rather than failing the rest.
-    const ask = <T,>(read: () => Promise<T>): Promise<T | null> => Promise.resolve().then(read).catch(() => null);
-
     void (async () => {
-      // `null` here means "the request failed", which is why every mapper below
-      // is guarded rather than being handed the null. `undefined` never occurs.
-      const [jobs, trakt, tmdb, omdb, rpdb, simkl, mdblist, mediaServers, webhook, mdblistKey] = await Promise.all([
-        isAdmin ? ask(() => api.getJobStatus() as Promise<JobStatus>) : null,
-        // Per profile, like Simkl: every account has its own Trakt sign-in,
-        // and "Token expired" is theirs to see and fix (#1154).
-        ask(() => api.getTraktStatus()),
-        isAdmin ? ask(() => api.getTmdbStatus()) : null,
-        isAdmin ? ask(() => api.getOmdbStatus()) : null,
-        isAdmin ? ask(() => api.getRpdbStatus()) : null,
-        ask(() => api.getSimklStatus()),
-        ask(() => api.getMdbListStatus()),
-        ask(() => api.getMediaServers()),
-        ask(() => api.getWebhookKey()),
-        ask(() => api.getMdbListKeyStatus()),
-      ]);
+      // Without its code there is nothing to say, as when every request fails.
+      const next = await import("./readSettingsHealth").then((m) => m.readSettingsHealth(isAdmin)).catch(() => ({}));
       if (cancelled) return;
-
-      const next: Record<string, SectionHealth> = {};
-      if (tmdb) next.tmdb = tmdbHealth(tmdb);
-      if (trakt) next.trakt = traktHealth(trakt, jobs, timeAgo, { optional: !isAdmin });
-      if (omdb) next.omdb = optionalKeyHealth(omdb.configured);
-      if (rpdb) next.rpdb = optionalKeyHealth(rpdb.configured);
-      // The Trakt row above still reads `jobs` for its timestamp, and copes
-      // with it being null — a missing "synced 4m ago" is a smaller loss
-      // than a wrong one. Only the row that is *about* the jobs needs them.
-      if (jobs) next["job-status"] = jobsHealth(jobs);
-      if (simkl) next.simkl = trackerHealth(simkl, timeAgo);
-      // MDBList's section holds the tracker sign-in and the ratings, and Media
-      // servers' the sign-ins and the webhook (#1164): one state each, from
-      // both halves. The ratings use the same MDBList account as the tracker,
-      // by sign-in or a pasted key: either is enough.
-      const mdblistHealth = combineHealth(
-        mdblist ? trackerHealth(mdblist, timeAgo) : undefined,
-        mdblistKey ? optionalKeyHealth(mdblistKey.hasKey || mdblistKey.signedIn) : undefined
-      );
-      if (mdblistHealth) next.mdblist = mdblistHealth;
-      const serversHealth = combineHealth(
-        mediaServers ? mediaServersHealth(mediaServers.servers, timeAgo) : undefined,
-        webhook ? webhookHealth(webhook, timeAgo) : undefined
-      );
-      if (serversHealth) next["media-servers"] = serversHealth;
 
       settledRef.current = true;
       setSections(next);
     })();
 
     return () => { cancelled = true; };
-  }, [epoch, isAdmin, profileId]);
+  }, [started, epoch, isAdmin, profileId]);
 
   const value = useMemo(() => ({ sections, refresh }), [sections, refresh]);
   return <SettingsHealthContext.Provider value={value}>{children}</SettingsHealthContext.Provider>;

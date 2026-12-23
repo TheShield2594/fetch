@@ -1,7 +1,7 @@
 import { Settings } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
-import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
+import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/healthTone";
 import { prefetchRoute } from "../utils/routePrefetch";
 import { useIsKidsProfile } from "../hooks/useProfile";
 import { useTranslation } from "react-i18next";

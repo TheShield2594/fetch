@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetPageSettledForTests, trackLoad } from "../utils/pageSettled";
 import { SettingsHealthProvider, useSettingsHealth } from "./useSettingsHealth";
 
 /*
@@ -33,6 +34,7 @@ const loadCount = () => vi.mocked(api.getTraktStatus).mock.calls.length;
 beforeEach(() => {
   vi.clearAllMocks();
   signedIn.isAdmin = true;
+  resetPageSettledForTests();
 });
 
 function Report() {
@@ -123,6 +125,36 @@ describe("SettingsHealthProvider", () => {
 
     await screen.findByText("trakt: Connected");
     await waitFor(() => expect(loadCount()).toBe(1));
+  });
+
+  // The dots are background work; the page that was opened goes first.
+  it("asks nothing until the page has settled", async () => {
+    let answer!: () => void;
+    void trackLoad(new Promise<void>((resolve) => { answer = resolve; }));
+    render(
+      <SettingsHealthProvider>
+        <Report />
+      </SettingsHealthProvider>
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(loadCount()).toBe(0);
+
+    answer();
+    expect(await screen.findByText("trakt: Connected")).toBeInTheDocument();
+    expect(loadCount()).toBe(1);
+  });
+
+  // Settings is made of this report, so it doesn't wait for itself to settle.
+  it("asks at once when a page asks for it", async () => {
+    void trackLoad(new Promise(() => {}));
+    render(
+      <SettingsHealthProvider>
+        <Report />
+        <RefreshesOnMount />
+      </SettingsHealthProvider>
+    );
+    expect(await screen.findByText("trakt: Connected")).toBeInTheDocument();
+    expect(loadCount()).toBe(1);
   });
 
   // The case the refresh exists for: a reader coming back to the status board

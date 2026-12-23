@@ -1,5 +1,6 @@
 import { createElement, lazy, type ComponentProps, type ComponentType, type LazyExoticComponent } from "react";
 import { storageKeys } from "./cacheKeys";
+import { trackLoad } from "./pageSettled";
 
 /**
  * A page's code failed to arrive: a dropped connection, or a chunk an upgrade
@@ -34,7 +35,7 @@ const failed = new Set<() => void>();
 export function lazyWithRetry<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): T {
   const fresh = (): LazyExoticComponent<T> =>
     lazy(() =>
-      load().catch((error: unknown) => {
+      trackLoad(load()).catch((error: unknown) => {
         failed.add(reset);
         throw new ChunkLoadError(error);
       })

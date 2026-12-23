@@ -116,6 +116,7 @@ describe("storageKeys", () => {
       sidebarHintSeen: "fetch:sidebar-hint-seen",
       homeFoldersIntroHidden: "fetch:home-folders-intro-hidden",
       skipWatchDate: "fetch:skipWatchDate",
+      discoverNeedsTmdb: "fetch:discover-needs-tmdb",
       collectionAddonUrls: "fetch:collection-addon-urls",
       linkSite: "fetch_link_site",
     });

@@ -26,7 +26,9 @@
 //    (`-s`), and `/x.html` or `/x/index` redirect to `/x` (serve's cleanUrls);
 //  - an ETag computed the way serve computed it, so a browser's cached copies
 //    revalidate rather than re-download after the upgrade, and gzip above 1 KB
-//    for compressible types, as serve's compression did;
+//    for compressible types, as serve's compression did. A file under /assets/
+//    goes out as Brotli instead when the build left a copy (precompress.mjs)
+//    and the browser takes it, which browsers offer over https only;
 //  - no Cache-Control, except a year immutable on Vite's content-hashed files
 //    under /assets/: serve sent none, and the service worker's update check
 //    is what keeps index.html and the worker fresh (#1163).
@@ -194,14 +196,18 @@ const isInside = (child, parent) => {
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 };
 
-const acceptsGzip = (header) =>
-  typeof header === "string" &&
-  header.split(",").some((part) => {
-    const [coding, ...params] = part.trim().toLowerCase().split(";");
-    if (coding.trim() !== "gzip" && coding.trim() !== "*") return false;
-    const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
-    return !q || Number(q.slice(2)) > 0;
-  });
+const accepts = (header, wanted) => {
+  if (typeof header !== "string") return false;
+  const weights = new Map(
+    header.split(",").map((part) => {
+      const [coding, ...params] = part.trim().toLowerCase().split(";");
+      const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+      return [coding.trim(), q ? Number(q.slice(2)) : 1];
+    })
+  );
+  // `*` speaks only for codings the header doesn't name.
+  return (weights.get(wanted) ?? weights.get("*") ?? 0) > 0;
+};
 
 /**
  * What a static response needs to know about a body: serve's ETag (sha1 over
@@ -236,7 +242,7 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
   const rootDir = path.resolve(root);
   const assetsDir = path.join(rootDir, "assets");
   let realRoot = null;
-  /** absolute path → { mtimeMs, size, body, etag, gzipped } */
+  /** absolute path → { mtimeMs, size, body, etag, gzipped, brotli } */
   const files = new Map();
   const agents = { "http:": new http.Agent({ keepAlive: true }), "https:": new https.Agent({ keepAlive: true }) };
   const lastErrorLog = new Map();
@@ -296,6 +302,12 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
       size: stats.size,
       ...fileEntry(await readFile(absolutePath), path.extname(absolutePath).toLowerCase()),
     };
+    // Only under /assets/, whose files never change once built: the container
+    // rewrites index.html and config.js at start, and a copy compressed before
+    // that would be the old one.
+    if (entry.gzipped && isInside(absolutePath, assetsDir)) {
+      entry.brotli = (await loadFile(`${absolutePath}.br`))?.body ?? null;
+    }
     files.set(absolutePath, entry);
     return entry;
   };
@@ -412,7 +424,11 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
     // revalidate to pick up a release (#1163).
     if (isInside(servedPath, assetsDir)) base["Cache-Control"] = ASSET_CACHE_CONTROL;
     let body = file.body;
-    if (file.gzipped && req.method !== "HEAD" && acceptsGzip(req.headers["accept-encoding"])) {
+    const accepted = req.method === "HEAD" ? undefined : req.headers["accept-encoding"];
+    if (file.brotli && accepts(accepted, "br")) {
+      body = file.brotli;
+      base["Content-Encoding"] = "br";
+    } else if (file.gzipped && accepts(accepted, "gzip")) {
       body = file.gzipped;
       base["Content-Encoding"] = "gzip";
     }

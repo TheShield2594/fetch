@@ -1,5 +1,6 @@
-import { type ReactNode, useCallback, useId, useState } from "react";
+import { type ReactNode, Suspense, useCallback, useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
+import { ErrorBoundary } from "../ErrorBoundary";
 import { AlertCircle, Check, RotateCcw } from "lucide-react";
 import {
   AUTO_PLAY_ADDONS_KEY,
@@ -28,7 +29,7 @@ import {
   type TvSettingSectionId,
   type TvSettingsDocument,
 } from "@fetch/shared/tv-settings";
-import { readBadgeRules, withBadgeRules } from "@fetch/shared/stream-badges";
+import { readBadgeRules, withBadgeRules } from "@fetch/shared/stream-badge-rules";
 import { api } from "../../api";
 import { useTvProfile } from "./TvProfileContext";
 import { SelectField } from "../SelectField";
@@ -41,15 +42,32 @@ import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 import { ConfirmReview } from "../ConfirmReview";
 import { DeviceApplyStatus } from "./DeviceApplyStatus";
 import { RankingRulesEditor } from "./RankingRulesEditor";
-import { StreamBadgesEditor } from "./StreamBadgesEditor";
 import { HiddenTitlesEditor } from "./HiddenTitlesEditor";
-import { AutoPlayPatternEditor } from "./AutoPlayPatternEditor";
 import { AutoPlayAddonsPicker } from "./AutoPlayAddonsPicker";
 import { SubtitlePreview } from "./SubtitlePreview";
 import { AppearancePreview } from "./AppearancePreview";
 import { HomeLayoutPreview } from "./HomeLayoutPreview";
 import { TvSettingsAssistant } from "./TvSettingsAssistant";
-import { compileAutoPlayPattern } from "@fetch/shared/auto-play-pattern";
+import type { compileAutoPlayPattern } from "@fetch/shared/auto-play-pattern";
+import { lazyWithRetry } from "../../utils/lazyWithRetry";
+
+// These two match with the TV's own regular expressions (RE2), an engine about as big
+// as the rest of this page: fetched when one of them is on screen, not with every TV setting.
+const StreamBadgesEditor = lazyWithRetry(() => import("./StreamBadgesEditor").then((m) => ({ default: m.StreamBadgesEditor })));
+const AutoPlayPatternEditor = lazyWithRetry(() =>
+  import("./AutoPlayPatternEditor").then((m) => ({ default: m.AutoPlayPatternEditor }))
+);
+
+type CompilePattern = typeof compileAutoPlayPattern;
+const loadCompilePattern = (): Promise<CompilePattern> =>
+  import("@fetch/shared/auto-play-pattern").then((m) => m.compileAutoPlayPattern);
+
+/** Holds an editor's place while its code arrives. */
+const EditorLoading = ({ className = "" }: { className?: string }) => (
+  <p role="status" className={`flex items-center gap-2 text-sm text-ink-mute ${className}`}>
+    <DotSpinner size={16} /> Loading…
+  </p>
+);
 
 const AUTO_PLAY_PATTERN_KEY = "stream_auto_play_regex";
 
@@ -59,22 +77,26 @@ const AUTO_PLAY_PATTERN_KEY = "stream_auto_play_regex";
  */
 const AUTO_PLAY_PATTERN_BLOCK_MESSAGE = "Fix the auto-play pattern first: it doesn't meet the website's rules for patterns.";
 
-const autoPlayPatternInvalid = (document: TvSettingsDocument): boolean => {
-  if (readTvValue(document, PLAYER_FEATURE, "stream_auto_play_mode") !== "REGEX_MATCH") return false;
+/**
+ * The auto-play pattern these edits would save, or null when there is none to check. A pattern
+ * that was already saved (`base`) doesn't hold up edits elsewhere; only changing the mode or the
+ * pattern does.
+ */
+const changedAutoPlayPattern = (document: TvSettingsDocument, base: TvSettingsDocument): string | null => {
+  if (readTvValue(document, PLAYER_FEATURE, "stream_auto_play_mode") !== "REGEX_MATCH") return null;
+  const same = (key: string) => sameValue(readTvValue(document, PLAYER_FEATURE, key), readTvValue(base, PLAYER_FEATURE, key));
+  if (same("stream_auto_play_mode") && same(AUTO_PLAY_PATTERN_KEY)) return null;
   const pattern = readTvValue(document, PLAYER_FEATURE, AUTO_PLAY_PATTERN_KEY);
-  return !compileAutoPlayPattern(typeof pattern === "string" ? pattern : "").ok;
+  return typeof pattern === "string" ? pattern : "";
 };
 
-/**
- * True when these edits would save an auto-play pattern the TV can't run. A pattern that was
- * already saved that way (`base`) doesn't hold up edits elsewhere; only changing the mode or the
- * pattern to an unusable one does.
- */
-export const autoPlayPatternBlocksSave = (document: TvSettingsDocument, base?: TvSettingsDocument): boolean => {
-  if (!autoPlayPatternInvalid(document)) return false;
-  if (!base) return true;
-  const same = (key: string) => sameValue(readTvValue(document, PLAYER_FEATURE, key), readTvValue(base, PLAYER_FEATURE, key));
-  return !(same("stream_auto_play_mode") && same(AUTO_PLAY_PATTERN_KEY));
+/** Why `document` mustn't be saved over `base`, or null: its new auto-play pattern is one the TV can't run. */
+export const refuseAutoPlayPattern = async (document: TvSettingsDocument, base: TvSettingsDocument): Promise<string | null> => {
+  const pattern = changedAutoPlayPattern(document, base);
+  if (pattern === null) return null;
+  const compile = await loadCompilePattern().catch(() => null);
+  if (!compile) return "Couldn't check the auto-play pattern, so nothing was saved. Try again.";
+  return compile(pattern).ok ? null : AUTO_PLAY_PATTERN_BLOCK_MESSAGE;
 };
 
 const groupHeading = "text-xs font-semibold";
@@ -270,12 +292,16 @@ function FieldControl({
     case "text":
       if (field.key === AUTO_PLAY_PATTERN_KEY) {
         return (
-          <AutoPlayPatternEditor
-            label={field.label}
-            value={value as string}
-            placeholder={field.placeholder}
-            onChange={(next) => onChange(next)}
-          />
+          <ErrorBoundary variant="section" name="the pattern editor">
+            <Suspense fallback={<EditorLoading className="min-h-64 sm:col-span-2" />}>
+              <AutoPlayPatternEditor
+                label={field.label}
+                value={value as string}
+                placeholder={field.placeholder}
+                onChange={(next) => onChange(next)}
+              />
+            </Suspense>
+          </ErrorBoundary>
         );
       }
       return (
@@ -470,9 +496,20 @@ function TvSettingsFormFor({
     loadErrorMessage: "Couldn't load the TV's settings.",
     saveErrorMessage: "Couldn't save the TV's settings.",
     // A merge with another device's save can combine two valid edits into a pattern the TV can't run.
-    refuse: (doc, saved) => (autoPlayPatternBlocksSave(doc, saved) ? AUTO_PLAY_PATTERN_BLOCK_MESSAGE : null),
+    refuse: refuseAutoPlayPattern,
   });
-  const patternBlocksSave = autoPlayPatternBlocksSave(document, base);
+  // Until the check has loaded, Save stays on: `refuse` checks again before anything is sent.
+  const changedPattern = changedAutoPlayPattern(document, base);
+  const checksPattern = changedPattern !== null;
+  const [compilePattern, setCompilePattern] = useState<CompilePattern | null>(null);
+  useEffect(() => {
+    if (!checksPattern) return;
+    void loadCompilePattern().then(
+      (compile) => setCompilePattern(() => compile),
+      () => {}
+    );
+  }, [checksPattern]);
+  const patternBlocksSave = changedPattern !== null && compilePattern !== null && !compilePattern(changedPattern).ok;
   /** Null until the person picks: then it follows the TV's mode. */
   const [showAdvancedChoice, setShowAdvancedChoice] = useState<boolean | null>(null);
   // Numbers typed but not yet applied (they apply on blur or Enter) count as unsaved.
@@ -711,14 +748,19 @@ function TvSettingsFormFor({
               Pictures on each stream for what its name says: 4K, HDR, Atmos and the like.
             </p>
           </div>
-          <StreamBadgesEditor
-            key={loadedAt}
-            rules={readBadgeRules(document)}
-            onChange={(update) => changeSince(edits, (current) => withBadgeRules(current, update(readBadgeRules(current))))}
-            placement={String(readTvValue(document, STREAM_BADGE_FEATURE, "stream_badge_placement") ?? "BOTTOM")}
-            showFileSize={readTvValue(document, STREAM_BADGE_FEATURE, "show_file_size_badges") !== false}
-            showAddon={readTvValue(document, STREAM_BADGE_FEATURE, "show_addon_logo") !== false}
-          />
+          {/* Their own boundaries: an editor that fails to arrive mustn't take the unsaved settings with it. */}
+          <ErrorBoundary variant="section" name="the badge editor">
+            <Suspense fallback={<EditorLoading className="min-h-40" />}>
+              <StreamBadgesEditor
+                key={loadedAt}
+                rules={readBadgeRules(document)}
+                onChange={(update) => changeSince(edits, (current) => withBadgeRules(current, update(readBadgeRules(current))))}
+                placement={String(readTvValue(document, STREAM_BADGE_FEATURE, "stream_badge_placement") ?? "BOTTOM")}
+                showFileSize={readTvValue(document, STREAM_BADGE_FEATURE, "show_file_size_badges") !== false}
+                showAddon={readTvValue(document, STREAM_BADGE_FEATURE, "show_addon_logo") !== false}
+              />
+            </Suspense>
+          </ErrorBoundary>
         </section>
       )}
 

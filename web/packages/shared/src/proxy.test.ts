@@ -213,6 +213,18 @@ describe("parseTrustProxy with a host name", () => {
     expect(() => parseTrustProxy("web,10.0.0.300", async () => [])).toThrow(/10\.0\.0\.300/);
   });
 
+  it("reads a range with a netmask, as Fastify does without a name beside it", () => {
+    const trusts = trusting("web,10.0.0.0/255.255.255.0", async () => []);
+    expect(trusts("10.0.0.9")).toBe(true);
+    expect(trusts("10.0.1.9")).toBe(false);
+  });
+
+  it("doesn't let an IPv6 range trust IPv4 addresses", () => {
+    const trusts = trusting("web,::/64", async () => []);
+    for (const address of ["192.0.2.5", "::ffff:192.0.2.5"]) expect(trusts(address)).toBe(false);
+    expect(trusts("::1")).toBe(true);
+  });
+
   it("leaves a list without names to Fastify", () => {
     expect(parseTrustProxy("loopback,10.0.0.5")).toEqual(["loopback", "10.0.0.5"]);
   });

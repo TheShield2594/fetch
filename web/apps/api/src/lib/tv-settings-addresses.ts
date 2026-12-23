@@ -17,8 +17,12 @@ type JsonObject = Prisma.JsonObject;
 /** Imported badge packs are lists of public picture links, which the badges are nothing without. */
 const PUBLIC_ADDRESSES = new Set(["stream_badge_rules", "debrid_stream_badge_rules"]);
 
-/** `scheme://`, also as JSON writes it inside a string (`:\/\/`). */
-const ADDRESS = /[a-z][a-z0-9+.-]*:\\*\/\\*\//i;
+/**
+ * The end of `scheme://`, also as JSON writes it inside a string (`:\/\/`).
+ * Only the scheme's last character: matching all of it takes minutes on a long
+ * setting without a colon, and the whole server waits.
+ */
+const ADDRESS = /[a-z0-9+.-]:\\*\/\\*\//i;
 
 const isObject = (value: unknown): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);

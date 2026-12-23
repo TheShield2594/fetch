@@ -81,4 +81,12 @@ describe("keepAddressSettings", () => {
     expect(keepAddressSettings(sent, {})).toEqual(sent);
     expect(keepAddressSettings(sent, null)).toEqual(sent);
   });
+
+  it("reads a very long setting without an address at once", () => {
+    const long = { features: { player_settings: { note: text("a".repeat(700_000)) } } };
+    const started = performance.now();
+    expect(withoutAddressSettings(long)).toEqual(long);
+    // Under 10 ms; it took minutes when the check started over at each letter.
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
 });

@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
-import { BlockList, isIP } from "node:net";
+import { isIP } from "node:net";
+import proxyAddr from "@fastify/proxy-addr";
 
 export const parseProxyPathPrefixes = (raw: string | undefined, fallback: readonly string[]) => {
   const parsed = (raw ?? "")
@@ -60,11 +61,7 @@ export type NameResolver = (name: string) => Promise<string[]>;
 export type TrustsAddress = (address: string, hop: number) => boolean;
 
 /** Names Fastify itself understands as address ranges. */
-const RANGE_NAMES = new Map<string, readonly string[]>([
-  ["loopback", ["127.0.0.1/8", "::1/128"]],
-  ["linklocal", ["169.254.0.0/16", "fe80::/10"]],
-  ["uniquelocal", ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"]],
-]);
+const RANGE_NAMES = new Set(["loopback", "linklocal", "uniquelocal"]);
 
 /** A hostname or a Docker service name; needs a letter, so a mistyped address isn't one. */
 const HOST_NAME = /^(?=.*[a-z])[a-z0-9_](?:[a-z0-9_.-]*[a-z0-9_])?$/i;
@@ -80,21 +77,14 @@ const resolveName: NameResolver = async (name) =>
 /** An IPv4 address a dual-stack socket reports as `::ffff:172.18.0.5`, as itself. */
 const plainAddress = (address: string) => address.replace(/^::ffff:(?=\d+\.)/i, "");
 
-const addressMatcher = (entries: readonly string[]) => {
-  const list = new BlockList();
-  for (const entry of entries.flatMap((raw) => RANGE_NAMES.get(raw) ?? [raw])) {
-    const [address = "", prefix, ...rest] = entry.split("/");
-    const family = isIP(address);
-    const bits = prefix === undefined ? (family === 6 ? 128 : 32) : Number(prefix);
-    if (!family || rest.length > 0 || prefix === "" || !Number.isInteger(bits) || bits < 0 || bits > (family === 6 ? 128 : 32)) {
-      throw new Error(`TRUST_PROXY: "${entry}" is not an IP address, a CIDR range or a host name`);
-    }
-    list.addSubnet(address, bits, family === 6 ? "ipv6" : "ipv4");
+/** Fastify's own matcher, so an address or range means the same with a name beside it as without. */
+const addressMatcher = (entries: readonly string[]): ((address: string) => boolean) => {
+  try {
+    const trusts = proxyAddr.compile([...entries]);
+    return (address) => trusts(address, 0);
+  } catch (error) {
+    throw new Error(`TRUST_PROXY: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
-  return (address: string) => {
-    const family = isIP(address);
-    return family !== 0 && list.check(address, family === 6 ? "ipv6" : "ipv4");
-  };
 };
 
 /**

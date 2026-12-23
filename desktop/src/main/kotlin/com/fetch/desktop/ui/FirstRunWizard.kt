@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,6 +77,10 @@ object FirstRunState {
     fun reopen() {
         reopens++
     }
+
+    /** Whether a setup layer covers the window, so the page under it takes no focus. */
+    var covering by mutableStateOf(false)
+        internal set
 
     /**
      * The steps for an answer, or for none yet. A profile with limits shouldn't change settings,
@@ -150,6 +155,10 @@ fun FirstRunHost(state: AppState) {
  */
 @Composable
 private fun SetupLayer(content: @Composable () -> Unit) {
+    DisposableEffect(Unit) {
+        FirstRunState.covering = true
+        onDispose { FirstRunState.covering = false }
+    }
     Box(
         Modifier.fillMaxSize()
             .background(FetchPalette.Background)

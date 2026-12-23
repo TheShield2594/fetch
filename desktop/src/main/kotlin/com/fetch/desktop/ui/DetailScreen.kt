@@ -300,9 +300,7 @@ fun DetailScreen(state: AppState, preview: MetaPreview) {
                 Box(
                     Modifier.fillMaxSize()
                         .background(Color.Black.copy(alpha = 0.55f))
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                            state.sourcesPanelOpen = false
-                        }
+                        .clickAway { state.sourcesPanelOpen = false }
                 )
             }
         }
@@ -552,9 +550,7 @@ private fun SummaryCard(title: String, body: String, onClick: () -> Unit, modifi
             .clip(shape)
             .background(FetchPalette.Surface.copy(alpha = 0.92f))
             .border(if (hovered) 2.dp else 1.dp, if (hovered) Color.White else FetchPalette.SurfaceHigh, shape)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .fetchClickable(interaction, shape, onClick = onClick)
             .padding(24.dp)
     ) {
         Text(tr(title), style = MaterialTheme.typography.titleLarge)
@@ -665,7 +661,7 @@ private fun SourcesPanel(
             .background(FetchPalette.Background)
             .border(1.dp, FetchPalette.SurfaceHigh)
             // Clicks inside the panel shouldn't fall through to the scrim and close it.
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .clickAway()
             .padding(top = 24.dp, start = 24.dp, end = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp)) {
@@ -790,9 +786,7 @@ private fun SeasonTab(label: String, selected: Boolean, onClick: () -> Unit) {
                     else -> Color.White.copy(alpha = 0.08f)
                 }
             )
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .fetchClickable(interaction, RoundedCornerShape(50), onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 9.dp)
     )
 }
@@ -921,15 +915,14 @@ private fun Cast(cast: List<MetaCastMember>, onOpen: (MetaCastMember) -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.width(110.dp)
                             .then(
-                                if (clickable) Modifier.hoverable(interaction)
-                                    .clickable(interactionSource = interaction, indication = null) { onOpen(member) }
-                                    .pointerHoverIcon(PointerIcon.Hand)
+                                if (clickable) Modifier.fetchClickable(interaction, shape = null) { onOpen(member) }
                                 else Modifier
                             )
                     ) {
                         Box(
                             Modifier.size(96.dp).clip(CircleShape).background(FetchPalette.SurfaceRaised)
-                                .then(if (hovered && clickable) Modifier.border(3.dp, Color.White, CircleShape) else Modifier),
+                                .then(if (hovered && clickable) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
+                                .fetchFocusRing(interaction, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(member.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, color = FetchPalette.TextMuted)
@@ -1028,9 +1021,7 @@ private fun Companies(companies: List<Pair<MetaCompany, TmdbEntityKind>>, onOpen
                             .clip(shape)
                             .background(if (company.logo != null) Color.White.copy(alpha = 0.92f) else FetchPalette.SurfaceRaised)
                             .border(if (hovered) 3.dp else 0.dp, if (hovered) FetchPalette.Accent else Color.Transparent, shape)
-                            .hoverable(interaction)
-                            .clickable(interactionSource = interaction, indication = null) { onOpen(company, kind) }
-                            .pointerHoverIcon(PointerIcon.Hand)
+                            .fetchClickable(interaction, shape) { onOpen(company, kind) }
                             .padding(horizontal = 18.dp, vertical = 12.dp)
                     ) {
                         if (company.logo != null) {

@@ -44,9 +44,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -209,7 +206,7 @@ private fun RecentSearches(recent: List<String>, onPick: (String) -> Unit, onRem
                     tr("Clear"),
                     color = FetchPalette.TextSecondary,
                     fontSize = 13.sp,
-                    modifier = Modifier.clickable { confirming = true }.pointerHoverIcon(PointerIcon.Hand)
+                    modifier = Modifier.fetchClickable(shape = RoundedCornerShape(6.dp)) { confirming = true }.padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
         }
@@ -219,7 +216,7 @@ private fun RecentSearches(recent: List<String>, onPick: (String) -> Unit, onRem
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(FetchPalette.Surface)
-                        .clickable { onPick(q) }.pointerHoverIcon(PointerIcon.Hand)
+                        .fetchClickable(shape = RoundedCornerShape(50)) { onPick(q) }
                         .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
                 ) {
                     Text(q, color = Color.White, fontSize = 14.sp)

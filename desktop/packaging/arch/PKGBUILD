@@ -17,7 +17,8 @@ license=('GPL-3.0-or-later')
 depends=('glibc' 'gcc-libs' 'zlib' 'alsa-lib' 'fontconfig' 'freetype2' 'libglvnd'
          'libx11' 'libxext' 'libxi' 'libxrender' 'libxtst' 'hicolor-icon-theme' 'ttf-font')
 optdepends=('mpv: play streams (the built-in player loads its libmpv)'
-            'yt-dlp: YouTube page and trailers in mpv')
+            'yt-dlp: YouTube page and trailers in mpv'
+            'at-spi2-core: screen reader support (Orca)')
 # The bundled runtime is already stripped where it should be; stripping it again can break it.
 options=('!strip' '!debug')
 source=("fetch-linux-x64.tar.gz"

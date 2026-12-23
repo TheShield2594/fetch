@@ -4,7 +4,6 @@ import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,8 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
@@ -136,8 +133,7 @@ fun AvatarPickerGrid(avatars: List<AvatarItem>, selectedId: String?, onSelect: (
                     avatar.name, avatar.bgColor, avatar.id, avatar.imageUrl, 56.dp,
                     Modifier
                         .border(if (selected) 3.dp else 0.dp, if (selected) FetchPalette.TextPrimary else Color.Transparent, CircleShape)
-                        .clickable { onSelect(if (selected) null else avatar) }
-                        .pointerHoverIcon(PointerIcon.Hand)
+                        .fetchClickable(shape = CircleShape) { onSelect(if (selected) null else avatar) }
                         .onHoverChanged { if (it) hovered = avatar else if (hovered == avatar) hovered = null }
                 )
             }
@@ -265,7 +261,7 @@ fun ProfileSetupEditorDialog(
                             fontSize = 14.sp,
                             modifier = Modifier.clip(RoundedCornerShape(50))
                                 .background(if (on) FetchPalette.Accent else FetchPalette.TextPrimary.copy(alpha = 0.08f))
-                                .clickable { tab = t }.pointerHoverIcon(PointerIcon.Hand)
+                                .fetchClickable(shape = RoundedCornerShape(50)) { tab = t }
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     }
@@ -278,8 +274,7 @@ fun ProfileSetupEditorDialog(
                                 Box(
                                     Modifier.size(28.dp).clip(CircleShape).background(parseHexColor(hex))
                                         .border(if (selected) 3.dp else 0.dp, FetchPalette.TextPrimary, CircleShape)
-                                        .clickable { color = hex }
-                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .fetchClickable(shape = CircleShape) { color = hex }
                                 )
                             }
                         }

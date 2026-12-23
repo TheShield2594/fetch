@@ -398,7 +398,7 @@ private fun MoreButton(vararg actions: Pair<String, () -> Unit>) {
         SecondaryButton("More", onClick = { open = true })
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = FetchPalette.SurfaceHigh) {
             actions.forEach { (label, run) ->
-                androidx.compose.material3.DropdownMenuItem(
+                FetchMenuItem(
                     text = { androidx.compose.material3.Text(tr(label), color = FetchPalette.TextPrimary) },
                     onClick = { open = false; run() }
                 )

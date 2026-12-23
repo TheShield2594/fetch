@@ -150,7 +150,7 @@ fun <T> FilterDropdown(
         ) {
             options.forEachIndexed { index, option ->
                 val isSelected = option.value == selected
-                DropdownMenuItem(
+                FetchMenuItem(
                     modifier = Modifier.focusRequester(items[index]).onFocusChanged { if (it.isFocused) at = index },
                     text = {
                         Text(
@@ -167,6 +167,13 @@ fun <T> FilterDropdown(
             }
         }
     }
+}
+
+/** One choice in a dropdown menu, with the keyboard's ring; Material's own is a faint tint. */
+@Composable
+fun FetchMenuItem(text: @Composable () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    DropdownMenuItem(text = text, onClick = onClick, interactionSource = interaction, modifier = modifier.fetchFocusRing(interaction))
 }
 
 /** A page heading with an optional line under it, as at the top of Library and Discover. */

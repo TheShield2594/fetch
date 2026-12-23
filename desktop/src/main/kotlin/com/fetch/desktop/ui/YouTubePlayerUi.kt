@@ -667,7 +667,7 @@ internal fun UpNextEndCard(prompt: YouTubeUpNextPrompt, onPlay: (YouTubeVideo) -
         Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.92f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .clickAway()
     ) {
         Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 64.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Text(prompt.heading, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)

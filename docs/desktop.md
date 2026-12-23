@@ -39,6 +39,25 @@ the browser: Play says how to install mpv and offers Copy link (only YouTube ope
 `yt-dlp` (`sudo apt install yt-dlp`; distribution packages can lag behind YouTube, so `pipx install yt-dlp`
 is the safer choice).
 
+## Screen readers
+
+Fetch works with [Orca](https://orca.gnome.org): it reads each control as the keyboard focus
+reaches it. Java on Linux has no screen reader support of its own, so the packages bundle GNOME's
+java-atk-wrapper, loaded only when the desktop says assistive technology is in use.
+
+- Start Orca before Fetch. If Fetch is already open, restart it.
+- It needs the system's ATK bridge, which GNOME and most desktops have: `sudo apt install
+  libatk-bridge2.0-0`, `sudo dnf install at-spi2-atk`, `sudo pacman -S at-spi2-core`.
+- `FETCH_SCREEN_READER=1` turns it on whatever the desktop says, and `0` turns it off.
+- Known gaps: many controls are read by name only, without "button" or "tab", and the search
+  box isn't named
+  ([#1749](https://github.com/TheShield2594/fetch/issues/1749)), some panels don't take the focus
+  when they open ([#1751](https://github.com/TheShield2594/fetch/issues/1751)), and messages that
+  appear by themselves aren't announced.
+
+The bundled files are x86-64 and come from `scripts/rebuild_atk_wrapper.sh`. A run from source
+(`:desktop:run`) uses them too.
+
 ## Build and run from source
 
 You don't need the Android SDK for the desktop app:

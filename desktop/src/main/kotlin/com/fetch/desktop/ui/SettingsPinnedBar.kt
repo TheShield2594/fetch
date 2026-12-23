@@ -83,7 +83,7 @@ internal fun AddMenuButton(label: String, options: List<Pair<String, () -> Unit>
         PrimaryButton(label, icon = FetchIcons.Add, onClick = { open = true })
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = FetchPalette.SurfaceRaised) {
             options.forEach { (text, action) ->
-                androidx.compose.material3.DropdownMenuItem(
+                FetchMenuItem(
                     text = { androidx.compose.material3.Text(com.fetch.desktop.i18n.tr(text), color = FetchPalette.TextPrimary) },
                     onClick = {
                         open = false

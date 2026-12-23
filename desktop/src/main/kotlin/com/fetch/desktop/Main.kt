@@ -21,6 +21,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
+import com.fetch.desktop.accessibility.ScreenReader
 import com.fetch.desktop.data.JsonFile
 import com.fetch.desktop.data.SavedWindow
 import com.fetch.desktop.data.savedWindowFile
@@ -60,11 +61,13 @@ fun main(args: Array<String>) {
     // Fetch is already open: hand it the links (or just bring it forward) and stop here.
     if (SingleInstance.forward(links)) exitProcess(0)
     links.forEach(DeepLinks::offer)
+    val screenReader = ScreenReader.ask()
     SingleInstance.listen(onLink = DeepLinks::offer, onPing = { DeepLinks.onArrive() })
     // Claim fetch:// (and stremio:// when free) for this install, in the background.
     thread(name = "fetch-link-registration", isDaemon = true) { LinkRegistration.register() }
     // Appearance › Language (or the system's), read before the first frame.
     I18n.init()
+    ScreenReader.connect(screenReader)
 
     application {
         val windowFile = remember { savedWindowFile() }
@@ -96,6 +99,7 @@ fun main(args: Array<String>) {
             title = "Fetch",
             icon = icon,
             state = windowState,
+            onPreviewKeyEvent = com.fetch.desktop.ui.KeyboardFocus::onWindowKey,
             onKeyEvent = com.fetch.desktop.ui.UnfocusedKeys::onKey
         ) {
             remember { window.minimumSize = Dimension(SavedWindow.MIN_WIDTH.toInt(), SavedWindow.MIN_HEIGHT.toInt()) }

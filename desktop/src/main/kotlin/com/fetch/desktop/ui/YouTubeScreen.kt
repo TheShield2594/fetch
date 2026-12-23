@@ -586,7 +586,7 @@ fun YouTubeVideoCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val scale by animateFloatAsState(if (hovered) 1.04f else 1f, tween(160))
+    val scale by animateFloatAsState(if (hovered && !FetchPalette.ReduceMotion) 1.04f else 1f, tween(160))
     val corner = RoundedCornerShape(10.dp)
     ActionsMenuArea(items = menu) {
         Column(

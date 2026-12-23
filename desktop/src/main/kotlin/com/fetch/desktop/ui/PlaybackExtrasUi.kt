@@ -124,7 +124,7 @@ fun BoxScope.PlayerExtrasLayer(state: AppState, session: PlayerSession) {
         LaunchedEffect(due) { if (due) extras.showPostPlay(target.videoId, inPlayer = true) }
         if (postPlay.visible && postPlay.inPlayer) {
             val countdown = postPlay.endCountdown
-                ?: PostPlayTiming.countdownSeconds(mpv.position, mpv.duration)?.takeIf { postPlay.current?.trailerYtId != null && !postPlay.trailerPlayed }
+                ?: PostPlayTiming.countdownSeconds(mpv.position, mpv.duration)?.takeIf { postPlay.current?.trailerYtId != null && !postPlay.trailerPlayed && !state.settings.appearance.reduceMotion }
             PostPlayOverlay(state, postPlay, countdown, Modifier.align(Alignment.BottomStart))
         }
     }

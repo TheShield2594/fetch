@@ -376,9 +376,10 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Appearance, TMDB, MDBList and About, no YouTube settings and no addon reordering, and asks for a
   stream addon ("Set up addons") until one is installed or you continue for now. Nothing saved
   changes when you switch.
-- **Appearance extras**, synced with the TV: Increase contrast, AMOLED Mode and Pure Black
-  Surfaces, a Custom theme (a colour from swatches, sliders or a hex code; a TV's custom theme
-  shows here too; colours whose label wouldn't reach 4.5:1 can't be saved, as on TV) and the TV's
+- **Appearance extras**, synced with the TV: Increase contrast, Reduce motion (no trailer or
+  hero video starts by itself, and the hero, Ambient Mode's pictures and cards hold still), AMOLED
+  Mode and Pure Black Surfaces, a Custom theme (a colour from swatches, sliders or a hex code; a
+  TV's custom theme shows here too; colours whose label wouldn't reach 4.5:1 can't be saved, as on TV) and the TV's
   fonts (Fetch, Inter, DM Sans, Open Sans). A theme the TV has retired (Gold, Jade, Crimson…)
   arriving from sync or an old `settings.json` reads as its nearest kept theme.
 - Home rows from every addon catalog that needs no search or genre input. Rows keep the
@@ -425,8 +426,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   boost; skip silence and the audio delay per output device are in Settings › Audio. A stats
   overlay (Settings › Player › Advanced) shows cpu, memory, buffer, bitrate and network.
 - **Trailers** play in the built-in player when it's your Default Player (mpv's window
-  otherwise), at 1080p unless 4K trailers are on, and can auto-play on title pages
-  (Settings › Layout › Trailers, which also holds the focused poster's trailer and the one
+  otherwise), at 1080p unless 4K trailers are on, and can auto-play on title pages, unless
+  Reduce motion is on (Settings › Layout › Trailers, which also holds the focused poster's trailer and the one
   Trailer Delay both use).
 - **Play mode** (Stream Selection › When you press Play): Best match, First source, a pattern,
   or Pick every time; and how long to wait for addons. "Default Player: Ask every time".

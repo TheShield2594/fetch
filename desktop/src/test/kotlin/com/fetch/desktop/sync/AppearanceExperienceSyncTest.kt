@@ -25,6 +25,7 @@ class AppearanceExperienceSyncTest {
               "amoled_mode":{"type":"boolean","value":true},
               "amoled_surfaces_mode":{"type":"boolean","value":true},
               "high_contrast":{"type":"boolean","value":true},
+              "reduce_motion":{"type":"boolean","value":true},
               "app_icon":{"type":"string","value":"classic"}},
             "experience_settings":{
               "mode":{"type":"string","value":"ESSENTIAL"},
@@ -37,7 +38,7 @@ class AppearanceExperienceSyncTest {
         assertEquals("CUSTOM", applied.theme)
         assertEquals("#B75AFF,#EC70A9,#FFB37A", applied.appearance.customThemeColors)
         assertEquals(AppFont.INTER, applied.appearance.appFont)
-        assertTrue(applied.appearance.amoledMode && applied.appearance.amoledSurfaces && applied.appearance.highContrast)
+        assertTrue(applied.appearance.amoledMode && applied.appearance.amoledSurfaces && applied.appearance.highContrast && applied.appearance.reduceMotion)
         assertEquals(ExperienceMode.ESSENTIAL, applied.experience.mode)
         assertTrue(applied.experience.addonSetupSkipped)
     }
@@ -55,10 +56,10 @@ class AppearanceExperienceSyncTest {
     @Test
     fun `a change here pushes only its key and keeps the TV's others`() {
         val before = DesktopSettings().toRemoteSharedSettings()
-        val after = DesktopSettings(appearance = AppearanceSettings(highContrast = true), experience = ExperienceSettings(ExperienceMode.ESSENTIAL))
+        val after = DesktopSettings(appearance = AppearanceSettings(highContrast = true, reduceMotion = true), experience = ExperienceSettings(ExperienceMode.ESSENTIAL))
             .toRemoteSharedSettings()
         val diff = after.changedFrom(before)!!
-        assertEquals(RemoteAppearance(highContrast = true), diff.appearance)
+        assertEquals(RemoteAppearance(highContrast = true, reduceMotion = true), diff.appearance)
         assertEquals(RemoteExperience(mode = "ESSENTIAL"), diff.experience)
         assertNull(diff.theme)
 

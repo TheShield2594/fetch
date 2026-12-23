@@ -121,9 +121,10 @@ private fun HomeContent(state: AppState) {
         delay(220)
         featured = next
     }
-    // The carousel moves on every 10 seconds the pointer leaves it alone.
-    LaunchedEffect(carousel.map { it.id }, hovered) {
-        if (carousel.size < 2) return@LaunchedEffect
+    // The carousel moves on every 10 seconds the pointer leaves it alone; not with Reduce motion on.
+    val still = settings.appearance.reduceMotion
+    LaunchedEffect(carousel.map { it.id }, hovered, still) {
+        if (carousel.size < 2 || still) return@LaunchedEffect
         while (true) {
             delay(10_000)
             featured = null

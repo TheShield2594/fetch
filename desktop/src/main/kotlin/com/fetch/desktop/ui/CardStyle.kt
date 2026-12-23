@@ -48,7 +48,7 @@ data class CardStyle(
         /** The desktop's card corner (the TV's theme default is 8 dp on its 126 dp cards). */
         private val DefaultCorner = 10.dp
 
-        fun from(prefs: LayoutPrefs, kids: Boolean = false, gpu: Boolean = true, playerOpen: Boolean = false): CardStyle = CardStyle(
+        fun from(prefs: LayoutPrefs, kids: Boolean = false, gpu: Boolean = true, playerOpen: Boolean = false, reduceMotion: Boolean = false): CardStyle = CardStyle(
             widthScale = prefs.cardWidthScale,
             heightScale = prefs.cardHeightScale,
             corner = if (prefs.posterCardCornerRadiusDp == THEME_CARD_CORNER_RADIUS) DefaultCorner
@@ -58,7 +58,7 @@ data class CardStyle(
             expand = prefs.expandFocusedPoster,
             expandDelayMs = prefs.expandFocusedPosterDelaySeconds.coerceIn(0, 30) * 1_000L,
             scale = if (kids) HomeLayout.KIDS_CARD_SCALE else 1f,
-            trailer = CardTrailer.from(prefs, gpu).takeIf { !playerOpen }
+            trailer = CardTrailer.from(prefs, gpu).takeIf { !playerOpen && !reduceMotion }
         )
     }
 }
@@ -84,4 +84,4 @@ val LocalCardStyle = staticCompositionLocalOf { CardStyle() }
 
 /** The card style for [state]'s settings everywhere but a kids Home, which scales its own. */
 fun cardStyleFor(state: AppState): CardStyle =
-    CardStyle.from(state.settings.layout, gpu = state.settings.player.builtInGpu, playerOpen = state.isPlaying)
+    CardStyle.from(state.settings.layout, gpu = state.settings.player.builtInGpu, playerOpen = state.isPlaying, reduceMotion = state.settings.appearance.reduceMotion)

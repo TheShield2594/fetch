@@ -335,7 +335,7 @@ fun PosterCard(
     val expandedWidth = if (shape == PosterShape.POSTER) baseSize.height * (16f / 9f) else baseSize.width
     val width by androidx.compose.animation.core.animateDpAsState(if (expanded) expandedWidth else baseSize.width, tween(260))
     val size = CardSize(width, baseSize.height)
-    val scale by animateFloatAsState(if (lifted && !expanded) 1.05f else 1f, tween(160))
+    val scale by animateFloatAsState(if (lifted && !expanded && !FetchPalette.ReduceMotion) 1.05f else 1f, tween(160))
     val corner = RoundedCornerShape(style.corner)
     val actions = LocalPosterActions.current
     ActionsMenuArea(items = { actions?.menu(item).orEmpty() }) {

@@ -413,12 +413,14 @@ fun ContentCard(
                 val isLandscapeBackdropCard = globalLandscape &&
                     effectiveLandscapePoster.isNullOrBlank()
 
+                // Not by itself with motion reduced.
+                val trailerAllowed = focusedPosterBackdropTrailerEnabled && FetchTheme.fullMotion
                 val shouldPlayTrailerPreview = isBackdropExpanded &&
-                    focusedPosterBackdropTrailerEnabled &&
+                    trailerAllowed &&
                     isFocused &&
                     trailerPreviewUrl != null
 
-                if (focusedPosterBackdropTrailerEnabled) {
+                if (trailerAllowed) {
                     LaunchedEffect(shouldPlayTrailerPreview) {
                         if (!shouldPlayTrailerPreview) {
                             trailerFirstFrameRendered = false

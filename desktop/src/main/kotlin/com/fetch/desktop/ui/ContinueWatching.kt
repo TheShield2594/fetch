@@ -153,7 +153,7 @@ internal fun ContinueCard(
     val keyFocused = focused && KeyboardFocus.visible
     val lifted = hovered || keyFocused
     if (lifted) LaunchedEffect(entry.contentId) { onHover(entry) }
-    val scale by animateFloatAsState(if (lifted) 1.04f else 1f, tween(160))
+    val scale by animateFloatAsState(if (lifted && !FetchPalette.ReduceMotion) 1.04f else 1f, tween(160))
     val shape = RoundedCornerShape(12.dp)
     // Layout › Continue Watching: card shape, episode stills, blurred Next Up (see ContinueWatchingStyle).
     val style = LocalContinueWatchingStyle.current

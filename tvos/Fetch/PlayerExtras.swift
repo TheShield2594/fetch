@@ -1190,7 +1190,7 @@ struct PostPlayView: View {
 
     /// The suggestion's trailer, after the countdown, behind its details; once.
     private func playTrailer(of title: PostPlaySummary) async {
-        guard trailerAllowed, trailer == nil else { return }
+        guard trailerAllowed, TrailerMotion.allowed, trailer == nil else { return }
         try? await Task.sleep(for: trailerDelay)
         guard !Task.isCancelled, trailerAllowed, let url = await trailerOf(title), !Task.isCancelled, trailerAllowed else { return }
         let player = AVPlayer(url: url)

@@ -726,6 +726,10 @@ on the website or the Android TV) turn it off, change the delay, or play it behi
 instead, where it keeps playing as you move about and pauses while the page is scrolled down
 (unless that's turned off too).
 
+No trailer starts by itself, here, on Home or after a movie, with this Apple TV's **Reduce Motion**
+on or its **Auto-Play Video Previews** off (Settings › Accessibility › Motion). A title's Trailer
+button still plays it.
+
 ## YouTube
 
 Settings › YouTube signs the profile in to YouTube the way YouTube's own TV app does, as on the

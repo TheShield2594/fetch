@@ -111,6 +111,9 @@ fun ThemeSettingsContent(state: AppState) {
         SettingsToggle("Increase contrast", "Brighter secondary text and borders", look.highContrast) { v ->
             state.updateAppearance { it.copy(highContrast = v) }
         }
+        SettingsToggle("Reduce motion", "Trailers don't start by themselves, and the hero, Ambient Mode and cards hold still", look.reduceMotion) { v ->
+            state.updateAppearance { it.copy(reduceMotion = v) }
+        }
         if (!essential) {
             SettingsToggle("AMOLED mode", "Use pure black for app backgrounds", look.amoledMode) { v ->
                 // Turning it off turns Pure Black Surfaces off too, as on TV.

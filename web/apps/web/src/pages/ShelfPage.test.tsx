@@ -1031,6 +1031,30 @@ describe("ShelfPage", () => {
         await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
         expect(screen.queryByRole("button", { name: /Stop showing only/ })).toBeNull();
       });
+
+      it("says a tag couldn't be loaded, not that nothing has it, and tries again", async () => {
+        const user = userEvent.setup();
+        getTagItems.mockRejectedValueOnce(new Error("offline"));
+        renderShelf(`/?tag=${TAG}`);
+
+        expect(await screen.findByText(/Couldn't load this tag/)).toBeTruthy();
+        expect(screen.queryByText(/Nothing else under this filter/)).toBeNull();
+
+        await user.click(screen.getByRole("button", { name: "Retry" }));
+        await screen.findByRole("button", { name: "Stop showing only comfort" });
+        await waitFor(() => expect(libraryOrder()).toEqual(["Bravo"]));
+        expect(screen.queryByText(/Couldn't load this tag/)).toBeNull();
+      });
+
+      it("lets go of a tag that couldn't be loaded", async () => {
+        const user = userEvent.setup();
+        getTagItems.mockRejectedValue(new Error("offline"));
+        renderShelf(`/?tag=${TAG}`);
+
+        await user.click(await screen.findByRole("button", { name: "Show all titles" }));
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
+        expect(screen.queryByText(/Couldn't load this tag/)).toBeNull();
+      });
     });
   });
 

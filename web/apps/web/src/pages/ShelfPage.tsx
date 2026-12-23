@@ -1467,7 +1467,9 @@ export function ShelfPage() {
             )}
 
             {rest.length === 0 ? (
-              watchedHidden > 0 ? (
+              // Until the tag's titles are known, an empty grid says nothing
+              // about the library; the chip says it if they can't be loaded.
+              tagParam && tagged?.id !== tagParam ? null : watchedHidden > 0 ? (
                 <p role="status" className="py-10 text-center text-sm text-ink-mute">
                   You’ve watched everything here.{" "}
                   <button

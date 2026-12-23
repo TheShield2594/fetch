@@ -16,6 +16,7 @@ import { api, isTotpChallenge, runtimeConfig } from "../api";
 import { BrandMark } from "../components/BrandMark";
 import { DOT_RADIUS } from "../components/dotMatrix";
 import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
+import { avatarImageUrl, builtinAvatar } from "../utils/builtinAvatars";
 import { clearBootLanding } from "../utils/bootLanding";
 import { handOffWithTransition } from "../utils/viewTransition";
 import { useReducedMotion } from "../hooks/useMotionPreference";
@@ -39,8 +40,10 @@ import {
  * without reading anything; a stranger finds out what Fetch is below it.
  *
  * Below the first row the page is one evening in one house, labelled like a
- * TV listings guide: the kids at half six, Play at eight, the rest of the
- * episode before bed, the room at midnight. Dense rows (pictures, the Play
+ * TV listings guide: the kids at half six, Play at eight, asleep twenty
+ * minutes in, the rest of the episode before bed, the room at midnight. The
+ * times and episode agree with the Home screenshot (S2 E5, 38 of 58 minutes
+ * left, its clock at 9:47): change them together. Dense rows (pictures, the Play
  * sequence) take turns with quiet ones (a sentence on the dark).
  *
  * Everything on it is true of the product today. It never names where films
@@ -49,6 +52,8 @@ import {
 
 /** The README's section on running the website, Docker Compose and all. */
 export const RUN_YOUR_OWN_URL = `${GITHUB_URL}#the-fetch-website`;
+/** Whose films the stills in the TV screenshots are from: CC BY asks for the credit. */
+const STILLS_URL = `${GITHUB_URL}/blob/main/docs/third-party/film-stills.md`;
 const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`;
 
 /*
@@ -479,7 +484,7 @@ function PressPlayRow({ reduced }: { reduced: boolean }) {
           <div className="landing-play-button" aria-hidden="true">
             <PlayGlyph />
             <span>
-              <span className="landing-play-title">Play S2 E6</span>
+              <span className="landing-play-title">Play S2 E5</span>
               <span className="landing-play-reason">
                 <TypedLine text={`${WINNER} · ${REASON_SAME_RELEASE}`} active={shownStage === "done"} reduced={reduced} />
               </span>
@@ -488,7 +493,7 @@ function PressPlayRow({ reduced }: { reduced: boolean }) {
           {/* What the sequence shows, for anyone not watching it. */}
           <p className="landing-sr">
             Four copies of the same episode are found. Fetch plays the one in {WINNER}, and its Play button reads:
-            Play S2 E6, {WINNER}, {REASON_SAME_RELEASE.toLowerCase()}.
+            Play S2 E5, {WINNER}, {REASON_SAME_RELEASE.toLowerCase()}.
           </p>
           {!reduced && (
             <button
@@ -604,27 +609,34 @@ function Screenshot({
 }
 
 const PROFILES = [
-  { name: "Sam", avatar: "bear" },
-  { name: "Jo", avatar: "cat" },
-  { name: "Grandad", avatar: "controller" },
-  { name: "Kids", avatar: "cactus", kids: true },
+  { name: "Sam", avatar: "fetch:bear" },
+  { name: "Jo", avatar: "fetch:cat" },
+  { name: "Grandad", avatar: "fetch:owl" },
+  { name: "Kids", avatar: "fetch:cactus", kids: true },
 ] as const;
 
-/**
- * The first privacy fact. A server can turn on error reporting (SENTRY_DSN, written into
- * config.js), and then "no crash reports" would be untrue on that server, so it says what is.
- */
 // The same test sentry.ts uses to decide whether to start.
 const errorReportingOn = () => Boolean((window.__FETCH_SENTRY_DSN__ || import.meta.env.VITE_SENTRY_DSN || "").trim());
-const firstFact = () =>
-  errorReportingOn()
-    ? { title: "No tracking.", body: "This server reports its own errors to whoever runs it, with the titles you open taken out of the page addresses." }
-    : { title: "No telemetry.", body: "No crash or diagnostic reports either." };
 
-const FACTS = [
-  { title: "No analytics.", body: "Nothing counts what you watch." },
-  { title: "No account to make.", body: "Your household runs its own Fetch, on its own server." },
-] as const;
+/**
+ * Who learns what, as web/PRIVACY.md has it: a change there belongs here too. A server can turn on
+ * error reporting (SENTRY_DSN, written into config.js), and then "no crash reports" would be
+ * untrue on that server, so the last row says what is.
+ */
+const whoSeesWhat = () => [
+  { who: "Your server", sees: "What you watched, and where you stopped." },
+  { who: "Your addons and TMDB", sees: "Which titles you open." },
+  {
+    who: "Trakt, Simkl or an AI provider",
+    sees: "What you watched, only if you connect them. What a kids profile watches never goes to AI.",
+  },
+  {
+    who: "The people who make Fetch",
+    sees: errorReportingOn()
+      ? "Nothing about what you watch. This server reports its own errors to whoever runs it, with the titles you open taken out of the page addresses."
+      : "Nothing about what you watch. No analytics, no crash reports.",
+  },
+];
 
 // ── The page ─────────────────────────────────────────────────────────────────
 
@@ -728,7 +740,15 @@ export function LandingPage({
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tile on the remote-style rows: the ring has to be able to land on it, as on the TV
               <div key={p.name} className="landing-tile landing-profile" data-tile tabIndex={0}>
                 {"kids" in p && <DotLock className="landing-lock" />}
-                <img src={`/avatars/128/${p.avatar}.webp`} alt="" width={84} height={84} loading="lazy" decoding="async" />
+                <img
+                  src={avatarImageUrl(p.avatar, 128)}
+                  alt=""
+                  width={84}
+                  height={84}
+                  loading="lazy"
+                  decoding="async"
+                  style={{ background: builtinAvatar(p.avatar)?.bgColor }}
+                />
                 <span>
                   {p.name}
                   {"kids" in p && <span className="landing-sr">, a kids' profile locked with a PIN</span>}
@@ -742,9 +762,21 @@ export function LandingPage({
 
         <PressPlayRow reduced={reduced} />
 
-        <QuietRow time="9:40 PM">Asleep before the credits? It kept the minute.</QuietRow>
+        <Row
+          time="8:20 PM"
+          label="Asleep"
+          line="Twenty minutes in. Somebody turns it off, and Fetch keeps the place."
+          className="landing-row-quiet"
+        >
+          {/* The TV's own resume line, in the display's dots. */}
+          <p className="landing-resume landing-enter">
+            <span className="landing-sr">Resume S2 E5, 38 minutes left</span>
+            <Dots text="RESUME S2 E5" unlit className="landing-resume-dots" />
+            <Dots text="38M LEFT" unlit className="landing-resume-dots landing-resume-left" />
+          </p>
+        </Row>
 
-        <Row time="9:41 PM" label="Pick up where you left off" line="The episode you stopped in, with the minutes left on it, first thing on Home.">
+        <Row time="9:47 PM" label="Pick up where you left off" line="The episode you stopped in, with the minutes left on it, first thing on Home.">
           <div className="landing-tiles">
             <Screenshot
               name="home"
@@ -776,15 +808,18 @@ export function LandingPage({
           <RowLabel id="landing-midnight" time="12:00 AM">
             {""}
           </RowLabel>
-          <p className="landing-quiet-line landing-midnight-line">Nothing about tonight left the house.</p>
-          <ul className="landing-facts">
-            {[firstFact(), ...FACTS].map((f) => (
-              <li key={f.title} className="landing-fact landing-enter">
-                <p className="landing-fact-title">{f.title}</p>
-                <p className="landing-fact-body">{f.body}</p>
-              </li>
+          <p className="landing-quiet-line landing-midnight-line">Your history lives on your own server.</p>
+          <p id="landing-sees" className="landing-sees-title landing-enter">
+            Who sees what
+          </p>
+          <dl className="landing-sees" aria-labelledby="landing-sees">
+            {whoSeesWhat().map(({ who, sees }) => (
+              <div key={who} className="landing-sees-row landing-enter">
+                <dt>{who}</dt>
+                <dd>{sees}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
         </section>
 
         <Row label="Get Fetch">
@@ -820,6 +855,9 @@ export function LandingPage({
         </a>
         <a href={LICENSE_URL} rel="noreferrer">
           GPL-3.0 licence
+        </a>
+        <a href={STILLS_URL} rel="noreferrer">
+          Film stills: Blender Foundation, CC BY
         </a>
       </footer>
     </div>

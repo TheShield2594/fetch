@@ -25,8 +25,9 @@
   <img src="docs/screenshots/first-run.png" alt="First-run setup: Server, Sources, Metadata and Experience, with a phone code for adding addons" width="49%" />
 </p>
 
-Rendered from the app's own Compose screens with made-up sample titles and artwork
-(`app/src/test/java/com/fetch/tv/screenshots/`). To regenerate them:
+Rendered from the app's own Compose screens with made-up sample titles
+(`app/src/test/java/com/fetch/tv/screenshots/`). The pictures in them are stills from Blender's
+open films ([credits](docs/third-party/film-stills.md)). To regenerate them:
 
 ```bash
 FETCH_SCREENSHOTS=1 ./gradlew :app:testDebugUnitTest --tests '*ReadmeScreenshots*'

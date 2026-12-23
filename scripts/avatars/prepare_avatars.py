@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn background-removed avatar renders into the files the TV and web panel ship.
+"""Turn cut-out avatars (see cut_sheet.py) into the files the TV and web panel ship.
 
 Each cut-out (a transparent PNG) is trimmed to its subject, scaled so the
 subject's longest side is FILL of the canvas, shrunk further if any of it would
@@ -7,7 +7,7 @@ fall outside the circle the apps clip avatars to, centred, and saved as a
 512x512 transparent WebP named after the source file.
 
     python3 scripts/avatars/prepare_avatars.py <cut-out dir> app/src/main/assets/avatars
-    cp app/src/main/assets/avatars/*.webp web/apps/web/public/avatars/
+    cp app/src/main/assets/avatars/*.webp desktop/src/main/resources/avatars/
 
 See docs/avatars.md for how the renders are made.
 """
@@ -21,7 +21,7 @@ SIZE = 512
 FILL = 0.74
 # Radius, as a share of SIZE, that the subject must stay inside.
 CIRCLE = 0.47
-# Alpha below this is the background remover's faint haze, not the subject.
+# Alpha below this is faint haze left around a cut-out, not the subject.
 HAZE = 10
 
 _yy, _xx = np.mgrid[0:SIZE, 0:SIZE]

@@ -24,6 +24,9 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 - **The TV's Trailers switch no longer needs TMDB metadata on.** The TV looks trailers up either way, so TV settings now always shows it. On a TV with this version, off stops every automatic trailer lookup.
 - **AI picks refresh weekly, as Discover says.** The server remade the first profile's picks, and dropped everyone else's, every day. `AI_REFRESH_INTERVAL_SEC` is now how often it checks whether they are due.
+- **New profile pictures.** All 40 are redrawn as flat white shapes in the style of the Fetch logo, each with a play button hidden in it. Profiles keep the picture they picked; a few of the lighter circles are darker so the white shows.
+- **The TV at the top of the front page shows Fetch.** Its screen has the TV app's Home on it instead of a stock sunset.
+- **The front page's TV shows real films.** Its sample titles now use stills from Blender's open films, credited in the footer, instead of one drawn sunset in different colours.
 - **Getting around on a phone.** Tapping the tab you are on goes back to the top, the header names the page once its title has scrolled away, a title's page keeps its name beside the close button, and a phone held sideways starts with the narrow menu.
 - **Room for titles in History on a phone.** Edit date, note and delete are now in one menu on each row.
 - **The installed app can be pinch-zoomed.** It used to block zoom, which left no way to reach 200% text (WCAG 1.4.4).
@@ -33,6 +36,10 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **"Ask a helper" reports are deleted.** The report a TV sends when someone presses Get help was kept until the TV or profile was removed. It now goes about a day after the session's hour is up.
 - **Error reports no longer say what you had open.** On a server with `SENTRY_DSN` set, title IDs, searches and share codes are taken out of addresses, and clicks and request contents aren't sent.
 - **What a kids profile watches is no longer sent to your AI provider.** Kids profiles get no AI picks, the Home folders assistant leaves out what they watched and rated, and Settings › AI recommendations now says what is sent for everyone else.
+- **The front page's privacy claims are accurate.** It said nothing about the evening left the house, though addons and TMDB see the titles you open. It now lists who sees what.
+- **The front page's evening adds up.** The episode you play at eight is the one you resume, and the times match the clock in the picture.
+- **The front page's invite tile fits on a phone.** Without an invite address its two lines ran into each other.
+- **Sparkle icons mean AI, and only AI.** They are gone from More like this, smart lists and TV setup.
 - **Crowded and cut-off controls on phones.** A title's main button, the Shelf's buttons and Library filters, the search on a list, the Calendar's controls, episode dates and Discover's reasons now fit, down to a 320px screen.
 - **Accessibility gaps against WCAG 2.2 AA.** Discover's lead and the front page's looping video have pause buttons, the TV overview table scrolls from the keyboard, and the front page's sign-in fields have a visible edge.
 

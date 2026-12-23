@@ -83,6 +83,7 @@ import com.fetch.tv.ui.util.recompositionHighlighter
 import com.fetch.tv.R
 import kotlinx.coroutines.delay
 import com.fetch.tv.ui.components.ImdbRatingSourceLabel
+import com.fetch.tv.ui.components.LocalWallClock
 import com.fetch.tv.ui.components.TrailerPlayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalConfiguration
@@ -774,13 +775,14 @@ private fun HeroTitleContent(
             val cachedLabel = stringResource(R.string.best_match_cached)
             val finishContext = LocalContext.current
             val kidsRules = LocalHeroKidsRules.current
+            val clock = LocalWallClock.current
             val doneByTemplate = stringResource(R.string.cw_done_by)
             val afterBedtime = stringResource(R.string.cw_ends_after_bedtime)
             // Worked out when the item is shown, not on a ticking clock.
             val leading = remember(preview.resumeTimeLeftText, preview.resumeRemainingMs, kidsRules, doneByTemplate, afterBedtime) {
                 val finish = heroFinishText(
                     remainingMs = preview.resumeRemainingMs,
-                    nowMs = System.currentTimeMillis(),
+                    nowMs = clock(),
                     zone = java.time.ZoneId.systemDefault(),
                     locale = java.util.Locale.getDefault(),
                     is24Hour = android.text.format.DateFormat.is24HourFormat(finishContext),

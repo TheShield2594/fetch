@@ -27,11 +27,25 @@ val LEGACY_PROFILE_AVATAR_COLORS: List<String> = listOf(
 )
 
 /**
+ * Bundled avatars' backgrounds from when their pictures were in full colour, and the shade each
+ * has now. The pictures are white, which these were too light for, and picking an avatar saves its
+ * background as the profile's colour, so profiles still hold the old ones.
+ */
+private val RETIRED_AVATAR_BACKGROUNDS: Map<String, String> = mapOf(
+    "#F9A825" to "#C25E00", // Dinosaur
+    "#7CB342" to "#558B2F", // Sloth
+    "#689F38" to "#558B2F", // Cactus
+    "#26A69A" to "#00796B"  // Monkey, Rainbow
+)
+
+/**
  * The colour to draw for a stored [hex]: a colour from the old bright palette becomes its muted
- * counterpart, so a profile made before the change is drawn like one made after it. Anything else
+ * counterpart, and an avatar's old background its darker one, so a profile made before the change
+ * is drawn like one made after it. Anything else
  * (a colour from the current palette, or one chosen elsewhere) is returned as stored.
  */
 fun profileAvatarColor(hex: String): String {
-    val index = LEGACY_PROFILE_AVATAR_COLORS.indexOfFirst { it.equals(hex.trim(), ignoreCase = true) }
-    return if (index >= 0) PROFILE_AVATAR_COLORS[index] else hex
+    val stored = hex.trim()
+    val index = LEGACY_PROFILE_AVATAR_COLORS.indexOfFirst { it.equals(stored, ignoreCase = true) }
+    return if (index >= 0) PROFILE_AVATAR_COLORS[index] else RETIRED_AVATAR_BACKGROUNDS[stored.uppercase()] ?: hex
 }

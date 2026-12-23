@@ -452,7 +452,6 @@
   width: 84px;
   height: 84px;
   border-radius: 50%;
-  background: var(--surface-strong);
 }
 
 .landing-lock {
@@ -461,26 +460,6 @@
   right: 12px;
   width: 15px;
   height: auto;
-  color: var(--text-dim);
-}
-
-.landing-fact {
-  width: 300px;
-  padding: 22px;
-  background: transparent;
-}
-
-.landing-fact-title {
-  margin: 0;
-  font-size: var(--landing-fs-fact);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.landing-fact-body {
-  margin: 8px 0 0;
-  font-size: var(--landing-fs-body);
-  line-height: 1.5;
   color: var(--text-dim);
 }
 
@@ -659,6 +638,24 @@
   text-wrap: balance;
 }
 
+/* The resume line in dots: twelve characters across, 82 dots by 7, sized by its
+   height so both lines share one dot. */
+.landing-resume {
+  margin: 28px 0 0;
+  display: grid;
+  gap: 20px;
+}
+
+.landing-resume-dots {
+  height: min(60px, calc((100vw - 2 * var(--landing-gutter)) * 7 / 84));
+  width: auto;
+  justify-self: start;
+}
+
+.landing-resume-left {
+  color: var(--text-dim);
+}
+
 /* ── Press Play: the remote beside the copies ────────────────────────────── */
 
 .landing-play {
@@ -769,19 +766,35 @@ button.landing-remote {
   max-width: 18ch;
 }
 
-.landing-facts {
+.landing-sees-title {
   margin: 40px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 40px;
+  font-size: var(--landing-fs-fact);
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.landing-facts .landing-fact {
-  padding: 0;
-  width: min(300px, 100%);
-  border: 0;
+.landing-sees {
+  margin: 12px 0 0;
+  max-width: 760px;
+  font-size: var(--landing-fs-body);
+  line-height: 1.5;
+}
+
+.landing-sees-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 4px 24px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border-strong);
+}
+
+.landing-sees dt {
+  font-weight: 650;
+}
+
+.landing-sees dd {
+  margin: 0;
+  color: var(--text-dim);
 }
 
 /* ── Rows arriving (useRowEntrance) ──────────────────────────────────────── */
@@ -868,9 +881,25 @@ button.landing-remote {
     height: 56px;
   }
 
+  .landing-sees-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .landing-alt {
     flex-direction: row;
     align-items: center;
+  }
+
+  /* With no address to write to, the tile says who to ask: two lines, so it
+     grows to hold them. */
+  div.landing-alt {
+    height: auto;
+    min-height: 68px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    padding-block: 12px;
   }
 
   /* A link's subtitle is extra on a phone; the unconfigured invite tile's is its only

@@ -25,6 +25,7 @@ JAVA_HOME="${JAVA_HOME:?Set JAVA_HOME to a JDK 17 or newer}"
 WORK="${1:-$(mktemp -d)}"
 mkdir -p "$WORK"
 cd "$WORK"
+WORK="$PWD"
 
 tarball="java-atk-wrapper-$VERSION.tar.gz"
 [ -f "$tarball" ] || curl -fsSLO "https://download.gnome.org/sources/java-atk-wrapper/${VERSION%.*}/$tarball"
@@ -46,10 +47,11 @@ PY
 
 # --release 17: the bundled runtime's version.
 "$JAVA_HOME/bin/javac" --release 17 -nowarn -d ../classes wrapper/org/GNOME/Accessibility/*.java
-mkdir -p "$ROOT/desktop/libs" "$ROOT/desktop/resources/linux-x64"
-"$JAVA_HOME/bin/jar" --create --date=2025-01-01T00:00:00Z --file "$ROOT/desktop/libs/java-atk-wrapper.jar" -C ../classes org
+# Both stay in the work folder until the checks at the end pass.
+jar="$WORK/java-atk-wrapper.jar"
+so="$WORK/libatk-wrapper.so"
+"$JAVA_HOME/bin/jar" --create --date=2025-01-01T00:00:00Z --file "$jar" -C ../classes org
 
-so="$ROOT/desktop/resources/linux-x64/libatk-wrapper.so"
 # shellcheck disable=SC2046
 gcc -shared -fPIC -O2 -s -o "$so" jni/src/*.c \
     -DGLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_2_56 -DGLIB_VERSION_MAX_ALLOWED=GLIB_VERSION_2_56 \
@@ -67,4 +69,6 @@ if grep -qE 'g_once_init_(enter|leave)_pointer' <<<"$symbols"; then
   echo "The library needs GLib 2.80." >&2
   exit 1
 fi
-sha256sum "$ROOT/desktop/libs/java-atk-wrapper.jar" "$so"
+install -D -m 644 "$jar" "$ROOT/desktop/libs/java-atk-wrapper.jar"
+install -D -m 755 "$so" "$ROOT/desktop/resources/linux-x64/libatk-wrapper.so"
+sha256sum "$ROOT/desktop/libs/java-atk-wrapper.jar" "$ROOT/desktop/resources/linux-x64/libatk-wrapper.so"

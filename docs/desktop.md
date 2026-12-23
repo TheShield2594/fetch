@@ -42,7 +42,7 @@ is the safer choice).
 ## Screen readers
 
 Fetch works with [Orca](https://orca.gnome.org): it reads each control as the keyboard focus
-reaches it. Java on Linux has no screen reader support of its own, so the packages bundle GNOME's
+reaches it (the last one, when you move through several quickly). Java on Linux has no screen reader support of its own, so the packages bundle GNOME's
 java-atk-wrapper, loaded only when the desktop says assistive technology is in use.
 
 - Start Orca before Fetch. If Fetch is already open, restart it.

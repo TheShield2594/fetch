@@ -24,6 +24,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.focusGroup
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -510,11 +512,17 @@ private fun ExperienceModeCard(
  */
 @Composable
 fun EssentialAddonSetup(state: AppState, onSkip: () -> Unit) {
+    // It can appear over Home while something there has the focus, and Enter would still press that.
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { first.requestFocus() }
+    }
     SetupLayer {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
-            modifier = Modifier.fillMaxSize().padding(72.dp)
+            modifier = Modifier.fillMaxSize().focusRequester(first).focusGroup().padding(72.dp)
         ) {
             Text(tr("Set up addons"), style = MaterialTheme.typography.headlineLarge, color = FetchPalette.TextPrimary)
             Text(tr("Install one addon to start streaming. You can add more later from Addons."), color = FetchPalette.TextSecondary)

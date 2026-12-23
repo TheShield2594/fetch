@@ -101,6 +101,14 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Switches the profile between Essential and Advanced; false when it wasn't saved.
+    func saveEssential(_ essential: Bool) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in
+            self.setEssential(essential: essential, completion: completion)
+        }
+        return saved.boolValue
+    }
+
     /// Picks a synced setting's choice on the website; false when it wasn't saved.
     func setSynced(feature: String, key: String, choice: String) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in
@@ -203,6 +211,13 @@ extension FetchKit {
     /// The lines of an addon's subtitle file, for the player's Sync Line.
     func subtitleLines(url: String) async throws -> [SubtitleLineSummary] {
         try await bridge { completion in self.subtitleLines(url: url, completion: completion) }
+    }
+
+    /// Auto Sync for the addon subtitle at `url`, against a text track inside the video.
+    func autoSync(url: String, offered: [AddonSubtitleSummary], thorough: Bool, toleranceMs: Int) async throws -> AutoSyncSession {
+        try await bridge { completion in
+            self.autoSync(url: url, offered: offered, thorough: thorough, toleranceMs: Int32(toleranceMs), completion: completion)
+        }
     }
 
     /// A Stremio link code for `importFromStremio(code:)`, and the page a phone approves it on.

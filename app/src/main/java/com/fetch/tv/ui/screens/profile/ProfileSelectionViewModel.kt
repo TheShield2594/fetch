@@ -3,6 +3,8 @@ package com.fetch.tv.ui.screens.profile
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fetch.tv.data.history.ViewingActivityEntry
+import com.fetch.tv.data.history.viewingActivity
 import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.core.sync.ProfileSettingsSyncService
 import com.fetch.tv.core.sync.ProfileSyncService

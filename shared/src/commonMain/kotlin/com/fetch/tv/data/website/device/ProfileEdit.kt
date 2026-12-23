@@ -1,7 +1,10 @@
 package com.fetch.tv.data.website.device
 
+import com.fetch.tv.core.parental.ApprovedTitle
 import com.fetch.tv.core.parental.CertificationLevel
 import com.fetch.tv.core.parental.KidsRules
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -28,7 +31,9 @@ data class ProfileEdit(
     /** Bedtime's start, in minutes after midnight; null for none. Bedtime ends at [BEDTIME_END_MINUTE]. */
     val bedtimeStartMinute: Int? = null,
     /** At the limit, stop right away rather than let the title finish. */
-    val hardStop: Boolean = false
+    val hardStop: Boolean = false,
+    /** Only the titles a parent approved show ([KidsRules.approvedTitlesOnly]). */
+    val approvedTitlesOnly: Boolean = false
 ) {
     /** Whether the profile has limits: the parent's PIN gate guards it ([com.fetch.tv.core.parental.ParentPinGate]). */
     val isRestricted: Boolean get() = isKidsProfile || maxRating != null
@@ -45,7 +50,7 @@ data class ProfileEdit(
      * thought to be in the slot (null for a new one), so an edit never lands on a profile that
      * took the slot meanwhile. The kids rules go with a kids profile, stamped [changedAtMillis]
      * so the website settles them against another writer's; rules this editor doesn't change
-     * (approved titles, the autoplay cap, YouTube Kids) are left out and stay as they are.
+     * (the approved titles themselves, the autoplay cap, YouTube Kids) are left out and stay as they are.
      */
     fun body(isPrimary: Boolean, expectedProfileId: String?, changedAtMillis: Long): JsonObject = buildJsonObject {
         put("name", name.trim())
@@ -67,6 +72,7 @@ data class ProfileEdit(
                         put("bedtimeEndMinute", BEDTIME_END_MINUTE)
                     }
                     put("hardStop", hardStop)
+                    put("approvedTitlesOnly", approvedTitlesOnly)
                     put("updatedAt", Instant.fromEpochMilliseconds(changedAtMillis).toString())
                 }
             }
@@ -96,6 +102,23 @@ data class ProfileEdit(
         /** Bedtime always ends at 7:00, as on the Android TV. */
         const val BEDTIME_END_MINUTE = 7 * 60
 
+        /**
+         * The body that changes only [titles], the kids profile's approved ones, of the website
+         * profile [expectedProfileId]. Not stamped: the list was just read, so the website takes
+         * it as changed now whatever this device's clock says.
+         */
+        fun approvalsBody(expectedProfileId: String, titles: List<ApprovedTitle>): JsonObject = buildJsonObject {
+            put("expectedProfileId", expectedProfileId)
+            putJsonObject("parental") {
+                putJsonObject("kidsRules") {
+                    put("approvedTitles", approvals.encodeToJsonElement(ListSerializer(ApprovedTitle.serializer()), titles))
+                }
+            }
+        }
+
+        /** With every field: the website refuses a title without its type. */
+        private val approvals = Json { encodeDefaults = true }
+
         /** The editor's starting point for [profile]. */
         fun of(profile: DeviceProfile): ProfileEdit {
             val rules = profile.kidsRules ?: KidsRules.Default
@@ -109,7 +132,8 @@ data class ProfileEdit(
                 allowUnrated = profile.allowUnrated,
                 dailyMinutes = rules.dailyMinutes,
                 bedtimeStartMinute = rules.bedtimeStartMinute,
-                hardStop = rules.hardStop
+                hardStop = rules.hardStop,
+                approvedTitlesOnly = rules.approvedTitlesOnly
             )
         }
     }

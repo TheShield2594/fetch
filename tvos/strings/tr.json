@@ -513,5 +513,17 @@
   "Last error: %@": "Son hata: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Her eklentinin kaynak, katalog ve ayrıntılar için son %@ isteği üzerinden",
   "Response time": "Yanıt süresi",
-  "Last success": "Son başarı"
+  "Last success": "Son başarı",
+  "Louder": "Daha yüksek",
+  "Quieter": "Daha alçak",
+  "The highest quality to play, when the video and this device have it": "Video ve bu cihaz destekliyorsa oynatılacak en yüksek kalite",
+  "Up to %@p": "En fazla %@p",
+  "%@ watched": "%@ izlendi",
+  "%@’s viewing activity": "%@ izleme etkinliği",
+  "Viewing activity": "İzleme etkinliği",
+  "Finished": "Bitti",
+  "Nothing watched on this profile yet.": "Bu profilde henüz hiçbir şey izlenmedi.",
+  "Couldn’t load this. Check your connection and try again.": "Yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+  "Tab bar": "Sekme çubuğu",
+  "Show its tab at the top of the screen.": "Sekmesini ekranın üstünde göster."
 }

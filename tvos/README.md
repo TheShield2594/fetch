@@ -60,6 +60,15 @@ Once signed in, as on the Android TV app:
   (set from the profile itself; changed, removed or the profile deleted with the current PIN).
   The website decides who may: a kids profile can't add a profile or loosen a limit, and the
   last grown-up profile stays one.
+- A profile's page there also has the Android TV's **Copy settings** (another profile's synced
+  settings, once, and if you choose the API keys this one lacks; addons, the Home layout, hidden
+  titles, history, library and the PIN stay as they are) and **Viewing activity** (what it finished
+  or stopped part way through, newest first). A kids profile's has **Approved titles only** and
+  its **Always allowed titles**. With the main profile open, hold Select on a poster for **Parental
+  limits for this title**, which allows it for a kids profile whatever its rating. From another
+  profile, another's activity, and changes to a profile with limits, ask for the main profile's PIN
+  when it has one. A profile with a PIN of its own must have been opened with it here first.
+  The Android TV's per-title "hidden" list stays on that TV, so it isn't offered here.
 - **Addons** are each profile's list on the website (a profile set to use the main profile's
   addons uses those). Adding, removing, reordering or disabling them here goes back to the
   website; a disabled addon stays in the list under **Disabled**, to enable again. When
@@ -251,7 +260,13 @@ ratings and Anime Skip each take an API key (or Client ID) typed here: signed in
 the profile on the website, where its other devices read it; without a website it stays on this
 Apple TV, so TMDB's details, artwork, Discover and cast pages work without one.
 
-Not yet on Apple TV: the Android TV's settings with no Apple TV page (badge packs, card sizes, the sidebar).
+**Layout › Poster card** follows the Android TV's card **Width** (Balanced is the size posters always
+had here; grids fit more or fewer across) and **Corner radius** (Theme keeps tvOS's own card; a
+Simple profile keeps its big cards). **Layout › Tab bar** shows or hides the Discover and Library
+tabs, the Android TV's sidebar switches. Its switch to start with the sidebar collapsed has no
+counterpart: tvOS hides the tab bar by itself.
+
+Not yet on Apple TV: the Android TV's settings with no Apple TV page (badge packs).
 
 ## Trakt
 
@@ -549,10 +564,10 @@ In mpv:
   timing (earlier or later by a quarter second, for this video, or **Sync Line**: press Sync
   when you hear a line, then pick that line from the addon subtitle's file, and the delay is set
   to match, as on the Android TV; it reads the file, so it needs an addon's subtitles, not the
-  video's own), the file's chapters when it has
+  video's own; **Auto Sync** below does it by itself), the file's chapters when it has
   them, the aspect ratio (the Android TV's Fit, Crop, Stretch, Slight and Cinema Zoom, Fit Height
   and Fit Width, for this video), the playback speed (¼× to 3×, for this video), the sleep timer,
-  Night mode and **Stream info** (the video's and the audio's format, bitrate, buffer and decoder).
+  Night mode, **Amplification** and **Stream info** (the video's and the audio's format, bitrate, buffer and decoder).
   ASS subtitles keep their own styling; only their size follows. The audio and subtitles chosen
   there are kept for the title on this Apple TV, as the Android TV keeps them, and found again in
   the next episode or another release (same language, then the name, channels and codec).
@@ -652,8 +667,23 @@ In both players:
   mpv. **Night mode** is in its menu too, on a file it reads itself (MP4, MOV): an audio tap
   runs the Android TV's compressor and limiter on the sound (the numbers from shared
   `AudioDynamics`), only while Night mode is on, so with it off the sound (Atmos included) is
-  untouched. Apple's player gives an HLS stream's sound no way in, so while Night mode is on an
-  HLS stream opens in mpv, which compresses it.
+  untouched. Apple's player gives an HLS stream's sound no way in, so while Night mode or a boost
+  is on an HLS stream opens in mpv, which does both.
+- **Amplification (PCM)**, in both players: the Android TV's volume boost, 0 to 10 dB through a
+  limiter (mpv's filters, or Night mode's audio tap). It lasts for what you're watching, the
+  episodes after it included, unless **Persist between sessions** keeps it on this Apple TV.
+- **Auto Sync** (Settings › Playback › Auto Sync Subtitles, off until turned on, kept on this Apple
+  TV) moves an addon's subtitle to match a text subtitle inside the video, as on the Android TV and
+  with the desktop's engine (shared `core/player/autosync`). mpv plays the video's own track
+  hidden beside the one showing, and what it says is compared as you watch, so the first match
+  takes a few minutes of dialogue; a plain shift becomes the delay, anything else a re-timed copy
+  of the file. When the one chosen matches nothing, up to eight others in its language are tried. **Tolerance** and
+  **Thorough search** are the Android TV's. It needs a text track in the video (an image one, PGS
+  or VobSub, has no lines to read) and mpv, which is where addon subtitles play; setting the delay
+  yourself ends it.
+- **Resume from where?** is asked when a title would resume from a newer position set elsewhere
+  (a tracker, a media server, another device) more than two minutes from where this Apple TV
+  stopped it, once per title while the app is open, as on the Android TV.
 - **Audio language.** The file's audio track in the profile's Preferred audio language (the
   Apple TV's languages, the title's original one from TMDB, or a chosen one), else the
   Secondary one, else the file's default, as on the Android TV: mpv's `alang` and its track
@@ -772,6 +802,12 @@ After as many videos in a row as "Are You Still Watching?" is set to, it asks fi
 next video** in Settings › YouTube turns the countdown off. A kids profile's screen time counts
 YouTube too, and nothing starts once it's used up.
 
+**Video quality** in Settings › YouTube is the most a video plays in (720p to 2160p; 2160p until
+changed, where the Android TV starts at 1080p), and **Quality** in the player's transport bar picks a size
+for the video playing: Auto, or one of the sizes its HLS stream lists. Apple's player can only be
+held under a size, so on a slow link it can still drop lower. YouTube gives some videos as a single
+file, which has one size and no Quality menu.
+
 Two more switches there start off, as on the Android TV: **Community titles and thumbnails**
 (DeArrow, asked by the start of the video id's hash) and **Show dislike counts** (Return YouTube
 Dislike, which is told the videos you play; the counts show beside Like and Dislike).
@@ -781,7 +817,6 @@ with captions on in that language, as on the Android TV.
 
 Not yet as on the Android TV:
 
-- A quality choice. The stream YouTube gives Apple's player picks its own quality.
 - A queue ("Play next", "Add to queue") and the cards' long-press menu.
 - The subtitle style for captions.
 
@@ -831,7 +866,14 @@ sources from a phone, as the Android TV's first-run sources step.
 **Don't wait for slow addons** (8 s), which bound how long each addon's sources are waited for,
 and **Clear Continue Watching cache** (its TMDB art and the episode lists Next Up uses, read again;
 progress stays). Kept on this Apple TV. Catalog and detail requests keep the Apple TV's own 15 s
-limit; the Android TV's performance switches and Experience mode aren't here.
+limit; the Android TV's performance switches aren't here.
+
+**Experience mode**, at the top of that page, is the profile's own from the Android TV (synced, or
+kept here without a website; Advanced until it's set). Essential hides the settings for tuning and
+changes none of them: Playback becomes the Android TV's Playback basics, Layout, TMDB, MDBList
+ratings, Ambient Mode and Advanced keep only their basics, and Details, Anime Skip, Tracking's
+sources, Home rows, Home folders, Filter rows, YouTube's settings and moving addons are left out.
+Settings' search follows it. Trackers can still be connected and disconnected.
 
 Its **Network tests** run the Android TV's stream speed test on the link last played (kept in
 memory while the app runs, never saved): the server's name, the file's average bitrate (its size

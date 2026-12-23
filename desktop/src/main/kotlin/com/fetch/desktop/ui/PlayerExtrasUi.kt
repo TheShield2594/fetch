@@ -96,7 +96,7 @@ class PlayerSessionExtras {
     /** Re-timed copies Auto Sync loaded into mpv (file path → the addon subtitle's URL). */
     val syncedFiles = androidx.compose.runtime.mutableStateMapOf<String, String>()
     /** What Auto Sync did for each addon subtitle, so choosing one again reapplies it at once. */
-    val syncResults = mutableMapOf<String, com.fetch.desktop.player.autosync.TimeMap>()
+    val syncResults = mutableMapOf<String, com.fetch.tv.core.player.autosync.TimeMap>()
     /** The Skip button is on screen (subtitles move up out of its way). */
     var skipVisible by mutableStateOf(false)
     /** Where a marker recorded here goes on IntroDB; null hides the Mark button (no API key or IMDb id). */
@@ -789,11 +789,11 @@ private fun SubtitleLineSyncPanel(session: PlayerSession, capturedMs: Long, modi
     val extras = session.extras
     val track = mpv.tracks.firstOrNull { it.type == "sub" && it.selected }
     val file = track?.takeIf { it.external }?.externalFilename
-    val cues by produceState<List<com.fetch.desktop.player.autosync.Cue>?>(null, file) {
+    val cues by produceState<List<com.fetch.tv.core.player.autosync.Cue>?>(null, file) {
         value = if (file == null) emptyList() else withContext(Dispatchers.IO) {
             val raw = if (file.startsWith("http://") || file.startsWith("https://")) downloadSubtitle(file)
             else runCatching { java.io.File(file.removePrefix("file://")).readText() }.getOrNull()
-            raw?.let { com.fetch.desktop.player.autosync.CueParser.parse(it) }.orEmpty()
+            raw?.let { com.fetch.tv.core.player.autosync.CueParser.parse(it) }.orEmpty()
         }
     }
     val (lines, nearest) = remember(cues, capturedMs) {

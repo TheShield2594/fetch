@@ -390,14 +390,14 @@ struct HomeView: View {
                 if !simpleWatching.isEmpty {
                     PosterRow(title: tr("Continue Watching"), items: simpleWatching) { item in
                         PosterCard(name: item.name, poster: item.poster, fallback: item.posterFallback, caption: watchingCaption(item),
-                                   progress: item.upNext ? nil : item.fraction, width: Self.simpleCardWidth) {
+                                   progress: item.upNext ? nil : item.fraction, fixedWidth: Self.simpleCardWidth) {
                             openWatching(item)
                         }
                     }
                 }
                 if !simpleWatchlist.isEmpty {
                     PosterRow(title: tr("Watchlist"), items: simpleWatchlist) { meta in
-                        PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, width: Self.simpleCardWidth) {
+                        PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, fixedWidth: Self.simpleCardWidth) {
                             path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                         }
                     }

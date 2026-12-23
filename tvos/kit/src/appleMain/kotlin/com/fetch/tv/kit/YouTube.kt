@@ -149,8 +149,18 @@ class YouTubeSettingsSummary(
     val homeRow: Boolean,
     val autoplay: Boolean,
     val deArrow: Boolean,
-    val returnDislike: Boolean
+    val returnDislike: Boolean,
+    /** The tallest picture to play, one of [YouTubeVideoHeights.options]. */
+    val maxVideoHeight: Int
 )
+
+/** The heights Settings › YouTube › Video quality offers, the Android TV's. */
+object YouTubeVideoHeights {
+    val options: List<Int> = listOf(720, 1080, 1440, 2160)
+
+    /** No cap in practice: YouTube has nothing taller for Apple's player. The Android TV starts at 1080. */
+    internal const val DEFAULT = 2160
+}
 
 /** The keys [FetchKit.setYouTubeSetting] takes. */
 object YouTubeSettingKeys {
@@ -313,6 +323,7 @@ internal data class YouTubeProfileSettings(
     val autoplay: Boolean = true,
     val deArrow: Boolean = false,
     val returnDislike: Boolean = false,
+    val maxVideoHeight: Int = YouTubeVideoHeights.DEFAULT,
     // Captions start off, and once picked come back in that language, as on the Android TV.
     val captionsOn: Boolean = false,
     val captionLanguage: String? = null,
@@ -434,8 +445,13 @@ internal class YouTubeKit(
         val a = auth.load(slot())
         return YouTubeSettingsSummary(
             a.signedIn, a.accountName, s.sponsorBlock, s.watchHistory, s.showShorts, s.showLive, s.hideWatched, s.homeRow,
-            s.autoplay, s.deArrow, s.returnDislike
+            s.autoplay, s.deArrow, s.returnDislike,
+            s.maxVideoHeight.takeIf { it in YouTubeVideoHeights.options } ?: YouTubeVideoHeights.DEFAULT
         )
+    }
+
+    fun setMaxVideoHeight(height: Int) {
+        if (height in YouTubeVideoHeights.options) saveSettings(settings().copy(maxVideoHeight = height))
     }
 
     fun set(key: String, on: Boolean) {

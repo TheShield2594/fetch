@@ -506,5 +506,17 @@
   "Last error: %@": "最近的错误：%@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "基于每个扩展最近 %@ 次片源、目录和详情请求",
   "Response time": "响应时间",
-  "Last success": "上次成功"
+  "Last success": "上次成功",
+  "Louder": "调高",
+  "Quieter": "调低",
+  "The highest quality to play, when the video and this device have it": "视频和此设备支持时播放的最高画质",
+  "Up to %@p": "最高 %@p",
+  "%@ watched": "已观看 %@",
+  "%@’s viewing activity": "%@的观看记录",
+  "Viewing activity": "观看记录",
+  "Finished": "已看完",
+  "Nothing watched on this profile yet.": "此个人资料尚未观看任何内容。",
+  "Couldn’t load this. Check your connection and try again.": "无法加载。请检查网络连接后重试。",
+  "Tab bar": "标签栏",
+  "Show its tab at the top of the screen.": "在屏幕顶部显示其标签。"
 }

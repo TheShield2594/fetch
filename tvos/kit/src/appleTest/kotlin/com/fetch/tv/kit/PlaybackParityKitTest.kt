@@ -83,10 +83,22 @@ class PlaybackParityKitTest {
     @Test
     fun `night mode puts the compressor in and takes it out`() {
         val kit = kit(TestScope())
-        val on = kit.nightModeCommands(true)
+        val on = kit.audioDynamicsCommands(nightMode = true, boostDb = 0)
         assertEquals(2, on.size)
         assertTrue(on[1].last().contains("acompressor"))
-        assertEquals(listOf(listOf("af", "remove", "@fetchdynamics")), kit.nightModeCommands(false))
+        assertEquals(listOf(listOf("af", "remove", "@fetchdynamics")), kit.audioDynamicsCommands(nightMode = false, boostDb = 0))
+    }
+
+    @Test
+    fun `the volume boost goes through the limiter - with or without night mode - and stops at ten dB`() {
+        val kit = kit(TestScope())
+        val boosted = kit.audioDynamicsCommands(nightMode = false, boostDb = 6)[1].last()
+        assertTrue(boosted.contains("alimiter=level_in=1.99"))
+        assertFalse(boosted.contains("acompressor"))
+        assertTrue(kit.audioDynamicsCommands(nightMode = true, boostDb = 6)[1].last().contains("acompressor"))
+        assertEquals(kit.audioDynamicsCommands(false, 10), kit.audioDynamicsCommands(false, 40))
+        assertEquals(1f, NightModeDynamics.boostGain(0))
+        assertEquals(NightModeDynamics.boostGain(10), NightModeDynamics.boostGain(40))
     }
 
     @Test

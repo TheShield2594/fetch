@@ -32,17 +32,17 @@ struct SyncedSettingsView: View {
                     }
                 }
             }
-            if page == "home" {
+            if page == "home" && !store.isEssential {
                 Section {
                     NavigationLink("Hidden from Up Next") { HiddenNextUpView() }
                 } footer: {
                     Text("Shows you removed from Continue Watching. Ones removed from this version on come back on their own when you watch more or a new episode airs; ones removed before need Restore.")
                 }
             }
-            if page == "tmdb", let first = sections.first?.rows.first, first.isToggle, !first.on {
+            if page == "tmdb", !store.isEssential, let first = sections.first?.rows.first, first.isToggle, !first.on {
                 Text("Turn on TMDB above to change these settings.").foregroundStyle(.secondary)
             }
-            if page == "mdblist", let first = sections.first?.rows.first, first.isToggle, !first.on {
+            if page == "mdblist", !store.isEssential, let first = sections.first?.rows.first, first.isToggle, !first.on {
                 Text("Turn on MDBList above to change these settings.").foregroundStyle(.secondary)
             }
         }

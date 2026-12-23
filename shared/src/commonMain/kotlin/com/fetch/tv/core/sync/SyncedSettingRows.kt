@@ -1,5 +1,6 @@
 package com.fetch.tv.core.sync
 
+import com.fetch.tv.domain.model.THEME_CARD_CORNER_RADIUS
 import com.fetch.tv.core.player.PlayerDisplaySettings
 import com.fetch.tv.core.player.SyncedSubtitleStyle
 import com.fetch.tv.domain.model.MDBListSettings
@@ -50,8 +51,12 @@ sealed class SyncedSettingRow(val feature: String, val key: String, val title: S
         /** The label of a stored value that isn't one of [options] (a colour picked elsewhere). */
         val otherLabel: String? = null,
         /** A switch in the same feature each choice turns off (the system caption style, once the app's own is changed). */
-        val turnsOff: String? = null
+        val turnsOff: String? = null,
+        /** A second int key in the same feature written from each [numeric] choice (a card's height, from its width). */
+        val linked: Linked? = null
     ) : SyncedSettingRow(feature, key, title, subtitle, needs)
+
+    class Linked(val key: String, val from: (Int) -> Int)
 
     /** One choice; [value] "" is the setting not stored at all. */
     class Option(val value: String, val label: String = "")
@@ -131,6 +136,25 @@ object SyncedSettingRows {
         else -> emptyList()
     }
 
+    /**
+     * What Essential mode keeps of a page (docs/essential-mode.md, and the Android TV's Essential
+     * pages): the basics by key, in the page's order; nothing for a page it hides.
+     */
+    fun essentialPage(id: String): List<SyncedSettingSection> {
+        val keys = when (id) {
+            HOME -> setOf("continue_watching_enabled", "continue_watching_sort_mode", "modern_landscape_posters_enabled",
+                "hide_unreleased_content", "trailer_enabled")
+            TMDB_PAGE -> setOf("tmdb_enabled")
+            MDBLIST_PAGE -> setOf("mdblist_enabled")
+            SUBTITLES_PAGE -> setOf("subtitle_mode", "subtitle_preferred_language", "subtitle_use_forced_subtitles")
+            else -> return emptyList()
+        }
+        // The Android TV has the trailers' switch on Layout, which here is on Details.
+        val sections = if (id == HOME) home + details else page(id)
+        return sections.map { section -> SyncedSettingSection(section.title, section.rows.filter { it.key in keys }) }
+            .filter { it.rows.isNotEmpty() }
+    }
+
     private val home = listOf(
         SyncedSettingSection("Continue Watching", listOf(
             SyncedSettingRow.Toggle(LAYOUT, "continue_watching_enabled", "Show Continue Watching",
@@ -186,6 +210,24 @@ object SyncedSettingRows {
             SyncedSettingRow.Toggle(LAYOUT, "trailer_crop_to_fill", "Crop trailers to fill",
                 "Zoom background trailers on Home and details pages so they fill the frame. Turn off to see the whole picture with black bars.",
                 L.TRAILER_CROP_TO_FILL),
+        )),
+        SyncedSettingSection("Poster card", listOf(
+            SyncedSettingRow.Choice(LAYOUT, "poster_card_width_dp", "Width", null, listOf(
+                SyncedSettingRow.Option("104", "Compact"), SyncedSettingRow.Option("112", "Dense"),
+                SyncedSettingRow.Option("120", "Standard"), SyncedSettingRow.Option("126", "Balanced"),
+                SyncedSettingRow.Option("134", "Comfort"), SyncedSettingRow.Option("140", "Large")
+            ), SyncedLayoutSettings.DEFAULT_POSTER_WIDTH_DP.toString(), numeric = true, otherLabel = "Custom",
+                linked = SyncedSettingRow.Linked("poster_card_height_dp") { (it * 3 + 1) / 2 }),
+            SyncedSettingRow.Choice(LAYOUT, "poster_card_corner_radius_dp", "Corner radius", null, listOf(
+                SyncedSettingRow.Option(THEME_CARD_CORNER_RADIUS.toString(), "Theme"),
+                SyncedSettingRow.Option("0", "Sharp"), SyncedSettingRow.Option("4", "Subtle"), SyncedSettingRow.Option("8", "Classic"),
+                SyncedSettingRow.Option("12", "Rounded"), SyncedSettingRow.Option("16", "Pill")
+            ), THEME_CARD_CORNER_RADIUS.toString(), numeric = true, otherLabel = "Custom"),
+        )),
+        // The Android TV's sidebar entries; the Apple TV's tabs.
+        SyncedSettingSection("Tab bar", listOf(
+            SyncedSettingRow.Toggle(LAYOUT, "sidebar_discover_shown", "Discover", "Show its tab at the top of the screen.", L.SIDEBAR_DISCOVER_SHOWN),
+            SyncedSettingRow.Toggle(LAYOUT, "sidebar_library_shown", "Library", "Show its tab at the top of the screen.", L.SIDEBAR_LIBRARY_SHOWN),
         )),
     )
 
@@ -505,7 +547,11 @@ object SyncedSettingRows {
         if (value.isBlank() || (row.numeric && value.toIntOrNull() == null)) return settings
         val entry = if (row.numeric) buildJsonObject { put("type", "int"); put("value", value.toInt()) }
         else buildJsonObject { put("type", "string"); put("value", value) }
-        val chosen = turnedOff(with(settings, row.feature, row.key, entry), row.feature, row.turnsOff)
+        val written = with(settings, row.feature, row.key, entry)
+        val whole = row.linked?.let { linked ->
+            with(written, row.feature, linked.key, buildJsonObject { put("type", "int"); put("value", linked.from(value.toInt())) })
+        } ?: written
+        val chosen = turnedOff(whole, row.feature, row.turnsOff)
         return row.clears?.let { without(chosen, row.feature, it) } ?: chosen
     }
 

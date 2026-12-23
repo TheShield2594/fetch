@@ -5,10 +5,12 @@ import com.fetch.tv.domain.model.ContinueWatchingSortMode
 import com.fetch.tv.domain.model.DetailImdbRatingsVisibility
 import com.fetch.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.fetch.tv.domain.model.HomeImdbRatingsVisibility
+import com.fetch.tv.domain.model.THEME_CARD_CORNER_RADIUS
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * The profile's Home, row and title-page settings as its synced settings carry them
@@ -67,6 +69,14 @@ data class SyncedLayoutSettings(
     val showUnairedNextUp: Boolean = TvSyncDefaults.LayoutSettings.SHOW_UNAIRED_NEXT_UP,
     /** `trakt_settings.show_meta_comments`: a title page shows Trakt's comments. */
     val showMetaComments: Boolean = TvSyncDefaults.TraktSettings.SHOW_META_COMMENTS,
+    /** `poster_card_width_dp`: how wide a poster is, in the Android TV's dp. */
+    val posterWidthDp: Int = DEFAULT_POSTER_WIDTH_DP,
+    /** `poster_card_corner_radius_dp`; [THEME_CARD_CORNER_RADIUS] until one is picked. */
+    val posterCornerRadiusDp: Int = THEME_CARD_CORNER_RADIUS,
+    /** `sidebar_discover_shown`: Discover has its entry in the menu. */
+    val discoverShown: Boolean = TvSyncDefaults.LayoutSettings.SIDEBAR_DISCOVER_SHOWN,
+    /** `sidebar_library_shown`: so has the Library. */
+    val libraryShown: Boolean = TvSyncDefaults.LayoutSettings.SIDEBAR_LIBRARY_SHOWN,
 ) {
     /** The pattern for posters on [screen] ([CustomPosterScreens]), or null when it gets none. */
     fun customPosterPatternFor(screen: String): String? =
@@ -76,6 +86,9 @@ data class SyncedLayoutSettings(
         const val LAYOUT = "layout_settings"
         const val TRAKT = "trakt_settings"
 
+        /** The Android TV's `DEFAULT_POSTER_CARD_WIDTH_DP`. */
+        const val DEFAULT_POSTER_WIDTH_DP = 126
+
         /** From a profile's synced settings (`{"features":{...}}`); the defaults for what isn't there. */
         fun of(settings: JsonObject): SyncedLayoutSettings {
             val features = settings["features"] as? JsonObject
@@ -83,6 +96,7 @@ data class SyncedLayoutSettings(
             val trakt = features?.get(TRAKT) as? JsonObject
             fun raw(feature: JsonObject?, key: String) = (feature?.get(key) as? JsonObject)?.get("value") as? JsonPrimitive
             fun flag(key: String, default: Boolean) = raw(layout, key)?.booleanOrNull ?: default
+            fun number(key: String): Int? = raw(layout, key)?.takeIf { !it.isString }?.longOrNull?.toInt()
             fun text(key: String): String? = raw(layout, key)?.takeIf { it.isString }?.contentOrNull
             val d = SyncedLayoutSettings()
             return SyncedLayoutSettings(
@@ -108,6 +122,10 @@ data class SyncedLayoutSettings(
                 preferExternalMetaAddon = flag("prefer_external_meta_addon_detail", d.preferExternalMetaAddon),
                 showUnairedNextUp = flag("show_unaired_next_up", d.showUnairedNextUp),
                 showMetaComments = raw(trakt, "show_meta_comments")?.booleanOrNull ?: d.showMetaComments,
+                posterWidthDp = number("poster_card_width_dp")?.takeIf { it > 0 } ?: d.posterWidthDp,
+                posterCornerRadiusDp = number("poster_card_corner_radius_dp") ?: d.posterCornerRadiusDp,
+                discoverShown = flag("sidebar_discover_shown", d.discoverShown),
+                libraryShown = flag("sidebar_library_shown", d.libraryShown),
             )
         }
 

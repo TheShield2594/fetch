@@ -112,7 +112,7 @@ struct TrackerSection: View {
                     }
                     .disabled(importing)
                 }
-                if tracker == .mdblist {
+                if tracker == .mdblist && !store.isEssential {
                     NavigationLink(tr("Library lists")) { MdbListLibraryListsView() }
                 }
                 Button(tr("Disconnect %@", name), role: .destructive) { confirmSignOut = true }

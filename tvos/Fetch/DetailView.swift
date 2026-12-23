@@ -19,6 +19,7 @@ struct DetailView: View {
     var manual = false
 
     @EnvironmentObject private var store: AddonStore
+    @Environment(\.cardMetrics) private var metrics
     /// Handed on to the sources this page opens itself, for the card that ends a movie.
     @Environment(\.openRoute) private var openRoute
     @State private var meta: MetaDetail?
@@ -363,9 +364,9 @@ struct DetailView: View {
                             NavigationLink(value: Route.detail(type: item.type, id: item.id, name: item.name)) {
                                 PosterLabel(name: item.name, poster: item.poster, fallback: item.posterFallback)
                             }
-                            .buttonStyle(.card)
+                            .posterButton()
                             .posterActions(item)
-                            Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
+                            Text(item.name).font(.caption).lineLimit(1).frame(width: metrics.posterWidth, alignment: .leading)
                         }
                     }
                 }
@@ -376,9 +377,9 @@ struct DetailView: View {
                             NavigationLink(value: Route.detail(type: item.type, id: item.id, name: item.name)) {
                                 PosterLabel(name: item.name, poster: item.poster, fallback: item.posterFallback)
                             }
-                            .buttonStyle(.card)
+                            .posterButton()
                             .posterActions(item, notInterested: true)
-                            Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
+                            Text(item.name).font(.caption).lineLimit(1).frame(width: metrics.posterWidth, alignment: .leading)
                         }
                     }
                 }

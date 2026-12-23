@@ -506,5 +506,17 @@
   "Last error: %@": "直近のエラー: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "各アドオンのソース、カタログ、詳細に対する直近%@件のリクエストの集計",
   "Response time": "応答時間",
-  "Last success": "最後の成功"
+  "Last success": "最後の成功",
+  "Louder": "大きく",
+  "Quieter": "小さく",
+  "The highest quality to play, when the video and this device have it": "動画とこのデバイスが対応している場合に再生する最高画質",
+  "Up to %@p": "最大%@p",
+  "%@ watched": "%@ 視聴済み",
+  "%@’s viewing activity": "%@の視聴履歴",
+  "Viewing activity": "視聴履歴",
+  "Finished": "視聴完了",
+  "Nothing watched on this profile yet.": "このプロフィールではまだ何も視聴していません。",
+  "Couldn’t load this. Check your connection and try again.": "読み込めませんでした。接続を確認してもう一度お試しください。",
+  "Tab bar": "タブバー",
+  "Show its tab at the top of the screen.": "画面上部にタブを表示します。"
 }

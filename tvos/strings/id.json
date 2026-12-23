@@ -506,5 +506,17 @@
   "Last error: %@": "Kesalahan terakhir: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Dari %@ permintaan terakhir tiap addon untuk sumber, katalog, dan detail",
   "Response time": "Waktu respons",
-  "Last success": "Terakhir berhasil"
+  "Last success": "Terakhir berhasil",
+  "Louder": "Lebih keras",
+  "Quieter": "Lebih pelan",
+  "The highest quality to play, when the video and this device have it": "Kualitas tertinggi yang diputar, jika video dan perangkat ini memilikinya",
+  "Up to %@p": "Hingga %@p",
+  "%@ watched": "%@ ditonton",
+  "%@’s viewing activity": "Aktivitas menonton %@",
+  "Viewing activity": "Aktivitas menonton",
+  "Finished": "Selesai",
+  "Nothing watched on this profile yet.": "Belum ada yang ditonton di profil ini.",
+  "Couldn’t load this. Check your connection and try again.": "Tidak dapat memuat. Periksa koneksi Anda dan coba lagi.",
+  "Tab bar": "Bilah tab",
+  "Show its tab at the top of the screen.": "Tampilkan tabnya di bagian atas layar."
 }

@@ -125,10 +125,13 @@ struct AddonsView: View {
                 }
             }
             HStack(spacing: 30) {
-                Button("Move up") { store.move(addon, by: -1) }
-                    .disabled(index == 0)
-                Button("Move down") { store.move(addon, by: 1) }
-                    .disabled(index == store.addons.count - 1)
+                // Their order is an Advanced control, as on the Android TV.
+                if !store.isEssential {
+                    Button("Move up") { store.move(addon, by: -1) }
+                        .disabled(index == 0)
+                    Button("Move down") { store.move(addon, by: 1) }
+                        .disabled(index == store.addons.count - 1)
+                }
                 if let url = store.kit.addonConfigureUrl(addonId: addon.id) {
                     Button("Configure") { configuring = ConfigureRequest(addon: addon, url: url) }
                 }

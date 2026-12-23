@@ -238,6 +238,11 @@ final class PlayerExtrasModel: ObservableObject {
         try await kit.subtitleLines(url: url)
     }
 
+    /// Auto Sync for the addon subtitle at `url`, with the others the addons offer to fall back on.
+    func autoSync(url: String, thorough: Bool, toleranceMs: Int) async throws -> AutoSyncSession {
+        try await kit.autoSync(url: url, offered: addonSubtitles, thorough: thorough, toleranceMs: toleranceMs)
+    }
+
     private let contentId: String
     private var recommendationsAsked = false
     /// Menu put the card away: it doesn't come back, nor show at the end (as on the Android TV).
@@ -423,8 +428,10 @@ final class PlayerExtrasModel: ObservableObject {
         }
     }
 
-    /// mpv's commands that put Night mode's compressor in its audio filters, or take it out.
-    func nightModeCommands(_ on: Bool) -> [[String]] { kit.nightModeCommands(on: on) }
+    /// mpv's commands that put Night mode's compressor and the volume boost in its audio filters, or take them out.
+    func audioDynamicsCommands(nightMode: Bool, boostDb: Int) -> [[String]] {
+        kit.audioDynamicsCommands(nightMode: nightMode, boostDb: Int32(boostDb))
+    }
 
     // MARK: Tracks chosen for this title (kept on this Apple TV, as the Android TV keeps them)
 

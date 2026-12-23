@@ -527,5 +527,17 @@
   "Last error: %@": "שגיאה אחרונה: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "לפי %@ הבקשות האחרונות של כל תוסף למקורות, קטלוגים ופרטים",
   "Response time": "זמן תגובה",
-  "Last success": "הצלחה אחרונה"
+  "Last success": "הצלחה אחרונה",
+  "Louder": "חזק יותר",
+  "Quieter": "שקט יותר",
+  "The highest quality to play, when the video and this device have it": "האיכות הגבוהה ביותר לניגון, כשהסרטון והמכשיר הזה תומכים בה",
+  "Up to %@p": "עד %@p",
+  "%@ watched": "נצפו %@",
+  "%@’s viewing activity": "פעילות הצפייה של %@",
+  "Viewing activity": "פעילות צפייה",
+  "Finished": "הסתיים",
+  "Nothing watched on this profile yet.": "עדיין לא נצפה דבר בפרופיל הזה.",
+  "Couldn’t load this. Check your connection and try again.": "לא ניתן לטעון. יש לבדוק את החיבור ולנסות שוב.",
+  "Tab bar": "סרגל כרטיסיות",
+  "Show its tab at the top of the screen.": "הצגת הכרטיסייה בחלק העליון של המסך."
 }

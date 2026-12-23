@@ -20,106 +20,15 @@ struct PlaybackSettingsView: View {
     @State private var regexInvalid = false
     /// Night mode and the speaker layout are this Apple TV's own, as they are each Android TV's.
     @AppStorage(MPVAudioOutput.nightModeKey) private var nightMode = false
+    /// Auto Sync too (`AutoSyncRunner`).
+    @AppStorage(AutoSyncRunner.enabledKey) private var autoSync = false
+    @AppStorage(AutoSyncRunner.toleranceKey) private var autoSyncTolerance = 0
+    @AppStorage(AutoSyncRunner.thoroughKey) private var autoSyncThorough = true
     @AppStorage(MPVAudioOutput.channelsKey) private var outputChannels = MPVAudioOutput.defaultChannels
 
     var body: some View {
         List {
-            autoPlaySection
-            Section {
-                Toggle("Skip intro", isOn: bind(\.skipButton))
-            } footer: {
-                Text("Use introdb.app to detect intros and recaps.")
-            }
-            // This Apple TV's IntroDB server and key, under the skip settings as on the Android TV.
-            Section {
-                SkipMarkerSettingsLink()
-            }
-            Section {
-                Toggle("Intro / Opening", isOn: bind(\.autoSkipIntro))
-                Toggle("Recap", isOn: bind(\.autoSkipRecap))
-                Toggle("Outro / Ending", isOn: bind(\.autoSkipOutro))
-                Toggle("End Credits", isOn: bind(\.autoSkipMovieCredits))
-            } header: {
-                Text("Automatic skipping")
-            } footer: {
-                Text("Choose which segments skip automatically.")
-            }
-            Section {
-                Toggle("Auto-play next episode", isOn: bind(\.autoPlayNextEpisode))
-                Picker("Countdown", selection: bind(\.countdownSeconds)) {
-                    ForEach(PlaybackChoices.countdownRange, id: \.self) { seconds in
-                        Text(verbatim: "\(seconds)").tag(seconds)
-                    }
-                }
-                .disabled(!choices.autoPlayNextEpisode)
-                Toggle("Are You Still Watching?", isOn: bind(\.stillWatching))
-                    .disabled(!choices.autoPlayNextEpisode)
-                Picker("Episode Threshold", selection: bind(\.stillWatchingAfter)) {
-                    ForEach(PlaybackChoices.stillWatchingRange, id: \.self) { episodes in
-                        Text(verbatim: "\(episodes)").tag(episodes)
-                    }
-                }
-                .disabled(!choices.autoPlayNextEpisode || !choices.stillWatching)
-            } header: {
-                Text("Up Next")
-            } footer: {
-                Text("Prompt after consecutive auto-played episodes.")
-            }
-            // Shown with auto-play off too, as on the Android TV: it also decides when the Up Next card appears.
-            Section {
-                Picker("Next episode threshold mode", selection: bind(\.thresholdByPercent)) {
-                    Text("Percentage").tag(true)
-                    Text("Minutes before end").tag(false)
-                }
-                if choices.thresholdByPercent {
-                    Picker("Threshold percentage", selection: bind(\.thresholdPercent)) {
-                        ForEach(PlaybackChoices.thresholdPercentRange, id: \.self) { percent in
-                            Text(verbatim: PlaybackChoices.format(percent) + "%").tag(percent)
-                        }
-                    }
-                } else {
-                    Picker("Threshold minutes", selection: bind(\.thresholdMinutes)) {
-                        ForEach(PlaybackChoices.thresholdMinutesRange, id: \.self) { minutes in
-                            Text(verbatim: PlaybackChoices.format(minutes) + " min").tag(minutes)
-                        }
-                    }
-                }
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("When the Up Next card appears.")
-                    Text("Fallback when no outro timestamp exists.")
-                }
-            }
-            Section {
-                Toggle("Post-play recommendations", isOn: bind(\.postPlay))
-                if choices.postPlay {
-                    Picker("Movie recommendation timing", selection: bind(\.postPlayMovieThresholdPercent)) {
-                        ForEach(PlaybackChoices.movieThresholdRange, id: \.self) { percent in
-                            Text(verbatim: "\(percent)%").tag(percent)
-                        }
-                    }
-                }
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Show recommendations near the end of movies and series.")
-                    Text("Choose when movie recommendations appear. Episodes follow the Next Episode Threshold setting.")
-                }
-            }
-            Section {
-                Toggle("Show the pick on the Play button", isOn: bind(\.bestMatchPreview))
-                Toggle("Check what’s ready in the background", isOn: bind(\.readyCheck))
-                    .disabled(!choices.bestMatchPreview)
-            } footer: {
-                Text("Asks your stream addons about a title when you stay on it, so the Play button can name the file. The addons learn which title it is, and debrid services count the requests. Turn off to only ask after you press Play.")
-            }
-            controlsSection
-            Section {
-                NavigationLink("Player interface") { SyncedSettingsView(page: "player", title: "Player interface") }
-                NavigationLink("Subtitles") { SyncedSettingsView(page: "subtitles", title: "Subtitles") }
-                NavigationLink("Streams") { SyncedSettingsView(page: "streams", title: "Streams") }
-                NavigationLink("Stream ranking") { RankingRulesView() }
-            }
-            audioSection
+            if store.isEssential { essentialSections } else { advancedSections }
         }
         .navigationTitle("Playback")
         .onAppear {
@@ -133,6 +42,152 @@ struct PlaybackSettingsView: View {
         .alert("Couldn’t save. Try again.", isPresented: $saveFailed) {
             Button("OK") {}
         }
+    }
+
+    // MARK: Essential mode
+
+    /// Essential mode's Playback basics, as the Android TV's: Manual or Best match, what plays next,
+    /// and the languages. Anything set in Advanced stays as it is.
+    @ViewBuilder
+    private var essentialSections: some View {
+        let mode = autoPlay.mode
+        let other = mode != AutoPlayChoices.manualMode && mode != AutoPlayChoices.bestMode
+        Section {
+            Picker("Stream selection", selection: autoBind(\.mode)) {
+                Text("Manual (choose stream)").tag(AutoPlayChoices.manualMode)
+                Text("Best match").tag(AutoPlayChoices.bestMode)
+                // Shown while it's the one in use, not to be picked again.
+                if other {
+                    Text(mode == AutoPlayChoices.firstMode ? tr("Auto-play first source") : tr("Auto-play regex match")).tag(mode)
+                }
+            }
+        } header: {
+            Text("Playback basics")
+        } footer: {
+            if other {
+                Text("Set on the Advanced page. Pick another option to replace it.")
+            } else {
+                Text("Pick a source yourself, or start the best match automatically.")
+            }
+        }
+        Section {
+            Toggle("Auto-play next episode", isOn: bind(\.autoPlayNextEpisode))
+        } footer: {
+            Text("Continue to the next episode after a stream finishes.")
+        }
+        Section {
+            Toggle("Post-play recommendations", isOn: bind(\.postPlay))
+        } footer: {
+            Text("Show recommendations near the end of movies and series.")
+        }
+        Section {
+            // The kit gives Essential's rows: when they show, their language and the forced ones.
+            NavigationLink("Subtitles") { SyncedSettingsView(page: "subtitles", title: "Subtitles") }
+            preferredAudioPicker(title: "Audio language")
+        } header: {
+            Text("Subtitles and audio")
+        }
+    }
+
+    @ViewBuilder
+    private var advancedSections: some View {
+        autoPlaySection
+        Section {
+            Toggle("Skip intro", isOn: bind(\.skipButton))
+        } footer: {
+            Text("Use introdb.app to detect intros and recaps.")
+        }
+        // This Apple TV's IntroDB server and key, under the skip settings as on the Android TV.
+        Section {
+            SkipMarkerSettingsLink()
+        }
+        Section {
+            Toggle("Intro / Opening", isOn: bind(\.autoSkipIntro))
+            Toggle("Recap", isOn: bind(\.autoSkipRecap))
+            Toggle("Outro / Ending", isOn: bind(\.autoSkipOutro))
+            Toggle("End Credits", isOn: bind(\.autoSkipMovieCredits))
+        } header: {
+            Text("Automatic skipping")
+        } footer: {
+            Text("Choose which segments skip automatically.")
+        }
+        Section {
+            Toggle("Auto-play next episode", isOn: bind(\.autoPlayNextEpisode))
+            Picker("Countdown", selection: bind(\.countdownSeconds)) {
+                ForEach(PlaybackChoices.countdownRange, id: \.self) { seconds in
+                    Text(verbatim: "\(seconds)").tag(seconds)
+                }
+            }
+            .disabled(!choices.autoPlayNextEpisode)
+            Toggle("Are You Still Watching?", isOn: bind(\.stillWatching))
+                .disabled(!choices.autoPlayNextEpisode)
+            Picker("Episode Threshold", selection: bind(\.stillWatchingAfter)) {
+                ForEach(PlaybackChoices.stillWatchingRange, id: \.self) { episodes in
+                    Text(verbatim: "\(episodes)").tag(episodes)
+                }
+            }
+            .disabled(!choices.autoPlayNextEpisode || !choices.stillWatching)
+        } header: {
+            Text("Up Next")
+        } footer: {
+            Text("Prompt after consecutive auto-played episodes.")
+        }
+        // Shown with auto-play off too, as on the Android TV: it also decides when the Up Next card appears.
+        Section {
+            Picker("Next episode threshold mode", selection: bind(\.thresholdByPercent)) {
+                Text("Percentage").tag(true)
+                Text("Minutes before end").tag(false)
+            }
+            if choices.thresholdByPercent {
+                Picker("Threshold percentage", selection: bind(\.thresholdPercent)) {
+                    ForEach(PlaybackChoices.thresholdPercentRange, id: \.self) { percent in
+                        Text(verbatim: PlaybackChoices.format(percent) + "%").tag(percent)
+                    }
+                }
+            } else {
+                Picker("Threshold minutes", selection: bind(\.thresholdMinutes)) {
+                    ForEach(PlaybackChoices.thresholdMinutesRange, id: \.self) { minutes in
+                        Text(verbatim: PlaybackChoices.format(minutes) + " min").tag(minutes)
+                    }
+                }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("When the Up Next card appears.")
+                Text("Fallback when no outro timestamp exists.")
+            }
+        }
+        Section {
+            Toggle("Post-play recommendations", isOn: bind(\.postPlay))
+            if choices.postPlay {
+                Picker("Movie recommendation timing", selection: bind(\.postPlayMovieThresholdPercent)) {
+                    ForEach(PlaybackChoices.movieThresholdRange, id: \.self) { percent in
+                        Text(verbatim: "\(percent)%").tag(percent)
+                    }
+                }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Show recommendations near the end of movies and series.")
+                Text("Choose when movie recommendations appear. Episodes follow the Next Episode Threshold setting.")
+            }
+        }
+        Section {
+            Toggle("Show the pick on the Play button", isOn: bind(\.bestMatchPreview))
+            Toggle("Check what’s ready in the background", isOn: bind(\.readyCheck))
+                .disabled(!choices.bestMatchPreview)
+        } footer: {
+            Text("Asks your stream addons about a title when you stay on it, so the Play button can name the file. The addons learn which title it is, and debrid services count the requests. Turn off to only ask after you press Play.")
+        }
+        controlsSection
+        Section {
+            NavigationLink("Player interface") { SyncedSettingsView(page: "player", title: "Player interface") }
+            NavigationLink("Subtitles") { SyncedSettingsView(page: "subtitles", title: "Subtitles") }
+            NavigationLink("Streams") { SyncedSettingsView(page: "streams", title: "Streams") }
+            NavigationLink("Stream ranking") { RankingRulesView() }
+        }
+        autoSyncSection
+        audioSection
     }
 
     /// A switch on the page: changing it saves the page's choices.
@@ -275,18 +330,46 @@ struct PlaybackSettingsView: View {
         }
     }
 
+    // MARK: Auto Sync
+
+    private var autoSyncSection: some View {
+        Section {
+            Toggle("Auto Sync Subtitles", isOn: $autoSync)
+            if autoSync {
+                Picker("Auto Sync Tolerance", selection: $autoSyncTolerance) {
+                    ForEach(AutoSyncs.shared.tolerancesMs.map(\.intValue), id: \.self) { ms in
+                        Text(ms == 0 ? tr("Off") : tr("%@ ms", String(ms))).tag(ms)
+                    }
+                }
+                Toggle("Thorough Auto Sync Search", isOn: $autoSyncThorough)
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Match the selected addon subtitle to the timing of the subtitles embedded in the video.")
+                if autoSync {
+                    Text("Keep the original timing when the correction needed is this small or smaller.")
+                    Text("Keep comparing other subtitles and embedded tracks for a closer match before syncing. When off, the first strong match is used sooner. Only confident matches are ever applied.")
+                }
+            }
+        }
+    }
+
     // MARK: Audio
+
+    private func preferredAudioPicker(title: LocalizedStringKey) -> some View {
+        Picker(title, selection: controlsBind(\.preferredAudioLanguage)) {
+            Text("Device language").tag(ControlsChoices.audioDevice)
+            Text("Default (media file)").tag(ControlsChoices.audioDefault)
+            Text("Original language").tag(ControlsChoices.audioOriginal)
+            ForEach(AudioLanguages.codes, id: \.self) { code in
+                Text(AudioLanguages.name(code)).tag(code)
+            }
+        }
+    }
 
     private var audioSection: some View {
         Section {
-            Picker("Preferred audio language", selection: controlsBind(\.preferredAudioLanguage)) {
-                Text("Device language").tag(ControlsChoices.audioDevice)
-                Text("Default (media file)").tag(ControlsChoices.audioDefault)
-                Text("Original language").tag(ControlsChoices.audioOriginal)
-                ForEach(AudioLanguages.codes, id: \.self) { code in
-                    Text(AudioLanguages.name(code)).tag(code)
-                }
-            }
+            preferredAudioPicker(title: "Preferred audio language")
             Picker("Secondary audio language", selection: controlsBind(\.secondaryAudioLanguage)) {
                 Text("None").tag(String?.none)
                 Text("Original language").tag(String?.some(ControlsChoices.audioOriginal))

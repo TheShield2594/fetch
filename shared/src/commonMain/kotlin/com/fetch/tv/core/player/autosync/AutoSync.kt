@@ -1,5 +1,6 @@
-package com.fetch.desktop.player.autosync
+package com.fetch.tv.core.player.autosync
 
+import com.fetch.tv.core.util.formatFixed
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -136,7 +137,7 @@ object AutoSyncAligner {
         val scores = DoubleArray(2 * maxShift + 1)
         val shifted = BooleanArray(bins)
         for (k in -maxShift..maxShift) {
-            java.util.Arrays.fill(shifted, false)
+            shifted.fill(false)
             val shiftMs = k * BIN_MS
             target.forEach { cue ->
                 if (cue.endMs + shiftMs >= windowStart && cue.startMs + shiftMs <= windowEnd) mark(shifted, cue, windowStart, shiftMs)
@@ -197,7 +198,7 @@ object AutoSyncAligner {
         a != null && b != null && a.confident && b.confident && abs(a.offsetMs - b.offsetMs) <= toleranceMs
 
     /** "+1.25 s" for an offset in ms. */
-    fun label(offsetMs: Long): String = "%+.2f s".format(java.util.Locale.ROOT, offsetMs / 1000.0)
+    fun label(offsetMs: Long): String = (if (offsetMs < 0) "-" else "+") + formatFixed(abs(offsetMs) / 1000.0, 2) + " s"
 }
 
 /**

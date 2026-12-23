@@ -3,9 +3,9 @@ package com.fetch.tv.ui.screens.player
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.fetch.tv.R
+import com.fetch.tv.data.history.ResumeChoices
 import com.fetch.tv.domain.model.WatchProgress
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.abs
 
 /** Where a synced resume position came from, named in the resume prompt (#937). */
 enum class ResumeOrigin(@StringRes val labelRes: Int) {
@@ -32,7 +32,7 @@ data class ResumeChoicePrompt(
  * When this device's own position differs from it by more than [MIN_DIFFERENCE_MS], both are offered.
  */
 internal object ResumeConflictPolicy {
-    const val MIN_DIFFERENCE_MS = 2L * 60_000L
+    const val MIN_DIFFERENCE_MS = ResumeChoices.MIN_DIFFERENCE_MS
 
     /** Where progress with [source] came from; null for this device's own. */
     fun originOf(source: String): ResumeOrigin? = when (source) {
@@ -65,7 +65,7 @@ internal object ResumeConflictPolicy {
         if (device == null || device.isCompleted() || other.isCompleted()) return null
         val devicePosition = positionMs(device, other.duration) ?: return null
         val otherPosition = positionMs(other, device.duration) ?: return null
-        if (abs(devicePosition - otherPosition) <= MIN_DIFFERENCE_MS) return null
+        if (!ResumeChoices.differ(devicePosition, otherPosition)) return null
         return ResumeChoicePrompt(devicePosition, otherPosition, origin)
     }
 }

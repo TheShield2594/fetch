@@ -513,5 +513,17 @@
   "Last error: %@": "Senaste fel: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "För varje tilläggs senaste %@ förfrågningar om källor, kataloger och detaljer",
   "Response time": "Svarstid",
-  "Last success": "Lyckades senast"
+  "Last success": "Lyckades senast",
+  "Louder": "Högre",
+  "Quieter": "Lägre",
+  "The highest quality to play, when the video and this device have it": "Den högsta kvalitet som spelas, när videon och den här enheten har den",
+  "Up to %@p": "Upp till %@p",
+  "%@ watched": "%@ sett",
+  "%@’s viewing activity": "Visningsaktivitet för %@",
+  "Viewing activity": "Visningsaktivitet",
+  "Finished": "Klar",
+  "Nothing watched on this profile yet.": "Inget har setts på den här profilen än.",
+  "Couldn’t load this. Check your connection and try again.": "Det gick inte att läsa in. Kontrollera anslutningen och försök igen.",
+  "Tab bar": "Flikfält",
+  "Show its tab at the top of the screen.": "Visa dess flik högst upp på skärmen."
 }

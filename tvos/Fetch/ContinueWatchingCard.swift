@@ -12,22 +12,24 @@ struct ContinueWatchingCard: View {
     /// What the card says under (or beside) the title: the episode and time left, Shuffle, or when it airs.
     let caption: String
     var ready = false
-    /// A Simple profile's bigger poster.
-    var posterWidth: CGFloat = 220
     var onFocus: (() -> Void)? = nil
     var onBlur: (() -> Void)? = nil
     let action: () -> Void
     @FocusState private var focused: Bool
     @Environment(\.posterLabels) private var labels
+    @Environment(\.cardMetrics) private var metrics
 
-    private static let landscapeWidth: CGFloat = 380
-    private static let wideHeight: CGFloat = 214
+    private var landscapeWidth: CGFloat { metrics.landscapeWidth }
+    /// The wide card keeps its height on a small size, which its lines need.
+    private var wideScale: CGFloat { max(metrics.scale, 1) }
+    private var wideWidth: CGFloat { 380 * wideScale }
+    private var wideHeight: CGFloat { 214 * wideScale }
 
     var body: some View {
         switch layout.continueWatchingCardStyle {
         case ContinueWatchingCardStyles.shared.POSTER:
             PosterCard(name: item.name, poster: item.poster, fallback: item.posterFallback, caption: caption,
-                       progress: progress, width: posterWidth, ready: ready, shuffle: item.shuffle,
+                       progress: progress, ready: ready, shuffle: item.shuffle,
                        onFocus: onFocus, onBlur: onBlur, action: action)
         case ContinueWatchingCardStyles.shared.WIDE:
             wide
@@ -56,9 +58,10 @@ struct ContinueWatchingCard: View {
     private var landscape: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: action) {
-                art(landscapeArt, width: Self.landscapeWidth, height: Self.landscapeWidth * 9 / 16, showsLogo: still == nil)
+                art(landscapeArt, width: landscapeWidth, height: landscapeWidth * 9 / 16, showsLogo: still == nil)
+                    .cardPicture()
             }
-            .buttonStyle(.card)
+            .posterButton()
             .accessibilityLabel(item.name)
             .accessibilityValue(CardSpeech.value(caption, shuffle: item.shuffle, ready: ready))
             .focused($focused)
@@ -67,9 +70,9 @@ struct ContinueWatchingCard: View {
             }
             if labels {
                 Text(verbatim: item.name).font(.caption).lineLimit(1)
-                    .frame(width: Self.landscapeWidth, alignment: .leading)
+                    .frame(width: landscapeWidth, alignment: .leading)
                 Text(verbatim: caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                    .frame(width: Self.landscapeWidth, alignment: .leading)
+                    .frame(width: landscapeWidth, alignment: .leading)
             }
         }
     }
@@ -77,7 +80,7 @@ struct ContinueWatchingCard: View {
     private var wide: some View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 0) {
-                art(stripArt, width: Self.wideHeight * 2 / 3, height: Self.wideHeight, showsLogo: false)
+                art(stripArt, width: wideHeight * 2 / 3, height: wideHeight, showsLogo: false)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(verbatim: item.name).font(.headline).lineLimit(2)
                     Text(verbatim: caption).font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -86,11 +89,12 @@ struct ContinueWatchingCard: View {
                     }
                 }
                 .padding(16)
-                .frame(width: Self.landscapeWidth - Self.wideHeight * 2 / 3, height: Self.wideHeight, alignment: .topLeading)
+                .frame(width: wideWidth - wideHeight * 2 / 3, height: wideHeight, alignment: .topLeading)
             }
             .background(Color.white.opacity(0.06))
+            .cardPicture()
         }
-        .buttonStyle(.card)
+        .posterButton()
         .accessibilityLabel(item.name)
         .accessibilityValue(CardSpeech.value([caption, item.episodeTitle].compactMap { $0 }.joined(separator: " · "),
                                              shuffle: item.shuffle, ready: ready))

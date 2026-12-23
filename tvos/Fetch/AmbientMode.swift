@@ -278,7 +278,8 @@ struct AmbientSettingsView: View {
                     Text("Fill the screen with backdrops after a period with no remote input").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if enabled {
+            // Essential mode has only the switch, as on the Android TV.
+            if enabled && !store.isEssential {
                 Picker(selection: $timeout) {
                     ForEach(store.kit.ambientTimeoutOptions.map { Int(truncating: $0) }, id: \.self) { minutes in
                         Text(verbatim: trCount("%ld minutes", minutes)).tag(minutes)

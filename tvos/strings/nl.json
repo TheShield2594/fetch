@@ -513,5 +513,17 @@
   "Last error: %@": "Laatste fout: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Over de laatste %@ verzoeken van elke add-on om bronnen, catalogi en details",
   "Response time": "Reactietijd",
-  "Last success": "Laatst gelukt"
+  "Last success": "Laatst gelukt",
+  "Louder": "Harder",
+  "Quieter": "Zachter",
+  "The highest quality to play, when the video and this device have it": "De hoogste kwaliteit om af te spelen, als de video en dit apparaat die hebben",
+  "Up to %@p": "Tot %@p",
+  "%@ watched": "%@ bekeken",
+  "%@’s viewing activity": "Kijkactiviteit van %@",
+  "Viewing activity": "Kijkactiviteit",
+  "Finished": "Uitgekeken",
+  "Nothing watched on this profile yet.": "Er is nog niets bekeken op dit profiel.",
+  "Couldn’t load this. Check your connection and try again.": "Laden is niet gelukt. Controleer je verbinding en probeer het opnieuw.",
+  "Tab bar": "Tabbalk",
+  "Show its tab at the top of the screen.": "Toon het tabblad boven aan het scherm."
 }

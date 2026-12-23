@@ -527,5 +527,17 @@
   "Last error: %@": "Последняя ошибка: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "По последним запросам каждого аддона (%@) на источники, каталоги и сведения",
   "Response time": "Время ответа",
-  "Last success": "Последний успех"
+  "Last success": "Последний успех",
+  "Louder": "Громче",
+  "Quieter": "Тише",
+  "The highest quality to play, when the video and this device have it": "Максимальное качество воспроизведения, если его поддерживают видео и это устройство",
+  "Up to %@p": "До %@p",
+  "%@ watched": "Просмотрено %@",
+  "%@’s viewing activity": "История просмотра: %@",
+  "Viewing activity": "История просмотра",
+  "Finished": "Просмотрено до конца",
+  "Nothing watched on this profile yet.": "В этом профиле пока ничего не смотрели.",
+  "Couldn’t load this. Check your connection and try again.": "Не удалось загрузить. Проверьте подключение и повторите попытку.",
+  "Tab bar": "Панель вкладок",
+  "Show its tab at the top of the screen.": "Показывать вкладку в верхней части экрана."
 }

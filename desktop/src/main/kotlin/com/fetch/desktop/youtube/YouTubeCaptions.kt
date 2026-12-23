@@ -1,6 +1,6 @@
 package com.fetch.desktop.youtube
 
-import com.fetch.desktop.player.autosync.CueParser
+import com.fetch.tv.core.player.autosync.CueParser
 import com.fetch.tv.data.youtube.YouTubeCaptionCue
 import com.fetch.tv.data.youtube.YouTubeCaptionTrack
 import com.fetch.tv.data.youtube.YouTubeCaptions

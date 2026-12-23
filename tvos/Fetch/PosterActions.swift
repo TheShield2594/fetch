@@ -23,7 +23,7 @@ extension View {
 
 /// The sheets a poster's options open.
 private enum PosterSheet: String, Identifiable {
-    case lists, rating
+    case lists, rating, limits
     var id: String { rawValue }
 }
 
@@ -48,6 +48,7 @@ private struct PosterActions: ViewModifier {
                     switch sheet {
                     case .lists: TitleListsSheet(type: meta.type, id: meta.id, name: meta.name)
                     case .rating: RatingSheet(type: meta.type, id: meta.id, name: meta.name)
+                    case .limits: TitleApprovalSheet(title: meta)
                     }
                 }
                 .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
@@ -78,6 +79,10 @@ private struct PosterActions: ViewModifier {
         }
         if !store.kit.ratingProviders.isEmpty {
             Button(tr("Rate")) { sheet = .rating }
+        }
+        // On the main profile, whose PIN opened it: which kids profiles may always see the title.
+        if !store.kit.titleApprovals(id: meta.id).isEmpty {
+            Button("Parental limits for this title") { sheet = .limits }
         }
         if notInterested {
             Button("Not interested") {

@@ -130,6 +130,83 @@ class ProfileEditTest {
         assertEquals(ProfileChange.FAILED, account.saveProfile(1, ProfileEdit(name = "  "), actingSlot = 1))
     }
 
+    @Test
+    fun anApprovedTitleJoinsTheWebsitesListAndIsSentWithEveryField() = runTest {
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Sam","websiteId":"p2"}]}"""
+        // Approved on the website since this Apple TV last read it.
+        var titles = """[{"ids":["kitsu:1"],"type":"series","name":"Show","poster":null,"background":null}]"""
+        var allowed = true
+        val website = Website { method, path, request ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(
+                    200,
+                    """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p2","name":"Sam","parental":{"isKidsProfile":true,"kidsRules":{"approvedTitles":$titles}}}]}"""
+                )
+                "PUT /devices/me/profiles/2" -> {
+                    // Without a grown-up's say the website keeps the list and still answers.
+                    if (allowed) titles = request.json()["parental"]!!.jsonObject["kidsRules"]!!.jsonObject["approvedTitles"].toString()
+                    HttpResponse(200, """{"profile":{"slot":2,"id":"p2","name":"Sam"}}""")
+                }
+                else -> null
+            }
+        }
+        val account = account(website)
+        val film = com.fetch.tv.core.parental.ApprovedTitle(ids = listOf("tmdb:603", "tt0133093"), name = "Film")
+        assertEquals(ProfileChange.SAVED, account.setTitleApproved(2, film, approved = true, actingSlot = 1))
+        val put = website.sent.last { it.method == "PUT" }
+        assertEquals("p1", put.header("x-profile-id"))
+        assertEquals("p2", put.json()["expectedProfileId"]!!.jsonPrimitive.content)
+        assertFalse("name" in put.json())
+        assertEquals(
+            Json.parseToJsonElement("""[{"ids":["kitsu:1"],"type":"series","name":"Show","poster":null,"background":null},
+                {"ids":["tmdb:603","tt0133093"],"type":"movie","name":"Film","poster":null,"background":null}]"""),
+            Json.parseToJsonElement(titles)
+        )
+        assertTrue(account.profile(2)!!.kidsRules!!.isApproved(listOf("tt0133093")))
+
+        allowed = false
+        assertEquals(ProfileChange.NEEDS_GROWN_UP, account.setTitleApproved(2, film, approved = false, actingSlot = 1))
+        allowed = true
+        assertEquals(ProfileChange.SAVED, account.setTitleApproved(2, film.copy(ids = listOf("tt0133093")), approved = false, actingSlot = 1))
+        assertFalse(account.profile(2)!!.kidsRules!!.isApproved(listOf("tmdb:603")))
+        // A grown-up's profile has no approvals.
+        assertEquals(ProfileChange.FAILED, account.setTitleApproved(1, film, approved = true, actingSlot = 1))
+    }
+
+    @Test
+    fun settingsAreCopiedOnTheWebsiteWithOnlyTheKeysTheTargetLacks() = runTest {
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Sam","websiteId":"p2"},{"slot":3,"name":"Alex","websiteId":"p3","hasPin":true}]}"""
+        val website = Website { method, path, request ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p2","name":"Sam"},{"slot":3,"id":"p3","name":"Alex","hasPin":true}]}""")
+                "GET /profiles/p1/settings/tv" -> HttpResponse(200, """{"settings":{"features":{"tmdb_settings":{"tmdb_enabled":{"type":"boolean","value":true}}}},"version":3}""")
+                "GET /profiles/p2/settings/tv" -> HttpResponse(200, """{"settings":{"features":{}},"version":8}""")
+                "GET /profiles/p3/settings/tv" -> HttpResponse(401, """{"error":"PIN","code":"profile_verification_required"}""")
+                "PUT /profiles/p2/settings/tv" -> HttpResponse(200, """{"settings":${request.json()["settings"]},"version":9}""")
+                "GET /profiles/p1/provider-keys" -> HttpResponse(200, """{"keys":{"tmdb":"theirs","mdblist":"m"},"version":1}""")
+                "GET /profiles/p2/provider-keys" -> HttpResponse(200, """{"keys":{"tmdb":"own"},"version":1}""")
+                "PUT /profiles/p2/provider-keys" -> HttpResponse(200, """{"keys":${request.json()["keys"]},"version":2}""")
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.refreshProfiles()
+        assertEquals(ProfileChange.SAVED, account.copySettings(from = 1, to = 2, missingKeys = false))
+        assertTrue(website.sent.none { "provider-keys" in it.url })
+        assertTrue("tmdb_enabled" in account.settings(2).settings.toString())
+
+        assertEquals(ProfileChange.SAVED, account.copySettings(from = 1, to = 2, missingKeys = true))
+        val keys = website.sent.last { it.method == "PUT" }.json()["keys"]!!.jsonObject
+        assertEquals("own", keys["tmdb"]!!.jsonPrimitive.content)
+        assertEquals("m", keys["mdblist"]!!.jsonPrimitive.content)
+
+        // A PIN not entered here: nothing is written.
+        val writes = website.sent.count { it.method == "PUT" }
+        assertEquals(ProfileChange.PIN_NEEDED, account.copySettings(from = 3, to = 2, missingKeys = false))
+        assertEquals(writes, website.sent.count { it.method == "PUT" })
+        assertEquals(ProfileChange.FAILED, account.copySettings(from = 2, to = 2, missingKeys = false))
+    }
+
     private companion object {
         const val API = "https://fetch.example.com/api"
         const val BASE_TIME = 1_800_000_000_000L

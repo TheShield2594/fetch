@@ -2,10 +2,17 @@ package com.fetch.tv.kit
 
 import platform.Foundation.NSBundle
 import kotlinx.datetime.LocalDate
+import com.fetch.tv.core.player.autosync.AutoSyncCandidate
+import com.fetch.tv.core.player.autosync.AutoSyncLiveRun
+import com.fetch.tv.core.player.autosync.CueParser
+import com.fetch.tv.core.sync.SyncedExperience
 import com.fetch.tv.core.util.formatFixed
 import com.fetch.tv.core.util.releaseWatchedAt
 import com.fetch.tv.core.util.watchedAtFor
 import com.fetch.tv.core.util.WatchedWhen
+import com.fetch.tv.data.history.DevicePosition
+import com.fetch.tv.data.history.ResumeChoices
+import com.fetch.tv.domain.model.ExperienceMode
 import com.fetch.tv.data.ratings.EpisodeRatingsClient
 import com.fetch.tv.data.home.HomeChartMemory
 import com.fetch.tv.data.history.NewEpisodes
@@ -34,6 +41,7 @@ import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
 import com.fetch.tv.data.history.NextUpHiding
 import com.fetch.tv.data.history.WatchHistory
+import com.fetch.tv.data.history.viewingActivity as viewingActivityOf
 import com.fetch.tv.data.history.NextToWatch
 import com.fetch.tv.data.history.ShuffleContinueWatching
 import com.fetch.tv.data.history.episodeTag
@@ -118,6 +126,8 @@ import com.fetch.tv.core.sync.SyncedSettingRow
 import com.fetch.tv.core.sync.SyncedSettingRows
 import com.fetch.tv.domain.model.TmdbSettings
 import com.fetch.tv.data.tmdb.SyncedTmdbTrailers
+import com.fetch.tv.core.parental.ApprovedTitle
+import com.fetch.tv.core.parental.KidsRules
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
 import com.fetch.tv.core.parental.ParentPinGate
 import com.fetch.tv.data.youtube.HeroTrailer
@@ -568,6 +578,12 @@ class FetchKit internal constructor(
     private var progressStore = progressStoreFor(currentSlot)
 
     private var progress: ProgressFile = progressStore.load()
+
+    /** Where this Apple TV itself stopped each video, for "Resume from where?"; never synced. */
+    private var devicePositions = devicePositionStoreFor(currentSlot)
+
+    /** The answers to "Resume from where?" since the app opened: true for this Apple TV's position. */
+    private val resumeAnswers = HashMap<String, Boolean>()
 
     /**
      * Each profile's watch state on the website, by slot and website profile, for as long as the
@@ -1276,7 +1292,7 @@ class FetchKit internal constructor(
      */
     fun saveProfile(
         slot: Int, name: String, avatarColorHex: String?, usesPrimaryAddons: Boolean, isKidsProfile: Boolean,
-        maxRating: String?, allowUnrated: Boolean, dailyMinutes: Int, bedtimeStartMinute: Int, hardStop: Boolean,
+        maxRating: String?, allowUnrated: Boolean, dailyMinutes: Int, bedtimeStartMinute: Int, hardStop: Boolean, approvedTitlesOnly: Boolean,
         completion: (String?, String?) -> Unit
     ): FetchRequest = run(completion) {
         val edit = ProfileEdit(
@@ -1288,7 +1304,8 @@ class FetchKit internal constructor(
             allowUnrated = allowUnrated,
             dailyMinutes = dailyMinutes.takeIf { it > 0 },
             bedtimeStartMinute = bedtimeStartMinute.takeIf { it >= 0 },
-            hardStop = hardStop
+            hardStop = hardStop,
+            approvedTitlesOnly = approvedTitlesOnly
         )
         account.saveProfile(slot, edit, currentSlot).name
     }
@@ -1305,6 +1322,62 @@ class FetchKit internal constructor(
     /** Sets [slot]'s PIN, or with null removes it; [currentPin] when it has one. Answers a `ProfileChange` name. */
     fun setProfilePin(slot: Int, pin: String?, currentPin: String?, completion: (String?, String?) -> Unit): FetchRequest = run(completion) {
         account.setProfilePin(slot, pin, currentPin).name
+    }
+
+    /**
+     * Whether another profile's viewing activity, or a change to a profile with limits, asks for
+     * the main profile's PIN first, as on the Android TV: when that one has a PIN, isn't the open
+     * profile (its PIN opened it), and wasn't just asked for by the gate in front of Settings.
+     */
+    fun profilePagesNeedParentPin(): Boolean =
+        currentSlot != DeviceProfile.PRIMARY_SLOT && !parentGateApplies() && account.profile(DeviceProfile.PRIMARY_SLOT)?.hasPin == true
+
+    /**
+     * "Copy settings": [from]'s synced settings into [to]'s on the website, once, and with
+     * [missingKeys] the API keys [to] has none of. Answers a `ProfileChange` name, as [saveProfile].
+     */
+    fun applyProfileSettings(from: Int, to: Int, missingKeys: Boolean, completion: (String?, String?) -> Unit): FetchRequest = run(completion) {
+        account.copySettings(from, to, missingKeys).name
+    }
+
+    /**
+     * What [slot]'s profile finished and stopped part way through, newest first, as the Android
+     * TV's Viewing activity: from the website, with what was played here and isn't there yet.
+     */
+    fun viewingActivity(slot: Int, completion: (ViewingActivityResult?, String?) -> Unit): FetchRequest = run(completion) {
+        val (change, remote) = account.viewingActivity(slot)
+        val rows = if (remote == null) emptyList() else {
+            val here = progressStoreFor(slot).load().entries.filterNot { it.upNext }.map { it.toWatchProgress().copy(progressPercent = it.remotePercent) }
+            viewingActivityOf(remote.watchedItems, remote.progress + here).map(ViewingActivityRow::of)
+        }
+        ViewingActivityResult(change.name, rows)
+    }
+
+    /** The titles approved for [slot]'s kids profile whatever their rating, for its limits page. */
+    fun approvedTitlesOf(slot: Int): List<MetaSummary> = approvedSummaries(account.profile(slot)?.takeIf { it.isKidsProfile }?.kidsRules)
+
+    /**
+     * The kids profiles a parent can approve the title [id] for, from its poster's menu, and
+     * whether it is; empty unless the main profile is open on a paired Apple TV, as the Android
+     * TV's "Parental limits for this title". Approvals are a kids profile's rules, so a grown-up's
+     * profile with an age limit isn't listed.
+     */
+    fun titleApprovals(id: String): List<TitleApprovalSummary> {
+        if (!account.isPaired || currentSlot != DeviceProfile.PRIMARY_SLOT) return emptyList()
+        return account.profiles.filter { it.isKidsProfile && !it.isPrimary }
+            .map { TitleApprovalSummary(it.slot, it.name, it.kidsRules?.isApproved(listOf(id)) == true) }
+    }
+
+    /** Approves a title for [slot]'s kids profile, or not any more. Answers a `ProfileChange` name, as [saveProfile]. */
+    fun setTitleApproved(
+        slot: Int, id: String, type: String, name: String, poster: String?, background: String?, approved: Boolean,
+        completion: (String?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        // A cast page's title is known by TMDB's id only; its IMDb one is what most addons list it by.
+        val imdb = attempt { tmdbImdbId(type, id) }
+        fun web(url: String?) = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+        val title = ApprovedTitle(listOfNotNull(id, imdb), type, name, web(poster), web(background))
+        account.setTitleApproved(slot, title, approved, currentSlot).name
     }
 
     /** The main profile, whose PIN the gate asks for. */
@@ -1374,6 +1447,7 @@ class FetchKit internal constructor(
         serverGuideReads.clear()
         progressStore = progressStoreFor(slot)
         progress = progressStore.load()
+        devicePositions = devicePositionStoreFor(slot)
         airingChecked.clear()
         showEpisodes.clear()
         hiddenBySlot.clear()
@@ -1517,6 +1591,8 @@ class FetchKit internal constructor(
         PairingOutcome.Expired -> PairingResult(paired = false, deviceName = null, expired = true, hubUnavailable = false, message = "The code expired.")
         is PairingOutcome.Failed -> PairingResult(paired = false, deviceName = null, expired = false, hubUnavailable = outcome.hubUnavailable, message = outcome.message)
     }
+
+    private fun devicePositionStoreFor(slot: Int) = DevicePositionStore(files, DeviceProfile.folderOf(slot) + DEVICE_POSITIONS_FILE)
 
     private fun progressStoreFor(slot: Int) = ProgressStore(files, DeviceProfile.folderOf(slot) + DeviceAccount.PROGRESS)
 
@@ -4653,7 +4729,7 @@ class FetchKit internal constructor(
         // Settings › Tracking's sources are the website's: unpaired, the Apple TV follows its defaults (watch-sync.md).
         if (!account.isPaired && page == SyncedSettingRows.TRACKING_PAGE) return emptyList()
         val settings = syncedJson() ?: JsonObject(emptyMap())
-        val sections = SyncedSettingRows.page(page)
+        val sections = if (SyncedExperience.isEssential(settings)) SyncedSettingRows.essentialPage(page) else SyncedSettingRows.page(page)
         val all = sections.flatMap { it.rows }
         // MDBList's ratings in the profile's order, as the title page shows them.
         val order = SyncedSettingRows.mdbListRatingOrder(settings)
@@ -4677,6 +4753,17 @@ class FetchKit internal constructor(
                 }
             })
         }
+    }
+
+    /**
+     * Whether the profile is in Essential mode, which shows fewer settings and changes none
+     * (docs/essential-mode.md); synced, as the Android TV's Experience mode.
+     */
+    fun isEssential(): Boolean = SyncedExperience.isEssential(syncedJson())
+
+    /** Switches between Essential ([essential]) and Advanced, where [setSyncedToggle] saves. */
+    fun setEssential(essential: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editSynced { SyncedExperience.withMode(it, if (essential) ExperienceMode.ESSENTIAL else ExperienceMode.ADVANCED) }
     }
 
     /**
@@ -4864,7 +4951,7 @@ class FetchKit internal constructor(
      * Changes whenever the profile's layout settings do, the ones the kit applies included (row
      * names and order, hidden unreleased titles, custom posters): Home loads its rows again then.
      */
-    fun layoutKey(): String = "${layout().hashCode()}-${homeRowPins().hashCode()}"
+    fun layoutKey(): String = "${layout().rowsOnly().hashCode()}-${homeRowPins().hashCode()}"
 
     /** Changes whenever the profile's TMDB settings do: Home's hero is read again then. */
     fun tmdbKey(): String = tmdbSettings().hashCode().toString()
@@ -5100,6 +5187,9 @@ class FetchKit internal constructor(
 
     /** Turns one of the profile's YouTube settings ([YouTubeSettingKeys]) on or off. */
     fun setYouTubeSetting(key: String, on: Boolean) = youtube.set(key, on)
+
+    /** The tallest picture the profile's YouTube videos play in, one of [YouTubeVideoHeights]. */
+    fun setYouTubeMaxVideoHeight(height: Int) = youtube.setMaxVideoHeight(height)
 
     /** Starts the device sign-in: a code to enter at youtube.com/activate (or the QR). */
     fun startYouTubeSignIn(completion: (YouTubeSignInCode?, String?) -> Unit): FetchRequest = run(completion) { youtube.startSignIn() }
@@ -5735,11 +5825,12 @@ class FetchKit internal constructor(
     }
 
     /**
-     * Night mode on mpv: the commands that put the Android TV's compressor in mpv's audio filters
-     * ([on]) or take it out ([MpvAudioDynamicsFilter]), each as one mpv command's words.
+     * Night mode and the volume boost on mpv: the commands that put the Android TV's compressor
+     * ([nightMode]) and its limited boost of [boostDb] in mpv's audio filters, or take them out
+     * when neither is on ([MpvAudioDynamicsFilter]), each as one mpv command's words.
      */
-    fun nightModeCommands(on: Boolean): List<List<String>> =
-        MpvAudioDynamicsFilter.commands(amplificationDb = 0, nightMode = on).map { it.toList() }
+    fun audioDynamicsCommands(nightMode: Boolean, boostDb: Int): List<List<String>> =
+        MpvAudioDynamicsFilter.commands(amplificationDb = boostDb, nightMode = nightMode).map { it.toList() }
 
     /**
      * The source to try after [failedUrls] wouldn't open, out of [answers]: the next one Best
@@ -6860,7 +6951,9 @@ class FetchKit internal constructor(
      * A kids profile's approved titles, for their own row on Home (none for any other profile).
      * With "approved titles only", they are all it sees.
      */
-    fun approvedTitles(): List<MetaSummary> = limits().rules?.approvedTitles.orEmpty().mapNotNull { title ->
+    fun approvedTitles(): List<MetaSummary> = approvedSummaries(limits().rules)
+
+    private fun approvedSummaries(rules: KidsRules?): List<MetaSummary> = rules?.approvedTitles.orEmpty().mapNotNull { title ->
         val id = title.ids.firstOrNull { it.startsWith("tt") } ?: title.ids.firstOrNull() ?: return@mapNotNull null
         MetaSummary(id, if (TmdbCertifications.isSeries(title.type)) "series" else "movie", title.name, title.poster ?: metahubPoster(id).takeIf { id.startsWith("tt") }, null)
     }
@@ -7902,6 +7995,10 @@ class FetchKit internal constructor(
         val target = targetFor(contentId, videoId) ?: return
         val before = progress
         update(WatchHistory.record(progress, target, positionMs, durationMs, now = now()))
+        // Only what progress.json took: opening a stream and closing it straight away isn't a place to resume.
+        if (progress != before) {
+            devicePositions.update { it.with(DevicePosition(target.contentId, target.videoId, positionMs, durationMs, now())) }
+        }
         // Playing the show again brings its Next Up back, as on the Android TV.
         if (progress != before) clearNextUpDismissal(target.contentId, target.contentType)
         // The website's resume point follows, at most every 30 s, between started and 80%.
@@ -8391,11 +8488,33 @@ class FetchKit internal constructor(
      * knows the stream's. Both 0 to start from the beginning.
      */
     fun resumePoint(videoId: String): ResumePoint {
+        // "This Apple TV" answered to "Resume from where?", while the other position still leads.
+        if (resumeAnswers[resumeAnswerKey(videoId)] == true) {
+            ResumeChoices.choice(progress, devicePositions.positions, videoId)?.let { return ResumePoint(it.deviceMs / 1_000.0, 0.0) }
+        }
         WatchHistory.resumeSeconds(progress, videoId)?.let { return ResumePoint(it.toDouble(), 0.0) }
         val start = WatchHistory.resumeStart(progress, videoId)
         val percent = start?.takeIf { it.endsWith("%") }?.dropLast(1)?.toDoubleOrNull() ?: 0.0
         return ResumePoint(0.0, percent)
     }
+
+    /**
+     * "Resume from where?", as the Android TV asks: [videoId] would resume from a newer position
+     * set elsewhere, more than two minutes from where this Apple TV stopped it. Null when there's
+     * nothing to ask, or it was answered since the app opened. It only chooses where one playback
+     * starts: the progress kept and synced stays as it is until that playback reports its own.
+     */
+    fun resumeChoice(videoId: String): ResumeChoiceSummary? {
+        if (resumeAnswers.containsKey(resumeAnswerKey(videoId))) return null
+        return ResumeChoices.choice(progress, devicePositions.positions, videoId)?.toSummary()
+    }
+
+    /** The answer to [resumeChoice]: [thisDevice] resumes from this Apple TV's position ([resumePoint]). */
+    fun answerResumeChoice(videoId: String, thisDevice: Boolean) {
+        resumeAnswers[resumeAnswerKey(videoId)] = thisDevice
+    }
+
+    private fun resumeAnswerKey(videoId: String) = "$currentSlot|$videoId"
 
     /**
      * Marks [videoIds] of [contentId] (a show's episodes; none for a movie) watched or unwatched
@@ -8445,6 +8564,7 @@ class FetchKit internal constructor(
         val unknown = whenWatched == WatchedWhen.Unknown
         if (changed.isNotEmpty()) {
             update(WatchHistory.setWatched(progress, base, targets.map { it.videoId }, watched, now()))
+            devicePositions.update { kept -> kept.without(targets.map { it.videoId }) }
             if (watched) clearNextUpDismissal(contentId, base.contentType)
             if (tracker.paired) {
                 // The profile marking now, even if another opens before this runs.
@@ -8566,6 +8686,7 @@ class FetchKit internal constructor(
             editDismissals(contentId) { it.dismissing(dismissal) }
         }
         update(WatchHistory.hide(progress, contentId, now = now()))
+        devicePositions.update { it.withoutTitle(contentId) }
         forgetResumePoints(contentId)
         return noted
     }
@@ -9065,6 +9186,41 @@ class FetchKit internal constructor(
         PlayerSubtitleCueParser.parseFromText(response.body, url).ifEmpty { error(SUBTITLE_LINES_NONE) }.map { it.toSummary() }
     }
 
+    /**
+     * Auto Sync for the addon subtitle at [url], compared in mpv with a text track inside the video
+     * ([AutoSyncs.referenceTrack]). [offered] are the addons' subtitles for this video, the others
+     * in its language tried when it matches nothing. [thorough] waits for two timings that agree;
+     * a correction within [toleranceMs] isn't made. Fails when the file can't be read.
+     */
+    fun autoSync(
+        url: String, offered: List<AddonSubtitleSummary>, thorough: Boolean, toleranceMs: Int,
+        completion: (AutoSyncSession?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val target = autoSyncCandidate(url) ?: error(AUTO_SYNC_UNSUPPORTED)
+        val others = AutoSyncs.alternatives(offered.firstOrNull { it.url == url }, offered)
+        val session = AutoSyncLiveRun(target, thorough, {
+            coroutineScope { others.map { other -> async { autoSyncCandidate(other.url) } }.awaitAll().filterNotNull() }
+        })
+        AutoSyncSession(session, toleranceMs) { block, answer ->
+            FetchRequest(scope.launch { answer(attempt { block() }) })
+        }
+    }
+
+    /** [block]'s answer, or null when it fails. */
+    private suspend fun <T : Any> attempt(block: suspend () -> T?): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun autoSyncCandidate(url: String): AutoSyncCandidate? = attempt {
+        val response = withTimeoutOrNull(SUBTITLE_LINES_TIMEOUT_MS) { subtitleHttp.execute(HttpRequest.get(url)) }
+        val raw = response?.takeIf { it.isSuccessful }?.body ?: return@attempt null
+        CueParser.parse(raw).takeIf { it.isNotEmpty() }?.let { AutoSyncCandidate(url, raw, it) }
+    }
+
     private fun <T : Any> run(completion: (T?, String?) -> Unit, block: suspend () -> T): FetchRequest =
         FetchRequest(scope.launch {
             val result = try {
@@ -9086,6 +9242,7 @@ class FetchKit internal constructor(
 
         /** How long Sync Line waits for a subtitle file, and why it has no lines, in the Android TV's words. */
         const val SUBTITLE_LINES_TIMEOUT_MS = 25_000L
+        const val AUTO_SYNC_UNSUPPORTED = "Sync failed: Auto Sync doesn’t support this subtitle format."
         const val SUBTITLE_LINES_FAILED = "Failed to load subtitle lines."
         const val SUBTITLE_LINES_NONE = "No subtitle lines were found in this file."
 

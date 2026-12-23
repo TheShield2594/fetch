@@ -513,5 +513,17 @@
   "Last error: %@": "Τελευταίο σφάλμα: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Για τα τελευταία %@ αιτήματα κάθε πρόσθετου για πηγές, καταλόγους και λεπτομέρειες",
   "Response time": "Χρόνος απόκρισης",
-  "Last success": "Τελευταία επιτυχία"
+  "Last success": "Τελευταία επιτυχία",
+  "Louder": "Πιο δυνατά",
+  "Quieter": "Πιο σιγά",
+  "The highest quality to play, when the video and this device have it": "Η υψηλότερη ποιότητα αναπαραγωγής, όταν τη διαθέτουν το βίντεο και αυτή η συσκευή",
+  "Up to %@p": "Έως %@p",
+  "%@ watched": "Προβλήθηκε %@",
+  "%@’s viewing activity": "Δραστηριότητα προβολής: %@",
+  "Viewing activity": "Δραστηριότητα προβολής",
+  "Finished": "Ολοκληρώθηκε",
+  "Nothing watched on this profile yet.": "Δεν έχει προβληθεί τίποτα ακόμη σε αυτό το προφίλ.",
+  "Couldn’t load this. Check your connection and try again.": "Δεν ήταν δυνατή η φόρτωση. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
+  "Tab bar": "Γραμμή καρτελών",
+  "Show its tab at the top of the screen.": "Εμφάνιση της καρτέλας του στο πάνω μέρος της οθόνης."
 }

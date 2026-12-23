@@ -1,13 +1,17 @@
 package com.fetch.tv.data.website.device
 
+import com.fetch.tv.core.parental.ApprovedTitle
 import com.fetch.tv.core.parental.KidsRules
 import com.fetch.tv.core.parental.PinAttemptPolicy
 import com.fetch.tv.core.parental.ProfilePinHasher
+import com.fetch.tv.core.sync.SyncedSettingsCopy
 import com.fetch.tv.core.util.currentTimeMillis
 import com.fetch.tv.core.util.parseIsoInstantMillis
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.website.FetchServerAddress
 import com.fetch.tv.data.website.FetchWebsiteListMerge
+import com.fetch.tv.data.website.FetchWebsiteProgressProjection
+import com.fetch.tv.data.website.FetchWebsiteTrackingSnapshot
 import com.fetch.tv.data.website.HubPairingPoll
 import com.fetch.tv.data.website.PairingHubClient
 import com.fetch.tv.data.website.api.FetchWebsiteClient
@@ -936,6 +940,84 @@ class DeviceAccount(
                 targetToken = target?.let(::profileToken)
             )
             if (saved.applied) ProfileChange.SAVED else ProfileChange.PIN_NEEDED
+        }
+    }
+
+    /**
+     * Approves [title] for [slot]'s kids profile whatever its rating, or with [approved] false
+     * leaves it to the profile's limits again, on the website. The list is changed as the website
+     * has it now, so a title approved elsewhere stays. [actingSlot] is the profile open here: a
+     * kids profile's isn't allowed to, and the website then keeps the list as it was.
+     */
+    suspend fun setTitleApproved(slot: Int, title: ApprovedTitle, approved: Boolean, actingSlot: Int): ProfileChange {
+        if (!isPaired || title.ids.isEmpty()) return ProfileChange.FAILED
+        val change = profileChange {
+            refreshProfiles()
+            val target = profile(slot)?.takeIf { it.isKidsProfile } ?: return@profileChange ProfileChange.FAILED
+            val id = target.websiteId ?: return@profileChange ProfileChange.FAILED
+            val acting = profile(actingSlot)?.websiteId
+            val titles = (target.kidsRules ?: KidsRules.Default).withApproval(title, approved)
+            val saved = client.putProfile(
+                slot, ProfileEdit.approvalsBody(id, titles),
+                actingProfileId = acting, actingToken = acting?.let(::profileToken), targetToken = profileToken(id)
+            )
+            if (saved.applied) ProfileChange.SAVED else ProfileChange.PIN_NEEDED
+        }
+        if (change != ProfileChange.SAVED) return change
+        // Without a grown-up's say the website leaves the rules out and still answers that it saved.
+        val holds = profile(slot)?.kidsRules?.isApproved(title.ids) == true
+        return if (holds == approved) ProfileChange.SAVED else ProfileChange.NEEDS_GROWN_UP
+    }
+
+    /**
+     * Copies profile [from]'s synced settings into [to]'s on the website, once
+     * ([SyncedSettingsCopy]), and with [missingKeys] the API keys [to] has none of. A profile
+     * with a PIN needs it entered here before.
+     */
+    suspend fun copySettings(from: Int, to: Int, missingKeys: Boolean): ProfileChange {
+        if (!isPaired || from == to) return ProfileChange.FAILED
+        return profileChange {
+            val source = profileFor(from) ?: return@profileChange ProfileChange.FAILED
+            val token = profileToken(source.id)
+            val settings = client.tvSettings(source.id, token).settings
+            if (!editSettings(to) { SyncedSettingsCopy.copied(settings, it) }) return@profileChange ProfileChange.FAILED
+            if (missingKeys) {
+                val target = profileFor(to) ?: return@profileChange ProfileChange.FAILED
+                val theirs = client.providerKeys(source.id, token)
+                val own = client.providerKeys(target.id, profileToken(target.id))
+                if (!theirs.readable || !own.readable) return@profileChange ProfileChange.FAILED
+                for ((name, value) in SyncedSettingsCopy.missingKeys(theirs.keys, own.keys)) {
+                    if (!setProviderKey(to, name, value)) return@profileChange ProfileChange.FAILED
+                }
+            }
+            ProfileChange.SAVED
+        }
+    }
+
+    /**
+     * What [slot]'s profile finished and stopped part way through, as the website has it, for its
+     * viewing activity; [ProfileChange.PIN_NEEDED] or [ProfileChange.FAILED] when it can't be
+     * read. Only read here: nothing of the profile's watch state on this device changes.
+     */
+    suspend fun viewingActivity(slot: Int): Pair<ProfileChange, FetchWebsiteProgressProjection?> {
+        if (!isPaired) return ProfileChange.FAILED to null
+        return try {
+            val profile = profileFor(slot) ?: return ProfileChange.FAILED to null
+            val token = profileToken(profile.id)
+            val snapshot = FetchWebsiteTrackingSnapshot(
+                slot = slot,
+                websiteProfileId = profile.id,
+                watchState = client.watchState(profile.id, token),
+                playback = client.playback(profile.id, token)
+            )
+            ProfileChange.SAVED to FetchWebsiteProgressProjection(snapshot)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FetchWebsiteException) {
+            val pin = e.code == "profile_verification_required" || e.code == "profile_pin_required"
+            (if (pin) ProfileChange.PIN_NEEDED else ProfileChange.FAILED) to null
+        } catch (_: Exception) {
+            ProfileChange.FAILED to null
         }
     }
 

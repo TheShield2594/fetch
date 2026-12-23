@@ -527,5 +527,17 @@
   "Last error: %@": "Paskutinė klaida: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Pagal kiekvieno priedo paskutines užklausas (%@) šaltiniams, katalogams ir informacijai",
   "Response time": "Atsako laikas",
-  "Last success": "Paskutinis pavykęs kartas"
+  "Last success": "Paskutinis pavykęs kartas",
+  "Louder": "Garsiau",
+  "Quieter": "Tyliau",
+  "The highest quality to play, when the video and this device have it": "Aukščiausia atkūrimo kokybė, kai ją turi vaizdo įrašas ir šis įrenginys",
+  "Up to %@p": "Iki %@p",
+  "%@ watched": "Peržiūrėta %@",
+  "%@’s viewing activity": "Žiūrėjimo veikla: %@",
+  "Viewing activity": "Žiūrėjimo veikla",
+  "Finished": "Baigta",
+  "Nothing watched on this profile yet.": "Šiame profilyje dar nieko nežiūrėta.",
+  "Couldn’t load this. Check your connection and try again.": "Nepavyko įkelti. Patikrinkite ryšį ir bandykite dar kartą.",
+  "Tab bar": "Skirtukų juosta",
+  "Show its tab at the top of the screen.": "Rodyti jo skirtuką ekrano viršuje."
 }

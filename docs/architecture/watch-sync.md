@@ -204,6 +204,13 @@ MDBList's `sync/watched`), Trakt's mapped by the episode list known when it is s
 own finishes and marks still wait in its tracker's queue above, not here. Marks made by hand to
 Trakt, Simkl or MDBList are still dropped when they fail there (the desktop keeps them, below).
 
+**"Resume from where?" on the Apple TV** (#1716), as the TV's `ResumeConflictPolicy`, only chooses
+where one playback starts: the newest position still leads everywhere else, and nothing is written
+or sent until that playback reports its own. The Apple TV keeps where it stopped each video itself
+in `device-positions.json` beside `progress.json` (shared `data/history/ResumeChoices.kt`), since a
+newer position from elsewhere replaces its own there; that file is never merged, synced or read by
+Continue Watching, and a finish, a mark by hand or a removal takes the video out of it.
+
 **Desktop outbox.** The desktop keeps the same outbox (`outbox.json` in the profile's folder,
 `desktop/.../tracking/TrackerOutbox.kt` over the shared `TrackingOutbox`, sent by `TrackingState`),
 with the same limits and account rule, for Trakt, Simkl and MDBList: a finish (a stop at 80%), and

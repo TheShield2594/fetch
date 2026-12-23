@@ -541,5 +541,17 @@
   "Last error: %@": "آخر خطأ: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "لآخر %@ طلب من كل إضافة للمصادر والكتالوجات والتفاصيل",
   "Response time": "وقت الاستجابة",
-  "Last success": "آخر نجاح"
+  "Last success": "آخر نجاح",
+  "Louder": "أعلى",
+  "Quieter": "أخفض",
+  "The highest quality to play, when the video and this device have it": "أعلى جودة للتشغيل، عندما تتوفر في الفيديو وهذا الجهاز",
+  "Up to %@p": "حتى %@p",
+  "%@ watched": "تمت مشاهدة %@",
+  "%@’s viewing activity": "نشاط المشاهدة لـ %@",
+  "Viewing activity": "نشاط المشاهدة",
+  "Finished": "انتهى",
+  "Nothing watched on this profile yet.": "لم تتم مشاهدة أي شيء على هذا الملف الشخصي بعد.",
+  "Couldn’t load this. Check your connection and try again.": "تعذّر التحميل. تحقق من اتصالك وحاول مرة أخرى.",
+  "Tab bar": "شريط التبويبات",
+  "Show its tab at the top of the screen.": "إظهار علامة تبويبه أعلى الشاشة."
 }

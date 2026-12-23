@@ -1,9 +1,10 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.core.player.MpvAudioDynamicsFilter
 import com.fetch.tv.ui.screens.player.AudioDynamics
 
 /**
- * Night mode in Apple's player: the Android TV's compressor and limiter (shared [AudioDynamics]),
+ * Night mode and the volume boost in Apple's player: the Android TV's compressor and limiter (shared [AudioDynamics]),
  * whose numbers the app's audio tap reads here. The tap runs the curve in Swift on the audio
  * thread, where Kotlin can't be called.
  */
@@ -20,6 +21,10 @@ object NightModeDynamics {
     fun coefficients(sampleRate: Int): NightModeCoefficients = AudioDynamics.coefficients(sampleRate).let {
         NightModeCoefficients(it.rms, it.attack, it.release, it.limiterRelease, it.limiterHoldFrames)
     }
+
+    /** The boost's range, in dB (the Android TV's; 0 is off), and its gain. */
+    const val MAX_BOOST_DB = MpvAudioDynamicsFilter.MAX_DB
+    fun boostGain(db: Int): Float = AudioDynamics.boostDbToLinear(db.coerceIn(0, MAX_BOOST_DB))
 
     val thresholdDb: Float get() = AudioDynamics.COMPRESSOR_THRESHOLD_DB
     val ratio: Float get() = AudioDynamics.COMPRESSOR_RATIO

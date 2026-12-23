@@ -513,5 +513,17 @@
   "Last error: %@": "Último error: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Sobre las últimas %@ solicitudes de cada addon de fuentes, catálogos y detalles",
   "Response time": "Tiempo de respuesta",
-  "Last success": "Último éxito"
+  "Last success": "Último éxito",
+  "Louder": "Más alto",
+  "Quieter": "Más bajo",
+  "The highest quality to play, when the video and this device have it": "La calidad más alta que se reproduce, cuando el video y este dispositivo la tienen",
+  "Up to %@p": "Hasta %@p",
+  "%@ watched": "%@ visto",
+  "%@’s viewing activity": "Actividad de visualización de %@",
+  "Viewing activity": "Actividad de visualización",
+  "Finished": "Terminado",
+  "Nothing watched on this profile yet.": "Todavía no se vio nada en este perfil.",
+  "Couldn’t load this. Check your connection and try again.": "No se pudo cargar. Revisa tu conexión e inténtalo de nuevo.",
+  "Tab bar": "Barra de pestañas",
+  "Show its tab at the top of the screen.": "Muestra su pestaña en la parte superior de la pantalla."
 }

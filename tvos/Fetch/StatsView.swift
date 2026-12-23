@@ -7,6 +7,7 @@ import SwiftUI
 /// Simkl or MDBList, or what this Apple TV keeps).
 struct StatsView: View {
     @EnvironmentObject private var store: AddonStore
+    @Environment(\.cardMetrics) private var metrics
     @State private var stats: StatsSummary?
     @State private var error: String?
     @State private var loading = false
@@ -184,7 +185,7 @@ struct StatsView: View {
             NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
                 PosterLabel(name: title.name, poster: title.poster)
             }
-            .buttonStyle(.card)
+            .posterButton()
             .accessibilityValue(CardSpeech.value(rated))
             if let rated {
                 Text(verbatim: rated)
@@ -192,7 +193,7 @@ struct StatsView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .frame(width: 220)
+        .frame(width: metrics.posterWidth)
     }
 
     @ViewBuilder

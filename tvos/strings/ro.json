@@ -520,5 +520,17 @@
   "Last error: %@": "Ultima eroare: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "Pentru ultimele %@ solicitări ale fiecărui complement pentru surse, cataloage și detalii",
   "Response time": "Timp de răspuns",
-  "Last success": "Ultimul succes"
+  "Last success": "Ultimul succes",
+  "Louder": "Mai tare",
+  "Quieter": "Mai încet",
+  "The highest quality to play, when the video and this device have it": "Cea mai înaltă calitate de redare, când videoclipul și acest dispozitiv o au",
+  "Up to %@p": "Până la %@p",
+  "%@ watched": "Vizionat %@",
+  "%@’s viewing activity": "Activitatea de vizionare: %@",
+  "Viewing activity": "Activitate de vizionare",
+  "Finished": "Terminat",
+  "Nothing watched on this profile yet.": "Nu s-a vizionat încă nimic pe acest profil.",
+  "Couldn’t load this. Check your connection and try again.": "Nu s-a putut încărca. Verifică conexiunea și încearcă din nou.",
+  "Tab bar": "Bară de file",
+  "Show its tab at the top of the screen.": "Afișează fila sa în partea de sus a ecranului."
 }

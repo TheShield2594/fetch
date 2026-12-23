@@ -1,4 +1,4 @@
-package com.fetch.desktop.player.autosync
+package com.fetch.tv.core.player.autosync
 
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -84,7 +84,7 @@ data class RetimeResult(
 }
 
 /**
- * The TV's full automatic subtitle sync (AutoSyncTimelineRetime) for the desktop, in three
+ * The TV's full automatic subtitle sync (AutoSyncTimelineRetime) for the desktop and the Apple TV, in three
  * stages:
  *
  * 1. Speech activity: the subtitle's lines against the reference's, binned, over every offset
@@ -409,8 +409,8 @@ private class ActivityGrid(reference: List<Cue>, spans: List<Span>, private val 
 
     private fun mark(array: BooleanArray, fromMs: Long, toMs: Long, base: Int) {
         if (toMs <= fromMs) return
-        val from = (Math.floorDiv(fromMs, binMs) + base).coerceAtLeast(0)
-        val to = (Math.floorDiv(toMs - 1, binMs) + base).coerceAtMost(array.size - 1L)
+        val from = (fromMs.floorDiv(binMs) + base).coerceAtLeast(0)
+        val to = ((toMs - 1).floorDiv(binMs) + base).coerceAtMost(array.size - 1L)
         for (i in from..to) array[i.toInt()] = true
     }
 

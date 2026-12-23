@@ -34,7 +34,17 @@ class LayoutSummary(
     val alwaysLandscapeLogo: Boolean,
     /** IMDb ratings show on Home's hero and the title page. */
     val imdbRatings: Boolean,
+    /** How wide posters are, against the usual width: 1 for the Android TV's default size. */
+    val cardScale: Double,
+    /** How round a poster's corners are, as a part of the usual width; negative for tvOS's own card. */
+    val cardCorners: Double,
+    /** The Discover and Library tabs show. */
+    val discoverTab: Boolean,
+    val libraryTab: Boolean,
 )
+
+/** The Android TV's sizes run from 104 to 140 dp; anything stored beyond that still leaves whole cards on screen. */
+private val CARD_SCALES = 0.6..1.6
 
 /**
  * One of the rows Home can show, for choosing which show (Settings › Home rows), as the Android
@@ -89,6 +99,11 @@ object ContinueWatchingCardStyles {
     val POSTER = ContinueWatchingCardStyle.POSTER.name
 }
 
+/** Without what only the screens draw by, the cards' size and corners and the tabs: Home's rows don't load again for those. */
+internal fun SyncedLayoutSettings.rowsOnly(): SyncedLayoutSettings = SyncedLayoutSettings().let { d ->
+    copy(posterWidthDp = d.posterWidthDp, posterCornerRadiusDp = d.posterCornerRadiusDp, discoverShown = d.discoverShown, libraryShown = d.libraryShown)
+}
+
 internal fun SyncedLayoutSettings.toSummary() = LayoutSummary(
     continueWatching = continueWatchingEnabled,
     continueWatchingCardStyle = continueWatchingCardStyle.name,
@@ -101,6 +116,11 @@ internal fun SyncedLayoutSettings.toSummary() = LayoutSummary(
     landscapePosters = landscapePosters,
     alwaysLandscapeLogo = alwaysShowLandscapeLogo,
     imdbRatings = homeRatings.showRatings,
+    cardScale = (posterWidthDp.toDouble() / SyncedLayoutSettings.DEFAULT_POSTER_WIDTH_DP).coerceIn(CARD_SCALES),
+    // Against the default width, not the picked one: a bigger card doesn't get rounder corners.
+    cardCorners = if (posterCornerRadiusDp < 0) -1.0 else posterCornerRadiusDp.toDouble() / SyncedLayoutSettings.DEFAULT_POSTER_WIDTH_DP,
+    discoverTab = discoverShown,
+    libraryTab = libraryShown,
 )
 
 /** Just enough of a [MetaPreview] to ask the shared release rule whether [this] is out yet. */

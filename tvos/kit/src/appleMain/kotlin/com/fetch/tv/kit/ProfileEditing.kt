@@ -1,5 +1,6 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.data.history.ViewingActivityEntry
 import com.fetch.tv.data.website.device.DeviceProfile
 import com.fetch.tv.data.website.device.ProfileEdit
 
@@ -24,7 +25,9 @@ class ProfileEditorSummary(
     val allowUnrated: Boolean,
     val dailyMinutes: Int,
     val bedtimeStartMinute: Int,
-    val hardStop: Boolean
+    val hardStop: Boolean,
+    /** A kids profile shows only the titles a parent approved. */
+    val approvedTitlesOnly: Boolean = false
 ) {
     internal companion object {
         fun of(profile: DeviceProfile, isOpen: Boolean): ProfileEditorSummary {
@@ -43,8 +46,41 @@ class ProfileEditorSummary(
                 allowUnrated = edit.allowUnrated,
                 dailyMinutes = edit.dailyMinutes ?: 0,
                 bedtimeStartMinute = edit.bedtimeStartMinute ?: -1,
-                hardStop = edit.hardStop
+                hardStop = edit.hardStop,
+                approvedTitlesOnly = edit.approvedTitlesOnly
             )
         }
     }
 }
+
+/** A kids profile, and whether a title is approved for it whatever its rating. */
+class TitleApprovalSummary(val slot: Int, val name: String, val approved: Boolean)
+
+/** One line of a profile's viewing activity; [percentWatched] is -1 for a title finished or marked watched. */
+class ViewingActivityRow(
+    val key: String,
+    val title: String,
+    val season: Int,
+    val episode: Int,
+    val episodeTitle: String?,
+    val watchedAtMs: Long,
+    val percentWatched: Int
+) {
+    /** An episode's row; [season] and [episode] say nothing otherwise. */
+    val isEpisode: Boolean get() = season >= 0 && episode >= 0
+
+    internal companion object {
+        fun of(entry: ViewingActivityEntry) = ViewingActivityRow(
+            key = "${entry.contentId}:${entry.season}:${entry.episode}",
+            title = entry.title,
+            season = entry.season ?: -1,
+            episode = entry.episode ?: -1,
+            episodeTitle = entry.episodeTitle?.takeIf { it.isNotBlank() },
+            watchedAtMs = entry.watchedAt,
+            percentWatched = entry.percentWatched ?: -1
+        )
+    }
+}
+
+/** A profile's viewing activity, newest first; [change] is a `ProfileChange` name, SAVED when it was read. */
+class ViewingActivityResult(val change: String, val rows: List<ViewingActivityRow>)

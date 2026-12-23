@@ -1,7 +1,7 @@
 package com.fetch.desktop.player
 
 import com.fetch.desktop.data.PlayerSettings
-import com.fetch.desktop.player.autosync.Cue
+import com.fetch.tv.core.player.autosync.Cue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

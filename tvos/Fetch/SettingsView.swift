@@ -25,11 +25,16 @@ struct SettingsView: View {
                         // Unpaired, its switches are kept on this Apple TV (with its skip markers, always its own).
                         NavigationLink("Playback") { PlaybackSettingsView() }
                         NavigationLink("Layout") { SyncedSettingsView(page: "home", title: "Layout") }
-                        NavigationLink("Details") { SyncedSettingsView(page: "details", title: "Details") }
+                        // Essential mode leaves the pages for tuning out (docs/essential-mode.md).
+                        if !store.isEssential {
+                            NavigationLink("Details") { SyncedSettingsView(page: "details", title: "Details") }
+                        }
                         NavigationLink("TMDB") { SyncedSettingsView(page: "tmdb", title: "TMDB") }
                         NavigationLink("MDBList ratings") { SyncedSettingsView(page: "mdblist", title: "MDBList ratings") }
-                        NavigationLink("Anime Skip") { SyncedSettingsView(page: "animeskip", title: "Anime Skip") }
-                        if store.isPaired {
+                        if !store.isEssential {
+                            NavigationLink("Anime Skip") { SyncedSettingsView(page: "animeskip", title: "Anime Skip") }
+                        }
+                        if store.isPaired && !store.isEssential {
                             NavigationLink("Tracking") { SyncedSettingsView(page: "tracking", title: "Tracking") }
                             NavigationLink("Home rows") { HomeRowsView() }
                             NavigationLink("Home folders") { CollectionsEditorView(store: store) }
@@ -60,16 +65,18 @@ struct SettingsView: View {
                         Text("Add or remove this profile's addons, or back up and restore this Apple TV.")
                     }
                     HiddenTitlesSection()
-                    Section {
-                        NavigationLink("Filter rows") { FilterRowsView() }
-                    } footer: {
-                        Text("Build Home rows like \"unwatched sci-fi from my Jellyfin\"")
+                    if !store.isEssential {
+                        Section {
+                            NavigationLink("Filter rows") { FilterRowsView() }
+                        } footer: {
+                            Text("Build Home rows like \"unwatched sci-fi from my Jellyfin\"")
+                        }
                     }
                     MediaServersSection()
                     LiveTvSettingsSection()
                     // The profile's YouTube sign-in and settings (YouTubeSettingsView.swift); not offered to
                     // a kids profile or one with an age limit, which get no YouTube tab.
-                    if store.kit.youTubeAllowed() {
+                    if store.kit.youTubeAllowed() && !store.isEssential {
                         Section {
                             NavigationLink(destination: YouTubeSettingsView()) { Text(verbatim: "YouTube") }
                         }

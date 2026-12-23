@@ -46,6 +46,17 @@ class YouTubeKitTest {
     }
 
     @Test
+    fun theVideoQualityIsKeptPerProfileAndOnlyTakesTheHeightsOffered() = runTest {
+        val youtube = kit(this) { 500 to "" }
+        assertEquals(2160, youtube.summary().maxVideoHeight)
+        youtube.setMaxVideoHeight(1080)
+        youtube.setMaxVideoHeight(999)
+        assertEquals(1080, youtube.summary().maxVideoHeight)
+        slot = 2
+        assertEquals(2160, youtube.summary().maxVideoHeight)
+    }
+
+    @Test
     fun aPendingSignInKeepsWaitingAndSigningOutForgetsTheProfile() = runTest {
         val youtube = kit(this) { url ->
             when {

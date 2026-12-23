@@ -513,5 +513,17 @@
   "Last error: %@": "கடைசிப் பிழை: %@",
   "Over each addon’s last %@ requests for streams, catalogs and details": "ஒவ்வொரு ஆட்ஆனும் பெற்ற கடைசி %@ மூலங்கள், பட்டியல்கள், விவரங்கள் கோரிக்கைகளின் அடிப்படையில்",
   "Response time": "பதிலளிக்கும் நேரம்",
-  "Last success": "கடைசி வெற்றி"
+  "Last success": "கடைசி வெற்றி",
+  "Louder": "சத்தமாக",
+  "Quieter": "மெதுவாக",
+  "The highest quality to play, when the video and this device have it": "வீடியோவிலும் இந்தச் சாதனத்திலும் இருக்கும்போது இயக்க வேண்டிய உயர்ந்த தரம்",
+  "Up to %@p": "%@p வரை",
+  "%@ watched": "%@ பார்த்தது",
+  "%@’s viewing activity": "%@ இன் பார்வைச் செயல்பாடு",
+  "Viewing activity": "பார்வைச் செயல்பாடு",
+  "Finished": "முடிந்தது",
+  "Nothing watched on this profile yet.": "இந்தச் சுயவிவரத்தில் இதுவரை எதுவும் பார்க்கப்படவில்லை.",
+  "Couldn’t load this. Check your connection and try again.": "ஏற்ற முடியவில்லை. உங்கள் இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.",
+  "Tab bar": "தாவல் பட்டி",
+  "Show its tab at the top of the screen.": "இதன் தாவலைத் திரையின் மேலே காட்டு."
 }

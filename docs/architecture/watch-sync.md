@@ -210,7 +210,9 @@ with the same limits and account rule, for Trakt, Simkl and MDBList: a finish (a
 also a watched mark made by hand, with its own time. A mark taken off again drops its waiting one;
 an unmark that fails isn't kept. It is tried when the profile opens, every 15 minutes while
 anything waits, and after a scrobble that got through. The website's finishes and marks wait in its
-tracker's queue, as above.
+tracker's queue, as above. When `outbox.json` can't be written, the entries still wait in memory and
+are still sent, and the app says so once until a save works again: until then a restart can lose
+them, or send again what was already taken.
 
 **Removing a card from Continue Watching on the desktop** hides it here at once and removes the
 title's resume points, every episode's, from the paired website and every connected tracker,

@@ -364,7 +364,15 @@ class TrackingState(
     // --- Writes that wait (the outbox) ---
 
     /** What didn't get through, kept on disk; none when this profile has no folder (tests). */
-    val outbox: TrackerOutbox? = outboxFile?.let { file -> TrackerOutbox(file, scope, send = ::sendWaiting) }
+    val outbox: TrackerOutbox? = outboxFile?.let { file ->
+        TrackerOutbox(
+            file, scope,
+            onSaveFailed = {
+                onMessage("Couldn't save the updates waiting for your trackers: ${it.message ?: it.javaClass.simpleName}. Some may be lost or sent again after a restart.")
+            },
+            send = ::sendWaiting
+        )
+    }
 
     private fun playEntry(provider: String, account: String?, target: PlaybackTarget, at: Long) = OutboxEntry(
         id = WebsiteWatchTracker.newClientWriteId(),

@@ -485,7 +485,7 @@ internal fun LazyListScope.subtitlePanelItems(state: AppState, session: PlayerSe
     }
     extras.autoSyncStatus?.let { status -> item { LoadingRow(status) } }
     val subs = mpv.tracks.filter { it.type == "sub" }
-    item { PanelRow(tr("Off"), selected = subs.none { it.selected }) { mpv.selectSubtitle(null) } }
+    item { PanelRow(tr("Off"), selected = subs.none { it.selected }) { state.trackMemory.subtitlesOff(session) } }
     val preferred = preferredSubtitleKeys(p)
     val groups = SubtitleOrganisation.organise(
         tracks = mpv.tracks,
@@ -513,7 +513,7 @@ internal fun LazyListScope.subtitlePanelItems(state: AppState, session: PlayerSe
                         detail = listOfNotNull("Built-in".takeIf { !t.external }, "Forced".takeIf { t.forced }, "Default".takeIf { t.isDefault })
                             .joinToString(" · ").ifEmpty { null },
                         selected = t.selected
-                    ) { mpv.selectSubtitle(t.id) }
+                    ) { state.trackMemory.pickSubtitle(session, t, extras.syncedFiles) }
                 }
                 is SubtitleChoice.Addon -> {
                     val sub = choice.subtitle
@@ -528,8 +528,7 @@ internal fun LazyListScope.subtitlePanelItems(state: AppState, session: PlayerSe
                         ).joinToString(" · "),
                         selected = added?.selected == true
                     ) {
-                        if (added != null) mpv.selectSubtitle(added.id)
-                        else mpv.addSubtitle(sub.url, SubtitleOrganisation.languageLabel(choice.languageKey), sub.language)
+                        state.trackMemory.pickAddonSubtitle(session, sub, added, SubtitleOrganisation.languageLabel(choice.languageKey))
                     }
                 }
             }

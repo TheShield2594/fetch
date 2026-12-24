@@ -69,6 +69,44 @@ class EmbeddedMpvTest {
         }
     }
 
+    /** A clip with an audio track per language, in this order. */
+    private fun clipIn(vararg languages: String): File? {
+        val file = Files.createTempDirectory("mpv-tracks").resolve("clip.mkv").toFile()
+        val command = mutableListOf("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=4:size=160x90:rate=10", "-f", "lavfi", "-i", "sine=duration=4", "-map", "0:v")
+        languages.forEachIndexed { i, language -> command += listOf("-map", "1:a", "-metadata:s:a:$i", "language=$language") }
+        val ok = runCatching { ProcessBuilder(command + file.absolutePath).start().waitFor() == 0 }.getOrDefault(false)
+        return file.takeIf { ok && it.length() > 0 }
+    }
+
+    @Test
+    fun `a track picked in one file doesn't pick the next file's by its number`() = runBlocking {
+        assumeTrue("libmpv not installed", LibMpv.available)
+        val first = clipIn("eng", "jpn")
+        val second = clipIn("jpn", "eng", "fre")
+        assumeTrue("ffmpeg not installed", first != null && second != null)
+        EmbeddedMpv.create(preferGpu = false).use { player ->
+            suspend fun open(file: File) {
+                player.load(file.absolutePath, "Test", start = null, options = listOf("--ao=null", "--hwdec=no", "--alang=jpn"), headers = emptyMap(), freshTracks = true)
+                withTimeout(15_000) { while (!player.fileOpened) { kotlinx.coroutines.delay(20); flushUi() } }
+            }
+            suspend fun selected(language: String) = withTimeout(5_000) {
+                while (player.tracks.firstOrNull { it.type == "audio" && it.selected }?.lang != language) { kotlinx.coroutines.delay(20); flushUi() }
+            }
+            open(first!!)
+            assertEquals("the tracks are this file's as soon as it opens", listOf("eng", "jpn"), player.tracks.filter { it.type == "audio" }.map { it.lang })
+            selected("jpn")
+            player.selectAudio("1")
+            selected("eng")
+            player.selectAudio("2")
+            selected("jpn")
+            player.selectSubtitle(null)
+            open(second!!)
+            assertEquals(listOf("jpn", "eng", "fre"), player.tracks.filter { it.type == "audio" }.map { it.lang })
+            selected("jpn")
+            assertEquals("auto", player.property("options/sid"))
+        }
+    }
+
     @Test
     fun `calls made after the player closed do nothing, and closing twice is fine (#753)`() = runBlocking {
         assumeTrue("libmpv not installed", LibMpv.available)

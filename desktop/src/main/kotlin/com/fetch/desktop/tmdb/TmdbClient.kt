@@ -21,6 +21,9 @@ import okhttp3.Request
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import com.fetch.tv.data.collections.TmdbRawSource
+import com.fetch.tv.data.remote.http.OkHttpTransport
+import com.fetch.tv.data.tmdb.TmdbPeople
+import com.fetch.tv.data.tmdb.TmdbPersonHit
 import com.fetch.tv.data.collections.normalizeTmdbLanguage
 import com.fetch.tv.data.collections.tmdbImage
 
@@ -104,6 +107,11 @@ class TmdbClient(
     private val baseUrl: HttpUrl = "https://api.themoviedb.org/3/".toHttpUrl()
 ) : TmdbRawSource {
     val isConfigured: Boolean get() = !apiKey().isNullOrBlank()
+
+    private val people by lazy { TmdbPeople(OkHttpTransport(http), apiKey, baseUrl.toString().trimEnd('/')) }
+
+    /** People named like [query], best known first, as the TVs' Search finds them. */
+    suspend fun searchPeople(query: String, language: String): List<TmdbPersonHit> = people.search(query, language.ifBlank { "en" })
 
     private val tmdbIds = ConcurrentHashMap<String, Int>()
     private val imdbIds = ConcurrentHashMap<String, String>()

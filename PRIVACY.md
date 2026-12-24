@@ -87,7 +87,8 @@ Fetch also connects to services you add or turn on yourself:
 A few more features use a service Fetch picks for you. Each is listed here with what it receives:
 
 - **TMDB** (`api.themoviedb.org` and its image hosts), when TMDB metadata is on (and for trailers, above). It receives
-  the IDs of the titles you browse, with the app's own API key.
+  the IDs of the titles you browse and what you type in Search (to find people), with the app's
+  own API key.
 - **Content warnings** (`api.tiffara.com`), **off by default**. When you turn on Content
   Warnings in Settings, the IMDb ID of each title you play is sent to look up its parents
   guide.

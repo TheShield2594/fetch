@@ -252,6 +252,13 @@ class ServersState(
         }
     }
 
+    /** [libId]'s titles matching [query], for Search; none when the server or library is gone. */
+    suspend fun search(accountId: String, libId: String, query: String): List<MetaPreview> {
+        val account = enabled.firstOrNull { it.id == accountId } ?: return emptyList()
+        val lib = account.libraries.firstOrNull { it.id == libId } ?: return emptyList()
+        return withContext(Dispatchers.IO) { client(account.kind).search(account, lib, query, SEARCH_LIMIT) }
+    }
+
     // --- Titles that only exist on a server (ids "srv1:<account>:<item>") ---
 
     private fun accountFor(ref: ServerItemRef): ServerAccount? = accounts.firstOrNull { it.id == ref.connectionId }
@@ -454,6 +461,8 @@ class ServersState(
     companion object {
         const val STREAM_TIMEOUT_MS = 12_000L
         const val ROW_SIZE = 30
+        /** How many titles a search asks each library for, as on the TVs. */
+        const val SEARCH_LIMIT = 30
 
         /** One id per installation, as servers list each device that signs in. */
         fun deviceId(file: File = File(AppDirs.config, "device-id")): String {

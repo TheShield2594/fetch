@@ -317,8 +317,12 @@ class EmbeddedMpv private constructor(
      * Returns the options mpv refused, as they were written, so the caller can say so (#761): an
      * option it doesn't know, or one that can only be given before it starts and wasn't
      * ([create]'s `startupOptions`).
+     *
+     * mpv carries a track turned off in the last file over to this one, which suits changing
+     * channels. [freshTracks] starts from the preferences instead: a title's own picks are put
+     * back by [com.fetch.desktop.player.TrackMemory].
      */
-    fun load(url: String, title: String, start: String?, options: List<String>, headers: Map<String, String>): List<String> {
+    fun load(url: String, title: String, start: String?, options: List<String>, headers: Map<String, String>, freshTracks: Boolean = false): List<String> {
         failure = null
         buffering = true
         hasVideo = false
@@ -362,6 +366,8 @@ class EmbeddedMpv private constructor(
         }
         (lastLoadOptions - setNow).forEach { name -> set(name, optionDefaults[name] ?: "") }
         lastLoadOptions = setNow
+        // `--no-audio` and `--no-sub` set the same two under mpv's other names for them.
+        if (freshTracks) listOf("aid" to "audio", "sid" to "sub").forEach { (name, alias) -> if (name !in setNow && alias !in setNow) set(name, "auto") }
         set("force-media-title", title)
         set("start", start ?: "none")
         command("change-list", "http-header-fields", "clr", "")
@@ -650,7 +656,13 @@ class EmbeddedMpv private constructor(
                     synchronized(loadLock) {
                         if (!loadStarted) return@synchronized
                         fileLoaded = true
-                        ui { fileOpened = true }
+                        // This file's tracks with it: the property's own event comes later, and
+                        // until then the list on hand is the file before's.
+                        val opened = parseTracks(getString("track-list"))
+                        ui {
+                            tracks = opened
+                            fileOpened = true
+                        }
                         val subtitles = pendingSubtitles
                         pendingSubtitles = emptyList()
                         subtitles.forEach { subAdd(it, "auto") }

@@ -3733,7 +3733,10 @@ class AppState(
         liveTv.stopped()
         session.stream = original
         if (alternatives.isNotEmpty() || !sameTitle) session.sources = alternatives
-        if (!sameTitle) session.addonSubtitles = null
+        if (!sameTitle) {
+            session.addonSubtitles = null
+            session.addonSubtitlesLoading = false
+        }
         session.upNextDismissed = false
         session.resumedFromSec = resume?.toDoubleOrNull()?.takeIf { it > 0 }
         upNextCancelledFor = null
@@ -3750,10 +3753,11 @@ class AppState(
         if (settings.player.autoplayNextEpisode) session.nextEpisode?.let { extras.seedNextEpisode(target, it) }
         extras.startGuide(target)
         val load = ++session.loads
-        val refused = session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty())
+        val refused = session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty(), freshTracks = true)
         rememberForSpeedTest(stream, target)
         reportRefusedMpvOptions(refused)
         watchForStalls(session, load)
+        scope.launch { trackMemory.restore(session, target.contentId, { playerSession === session && session.loads == load }, ::loadAddonSubtitles) }
         if (session.loads == 1 && settings.player.videoFit != VideoFit.FIT) setFit(settings.player.videoFit)
         val watch = PositionWatch(session, target, load)
         val skipper = java.util.concurrent.atomic.AtomicReference(
@@ -4051,6 +4055,9 @@ class AppState(
         }
     }
 
+    /** The tracks picked for each title in the built-in player, for its next episode. */
+    val trackMemory = com.fetch.desktop.player.TrackMemory(com.fetch.desktop.player.trackMemoryFile(profileDir(profile)))
+
     /** Every addon subtitle for what's playing, for the player's Subtitles panel. */
     fun loadAddonSubtitles() {
         val session = playerSession ?: return
@@ -4062,6 +4069,8 @@ class AppState(
             val subs = runCatching {
                 withContext(Dispatchers.IO) { client.subtitlesBySource(activeAddons, target.contentType, target.videoId, timeoutMs = 8_000) }
             }.getOrDefault(emptyList())
+            // Up Next moved on meanwhile: these are the last episode's.
+            if (session.target?.videoId != target.videoId) return@launch
             session.addonSubtitles = subs.distinctBy { it.url }.map { AddonSubtitle(it.language, it.url, it.addon) }
                 .sortedWith(compareBy({ !preferredSubtitle(it.language) }, { it.language }))
             session.addonSubtitlesLoading = false

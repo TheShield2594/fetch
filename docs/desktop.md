@@ -98,6 +98,7 @@ Everything is kept in `$XDG_CONFIG_HOME/fetch` (normally `~/.config/fetch`):
 | `screen-time.json`, `stream-badges.json` | Per profile: today's screen time, imported badge URLs |
 | `stream-cache.json` | Per profile: the last link per movie or episode (Reuse Last Link) and each show's binge group |
 | `youtube-auth.json` | Per profile: the YouTube sign-in (owner-readable only) |
+| `tracks.json` | Per profile: the audio and subtitle tracks picked for each title in the built-in player |
 | `youtube.json` | Per profile: YouTube searches and where each video stopped |
 | `parental-titles.json` | Titles hidden from or always allowed on each profile |
 | `website.json` | The Fetch website sign-in (owner-readable only), for the whole app |
@@ -476,6 +477,11 @@ These are the main profile's. Every other profile keeps its own copies in `profi
 - **Mark watched**: titles, episodes, earlier episodes and seasons, from the title page, an
   episode's or any poster's right-click menu; synced to Trakt, Simkl, MDBList and the Fetch website.
   Episodes show watched marks, progress and "Not aired yet". Start over on the title page.
+- **Remembered tracks**: the audio track and subtitle (or none) you pick in the built-in player
+  are used for the show's next episodes, found again by the TV's rules (language, then name, then
+  channels and codec; forced and full subtitles apart; an addon's subtitle in the same language).
+  They come before the preferred languages, stay on this computer per profile, and don't apply to
+  live TV, YouTube or mpv's own window, which can't tell Fetch what was picked there.
 - **More player settings** passed to mpv: secondary audio and subtitle languages, forced
   subtitles, removing hearing-impaired text, subtitle bold, color, outline, position and ASS
   styling, downmix channels, normalization, volume boost, cache size; an IntroDB server of

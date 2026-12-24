@@ -52,6 +52,9 @@ val resourceValues = mapOf(
     "traktRedirectUri" to credential("TRAKT_REDIRECT_URI"),
     "simklClientId" to credential("SIMKL_CLIENT_ID"),
     "simklAppName" to credential("SIMKL_APP_NAME", "fetch"),
+    "anilistClientId" to credential("ANILIST_CLIENT_ID"),
+    "malClientId" to credential("MAL_CLIENT_ID"),
+    "malRedirectUri" to credential("MAL_REDIRECT_URI"),
     "tmdbApiKey" to credential("TMDB_API_KEY"),
     "mdblistClientId" to credential("MDBLIST_CLIENT_ID"),
     // The TV's episode ratings services (IMDb by IMDb id, SeriesGraph by TMDB id).

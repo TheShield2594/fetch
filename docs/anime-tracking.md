@@ -91,11 +91,22 @@ is pasted from the iPhone's Apple TV keyboard. See [tvos/README.md](../tvos/READ
 Once connected, **Import watched episodes** in its section brings the list in by the rules under
 "Bringing your list into Fetch" below. The marks stay on that Apple TV's profile.
 
+### Linux app
+
+The Linux app has both, from the same `ANILIST_CLIENT_ID`, `MAL_CLIENT_ID`, `MAL_REDIRECT_URI` and
+`SIMKL_CLIENT_ID` (repository secrets for the Release workflow; the environment or
+`local.properties` for a build of your own). In Settings → Tracking → Anime lists, choose
+**Connect**: the service's page opens in your browser, and you paste AniList's token or the
+MyAnimeList page's code back into Fetch. Once connected, **Import watched episodes** brings the
+list in by the rules under "Bringing your list into Fetch" below. The marks stay in that profile
+on that computer.
+
 ### Checking a build
 
 On the TV, Settings → Tracking → Accounts should list **AniList** and **MyAnimeList** under
 Trakt, Simkl and MDBList. On the phone page (Settings → Configure from phone → Accounts), each
-has its own section. A service missing from both was built without its client ID.
+has its own section. A service missing from both was built without its client ID. On Linux,
+Settings → Tracking → Anime lists says so in the service's row.
 
 ## Part 2: signing in and using them
 

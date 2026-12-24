@@ -34,19 +34,19 @@ Fetch also connects to services you add or turn on yourself:
 
 - **Stremio addons** you install. Each addon receives the IDs of the titles you browse or play.
 - **Trakt, Simkl, MDBList** when you sign in to them.
-- **AniList** (`graphql.anilist.co`), only when you sign in to it from the phone page. When you
+- **AniList** (`graphql.anilist.co`), only when you sign in to it. When you
   finish an anime episode, Fetch looks the title up on AniList and updates that entry's
   progress. To work out which AniList entry an IMDb-listed show's season is, Fetch asks Simkl's
   public ID lookup with the show's IMDb ID, the same lookup skip markers use. Importing your
   AniList history reads your anime lists.
-- **MyAnimeList** (`myanimelist.net` and `api.myanimelist.net`), only when you sign in to it
-  from the phone page, and used the same way as AniList. Signing in ends on a small page this
+- **MyAnimeList** (`myanimelist.net` and `api.myanimelist.net`), only when you sign in to it,
+  and used the same way as AniList. Signing in ends on a small page this
   project publishes on GitHub Pages (`theshield2594.github.io`) that shows the one-time sign-in
   code for you to copy. MyAnimeList sends your browser to that page with the code in its
   address, so GitHub, which serves the page, receives the code with the request; the page
   itself sends it nowhere else. The code alone can't sign anyone in:
-  using it also takes a one-time secret the TV makes for each sign-in. MyAnimeList only supports
-  the "plain" form of this check, so that secret travels in the sign-in link your phone opens at
+  using it also takes a one-time secret Fetch makes for each sign-in. MyAnimeList only supports
+  the "plain" form of this check, so that secret travels in the sign-in link your phone or browser opens at
   MyAnimeList; it never reaches the callback page. To match a MyAnimeList entry to an AniList one, Fetch asks
   AniList's public API with the entry's id.
 - **Stremio** (`link.stremio.com` and `api.strem.io`), only when you import a Stremio account's

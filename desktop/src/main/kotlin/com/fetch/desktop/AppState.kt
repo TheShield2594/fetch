@@ -10,6 +10,10 @@ import com.fetch.tv.data.website.api.WebsiteProfileLockedException
 import kotlinx.datetime.toKotlinLocalDate
 import androidx.compose.foundation.lazy.LazyListState
 import com.fetch.desktop.i18n.tr
+import com.fetch.desktop.search.SearchSource
+import com.fetch.desktop.search.SearchState
+import com.fetch.tv.domain.search.LibraryIds
+import com.fetch.tv.domain.search.libraryIdSet
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -348,13 +352,6 @@ class AppState(
         }
     })
 
-    var searchQuery by mutableStateOf("")
-        private set
-    val searchRows = mutableStateListOf<CatalogRow>()
-    var searching by mutableStateOf(false)
-        private set
-    private var searchJob: Job? = null
-
     val discover = DiscoverState(scope, client) { key -> updateSettings { it.copy(discoverCatalog = key) } }
 
     /** Whether this profile may have Live TV: channels carry no ratings, so not with limits. */
@@ -554,9 +551,10 @@ class AppState(
     ) { settings.tmdb }
 
     fun openPerson(member: MetaCastMember) {
-        val id = member.tmdbId ?: return
-        navigate(Screen.Person(id, member.name))
+        openPerson(member.tmdbId ?: return, member.name)
     }
+
+    fun openPerson(tmdbId: Int, name: String) = navigate(Screen.Person(tmdbId, name))
 
     fun openEntity(company: MetaCompany, kind: TmdbEntityKind) {
         val id = company.tmdbId ?: return
@@ -1911,7 +1909,7 @@ class AppState(
         pushAddonsToServer()
         addonsChanged()
         // Search results come from the switched-on addons only.
-        if (searchQuery.isNotBlank()) search(searchQuery)
+        if (search.query.isNotBlank()) search.search(search.query)
     }
 
     fun removeAddon(addon: Addon) {
@@ -2143,7 +2141,7 @@ class AppState(
             )
             is com.fetch.tv.domain.deeplink.AppDeepLink.Search -> {
                 openSection(Screen.Search)
-                search(link.query)
+                search.search(link.query)
             }
             is com.fetch.tv.domain.deeplink.AppDeepLink.AddonInstall -> if (limits.isRestricted) {
                 message = "Addons can't be installed on ${profile.name}"
@@ -2561,48 +2559,33 @@ class AppState(
             .map { CatalogRow(addon, it) }
     }
 
-    /** Searches every searchable catalog once typing pauses for [SEARCH_DEBOUNCE_MS]. */
-    fun search(query: String) {
-        searchQuery = query
-        searchJob?.cancel()
-        val trimmed = query.trim()
-        if (trimmed.length < 2) {
-            searchRows.clear()
-            searching = false
-            return
-        }
-        searchJob = scope.launch {
-            delay(SEARCH_DEBOUNCE_MS)
-            val wanted = searchableRows()
-            searchRows.clear()
-            searchRows.addAll(wanted)
-            searching = true
-            coroutineScope {
-                wanted.forEach { row ->
-                    launch {
-                        val updated = try {
-                            row.copy(
-                                items = withContext(Dispatchers.IO) { client.search(row.addon, row.catalog, trimmed) },
-                                loading = false
-                            )
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            row.copy(loading = false, error = e.message ?: "Couldn't search")
-                        }
-                        val index = searchRows.indexOfFirst { it.key == row.key }
-                        if (index >= 0) searchRows[index] = updated
-                    }
-                }
+    /** Everything a search asks: the addon catalogs above, then the libraries of the media servers signed in to. */
+    private fun searchSources(): List<SearchSource> =
+        searchableRows().map { row ->
+            SearchSource.addon(row.addon, row.catalog) { query -> withContext(Dispatchers.IO) { client.search(row.addon, row.catalog, query) } }
+        } + servers.enabled.flatMap { account ->
+            account.libraries.filter { it.selected && (it.type == "movie" || it.type == "series") }.map { lib ->
+                SearchSource.server(account.id, servers.label(account), lib.id, lib.name, lib.type) { query -> servers.search(account.id, lib.id, query) }
             }
-            searching = false
         }
-    }
 
-    val hasSearchableCatalogs: Boolean get() = searchableRows().isNotEmpty()
+    /** The Search page: its merged results, people and filters. */
+    val search = SearchState(
+        scope,
+        sources = ::searchSources,
+        askPeople = { query -> tmdb.searchPeople(query) },
+        libraryIds = ::savedTitleKeys,
+        shown = ::suggestible
+    )
+
+    /** The keys of every title in the library and on the lists of connected services, for Search's "In my library". */
+    private fun savedTitleKeys(): Set<String> = libraryIdSet(
+        lists.providers.flatMap { lists.lists(it) }.flatMap { it.items }
+            .map { LibraryIds(it.id, if (it.type.equals("movie", ignoreCase = true)) "movie" else it.type) }
+    )
 
     /** Saves the current query in Recent searches (on Enter, or opening a result), newest first. */
-    fun rememberSearch(query: String = searchQuery) {
+    fun rememberSearch(query: String = search.query) {
         val q = query.trim()
         if (q.length < 2) return
         updateSettings { s -> s.copy(recentSearches = (listOf(q) + s.recentSearches.filterNot { it.equals(q, ignoreCase = true) }).take(MAX_RECENT_SEARCHES)) }
@@ -4497,7 +4480,6 @@ class AppState(
     }
 
     private companion object {
-        const val SEARCH_DEBOUNCE_MS = 350L
         const val MAX_RECENT_SEARCHES = 10
         const val FILTER_ROW_PAGE = 40
         /** How long Undo shows after "Remove from Continue Watching", as on TV. */

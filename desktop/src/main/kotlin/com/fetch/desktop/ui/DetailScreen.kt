@@ -938,9 +938,21 @@ private fun EpisodeCard(video: Video, selected: Boolean, watched: Boolean, progr
 }
 
 @Composable
-private fun Cast(cast: List<MetaCastMember>, onOpen: (MetaCastMember) -> Unit) {
+private fun Cast(cast: List<MetaCastMember>, onOpen: (MetaCastMember) -> Unit) = PeopleRow(
+    title = tr("Cast"),
+    people = cast.take(30).map { member ->
+        PersonCard(member.name, member.character, member.photo, onOpen = member.tmdbId?.let { { onOpen(member) } })
+    }
+)
+
+/** One face in a [PeopleRow]: [note] under the name (a character, or what they are known for). Null [onOpen] has no page. */
+internal class PersonCard(val name: String, val note: String?, val photo: String?, val onOpen: (() -> Unit)?)
+
+/** A titled row of people: a title's cast, or the people a search found. */
+@Composable
+internal fun PeopleRow(title: String, people: List<PersonCard>) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(tr("Cast"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PageGutter))
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PageGutter))
         HoverPagedRow(arrowTop = 0.dp, cardHeight = 96.dp) { state ->
             LazyRow(
                 state = state,
@@ -948,40 +960,40 @@ private fun Cast(cast: List<MetaCastMember>, onOpen: (MetaCastMember) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 modifier = Modifier.arrowKeyRow()
             ) {
-                items(cast.take(30)) { member ->
+                items(people) { person ->
                     val interaction = remember { MutableInteractionSource() }
                     val hovered by interaction.collectIsHoveredAsState()
-                    val clickable = member.tmdbId != null
+                    val open = person.onOpen
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.width(110.dp)
                             .then(
-                                if (clickable) Modifier.fetchClickable(interaction, shape = null) { onOpen(member) }
+                                if (open != null) Modifier.fetchClickable(interaction, shape = null) { open() }
                                 else Modifier
                             )
                     ) {
                         Box(
                             Modifier.size(96.dp).clip(CircleShape).background(FetchPalette.SurfaceRaised)
-                                .then(if (hovered && clickable) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
+                                .then(if (hovered && open != null) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
                                 .fetchFocusRing(interaction, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                member.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, color = FetchPalette.TextMuted,
+                                person.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, color = FetchPalette.TextMuted,
                                 modifier = Modifier.clearAndSetSemantics {}
                             )
-                            if (member.photo != null) {
+                            if (person.photo != null) {
                                 AsyncImage(
-                                    model = member.photo,
+                                    model = person.photo,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
                         }
-                        Text(member.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        member.character?.takeIf { it.isNotBlank() }?.let {
+                        Text(person.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        person.note?.takeIf { it.isNotBlank() }?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = FetchPalette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }

@@ -417,7 +417,11 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   arriving from sync or an old `settings.json` reads as its nearest kept theme.
 - Home rows from every addon catalog that needs no search or genre input. Rows keep the
   catalog's poster shape, and hovering one shows arrows to page through it.
-- Search across every addon catalog that takes a search (Ctrl+F or Ctrl+K from anywhere).
+- Search across every addon catalog that takes a search and the libraries of the Jellyfin, Emby and
+  Plex servers you're signed in to (Ctrl+F or Ctrl+K from anywhere). A title several of them have
+  shows once, as the server's copy when a server has it, under the best match and a row per type;
+  filters narrow it to movies, series or your library. People TMDB knows by that name have a row
+  that opens their page (needs TMDB on, in Settings › TMDB).
 - Title pages like the TV detail page: backdrop, logo, facts, a Play (or Resume) button that
   names the best source's specs, Add to library, the best match card, the trailer, episodes by
   season and the cast, from the first addon that serves metadata.
@@ -572,8 +576,8 @@ Two Kotlin rules now apply across the module boundary:
 
 ## Next steps
 
-Whatever the owner and friends need next. On the TV and not here yet: people and media servers in
-Search, remembering a show's audio and subtitle tracks, and scheduling recordings on a media server.
+Whatever the owner and friends need next. On the TV and not here yet: scheduling recordings on
+a media server.
 
 Two standing rules:
 

@@ -1,0 +1,124 @@
+package com.fetch.desktop.tracking
+
+import com.fetch.desktop.TrackingService
+import com.fetch.desktop.TrackingState
+import com.fetch.desktop.TrackingState.Companion.nextUp
+import com.fetch.tv.data.history.PlaybackTarget
+import com.fetch.tv.data.tracking.ScrobbleAction
+import com.fetch.tv.domain.model.Video
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** A show the addon splits in two seasons and Trakt keeps in one (docs/architecture/watch-sync.md). */
+class TrackingStateNumberingTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @After
+    fun stop() = scope.cancel()
+
+    private fun video(season: Int, episode: Int) =
+        Video(id = "tt9:$season:$episode", title = "", released = null, thumbnail = null, season = season, episode = episode, overview = null)
+
+    private val addon = listOf(video(1, 1), video(1, 2), video(2, 1), video(2, 2))
+    private var addonAnswers: List<Video>? = addon
+    private var historyFails = false
+    private var traktListFails = false
+
+    private val http = FakeHttp { request ->
+        when (request.url.encodedPath) {
+            "/shows/tt9/seasons" -> if (traktListFails) 500 to "{}" else
+                200 to """[{"number":1,"episodes":[{"season":1,"number":1},{"season":1,"number":2},{"season":1,"number":3},{"season":1,"number":4}]}]"""
+            "/sync/playback" -> 200 to """[{"progress":42,"paused_at":"2024-02-01T10:00:00.000Z","id":2,"type":"episode",
+                "episode":{"season":1,"number":4},"show":{"title":"Show","ids":{"imdb":"tt9"}}}]"""
+            "/sync/watched/shows" -> 200 to """[{"last_watched_at":"2024-01-03T00:00:00.000Z","show":{"title":"Show","ids":{"imdb":"tt9"}},
+                "seasons":[{"number":1,"episodes":[{"number":3,"last_watched_at":"2024-01-03T00:00:00.000Z"}]}]}]"""
+            "/sync/history" -> if (historyFails) 503 to "{}" else 200 to "{}"
+            "/scrobble/stop" -> if (historyFails) 503 to "{}" else 200 to "{}"
+            else -> 200 to if (request.method == "GET") "[]" else "{}"
+        }
+    }
+
+    private val tracking by lazy {
+        TrackingState(
+            scope,
+            TrackingStore(tmp.root.resolve("tracking.json")).apply { save(TrackingAccounts(trakt = TrackingAccount(testTokens, "me"))) },
+            testCredentials, http.client, outboxFile = trackerOutboxFile(tmp.root), addonEpisodes = { _, _ -> addonAnswers }
+        )
+    }
+
+    /** The addon's season 2, episode 1: Trakt's season 1, episode 3. */
+    private fun target(episodes: List<Video> = addon) = PlaybackTarget("tt9", "series", "Show", null, null, null, video(2, 1), episodes)
+
+    private fun until(what: () -> Boolean) = runBlocking { withTimeout(5_000) { while (!what()) delay(10) } }
+    private fun bodies(path: String) = synchronized(http.sent) { http.sent.filter { it.request.url.encodedPath == path }.map { it.body.replace(" ", "") } }
+
+    @Test
+    fun `a scrobble names the episode by Trakt's numbers`() = runBlocking {
+        tracking.scrobble(target(), ScrobbleAction.STOP, 100f).forEach { it.join() }
+        val body = bodies("/scrobble/stop").single()
+        assertTrue(body, "\"season\":1" in body && "\"number\":3" in body)
+    }
+
+    @Test
+    fun `marks and unmarks go by Trakt's numbers, asking for the episode lists once`() {
+        // A mark made where the page's episode list isn't known asks the addons.
+        tracking.setWatched(target(emptyList()), true)
+        until { bodies("/sync/history").size == 1 }
+        tracking.setWatched(target(emptyList()), false)
+        until { bodies("/sync/history/remove").size == 1 }
+        (bodies("/sync/history") + bodies("/sync/history/remove")).forEach { assertTrue(it, "\"number\":3" in it && "\"number\":1" in it) }
+        assertEquals(1, bodies("/shows/tt9/seasons").size)
+    }
+
+    @Test
+    fun `resume points, marks and Next Up come back by the addon's numbers`() = runBlocking {
+        val snapshot = tracking.sync()!!
+        assertEquals("tt9:2:2", snapshot.playback.single().videoId)
+        assertEquals(setOf("tt9:2:1"), snapshot.watchedIds)
+        val seed = snapshot.synced.getValue(TrackingService.TRAKT).nextUp(true).single()
+        assertEquals("tt9:2:1", seed.lastVideoId)
+    }
+
+    @Test
+    fun `a show whose lists can't be read keeps Trakt's numbers`() = runBlocking {
+        addonAnswers = null
+        assertEquals("tt9:1:4", tracking.sync()!!.playback.single().videoId)
+        addonAnswers = addon
+        traktListFails = true
+        assertEquals("tt9:1:4", tracking.sync()!!.playback.single().videoId)
+        // Asked again next time rather than remembered as unknown.
+        traktListFails = false
+        assertEquals("tt9:2:2", tracking.sync()!!.playback.single().videoId)
+    }
+
+    @Test
+    fun `a finish that waited is mapped when it is sent, and waits on while no addon lists the show`() = runBlocking {
+        historyFails = true
+        tracking.scrobble(target(), ScrobbleAction.STOP, 100f).forEach { it.join() }
+        val kept = tracking.outbox!!.entries.single()
+        assertEquals("kept by the addon's numbers", 2 to 1, kept.season to kept.episode)
+        historyFails = false
+        addonAnswers = null
+        tracking.outbox!!.drain()!!.join()
+        assertEquals(1, tracking.outbox!!.entries.size)
+        assertTrue(bodies("/sync/history").isEmpty())
+        addonAnswers = addon
+        tracking.outbox!!.drain()!!.join()
+        assertTrue(tracking.outbox!!.entries.isEmpty())
+        assertTrue("\"number\":3" in bodies("/sync/history").single())
+    }
+}

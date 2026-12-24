@@ -581,6 +581,18 @@ class AppState(
     /** The Fetch website as a tracking provider for this profile, while this computer is paired with one. */
     val websiteTracking = com.fetch.desktop.website.FetchWebsiteTracker(website, profile.id, scope)
 
+    /** AniList and MyAnimeList for this profile: they hear of finished episodes, and a list can be imported. */
+    val animeTracking = com.fetch.desktop.tracking.AnimeTrackingState(
+        scope, com.fetch.desktop.tracking.AnimeTrackingStore(File(profileDir(profile), "anime-tracking.json")),
+        com.fetch.tv.data.remote.http.OkHttpTransport(okhttp3.OkHttpClient()),
+        onMessage = { message = it },
+        addWatched = { ids ->
+            val before = progress.watched.size
+            storeProgress(WatchHistory.mergeRemote(progress, emptyList(), ids))
+            progress.watched.size - before
+        }
+    )
+
     /** Trakt and Simkl for this profile (and MDBList and the Fetch website for scrobbles and watched marks). */
     val tracking = TrackingState(
         scope, TrackingStore(File(profileDir(profile), "tracking.json")), onMessage = { message = it },
@@ -588,7 +600,10 @@ class AppState(
         mdbList = { mdbListTracker },
         website = { websiteTracking },
         onSignedOut = { dropUnusedRemoteProgress() },
-        outboxFile = com.fetch.desktop.tracking.trackerOutboxFile(profileDir(profile))
+        outboxFile = com.fetch.desktop.tracking.trackerOutboxFile(profileDir(profile)),
+        addonEpisodes = ::addonEpisodes,
+        nextUpWindow = { com.fetch.desktop.tracking.NextUpWindow(settings.tracking.continueWatchingDays, settings.nextUpFromFurthest) },
+        anime = animeTracking
     )
 
     /** MDBList: the account's lists (Settings › MDBList) and ratings on title pages and the Home hero. */
@@ -1115,6 +1130,18 @@ class AppState(
         servers.refreshRows()
         refreshServerFilterRows()
         syncServers()
+    }
+
+    /**
+     * [id]'s episodes as the title page has them open, else as the addons list them, for Trakt's
+     * numbering; null when none could say in time. A sync at start-up waits for the addons.
+     */
+    private suspend fun addonEpisodes(id: String, type: String): List<Video>? {
+        detailMeta?.takeIf { it.id == id }?.videos?.takeIf { it.isNotEmpty() }?.let { return it }
+        return kotlinx.coroutines.withTimeoutOrNull(ADDON_EPISODES_TIMEOUT_MS) {
+            while (addonsLoading) delay(100)
+            withContext(Dispatchers.IO) { client.meta(activeAddons, type, id) }
+        }?.videos
     }
 
     /** When [syncTracking] last ran, for the throttle on window focus. */
@@ -4476,6 +4503,9 @@ class AppState(
         /** How long Undo shows after "Remove from Continue Watching", as on TV. */
         const val CW_REMOVAL_UNDO_MS = 6_000L
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L
+
+        /** How long the addons get to list a show's episodes for Trakt's numbering, loading included. */
+        const val ADDON_EPISODES_TIMEOUT_MS = 20_000L
         /** How often Trakt and Simkl are synced while Fetch runs. */
         const val TRACKING_SYNC_INTERVAL_MS = 15 * 60 * 1000L
         /** How often a playing channel is looked at, and how many looks between saves of its screen time. */

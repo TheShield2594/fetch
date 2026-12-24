@@ -87,6 +87,7 @@ Everything is kept in `$XDG_CONFIG_HOME/fetch` (normally `~/.config/fetch`):
 | `library.json` | Titles saved with Add to library |
 | `progress.json` | Where you stopped each title (Continue Watching) and what you finished |
 | `tracking.json` | Trakt and Simkl sign-ins (owner-readable only) |
+| `anime-tracking.json` | AniList and MyAnimeList sign-ins (owner-readable only) |
 | `profiles.json` | The profiles, and which one opened last |
 | `servers.json` | Jellyfin, Emby and Plex sign-ins (owner-readable only), beside the addons |
 | `device-id` | The id media servers list this installation under |
@@ -193,7 +194,13 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Trakt, since Simkl's remove also clears that title's history there. Builds need the TV app's
   client IDs: `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI` and `SIMKL_CLIENT_ID` from the environment
   (the release workflow passes the repository secrets) or the root `local.properties`. As on TV,
-  `TRAKT_CLIENT_SECRET` is only for older Trakt apps that have one; new apps get none.
+  `TRAKT_CLIENT_SECRET` is only for older Trakt apps that have one; new apps get none. Shows Trakt
+  numbers unlike your addon (anime above all) are matched episode by episode, as on TV
+  ([watch-sync.md](architecture/watch-sync.md)).
+- **AniList and MyAnimeList** (Settings › Tracking › Anime lists): connect in the browser and paste
+  back the token or code. Finishing an episode moves your list forward, and Import watched
+  episodes adds a list's watched marks here ([anime-tracking.md](anime-tracking.md)). Builds need
+  `ANILIST_CLIENT_ID` and `MAL_CLIENT_ID`.
 - **Media servers** (Settings › Content & Discovery › Media servers): Jellyfin and Emby with
   address, user name and password; Plex with a code at plex.tv/link, adding every server on the
   account. Your copies of a title or episode (matched by IMDb id) are listed as sources and,
@@ -566,8 +573,7 @@ Two Kotlin rules now apply across the module boundary:
 ## Next steps
 
 Whatever the owner and friends need next. On the TV and not here yet: people and media servers in
-Search, AniList and MyAnimeList, remembering a show's audio and subtitle tracks, matching
-Trakt's episode numbering, and scheduling recordings on a media server.
+Search, remembering a show's audio and subtitle tracks, and scheduling recordings on a media server.
 
 Two standing rules:
 

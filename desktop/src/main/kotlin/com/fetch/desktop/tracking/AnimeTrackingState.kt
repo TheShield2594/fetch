@@ -30,6 +30,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -331,15 +335,25 @@ class AnimeTrackingState(
         return target
     }
 
-    /** [http], noting a request that got no usable answer for now (offline, too many requests, a server error). */
+    /**
+     * [http], noting a request that got no usable answer: offline, refused, a server error, or something
+     * else answering, such as a hotel's sign-in page. Only JSON, or a 404, says whether Simkl knows a title.
+     */
     private class NotingFailures(private val http: HttpTransport) : HttpTransport {
         @Volatile var failed = false
 
         override suspend fun execute(request: HttpRequest): HttpResponse = try {
-            http.execute(request).also { if (it.code == 429 || it.code >= 500) failed = true }
+            http.execute(request).also { if (!answers(it)) failed = true }
         } catch (e: Exception) {
             failed = true
             throw e
+        }
+
+        private fun answers(response: HttpResponse): Boolean {
+            if (!response.isSuccessful) return response.code == 404
+            // A bare word parses too, so a page of HTML can pass for a string.
+            val json = runCatching { Json.parseToJsonElement(response.body) }.getOrNull()
+            return json is JsonArray || json is JsonObject || json is JsonNull
         }
     }
 

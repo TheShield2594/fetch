@@ -37,7 +37,7 @@ class AnimeTrackingStateTest {
 
     private var offline = false
     private var progress = 3
-    private var simklDown = false
+    private var simklDown: Pair<Int, String>? = null
     private var nameless = false
     private var refresh = 200 to """{"access_token":"mal-2","refresh_token":"mal-r2","expires_in":2678400}"""
     private val messages = java.util.Collections.synchronizedList(mutableListOf<String>())
@@ -60,7 +60,7 @@ class AnimeTrackingStateTest {
                 200 to """{"access_token":"mal-1","refresh_token":"mal-r1","expires_in":2678400}"""
             } else 400 to """{"message":"invalid code"}"""
             request.url.host == "api.simkl.com" -> when {
-                simklDown -> 503 to "{}"
+                simklDown != null -> simklDown!!
                 request.url.encodedPath == "/search/id" -> 200 to if (request.url.queryParameter("imdb") == "tt9") "[]" else """[{"type":"anime","ids":{"simkl":1}}]"""
                 request.url.encodedPath == "/anime/1" -> 200 to """{"ids":{"mal":"20","anilist":"21"},"season":1}"""
                 request.url.encodedPath == "/anime/episodes/1" -> 200 to """[{"episode":4,"tvdb":{"season":1,"episode":4}}]"""
@@ -216,12 +216,16 @@ class AnimeTrackingStateTest {
     @Test
     fun `a finish waits when Simkl couldn't be asked, but not when it isn't anime`() = runBlocking {
         val tracking = tracking(state(AnimeAccounts(aniList, mal())))
-        simklDown = true
-        tracking.scrobble(imdbTarget("tt1"), ScrobbleAction.STOP, 100f).forEach { it.join() }
-        assertEquals(setOf("anilist", "mal"), tracking.outbox!!.entries.map { it.provider }.toSet())
-        tracking.outbox.drain()!!.join()
+        // A server error, a timeout, a hotel's sign-in page, half an answer.
+        listOf(503 to "{}", 408 to "", 200 to "<html>Welcome</html>", 200 to "[{\"type\":").forEach { answer ->
+            simklDown = answer
+            tracking.outbox!!.drop { true }
+            tracking.scrobble(imdbTarget("tt1"), ScrobbleAction.STOP, 100f).forEach { it.join() }
+            assertEquals("$answer", setOf("anilist", "mal"), tracking.outbox.entries.map { it.provider }.toSet())
+        }
+        tracking.outbox!!.drain()!!.join()
         assertEquals(2, tracking.outbox.entries.size)
-        simklDown = false
+        simklDown = null
         tracking.outbox.drain()!!.join()
         assertTrue(tracking.outbox.entries.isEmpty())
         assertEquals(1, sent("num_watched_episodes=4").size)

@@ -113,6 +113,10 @@ fun SearchScreen(state: AppState) {
             return@Column
         }
         val results = search.results
+        // Read here, not only as the list is built: a change just before a layout could leave the list as it was,
+        // a blank page where it should say the search failed.
+        val searching = search.searching
+        val failed = search.failed
         // People are neither movies, shows nor library titles, so a filter leaves them out.
         val people = search.people.takeIf { results.filter == SearchTypeFilter.ALL }.orEmpty()
         val posters = state.settings.layout.posterPatternFor(com.fetch.desktop.poster.CustomPosterScreen.SEARCH)
@@ -173,13 +177,13 @@ fun SearchScreen(state: AppState) {
                     }
                 }
                 when {
-                    search.searching -> item(key = "waiting") {
+                    searching -> item(key = "waiting") {
                         Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = FetchPalette.Accent, modifier = Modifier.size(28.dp))
                         }
                     }
                     results.rows.isNotEmpty() || people.isNotEmpty() -> Unit
-                    search.failed -> item(key = "failed") {
+                    failed -> item(key = "failed") {
                         EmptyState(
                             title = "Couldn’t search",
                             body = "None of your addons or media servers answered. Check your connection, then try again.",

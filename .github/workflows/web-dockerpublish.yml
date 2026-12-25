@@ -280,28 +280,28 @@ jobs:
       # category, and each image's report is a run of its own.
       - name: Upload API scan results
         if: ${{ always() && hashFiles('trivy/api.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: trivy/api.sarif
           category: trivy-api
 
       - name: Upload Migrate scan results
         if: ${{ always() && hashFiles('trivy/migrate.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: trivy/migrate.sarif
           category: trivy-migrate
 
       - name: Upload Addon scan results
         if: ${{ always() && hashFiles('trivy/addon.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: trivy/addon.sarif
           category: trivy-addon
 
       - name: Upload Web scan results
         if: ${{ always() && hashFiles('trivy/web.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: trivy/web.sarif
           category: trivy-web

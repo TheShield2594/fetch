@@ -27,9 +27,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fastify/proxy-addr": "^5.1.3",
-    "@sentry/node": "^11.28.0",
-    "re2js": "2.11.0"
+    "@fastify/proxy-addr": "^6.0.0",
+    "@sentry/node": "^11.29.0",
+    "re2js": "2.12.0"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

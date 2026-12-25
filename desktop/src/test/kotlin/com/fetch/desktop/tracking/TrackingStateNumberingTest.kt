@@ -38,6 +38,7 @@ class TrackingStateNumberingTest {
     private var historyFails = false
     private var traktListFails = false
     private var partial = false
+    private var open: List<Video>? = null
 
     private val http = FakeHttp { request ->
         when (request.url.encodedPath) {
@@ -57,7 +58,7 @@ class TrackingStateNumberingTest {
         TrackingState(
             scope,
             TrackingStore(tmp.root.resolve("tracking.json")).apply { save(TrackingAccounts(trakt = TrackingAccount(testTokens, "me"))) },
-            testCredentials, http.client, outboxFile = trackerOutboxFile(tmp.root), addonEpisodes = { _, _ -> addonAnswers }, partialEpisodes = { partial }
+            testCredentials, http.client, outboxFile = trackerOutboxFile(tmp.root), addonEpisodes = { _, _ -> addonAnswers }, openEpisodes = { open }, partialEpisodes = { partial }
         )
     }
 
@@ -120,6 +121,23 @@ class TrackingStateNumberingTest {
         // The server has only this episode; by position it would be Trakt's first.
         tracking.scrobble(target(listOf(video(2, 1))), ScrobbleAction.STOP, 100f).forEach { it.join() }
         assertTrue(bodies("/scrobble/stop").single(), "\"number\":3" in bodies("/scrobble/stop").single())
+    }
+
+    @Test
+    fun `nor is it while its page is open, for reads or for marks`() {
+        partial = true
+        open = listOf(video(2, 1))
+        assertEquals("tt9:2:2", runBlocking { tracking.sync() }!!.playback.single().videoId)
+        tracking.setWatched(target(emptyList()), true)
+        until { bodies("/sync/history").size == 1 }
+        assertTrue(bodies("/sync/history").single(), "\"number\":3" in bodies("/sync/history").single())
+    }
+
+    @Test
+    fun `an addon's open page saves asking the addons`() = runBlocking {
+        open = addon
+        addonAnswers = null
+        assertEquals("tt9:2:2", tracking.sync()!!.playback.single().videoId)
     }
 
     @Test

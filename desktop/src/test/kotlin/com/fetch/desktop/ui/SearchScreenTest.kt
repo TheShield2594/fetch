@@ -3,6 +3,8 @@ package com.fetch.desktop.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -20,9 +22,6 @@ import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
 import com.fetch.tv.domain.search.SearchTypeFilter
 import com.sun.net.httpserver.HttpServer
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,7 +58,7 @@ class SearchScreenTest {
 
     @Test
     fun `one list with each title once, its best match on top, narrowed by a filter`() = withAddons { state ->
-        waitUntil(timeoutMillis = 10_000) { !state.addonsLoading && state.search.canSearch }
+        waitUntil("the addons are loaded", timeoutMillis = 10_000) { !state.addonsLoading && state.search.canSearch }
         onNode(hasSetTextAction()).performTextInput("dark")
         // The first answers are on screen, not scrolled off above the spinner, while the second addon is still asked.
         waitUntil(timeoutMillis = 10_000) { state.search.results.rows.size == 2 }
@@ -68,7 +67,7 @@ class SearchScreenTest {
         onNode(hasText("From One")).assertIsDisplayed()
         assertTrue(state.search.searching)
         secondAnswers.countDown()
-        waitUntil(timeoutMillis = 10_000) { !state.search.searching }
+        waitUntil("the search is done", timeoutMillis = 10_000) { !state.search.searching }
         waitForIdle()
         onNode(hasText("From One, Two")).assertExists()
         assertEquals(listOf("Dark City", "Dark"), state.search.results.rows.flatMap { row -> row.items.map { it.name } })
@@ -81,24 +80,38 @@ class SearchScreenTest {
 
     @Test
     fun `two titles under one id both show, and a failed search says so whatever the filter`() = withAddons { state ->
+        fun shows(text: String) = waitUntil("\"$text\" is on screen", timeoutMillis = 10_000) {
+            onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        }
         secondAnswers.countDown()
-        waitUntil(timeoutMillis = 10_000) { !state.addonsLoading && state.search.canSearch }
-        // Something saved, so "In my library" is offered.
+        waitUntil("the addons are loaded", timeoutMillis = 10_000) { !state.addonsLoading && state.search.canSearch }
+        // Something saved, so "In my library" is offered. The test run's profile is shared, so it's taken out again.
         state.setInLocalLibrary(saved, true)
-        state.search.search("twins")
-        waitUntil(timeoutMillis = 10_000) { state.search.query == "twins" && !state.search.searching }
-        waitForIdle()
-        assertEquals(2, state.search.results.rows.single().items.size)
-        onNode(hasText("Twins of Evil")).assertExists()
-        state.search.filter = SearchTypeFilter.IN_LIBRARY
-        waitForIdle()
-        onNode(hasText("None of these results are in your library.")).assertExists()
-        state.search.search("down")
-        waitUntil(timeoutMillis = 10_000) { state.search.failed }
-        waitForIdle()
-        onNode(hasText("Couldn’t search")).assertExists()
-        // The test run's profile is shared.
-        state.setInLocalLibrary(saved, false)
+        try {
+            state.search.search("twins")
+            waitUntil("the search is done", timeoutMillis = 10_000) { !state.search.searching }
+            shows("Twins of Evil")
+            assertEquals(2, state.search.results.rows.single().items.size)
+            state.search.filter = SearchTypeFilter.IN_LIBRARY
+            shows("None of these results are in your library.")
+            // Again and again: the page was left blank only now and then.
+            repeat(15) {
+                state.search.search("down")
+                waitUntil("the search failed", timeoutMillis = 10_000) { state.search.failed }
+                shows("Couldn’t search")
+                state.search.search("twins")
+                waitUntil("the search is done", timeoutMillis = 10_000) { !state.search.searching }
+                shows("None of these results are in your library.")
+            }
+        } finally {
+            state.setInLocalLibrary(saved, false)
+        }
+    }
+
+    @Test
+    fun `a row never holds a key twice`() {
+        val keys = rowKeys(listOf("local-1", "local-1", "local-1\n1", "1:local-1", "0:local-1").map { saved.copy(id = it) })
+        assertEquals(keys.size, keys.toSet().size)
     }
 
     private val saved = MetaPreview(
@@ -120,19 +133,21 @@ class SearchScreenTest {
         server.start()
         val home = System.getProperty("user.home")
         System.setProperty("user.home", Files.createTempDirectory("search-screen").toString())
-        val scope = CoroutineScope(Dispatchers.Unconfined)
         try {
             val base = "http://127.0.0.1:${server.address.port}"
             AddonStore().save(listOf("$base/one", "$base/two"))
-            val state = AppState(scope).apply { refreshAddons() }
             runComposeUiTest {
+                lateinit var state: AppState
                 setContent {
+                    // As in the app: its work comes back to the thread that draws.
+                    val scope = rememberCoroutineScope()
+                    state = remember { AppState(scope).apply { refreshAddons() } }
                     FetchTheme { Box(Modifier.fillMaxSize().background(FetchPalette.Background)) { SearchScreen(state) } }
                 }
+                waitForIdle()
                 check(state)
             }
         } finally {
-            scope.cancel()
             secondAnswers.countDown()
             server.stop(0)
             threads.shutdownNow()

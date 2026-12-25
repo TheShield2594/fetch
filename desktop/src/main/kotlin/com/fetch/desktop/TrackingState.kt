@@ -91,6 +91,8 @@ class TrackingState(
     outboxFile: com.fetch.desktop.data.JsonFile<List<OutboxEntry>>? = null,
     /** A show's episodes as the addons it plays from list them, for Trakt's numbering; null when none could say. */
     addonEpisodes: suspend (contentId: String, contentType: String) -> List<com.fetch.tv.domain.model.Video>? = { _, _ -> null },
+    /** A show's episodes as its open page lists them, saving a question to the addons; null when it isn't open. */
+    openEpisodes: (contentId: String) -> List<com.fetch.tv.domain.model.Video>? = { null },
     /** Whether a show's page lists only the episodes a media server has, which can't be matched to Trakt's by position. */
     private val partialEpisodes: (contentId: String) -> Boolean = { false },
     /** Which shows Next Up can offer: only those are read from Trakt in the addon's numbering. */
@@ -98,7 +100,10 @@ class TrackingState(
     /** AniList and MyAnimeList, which only hear finished episodes; null without them (tests). */
     private val anime: AnimeTrackingState? = null
 ) {
-    private val numbering = TraktNumbering(addonEpisodes, trakt::showEpisodes)
+    private val numbering = TraktNumbering(
+        { id, type -> openEpisodes(id)?.takeIf { it.isNotEmpty() && !partialEpisodes(id) } ?: addonEpisodes(id, type) },
+        trakt::showEpisodes
+    )
 
     var accounts: TrackingAccounts by mutableStateOf(store.load())
         private set

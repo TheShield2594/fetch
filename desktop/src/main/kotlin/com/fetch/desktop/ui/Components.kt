@@ -681,6 +681,7 @@ internal fun rowKeys(items: List<MetaPreview>): List<String> {
     val seen = HashMap<String, Int>()
     return items.map { item ->
         val before = seen.merge(item.id, 1, Int::plus)!! - 1
-        if (before == 0) item.id else "${item.id}\n$before"
+        // The count first: an id can hold anything, so after it the two could be mistaken for another id.
+        "$before:${item.id}"
     }
 }

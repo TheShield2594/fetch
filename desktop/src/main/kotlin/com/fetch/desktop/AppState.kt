@@ -600,6 +600,7 @@ class AppState(
         onSignedOut = { dropUnusedRemoteProgress() },
         outboxFile = com.fetch.desktop.tracking.trackerOutboxFile(profileDir(profile)),
         addonEpisodes = ::addonEpisodes,
+        openEpisodes = { id -> detailMeta?.takeIf { it.id == id }?.videos },
         partialEpisodes = { servers.describesPartly(it) },
         nextUpWindow = { com.fetch.desktop.tracking.NextUpWindow(settings.tracking.continueWatchingDays, settings.nextUpFromFurthest) },
         anime = animeTracking
@@ -1132,16 +1133,14 @@ class AppState(
     }
 
     /**
-     * [id]'s episodes as the title page has them open, else as the addons list them, for Trakt's
-     * numbering; null when none could say in time. A sync at start-up waits for the addons.
+     * [id]'s episodes as the addons list them, for Trakt's numbering; null when none could say in
+     * time. A sync at start-up waits for the addons.
      */
-    private suspend fun addonEpisodes(id: String, type: String): List<Video>? {
-        detailMeta?.takeIf { it.id == id }?.videos?.takeIf { it.isNotEmpty() }?.let { return it }
-        return kotlinx.coroutines.withTimeoutOrNull(ADDON_EPISODES_TIMEOUT_MS) {
+    private suspend fun addonEpisodes(id: String, type: String): List<Video>? =
+        kotlinx.coroutines.withTimeoutOrNull(ADDON_EPISODES_TIMEOUT_MS) {
             while (addonsLoading) delay(100)
             withContext(Dispatchers.IO) { client.meta(activeAddons, type, id) }
         }?.videos
-    }
 
     /** When [syncTracking] last ran, for the throttle on window focus. */
     @Volatile private var lastTrackingSyncAtMs: Long? = null

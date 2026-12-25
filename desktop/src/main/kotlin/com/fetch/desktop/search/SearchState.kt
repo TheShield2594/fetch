@@ -25,6 +25,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** One place a search asks: an addon's catalog, or a media server's library. [row] is its empty answer. */
 class SearchSource(val row: CatalogRow, val ask: suspend (query: String) -> List<MetaPreview>) {
+    val key: String get() = listOf(row.addonBaseUrl, row.rawType, row.catalogId).joinToString("\n")
+
     companion object {
         fun addon(addon: Addon, catalog: CatalogDescriptor, ask: suspend (String) -> List<MetaPreview>) = SearchSource(
             CatalogRow(
@@ -120,6 +122,9 @@ class SearchState(
     private var answered by mutableStateOf("")
     private var job: Job? = null
 
+    /** The sources the last search asked. */
+    private var asked: List<String> = emptyList()
+
     /** What to show now. Merges afresh on each read, so read it once per composition. */
     val results: SearchResults get() = mergeSearch(answers, answered, filter, libraryIds(), shown)
 
@@ -141,22 +146,28 @@ class SearchState(
             delay(DEBOUNCE_MS)
             clear()
             answered = wanted
-            val asked = sources()
+            val sources = sources()
+            asked = sources.map { it.key }
             // In the sources' own order whatever answers first, as the merger ranks by it last.
-            answers.addAll(asked.map { it.row })
+            answers.addAll(sources.map { it.row })
             var failures = 0
             coroutineScope {
                 launch { people = answer { askPeople(wanted) }.orEmpty() }
-                asked.forEachIndexed { index, source ->
+                sources.forEachIndexed { index, source ->
                     launch {
                         val items = answer { source.ask(wanted) }
                         if (items == null) failures++ else answers[index] = source.row.copy(items = items)
                     }
                 }
             }
-            failed = asked.isNotEmpty() && failures == asked.size
+            failed = sources.isNotEmpty() && failures == sources.size
             searching = false
         }
+    }
+
+    /** Asks again when what can be searched is no longer what was: a server or addon gone takes its results along. */
+    fun sourcesChanged() {
+        if (query.trim().length >= MIN_LENGTH && sources().map { it.key } != asked) search(query)
     }
 
     private fun clear() {

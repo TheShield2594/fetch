@@ -206,6 +206,9 @@ class EmbeddedMpv private constructor(
      * replaced file's, handled after [load], would otherwise take the new file's subtitles.
      */
     private var loadStarted = false
+
+    /** Counts [load]s, so what the event thread posts about one file isn't taken for the next. Guarded by [loadLock]. */
+    private var loadNumber = 0
     /** Whether the file [load] started has loaded, so a late subtitle goes straight to mpv. */
     private var fileLoaded = false
     /** `sub-add` requests mpv hasn't answered yet, by reply id, each held as its file and flags. */
@@ -378,6 +381,9 @@ class EmbeddedMpv private constructor(
             ending = CompletableDeferred()
             awaitingStart = true
             loadStarted = false
+            loadNumber++
+            // Again: the replaced file may have opened since the top of this function.
+            fileOpened = false
             fileLoaded = false
             pendingSubtitles = subtitles
             command("loadfile", url, "replace")
@@ -659,9 +665,12 @@ class EmbeddedMpv private constructor(
                         // This file's tracks with it: the property's own event comes later, and
                         // until then the list on hand is the file before's.
                         val opened = parseTracks(getString("track-list"))
+                        val number = loadNumber
                         ui {
-                            tracks = opened
-                            fileOpened = true
+                            if (synchronized(loadLock) { number == loadNumber }) {
+                                tracks = opened
+                                fileOpened = true
+                            }
                         }
                         val subtitles = pendingSubtitles
                         pendingSubtitles = emptyList()

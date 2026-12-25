@@ -96,8 +96,8 @@ Once connected, **Import watched episodes** in its section brings the list in by
 The Linux app has both, from the same `ANILIST_CLIENT_ID`, `MAL_CLIENT_ID`, `MAL_REDIRECT_URI` and
 `SIMKL_CLIENT_ID` (repository secrets for the Release workflow; the environment or
 `local.properties` for a build of your own). In Settings → Tracking → Anime lists, choose
-**Connect**: the service's page opens in your browser, and you paste AniList's token or the
-MyAnimeList page's code back into Fetch. Once connected, **Import watched episodes** brings the
+**Connect**, then **Open AniList** or **Open MyAnimeList** in the dialog: the service's page opens
+in your browser, and you paste AniList's token or the MyAnimeList page's code back into the dialog. Once connected, **Import watched episodes** brings the
 list in by the rules under "Bringing your list into Fetch" below. The marks stay in that profile
 on that computer.
 

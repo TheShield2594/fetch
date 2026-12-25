@@ -105,6 +105,10 @@ class MediaBrowserServerClient(
         }
     }
 
+    override suspend fun itemIds(account: ServerAccount, imdbId: String, type: String, title: String?): List<String> =
+        account.libraries.filter { it.selected && it.type == (if (type == "series") "series" else "movie") }
+            .flatMap { findTitle(account, it, imdbId, title) }.distinct()
+
     override suspend fun streams(
         account: ServerAccount,
         imdbId: String,
@@ -116,8 +120,7 @@ class MediaBrowserServerClient(
     ): List<ServerStream> {
         val series = type == "series"
         if (series && (season == null || episode == null)) return emptyList()
-        val libs = account.libraries.filter { it.selected && it.type == (if (series) "series" else "movie") }
-        val titleIds = libs.flatMap { findTitle(account, it, imdbId, title) }.distinct()
+        val titleIds = itemIds(account, imdbId, type, title)
         val itemIds = if (series) titleIds.flatMap { findEpisodes(account, it, season!!, episode!!) } else titleIds
         return itemIds.distinct().flatMap { streamsOf(account, item(account, it)) }
     }

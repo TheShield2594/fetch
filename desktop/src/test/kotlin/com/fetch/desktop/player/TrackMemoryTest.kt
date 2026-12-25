@@ -7,6 +7,7 @@ import com.fetch.desktop.player.embedded.EmbeddedMpv
 import com.fetch.desktop.player.embedded.LibMpv
 import com.fetch.desktop.player.embedded.MpvTrack
 import com.fetch.tv.core.player.RememberedTracks
+import com.fetch.tv.data.mediaserver.client.ServerSubtitle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -60,6 +61,15 @@ class TrackMemoryTest {
         assertNull(picked.addonSubtitleIn(next.take(1)))
     }
 
+    @Test
+    fun `a media server's subtitle is found by what the server says of it`() {
+        val server = listOf(ServerSubtitle("http://s.test/2?token=x", "eng", null, forced = true, default = false), ServerSubtitle("http://s.test/3?token=x", "eng", null, forced = false, default = false))
+        val tracks = listOf(sub("1", "fre"), sub("2", null, url = server[0].url), sub("3", null, url = server[1].url))
+        val picked = RememberedTracks().withSubtitle(RememberedTracks.SUBTITLE_FILE, language = "en")
+        assertEquals("3", picked.subtitleIn(tracks, server)?.id)
+        assertNull("an address alone says nothing", picked.subtitleIn(tracks))
+    }
+
     // --- Through mpv ---
 
     /** An episode with audio and subtitles in these languages, in this order. */
@@ -94,12 +104,16 @@ class TrackMemoryTest {
                 withTimeoutOrNull(5_000) { while (on("audio") != audio || on("sub") != subtitle) { delay(20); flush() } }
                 assertEquals(audio to subtitle, on("audio") to on("sub"))
             }
-            suspend fun play(memory: TrackMemory, file: File, target: PlaybackTarget, addons: List<AddonSubtitle> = emptyList()) {
+            suspend fun play(
+                memory: TrackMemory, file: File, target: PlaybackTarget, addons: List<AddonSubtitle> = emptyList(),
+                server: List<ServerSubtitle> = emptyList(), whileAsking: () -> Unit = {}
+            ) {
                 session.target = target
                 session.addonSubtitles = null
-                mpv.load(file.absolutePath, "Test", null, listOf("--ao=null", "--hwdec=no", "--alang=eng", "--slang=ita"), emptyMap(), freshTracks = true)
+                session.serverSubtitles = server
+                mpv.load(file.absolutePath, "Test", null, listOf("--ao=null", "--hwdec=no", "--alang=eng", "--slang=ita") + server.map { "--sub-file=${it.url}" }, emptyMap(), freshTracks = true)
                 val flusher = Thread { runCatching { while (!Thread.interrupted()) { Thread.sleep(10); flush() } } }.apply { isDaemon = true; start() }
-                memory.restore(session, target.contentId, current = { true }) { session.addonSubtitles = addons }
+                memory.restore(session, target.contentId, current = { true }) { whileAsking(); session.addonSubtitles = addons }
                 withTimeout(10_000) { while (!mpv.fileOpened) delay(20) }
                 flusher.interrupt()
                 flusher.join()
@@ -135,6 +149,29 @@ class TrackMemoryTest {
             // None in that language this time: the preferences decide.
             play(memory, second, target("show"))
             expect("jpn", "ita")
+            // Audio picked while the addons are asked leaves the subtitle to come.
+            play(memory, second, target("show"), addons = listOf(AddonSubtitle("de", next.absolutePath, "A"))) {
+                memory.pickAudio(session, mpv.tracks.first { it.type == "audio" && it.lang == "eng" })
+            }
+            expect("eng", "de")
+
+            // A media server's own subtitle file, which mpv is given without a language.
+            fun fromServer(name: String) = ServerSubtitle(
+                folder.newFile(name).apply { writeText("1\n00:00:00,000 --> 00:00:03,000\nHej\n") }.absolutePath, "swe", null, forced = false, default = false
+            )
+            suspend fun expectFile(url: String) {
+                withTimeoutOrNull(5_000) { while (mpv.tracks.none { it.selected && it.externalFilename == url }) { delay(20); flush() } }
+                assertEquals(url, mpv.tracks.firstOrNull { it.type == "sub" && it.selected }?.externalFilename)
+            }
+            val one = fromServer("s1.srt")
+            play(memory, first, target("served"), server = listOf(one))
+            withTimeout(5_000) { while (mpv.tracks.none { it.externalFilename == one.url }) { delay(20); flush() } }
+            memory.pickSubtitle(session, mpv.tracks.first { it.externalFilename == one.url })
+            expectFile(one.url)
+            assertNull("the address can carry the server's sign-in", memory["served"]?.subtitleUrl)
+            val two = fromServer("s2.srt")
+            play(memory, second, target("served"), server = listOf(two))
+            expectFile(two.url)
         }
     }
 }

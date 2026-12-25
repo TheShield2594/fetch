@@ -567,7 +567,8 @@ fun MediaRowView(
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                         modifier = Modifier.arrowKeyRow()
                     ) {
-                        itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                        val keys = rowKeys(items)
+                        itemsIndexed(items, key = { index, _ -> keys[index] }) { index, item ->
                             if (!ranked) PosterCard(item, onClick = { onOpen(item) }, onHover = onHover, shape = shape, showLabels = showLabels)
                             else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Box(Modifier.height(style.size(shape).height), contentAlignment = Alignment.BottomCenter) {
@@ -672,5 +673,14 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier.fillMa
             Text(tr(title), style = MaterialTheme.typography.titleLarge)
             Text(tr(body), color = FetchPalette.TextSecondary, textAlign = TextAlign.Center)
         }
+    }
+}
+
+/** Each title's id, told apart when two addons use one id for different titles: a row can't hold a key twice. */
+internal fun rowKeys(items: List<MetaPreview>): List<String> {
+    val seen = HashMap<String, Int>()
+    return items.map { item ->
+        val before = seen.merge(item.id, 1, Int::plus)!! - 1
+        if (before == 0) item.id else "${item.id}\n$before"
     }
 }

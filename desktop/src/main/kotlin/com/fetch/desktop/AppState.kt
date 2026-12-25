@@ -600,6 +600,7 @@ class AppState(
         onSignedOut = { dropUnusedRemoteProgress() },
         outboxFile = com.fetch.desktop.tracking.trackerOutboxFile(profileDir(profile)),
         addonEpisodes = ::addonEpisodes,
+        partialEpisodes = { servers.describesPartly(it) },
         nextUpWindow = { com.fetch.desktop.tracking.NextUpWindow(settings.tracking.continueWatchingDays, settings.nextUpFromFurthest) },
         anime = animeTracking
     )
@@ -1282,7 +1283,7 @@ class AppState(
     }
 
     /** Jellyfin, Emby and Plex: sources, Home rows and their Continue Watching. */
-    val servers = ServersState(scope, ServersStore(File(addonsDir(profile), "servers.json")), onMessage = { message = it })
+    val servers = ServersState(scope, ServersStore(File(addonsDir(profile), "servers.json")), onMessage = { message = it }, onChanged = { search.sourcesChanged() })
 
     /** Merges what you were watching on your media servers into Continue Watching. */
     fun syncServers() {
@@ -1908,8 +1909,6 @@ class AppState(
         persist()
         pushAddonsToServer()
         addonsChanged()
-        // Search results come from the switched-on addons only.
-        if (search.query.isNotBlank()) search.search(search.query)
     }
 
     fun removeAddon(addon: Addon) {
@@ -1971,6 +1970,8 @@ class AppState(
         reloadRows()
         liveTv.refreshSources()
         discover.setAddons(activeAddons, settings.discoverCatalog)
+        tracking.addonsChanged()
+        search.sourcesChanged()
     }
 
     // --- Home ---
@@ -2622,7 +2623,9 @@ class AppState(
                 TmdbClient.parseTmdbId(preview.id) != null -> tmdb.metaFor(tmdbOnly!!, preview.type == ContentType.SERIES)
                 else -> withContext(Dispatchers.IO) {
                     client.meta(com.fetch.desktop.home.metaAddonOrder(activeAddons, preview, settings.layout.preferExternalMeta), preview.rawType, preview.id)
-                }
+                } ?: preview.id.takeIf { it.startsWith("tt") }
+                    // No addon knows it: your media servers may, and a series can't be played without its episodes.
+                    ?.let { servers.detailsByImdb(it, if (preview.type == ContentType.SERIES) "series" else "movie", preview.name) }
             }
             val current = screen
             if (current is Screen.Detail && current.preview.id == preview.id) {
@@ -3730,6 +3733,7 @@ class AppState(
         session.target = target
         session.channel = null
         session.tuning = false
+        session.serverSubtitles = serverStream?.subtitles.orEmpty().takeIf { settings.player.subtitleMode != SubtitleMode.OFF }.orEmpty()
         liveTv.stopped()
         session.stream = original
         if (alternatives.isNotEmpty() || !sameTitle) session.sources = alternatives

@@ -10,7 +10,15 @@ import java.io.File
 
 /** One signed-in tracking account. */
 @Serializable
-data class TrackingAccount(val tokens: TrackingTokens, val userName: String? = null)
+data class TrackingAccount(
+    val tokens: TrackingTokens,
+    val userName: String? = null,
+    /** Made for one sign-in, to tell accounts apart when the service didn't say whose it is. */
+    val signInId: String? = null
+) {
+    /** Whose account this is, as far as is known: its name, else the sign-in. */
+    val identity: String? get() = userName?.takeIf { it.isNotBlank() } ?: signInId
+}
 
 /** The signed-in Trakt and Simkl accounts; null means signed out. */
 @Serializable

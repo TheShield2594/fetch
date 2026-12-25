@@ -29,7 +29,7 @@ data class NextUpWindow(val days: Int = 0, val fromFurthest: Boolean = true)
  * with no sure match, keeps its numbers.
  *
  * Each show's two lists are kept for [KEPT_MS], then read again; a list that can't be read then
- * leaves the one held in use.
+ * leaves the one held in use. The addons' are forgotten when the addons change.
  */
 internal class TraktNumbering(
     /** A show's episodes as the profile's addons list them; null when none could say. */
@@ -39,8 +39,13 @@ internal class TraktNumbering(
 ) {
     private class Held(val episodes: List<EpisodeMappingEntry>, val at: Long)
 
-    private val addonHeld = ConcurrentHashMap<String, Held>()
+    @Volatile private var addonHeld = ConcurrentHashMap<String, Held>()
     private val traktHeld = ConcurrentHashMap<String, Held>()
+
+    /** Forgets the addons' lists, for when other addons may answer now. A read under way keeps its answer to itself. */
+    fun forgetAddonLists() {
+        addonHeld = ConcurrentHashMap()
+    }
 
     /** One read per show at a time: marking a season asks for the same two lists once per episode. */
     private val reading = ConcurrentHashMap<String, Mutex>()

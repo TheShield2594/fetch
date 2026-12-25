@@ -179,15 +179,15 @@ fun SearchScreen(state: AppState) {
                         }
                     }
                     results.rows.isNotEmpty() || people.isNotEmpty() -> Unit
-                    results.filter != SearchTypeFilter.ALL -> item(key = "filtered") {
-                        Text(tr("None of these results are in your library."), color = FetchPalette.TextMuted, modifier = Modifier.padding(horizontal = PageGutter))
-                    }
                     search.failed -> item(key = "failed") {
                         EmptyState(
                             title = "Couldn’t search",
                             body = "None of your addons or media servers answered. Check your connection, then try again.",
                             modifier = Modifier.fillMaxWidth().padding(top = 80.dp)
                         )
+                    }
+                    results.filter != SearchTypeFilter.ALL -> item(key = "filtered") {
+                        Text(tr("None of these results are in your library."), color = FetchPalette.TextMuted, modifier = Modifier.padding(horizontal = PageGutter))
                     }
                     else -> item(key = "none") {
                         EmptyState(

@@ -10,12 +10,15 @@ import com.fetch.tv.core.tracking.TrackingMediaReference
 import com.fetch.tv.core.tracking.buildTrackingMediaReference
 import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
+import com.fetch.tv.data.anime.AnimeTarget
 import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.data.anime.animeListWatchedIds
 import com.fetch.tv.data.anime.nextAnimeProgress
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.mal.MalClient
 import com.fetch.tv.data.mal.parseMalCallback
+import com.fetch.tv.data.remote.http.HttpRequest
+import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.tracking.OutboxEntry
 import com.fetch.tv.data.tracking.TrackingAuthException
@@ -27,6 +30,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /** [key] is the service's name in the outbox, the same on every device. */
@@ -58,7 +62,8 @@ class AnimeTrackingState(
 ) {
     private val aniList = AniListClient(http)
     private val mal = MalClient(http, credentials.malClientId, credentials.malRedirectUri, now)
-    private val lookup = AnimeEntryLookup(aniList, SimklAnimeIds(http, credentials.simklClientId, AppInfo.version).takeIf { it.available })
+    private val simklHttp = NotingFailures(http)
+    private val lookup = AnimeEntryLookup(aniList, SimklAnimeIds(simklHttp, credentials.simklClientId, AppInfo.version).takeIf { it.available })
 
     private var accounts: AnimeAccounts by mutableStateOf(store.load())
     var signIn: AnimeSignIn? by mutableStateOf(null)
@@ -165,7 +170,7 @@ class AnimeTrackingState(
             // AniList answers a malformed token with a plain 400.
             if (e.status == 400) throw SignInRefused(refused) else throw e
         }
-        return TrackingAccount(TrackingTokens(token, null, now() / 1000 + ANILIST_TOKEN_LIFETIME_SEC), name)
+        return TrackingAccount(TrackingTokens(token, null, now() / 1000 + ANILIST_TOKEN_LIFETIME_SEC), name, newSignInId())
     }
 
     private suspend fun malAccount(pasted: String): TrackingAccount {
@@ -188,8 +193,10 @@ class AnimeTrackingState(
         } catch (_: Exception) {
             null
         }
-        return TrackingAccount(tokens, name)
+        return TrackingAccount(tokens, name, newSignInId())
     }
+
+    private fun newSignInId() = java.util.UUID.randomUUID().toString()
 
     fun signOut(service: AnimeService) {
         val saveError = setAccount(service, null)
@@ -301,18 +308,38 @@ class AnimeTrackingState(
         updateLock.withLock {
             when (service) {
                 AnimeService.ANILIST -> {
-                    val target = lookup.forAniList(media, token) ?: return@withLock
+                    val target = entryOf { lookup.forAniList(media, token) } ?: return@withLock
                     val id = target.aniListId ?: return@withLock
                     val update = nextAnimeProgress(aniList.entry(token, id), target.episode) ?: return@withLock
                     if (connection(service) == connection) aniList.saveProgress(token, id, update.progress, update.status)
                 }
                 AnimeService.MAL -> {
-                    val target = lookup.forMal(media) ?: return@withLock
+                    val target = entryOf { lookup.forMal(media) } ?: return@withLock
                     val id = target.malId ?: return@withLock
                     val update = nextAnimeProgress(mal.entry(token, id) ?: return@withLock, target.episode) ?: return@withLock
                     if (connection(service) == connection) mal.saveProgress(token, id, update.progress, update.status)
                 }
             }
+        }
+    }
+
+    /** What [find] finds; throws when Simkl couldn't be asked, which the lookup itself answers like "not anime". */
+    private suspend fun entryOf(find: suspend () -> AnimeTarget?): AnimeTarget? {
+        simklHttp.failed = false
+        val target = find()
+        if (simklHttp.failed) throw IOException("Simkl couldn't be asked which anime this is")
+        return target
+    }
+
+    /** [http], noting a request that got no usable answer for now (offline, too many requests, a server error). */
+    private class NotingFailures(private val http: HttpTransport) : HttpTransport {
+        @Volatile var failed = false
+
+        override suspend fun execute(request: HttpRequest): HttpResponse = try {
+            http.execute(request).also { if (it.code == 429 || it.code >= 500) failed = true }
+        } catch (e: Exception) {
+            failed = true
+            throw e
         }
     }
 

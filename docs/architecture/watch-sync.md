@@ -192,9 +192,11 @@ step land on the episode the viewer played. The desktop does the same
 (`desktop/.../tracking/TraktNumbering.kt`, used by `TrackingState`), because its Trakt marks and
 Next Up used to land on another episode for those shows: the addon's list is the open page's or
 asked of the addons (a sync at start-up waits for them to load, up to 20 s), each show's two lists
-are kept for six hours, and at most 20 shows are mapped back per read. A finish or mark in its
+are kept for six hours (the addon's only until the addons change), and at most 20 shows are mapped
+back per read. A show no addon describes opens from a media server, which lists only the episodes
+it has: that list is never used for the mapping. A finish or mark in its
 outbox keeps the addon's numbers and is mapped when it is sent; while no addon can list the show
-it goes on waiting. A show whose lists can't be read keeps Trakt's numbers in that read, and is
+it goes on waiting, uncounted. A show whose lists can't be read keeps Trakt's numbers in that read, and is
 asked for again with the next. AniList and MyAnimeList on the Apple TV and the desktop, as on the
 TV, only hear a finished episode (a stop at 80%) and are never a watch progress source: they
 change nothing above.
@@ -222,7 +224,9 @@ Continue Watching, and a finish, a mark by hand or a removal takes the video out
 `desktop/.../tracking/TrackerOutbox.kt` over the shared `TrackingOutbox`, sent by `TrackingState`),
 with the same limits and account rule: a finish (a stop at 80%) for Trakt, Simkl, MDBList, AniList
 and MyAnimeList, and for the first three also a watched mark made by hand, with its own time. A mark taken off again drops its waiting one;
-an unmark that fails isn't kept. It is tried when the profile opens, every 15 minutes while
+an unmark that fails isn't kept. An AniList or MyAnimeList finish also waits when Simkl couldn't be
+asked which anime it is (that is not "not anime"), and carries the sign-in's own id when the
+service didn't give the account's name, so it is never sent to an account that may be another. It is tried when the profile opens, every 15 minutes while
 anything waits, and after a scrobble that got through. The website's finishes and marks wait in its
 tracker's queue, as above. When `outbox.json` can't be written, the entries still wait in memory and
 are still sent, and the app says so once until a save works again: until then a restart can lose

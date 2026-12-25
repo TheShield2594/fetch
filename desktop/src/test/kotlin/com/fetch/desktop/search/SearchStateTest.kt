@@ -114,6 +114,28 @@ class SearchStateTest {
     }
 
     @Test
+    fun `a source gone takes its results along, even one still answering`() = runTest {
+        val late = CompletableDeferred<List<MetaPreview>>()
+        val cinemeta = addon("Cinemeta") { listOf(inception) }
+        var sources = listOf(cinemeta, server { late.await() })
+        val asked = mutableListOf<String>()
+        val search = SearchState(this, { sources }, { asked += it; emptyList() }, { emptySet() }, { true })
+        search.search("inception")
+        advanceTimeBy(SearchState.DEBOUNCE_MS + 10)
+        search.sourcesChanged()
+        assertEquals("nothing changed", listOf("Cinemeta"), search.results.topSources)
+        sources = listOf(cinemeta)
+        search.sourcesChanged()
+        late.complete(listOf(title("srv1:acc:9", "Inception", imdb = "tt1375666")))
+        advanceUntilIdle()
+        assertEquals(listOf("Cinemeta"), search.results.topSources)
+        assertEquals(2, asked.size)
+        search.sourcesChanged()
+        advanceUntilIdle()
+        assertEquals("not asked again for nothing", 2, asked.size)
+    }
+
+    @Test
     fun `what the profile may not see is never the top result`() = runTest {
         val search = state(addon("A") { listOf(inception, title("tt5295894", "Inception: The Cobol Job")) }, shown = { it.id != "tt1375666" })
         search.search("inception")

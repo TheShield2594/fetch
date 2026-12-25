@@ -37,6 +37,8 @@ class AnimeTrackingStateTest {
 
     private var offline = false
     private var progress = 3
+    private var simklDown = false
+    private var nameless = false
     private var refresh = 200 to """{"access_token":"mal-2","refresh_token":"mal-r2","expires_in":2678400}"""
     private val messages = java.util.Collections.synchronizedList(mutableListOf<String>())
     private var marked: Set<String> = emptySet()
@@ -57,6 +59,14 @@ class AnimeTrackingStateTest {
             request.url.encodedPath == "/v1/oauth2/token" -> if ("refresh_token=" in body) refresh else if ("code=good" in body) {
                 200 to """{"access_token":"mal-1","refresh_token":"mal-r1","expires_in":2678400}"""
             } else 400 to """{"message":"invalid code"}"""
+            request.url.host == "api.simkl.com" -> when {
+                simklDown -> 503 to "{}"
+                request.url.encodedPath == "/search/id" -> 200 to if (request.url.queryParameter("imdb") == "tt9") "[]" else """[{"type":"anime","ids":{"simkl":1}}]"""
+                request.url.encodedPath == "/anime/1" -> 200 to """{"ids":{"mal":"20","anilist":"21"},"season":1}"""
+                request.url.encodedPath == "/anime/episodes/1" -> 200 to """[{"episode":4,"tvdb":{"season":1,"episode":4}}]"""
+                else -> 404 to "{}"
+            }
+            nameless && request.url.encodedPath == "/v2/users/@me" -> 503 to "{}"
             request.url.encodedPath == "/v2/users/@me" -> 200 to """{"id":1,"name":"mal-ann"}"""
             token == "expired" -> 401 to "{}"
             request.url.encodedPath.startsWith("/v2/anime/") -> 200 to """{"num_episodes":12,"my_list_status":{"status":"watching","num_episodes_watched":$progress}}"""
@@ -199,6 +209,69 @@ class AnimeTrackingStateTest {
         tracking.outbox.keep(entry("mal-ann"))
         tracking.outbox.drain()!!.join()
         assertEquals(1, tracking.outbox.entries.size)
+    }
+
+    private fun imdbTarget(id: String) = episode.copy(id = "$id:1:4").let { PlaybackTarget(id, "series", "Show", null, null, null, it, listOf(it)) }
+
+    @Test
+    fun `a finish waits when Simkl couldn't be asked, but not when it isn't anime`() = runBlocking {
+        val tracking = tracking(state(AnimeAccounts(aniList, mal())))
+        simklDown = true
+        tracking.scrobble(imdbTarget("tt1"), ScrobbleAction.STOP, 100f).forEach { it.join() }
+        assertEquals(setOf("anilist", "mal"), tracking.outbox!!.entries.map { it.provider }.toSet())
+        tracking.outbox.drain()!!.join()
+        assertEquals(2, tracking.outbox.entries.size)
+        simklDown = false
+        tracking.outbox.drain()!!.join()
+        assertTrue(tracking.outbox.entries.isEmpty())
+        assertEquals(1, sent("num_watched_episodes=4").size)
+        tracking.scrobble(imdbTarget("tt9"), ScrobbleAction.STOP, 100f).forEach { it.join() }
+        assertTrue(tracking.outbox.entries.isEmpty())
+    }
+
+    private fun signIn(state: AnimeTrackingState) {
+        state.startSignIn(AnimeService.MAL)
+        state.finishSignIn("good")
+        until { state.signIn == null }
+    }
+
+    @Test
+    fun `a finish of an account whose name couldn't be read never reaches the next one`() = runBlocking {
+        val anime = state()
+        val tracking = tracking(anime)
+        nameless = true
+        signIn(anime)
+        assertNull(anime.account(AnimeService.MAL)!!.userName)
+        offline = true
+        tracking.scrobble(target, ScrobbleAction.STOP, 100f).forEach { it.join() }
+        val kept = tracking.outbox!!.entries.single()
+        offline = false
+        // Another sign-in without a name: whose finish this is can't be told, so it waits.
+        anime.signOut(AnimeService.MAL)
+        signIn(anime)
+        tracking.outbox.drain()!!.join()
+        assertEquals(listOf(kept.id), tracking.outbox.entries.map { it.id })
+        // One with a name is another account.
+        nameless = false
+        anime.signOut(AnimeService.MAL)
+        signIn(anime)
+        tracking.outbox.drain()!!.join()
+        assertTrue(tracking.outbox.entries.isEmpty())
+        assertTrue(sent("num_watched_episodes").isEmpty())
+    }
+
+    @Test
+    fun `a finish of an account without a name is sent once it can be`() = runBlocking {
+        val anime = state()
+        val tracking = tracking(anime)
+        nameless = true
+        signIn(anime)
+        offline = true
+        tracking.scrobble(target, ScrobbleAction.STOP, 100f).forEach { it.join() }
+        offline = false
+        tracking.outbox!!.drain()!!.join()
+        assertTrue(tracking.outbox.entries.isEmpty())
+        assertEquals(1, sent("num_watched_episodes=4").size)
     }
 
     @Test

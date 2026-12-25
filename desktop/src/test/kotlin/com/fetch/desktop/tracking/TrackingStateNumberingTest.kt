@@ -37,6 +37,7 @@ class TrackingStateNumberingTest {
     private var addonAnswers: List<Video>? = addon
     private var historyFails = false
     private var traktListFails = false
+    private var partial = false
 
     private val http = FakeHttp { request ->
         when (request.url.encodedPath) {
@@ -56,7 +57,7 @@ class TrackingStateNumberingTest {
         TrackingState(
             scope,
             TrackingStore(tmp.root.resolve("tracking.json")).apply { save(TrackingAccounts(trakt = TrackingAccount(testTokens, "me"))) },
-            testCredentials, http.client, outboxFile = trackerOutboxFile(tmp.root), addonEpisodes = { _, _ -> addonAnswers }
+            testCredentials, http.client, outboxFile = trackerOutboxFile(tmp.root), addonEpisodes = { _, _ -> addonAnswers }, partialEpisodes = { partial }
         )
     }
 
@@ -106,6 +107,22 @@ class TrackingStateNumberingTest {
     }
 
     @Test
+    fun `other addons number the show anew`() = runBlocking {
+        assertEquals("tt9:2:2", tracking.sync()!!.playback.single().videoId)
+        addonAnswers = (1..4).map { video(1, it) }
+        tracking.addonsChanged()
+        assertEquals("tt9:1:4", tracking.sync()!!.playback.single().videoId)
+    }
+
+    @Test
+    fun `a media server's list of what it has is no numbering`() = runBlocking {
+        partial = true
+        // The server has only this episode; by position it would be Trakt's first.
+        tracking.scrobble(target(listOf(video(2, 1))), ScrobbleAction.STOP, 100f).forEach { it.join() }
+        assertTrue(bodies("/scrobble/stop").single(), "\"number\":3" in bodies("/scrobble/stop").single())
+    }
+
+    @Test
     fun `a finish that waited is mapped when it is sent, and waits on while no addon lists the show`() = runBlocking {
         historyFails = true
         tracking.scrobble(target(), ScrobbleAction.STOP, 100f).forEach { it.join() }
@@ -115,6 +132,7 @@ class TrackingStateNumberingTest {
         addonAnswers = null
         tracking.outbox!!.drain()!!.join()
         assertEquals(1, tracking.outbox!!.entries.size)
+        assertEquals("waiting isn't an attempt", 0, tracking.outbox!!.entries.single().attempts)
         assertTrue(bodies("/sync/history").isEmpty())
         addonAnswers = addon
         tracking.outbox!!.drain()!!.join()

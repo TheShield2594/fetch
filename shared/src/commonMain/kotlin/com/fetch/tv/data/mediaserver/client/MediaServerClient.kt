@@ -32,6 +32,12 @@ interface MediaServerClient {
     ): List<ServerStream>
 
     /**
+     * The items the account's selected libraries hold for [imdbId], for [details]: found as
+     * [streams] finds them. [type] is "movie" or "series".
+     */
+    suspend fun itemIds(account: ServerAccount, imdbId: String, type: String, title: String?): List<String> = emptyList()
+
+    /**
      * Recently added movies and series in [lib]. A title with an IMDb id has that id; one without
      * has its encoded [ServerItemRef] (`srv1:<account>:<item>`), for [details] and [streamsForItem].
      */

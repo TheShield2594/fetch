@@ -188,9 +188,18 @@ index in the season, else in the whole show; unchanged when both number it alike
 sure): scrobbles, finishes kept for later and marks made by hand are mapped to Trakt's numbers,
 and Trakt's resume points and watched episodes are mapped back to the addon's
 (`remapTraktReads`) for the shows Continue Watching and Next Up use, so a mark and its Next Up
-step land on the episode the viewer played. AniList and
-MyAnimeList on the Apple TV, as on the TV, only hear a finished episode (a stop at 80%) and are
-never a watch progress source: they change nothing above.
+step land on the episode the viewer played. The desktop does the same
+(`desktop/.../tracking/TraktNumbering.kt`, used by `TrackingState`), because its Trakt marks and
+Next Up used to land on another episode for those shows: the addon's list is the open page's or
+asked of the addons (a sync at start-up waits for them to load, up to 20 s), each show's two lists
+are kept for six hours (the addon's only until the addons change), and at most 20 shows are mapped
+back per read. A show no addon describes opens from a media server, which lists only the episodes
+it has: that list is never used for the mapping. A finish or mark in its
+outbox keeps the addon's numbers and is mapped when it is sent; while no addon can list the show
+it goes on waiting, uncounted. A show whose lists can't be read keeps Trakt's numbers in that read, and is
+asked for again with the next. AniList and MyAnimeList on the Apple TV and the desktop, as on the
+TV, only hear a finished episode (a stop at 80%) and are never a watch progress source: they
+change nothing above.
 
 **Apple TV outbox.** A finish (a stop at 80%) that AniList, MyAnimeList, Trakt, Simkl or MDBList
 didn't take is kept in the profile's folder (`outbox.json`, `tvos/kit/.../Outbox.kt` over the
@@ -213,9 +222,11 @@ Continue Watching, and a finish, a mark by hand or a removal takes the video out
 
 **Desktop outbox.** The desktop keeps the same outbox (`outbox.json` in the profile's folder,
 `desktop/.../tracking/TrackerOutbox.kt` over the shared `TrackingOutbox`, sent by `TrackingState`),
-with the same limits and account rule, for Trakt, Simkl and MDBList: a finish (a stop at 80%), and
-also a watched mark made by hand, with its own time. A mark taken off again drops its waiting one;
-an unmark that fails isn't kept. It is tried when the profile opens, every 15 minutes while
+with the same limits and account rule: a finish (a stop at 80%) for Trakt, Simkl, MDBList, AniList
+and MyAnimeList, and for the first three also a watched mark made by hand, with its own time. A mark taken off again drops its waiting one;
+an unmark that fails isn't kept. An AniList or MyAnimeList finish also waits when Simkl couldn't be
+asked which anime it is (that is not "not anime"), and carries the sign-in's own id when the
+service didn't give the account's name, so it is never sent to an account that may be another. It is tried when the profile opens, every 15 minutes while
 anything waits, and after a scrobble that got through. The website's finishes and marks wait in its
 tracker's queue, as above. When `outbox.json` can't be written, the entries still wait in memory and
 are still sent, and the app says so once until a save works again: until then a restart can lose
@@ -256,7 +267,8 @@ Hidden from Up Next takes it back. It goes up with the desktop's other settings,
 (`SyncSettingsBlob.mergeSharedSettings`), so one made on a TV meanwhile stays. Importing either list on the Apple TV
 (`FetchKit.importAniList`, `importMal`), as the TV's import into its local marks does, only adds
 watched marks (`mal:<id>:<episode>`) to the profile on that Apple TV, never resume points, Next
-Up or anything on the website.
+Up or anything on the website. The desktop's import (`AnimeTrackingState.import`) does the same, to
+the profile on that computer.
 On the Apple TV, which of the merged entries Continue Watching lists, and in what order, follows
 the profile's synced Layout settings as on the TV (#1640): `show_unaired_next_up` (the
 `layout_settings` copy the TV reads, on by default) keeps a Next Up episode that hasn't aired
@@ -414,13 +426,15 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
   profile shows nothing until the PIN is entered again.
 - The desktop's and the Apple TV's queue of unsent website finishes, marks and unmarks is in
   memory only: lost if the app quits first. Both keep Trakt, Simkl and MDBList finishes and their
-  Continue Watching removals in an outbox on disk (the Apple TV its AniList and MyAnimeList finishes
-  too); the desktop also keeps watched marks made by hand, the Apple TV doesn't. Neither keeps an
+  Continue Watching removals in an outbox on disk, and their AniList and MyAnimeList finishes
+  too; the desktop also keeps watched marks made by hand, the Apple TV doesn't. Neither keeps an
   unmark that fails.
 - A Continue Watching removal the Apple TV or the desktop replays later removes a resume point saved within 15
   minutes after it (the clock skew), even one saved by watching again in that window.
 - Holds on the TV are in memory: after a restart, a waiting mark or unmark shows its old state
   until the outbox's first drain (at start-up) holds it again.
+- A Trakt history import (Settings › Tracking › Import) on the desktop and the Apple TV copies
+  episodes by Trakt's numbers, unmapped.
 - On the desktop, an unmark made on the website doesn't remove the desktop's own local watched
   mark.
 - A backup restored on the Apple TV (#1631) adds its resume points and watched marks to the
@@ -471,7 +485,8 @@ itself it counts as a mark made now, as any mark by hand: `WatchHistory.setWatch
   (the Apple TV's player calls the hooks from `tvos/Fetch/EpisodePlayback.swift`, which skips them for a Live TV channel),
   the Apple TV's outbox `tvos/kit/src/appleMain/kotlin/com/fetch/tv/kit/Outbox.kt` over the shared
   `shared/src/commonMain/kotlin/com/fetch/tv/data/tracking/TrackingOutbox.kt`, the desktop's
-  `desktop/src/main/kotlin/com/fetch/desktop/tracking/TrackerOutbox.kt` and `TrackingState.kt` over the same, and the Trakt episode mapping
+  `desktop/src/main/kotlin/com/fetch/desktop/tracking/TrackerOutbox.kt` and `TrackingState.kt` over the same (with `TraktNumbering.kt` and
+  `AnimeTrackingState.kt` beside the outbox), and the Trakt episode mapping
   `shared/src/commonMain/kotlin/com/fetch/tv/data/repository/TraktEpisodeMapping.kt` (the TV's
   `TraktEpisodeMappingService` uses it too)
 

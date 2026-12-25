@@ -143,6 +143,10 @@ class PlexServerClient(
             ServerLib(section.key, section.title.orEmpty(), type)
         }
 
+    override suspend fun itemIds(account: ServerAccount, imdbId: String, type: String, title: String?): List<String> =
+        account.libraries.filter { it.selected && it.type == (if (type == "series") "series" else "movie") }
+            .flatMap { findTitle(account, it, imdbId, title) }.distinct()
+
     override suspend fun streams(
         account: ServerAccount,
         imdbId: String,
@@ -154,8 +158,7 @@ class PlexServerClient(
     ): List<ServerStream> {
         val series = type == "series"
         if (series && (season == null || episode == null)) return emptyList()
-        val libs = account.libraries.filter { it.selected && it.type == (if (series) "series" else "movie") }
-        val titleKeys = libs.flatMap { findTitle(account, it, imdbId, title) }.distinct()
+        val titleKeys = itemIds(account, imdbId, type, title)
         val itemKeys = if (series) {
             titleKeys.flatMap { show ->
                 container(account, "/library/metadata/${pathSegment(show)}/allLeaves").metadata

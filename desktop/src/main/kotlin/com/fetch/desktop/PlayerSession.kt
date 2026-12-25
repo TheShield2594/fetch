@@ -74,6 +74,8 @@ class PlayerSession(val mpv: EmbeddedMpv) {
     var resumedFromSec: Double? by mutableStateOf(null)
     var panel: PlayerPanel? by mutableStateOf(null)
     var addonSubtitles by mutableStateOf<List<AddonSubtitle>?>(null)
+    /** The subtitle files the playing title's media server gave with it. */
+    var serverSubtitles: List<com.fetch.tv.data.mediaserver.client.ServerSubtitle> = emptyList()
     var addonSubtitlesLoading by mutableStateOf(false)
     var showInfo by mutableStateOf(false)
     var fit by mutableStateOf(VideoFit.FIT)

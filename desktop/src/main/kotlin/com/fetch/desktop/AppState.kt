@@ -10,6 +10,10 @@ import com.fetch.tv.data.website.api.WebsiteProfileLockedException
 import kotlinx.datetime.toKotlinLocalDate
 import androidx.compose.foundation.lazy.LazyListState
 import com.fetch.desktop.i18n.tr
+import com.fetch.desktop.search.SearchSource
+import com.fetch.desktop.search.SearchState
+import com.fetch.tv.domain.search.LibraryIds
+import com.fetch.tv.domain.search.libraryIdSet
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -348,13 +352,6 @@ class AppState(
         }
     })
 
-    var searchQuery by mutableStateOf("")
-        private set
-    val searchRows = mutableStateListOf<CatalogRow>()
-    var searching by mutableStateOf(false)
-        private set
-    private var searchJob: Job? = null
-
     val discover = DiscoverState(scope, client) { key -> updateSettings { it.copy(discoverCatalog = key) } }
 
     /** Whether this profile may have Live TV: channels carry no ratings, so not with limits. */
@@ -554,9 +551,10 @@ class AppState(
     ) { settings.tmdb }
 
     fun openPerson(member: MetaCastMember) {
-        val id = member.tmdbId ?: return
-        navigate(Screen.Person(id, member.name))
+        openPerson(member.tmdbId ?: return, member.name)
     }
+
+    fun openPerson(tmdbId: Int, name: String) = navigate(Screen.Person(tmdbId, name))
 
     fun openEntity(company: MetaCompany, kind: TmdbEntityKind) {
         val id = company.tmdbId ?: return
@@ -581,6 +579,18 @@ class AppState(
     /** The Fetch website as a tracking provider for this profile, while this computer is paired with one. */
     val websiteTracking = com.fetch.desktop.website.FetchWebsiteTracker(website, profile.id, scope)
 
+    /** AniList and MyAnimeList for this profile: they hear of finished episodes, and a list can be imported. */
+    val animeTracking = com.fetch.desktop.tracking.AnimeTrackingState(
+        scope, com.fetch.desktop.tracking.AnimeTrackingStore(File(profileDir(profile), "anime-tracking.json")),
+        com.fetch.tv.data.remote.http.OkHttpTransport(okhttp3.OkHttpClient()),
+        onMessage = { message = it },
+        addWatched = { ids ->
+            val before = progress.watched.size
+            storeProgress(WatchHistory.mergeRemote(progress, emptyList(), ids))
+            progress.watched.size - before
+        }
+    )
+
     /** Trakt and Simkl for this profile (and MDBList and the Fetch website for scrobbles and watched marks). */
     val tracking = TrackingState(
         scope, TrackingStore(File(profileDir(profile), "tracking.json")), onMessage = { message = it },
@@ -588,7 +598,12 @@ class AppState(
         mdbList = { mdbListTracker },
         website = { websiteTracking },
         onSignedOut = { dropUnusedRemoteProgress() },
-        outboxFile = com.fetch.desktop.tracking.trackerOutboxFile(profileDir(profile))
+        outboxFile = com.fetch.desktop.tracking.trackerOutboxFile(profileDir(profile)),
+        addonEpisodes = ::addonEpisodes,
+        openEpisodes = { id -> detailMeta?.takeIf { it.id == id }?.videos },
+        partialEpisodes = { servers.describesPartly(it) },
+        nextUpWindow = { com.fetch.desktop.tracking.NextUpWindow(settings.tracking.continueWatchingDays, settings.nextUpFromFurthest) },
+        anime = animeTracking
     )
 
     /** MDBList: the account's lists (Settings › MDBList) and ratings on title pages and the Home hero. */
@@ -1117,6 +1132,16 @@ class AppState(
         syncServers()
     }
 
+    /**
+     * [id]'s episodes as the addons list them, for Trakt's numbering; null when none could say in
+     * time. A sync at start-up waits for the addons.
+     */
+    private suspend fun addonEpisodes(id: String, type: String): List<Video>? =
+        kotlinx.coroutines.withTimeoutOrNull(ADDON_EPISODES_TIMEOUT_MS) {
+            while (addonsLoading) delay(100)
+            withContext(Dispatchers.IO) { client.meta(activeAddons, type, id) }
+        }?.videos
+
     /** When [syncTracking] last ran, for the throttle on window focus. */
     @Volatile private var lastTrackingSyncAtMs: Long? = null
 
@@ -1257,7 +1282,7 @@ class AppState(
     }
 
     /** Jellyfin, Emby and Plex: sources, Home rows and their Continue Watching. */
-    val servers = ServersState(scope, ServersStore(File(addonsDir(profile), "servers.json")), onMessage = { message = it })
+    val servers = ServersState(scope, ServersStore(File(addonsDir(profile), "servers.json")), onMessage = { message = it }, onChanged = { search.sourcesChanged() })
 
     /** Merges what you were watching on your media servers into Continue Watching. */
     fun syncServers() {
@@ -1883,8 +1908,6 @@ class AppState(
         persist()
         pushAddonsToServer()
         addonsChanged()
-        // Search results come from the switched-on addons only.
-        if (searchQuery.isNotBlank()) search(searchQuery)
     }
 
     fun removeAddon(addon: Addon) {
@@ -1946,6 +1969,8 @@ class AppState(
         reloadRows()
         liveTv.refreshSources()
         discover.setAddons(activeAddons, settings.discoverCatalog)
+        tracking.addonsChanged()
+        search.sourcesChanged()
     }
 
     // --- Home ---
@@ -2116,7 +2141,7 @@ class AppState(
             )
             is com.fetch.tv.domain.deeplink.AppDeepLink.Search -> {
                 openSection(Screen.Search)
-                search(link.query)
+                search.search(link.query)
             }
             is com.fetch.tv.domain.deeplink.AppDeepLink.AddonInstall -> if (limits.isRestricted) {
                 message = "Addons can't be installed on ${profile.name}"
@@ -2534,48 +2559,33 @@ class AppState(
             .map { CatalogRow(addon, it) }
     }
 
-    /** Searches every searchable catalog once typing pauses for [SEARCH_DEBOUNCE_MS]. */
-    fun search(query: String) {
-        searchQuery = query
-        searchJob?.cancel()
-        val trimmed = query.trim()
-        if (trimmed.length < 2) {
-            searchRows.clear()
-            searching = false
-            return
-        }
-        searchJob = scope.launch {
-            delay(SEARCH_DEBOUNCE_MS)
-            val wanted = searchableRows()
-            searchRows.clear()
-            searchRows.addAll(wanted)
-            searching = true
-            coroutineScope {
-                wanted.forEach { row ->
-                    launch {
-                        val updated = try {
-                            row.copy(
-                                items = withContext(Dispatchers.IO) { client.search(row.addon, row.catalog, trimmed) },
-                                loading = false
-                            )
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            row.copy(loading = false, error = e.message ?: "Couldn't search")
-                        }
-                        val index = searchRows.indexOfFirst { it.key == row.key }
-                        if (index >= 0) searchRows[index] = updated
-                    }
-                }
+    /** Everything a search asks: the addon catalogs above, then the libraries of the media servers signed in to. */
+    private fun searchSources(): List<SearchSource> =
+        searchableRows().map { row ->
+            SearchSource.addon(row.addon, row.catalog) { query -> withContext(Dispatchers.IO) { client.search(row.addon, row.catalog, query) } }
+        } + servers.enabled.flatMap { account ->
+            account.libraries.filter { it.selected && (it.type == "movie" || it.type == "series") }.map { lib ->
+                SearchSource.server(account.id, servers.label(account), lib.id, lib.name, lib.type) { query -> servers.search(account.id, lib.id, query) }
             }
-            searching = false
         }
-    }
 
-    val hasSearchableCatalogs: Boolean get() = searchableRows().isNotEmpty()
+    /** The Search page: its merged results, people and filters. */
+    val search = SearchState(
+        scope,
+        sources = ::searchSources,
+        askPeople = { query -> tmdb.searchPeople(query) },
+        libraryIds = ::savedTitleKeys,
+        shown = ::suggestible
+    )
+
+    /** The keys of every title in the library and on the lists of connected services, for Search's "In my library". */
+    private fun savedTitleKeys(): Set<String> = libraryIdSet(
+        lists.providers.flatMap { lists.lists(it) }.flatMap { it.items }
+            .map { LibraryIds(it.id, if (it.type.equals("movie", ignoreCase = true)) "movie" else it.type) }
+    )
 
     /** Saves the current query in Recent searches (on Enter, or opening a result), newest first. */
-    fun rememberSearch(query: String = searchQuery) {
+    fun rememberSearch(query: String = search.query) {
         val q = query.trim()
         if (q.length < 2) return
         updateSettings { s -> s.copy(recentSearches = (listOf(q) + s.recentSearches.filterNot { it.equals(q, ignoreCase = true) }).take(MAX_RECENT_SEARCHES)) }
@@ -2612,7 +2622,9 @@ class AppState(
                 TmdbClient.parseTmdbId(preview.id) != null -> tmdb.metaFor(tmdbOnly!!, preview.type == ContentType.SERIES)
                 else -> withContext(Dispatchers.IO) {
                     client.meta(com.fetch.desktop.home.metaAddonOrder(activeAddons, preview, settings.layout.preferExternalMeta), preview.rawType, preview.id)
-                }
+                } ?: preview.id.takeIf { it.startsWith("tt") }
+                    // No addon knows it: your media servers may, and a series can't be played without its episodes.
+                    ?.let { servers.detailsByImdb(it, if (preview.type == ContentType.SERIES) "series" else "movie", preview.name) }
             }
             val current = screen
             if (current is Screen.Detail && current.preview.id == preview.id) {
@@ -3720,10 +3732,14 @@ class AppState(
         session.target = target
         session.channel = null
         session.tuning = false
+        session.serverSubtitles = serverStream?.subtitles.orEmpty().takeIf { settings.player.subtitleMode != SubtitleMode.OFF }.orEmpty()
         liveTv.stopped()
         session.stream = original
         if (alternatives.isNotEmpty() || !sameTitle) session.sources = alternatives
-        if (!sameTitle) session.addonSubtitles = null
+        if (!sameTitle) {
+            session.addonSubtitles = null
+            session.addonSubtitlesLoading = false
+        }
         session.upNextDismissed = false
         session.resumedFromSec = resume?.toDoubleOrNull()?.takeIf { it > 0 }
         upNextCancelledFor = null
@@ -3740,10 +3756,11 @@ class AppState(
         if (settings.player.autoplayNextEpisode) session.nextEpisode?.let { extras.seedNextEpisode(target, it) }
         extras.startGuide(target)
         val load = ++session.loads
-        val refused = session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty())
+        val refused = session.mpv.load(url, label, resume, options, stream.behaviorHints?.proxyHeaders?.request.orEmpty(), freshTracks = true)
         rememberForSpeedTest(stream, target)
         reportRefusedMpvOptions(refused)
         watchForStalls(session, load)
+        scope.launch { trackMemory.restore(session, target.contentId, { playerSession === session && session.loads == load }, ::loadAddonSubtitles) }
         if (session.loads == 1 && settings.player.videoFit != VideoFit.FIT) setFit(settings.player.videoFit)
         val watch = PositionWatch(session, target, load)
         val skipper = java.util.concurrent.atomic.AtomicReference(
@@ -4041,6 +4058,9 @@ class AppState(
         }
     }
 
+    /** The tracks picked for each title in the built-in player, for its next episode. */
+    val trackMemory = com.fetch.desktop.player.TrackMemory(com.fetch.desktop.player.trackMemoryFile(profileDir(profile)))
+
     /** Every addon subtitle for what's playing, for the player's Subtitles panel. */
     fun loadAddonSubtitles() {
         val session = playerSession ?: return
@@ -4052,6 +4072,8 @@ class AppState(
             val subs = runCatching {
                 withContext(Dispatchers.IO) { client.subtitlesBySource(activeAddons, target.contentType, target.videoId, timeoutMs = 8_000) }
             }.getOrDefault(emptyList())
+            // Up Next moved on meanwhile: these are the last episode's.
+            if (session.target?.videoId != target.videoId) return@launch
             session.addonSubtitles = subs.distinctBy { it.url }.map { AddonSubtitle(it.language, it.url, it.addon) }
                 .sortedWith(compareBy({ !preferredSubtitle(it.language) }, { it.language }))
             session.addonSubtitlesLoading = false
@@ -4470,12 +4492,14 @@ class AppState(
     }
 
     private companion object {
-        const val SEARCH_DEBOUNCE_MS = 350L
         const val MAX_RECENT_SEARCHES = 10
         const val FILTER_ROW_PAGE = 40
         /** How long Undo shows after "Remove from Continue Watching", as on TV. */
         const val CW_REMOVAL_UNDO_MS = 6_000L
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L
+
+        /** How long the addons get to list a show's episodes for Trakt's numbering, loading included. */
+        const val ADDON_EPISODES_TIMEOUT_MS = 20_000L
         /** How often Trakt and Simkl are synced while Fetch runs. */
         const val TRACKING_SYNC_INTERVAL_MS = 15 * 60 * 1000L
         /** How often a playing channel is looked at, and how many looks between saves of its screen time. */

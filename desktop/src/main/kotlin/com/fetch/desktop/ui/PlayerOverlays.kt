@@ -284,7 +284,7 @@ internal fun PlayerSidePanel(state: AppState, session: PlayerSession, panel: Pla
                         audioPanelExtraItems(state, session)
                         item { PanelHeading(tr("Tracks")) }
                         items(session.mpv.tracks.filter { it.type == "audio" }) { t ->
-                            PanelRow(t.label, detail = trackDetail(t), selected = t.selected) { session.mpv.selectAudio(t.id) }
+                            PanelRow(t.label, detail = trackDetail(t), selected = t.selected) { state.trackMemory.pickAudio(session, t) }
                         }
                         // Where the sound goes (#763): mpv's outputs, read when the panel opens.
                         if (outputs.size > 1) {

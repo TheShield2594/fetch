@@ -67,7 +67,9 @@ class ServersState(
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+        .build(),
+    /** A server was added, changed or removed, or its libraries were picked anew. */
+    private val onChanged: () -> Unit = {}
 ) : com.fetch.desktop.livetv.LiveTvServers {
     val accounts = mutableStateListOf<ServerAccount>().apply { addAll(store.load()) }
     var signingIn by mutableStateOf(false)
@@ -174,12 +176,14 @@ class ServersState(
         }
         persist()
         refreshRows()
+        onChanged()
     }
 
     fun remove(account: ServerAccount) {
         accounts.removeAll { it.id == account.id }
         persist()
         rows.removeAll { it.key.startsWith(account.id) }
+        onChanged()
         scope.launch { runCatching { withContext(Dispatchers.IO) { client(account.kind).signOut(account) } } }
     }
 
@@ -214,6 +218,7 @@ class ServersState(
         accounts[index] = account
         persist()
         refreshRows()
+        onChanged()
     }
 
     private fun persist() {
@@ -252,6 +257,13 @@ class ServersState(
         }
     }
 
+    /** [libId]'s titles matching [query], for Search; none when the server or library is gone. */
+    suspend fun search(accountId: String, libId: String, query: String): List<MetaPreview> {
+        val account = enabled.firstOrNull { it.id == accountId } ?: return emptyList()
+        val lib = account.libraries.firstOrNull { it.id == libId } ?: return emptyList()
+        return withContext(Dispatchers.IO) { client(account.kind).search(account, lib, query, SEARCH_LIMIT) }
+    }
+
     // --- Titles that only exist on a server (ids "srv1:<account>:<item>") ---
 
     private fun accountFor(ref: ServerItemRef): ServerAccount? = accounts.firstOrNull { it.id == ref.connectionId }
@@ -261,6 +273,36 @@ class ServersState(
         val ref = ServerItemRef.parse(id) ?: return null
         val account = accountFor(ref) ?: return null
         return runCatching { withContext(Dispatchers.IO) { client(account.kind).details(account, ref.itemId) } }.getOrNull()
+    }
+
+    /** Shows whose page came from [detailsByImdb]: it lists only the episodes a server has. */
+    private val describedHere = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun describesPartly(contentId: String): Boolean = contentId in describedHere
+
+    /**
+     * What a server says about a title with IMDb id [imdb], for one no addon describes. It keeps
+     * the IMDb ids, episodes too, so sources, history and trackers treat it like an addon's.
+     */
+    suspend fun detailsByImdb(imdb: String, type: String, title: String?): Meta? = withContext(Dispatchers.IO) {
+        for (account in enabled) {
+            val found = try {
+                val client = client(account.kind)
+                client.itemIds(account, imdb, type, title).firstNotNullOfOrNull { client.details(account, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: continue
+            val videos = found.videos.mapNotNull { video ->
+                val season = video.season ?: return@mapNotNull null
+                val episode = video.episode ?: return@mapNotNull null
+                video.copy(id = "$imdb:$season:$episode")
+            }.distinctBy { it.id }
+            if (type == "series") describedHere += imdb
+            return@withContext found.copy(id = imdb, imdbId = imdb, videos = videos)
+        }
+        null
     }
 
     /** The streams of a server-only movie or episode. */
@@ -454,6 +496,8 @@ class ServersState(
     companion object {
         const val STREAM_TIMEOUT_MS = 12_000L
         const val ROW_SIZE = 30
+        /** How many titles a search asks each library for, as on the TVs. */
+        const val SEARCH_LIMIT = 30
 
         /** One id per installation, as servers list each device that signs in. */
         fun deviceId(file: File = File(AppDirs.config, "device-id")): String {

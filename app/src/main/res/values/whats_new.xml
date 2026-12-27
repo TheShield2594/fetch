@@ -6,10 +6,8 @@
          stays hidden, so a release that skips this never repeats the previous one's lines.
          At most three lines, in plain words a household understands: what they can now do or
          what got better, not how. No issue numbers, no feature names from the code. -->
-    <string name="whats_new_version" translatable="false">2.0.0-beta.7</string>
+    <string name="whats_new_version" translatable="false">2.0.0-beta.8</string>
     <string-array name="whats_new_lines">
-        <item>Play a programme from its start in the Live TV guide, on channels that offer it.</item>
-        <item>Set a video quality limit for your media server, for when the connection is slow.</item>
-        <item>AV1 videos play on more devices, and the video and audio software has security fixes.</item>
+        <item>Fixed a case where Play stayed on the loading screen and nothing started.</item>
     </string-array>
 </resources>

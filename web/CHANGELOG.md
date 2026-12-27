@@ -12,6 +12,10 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+## [2.0.0-beta.8] - 2026-12-27
+
+No website changes. Released with the TV app.
+
 ## [2.0.0-beta.7] - 2026-12-23
 
 ### Added

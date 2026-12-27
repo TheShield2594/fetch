@@ -131,6 +131,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay as coroutineDelay
 import kotlinx.coroutines.launch as coroutineLaunch
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -221,11 +222,11 @@ fun StreamScreen(
         onStreamSelected(playbackInfo)
     }
 
-    fun routePlayback(playbackInfo: StreamPlaybackInfo) {
+    fun routePlayback(playbackInfo: StreamPlaybackInfo, loadedPreference: PlayerPreference? = playerPreference) {
         if (openExternalInBrowser(playbackInfo)) {
             return
         }
-        val preference = if (playbackInfo.isServerStream) PlayerPreference.INTERNAL else playerPreference ?: return
+        val preference = if (playbackInfo.isServerStream) PlayerPreference.INTERNAL else loadedPreference ?: return
         when (preference) {
             PlayerPreference.INTERNAL -> {
                 launchInternalPlayer(playbackInfo)
@@ -242,12 +243,14 @@ fun StreamScreen(
         }
     }
 
-    fun routeAutoPlay(playbackInfo: StreamPlaybackInfo) {
+    // Auto-play hands a stream over once, so it waits for the player choice to load: giving up
+    // while it is still null left the title on the loading screen with nothing playing.
+    suspend fun routeAutoPlay(playbackInfo: StreamPlaybackInfo) {
         if (openExternalInBrowser(playbackInfo)) {
             viewModel.onEvent(StreamScreenEvent.OnAutoPlayConsumed)
             return
         }
-        val preference = if (playbackInfo.isServerStream) PlayerPreference.INTERNAL else playerPreference ?: return
+        val preference = if (playbackInfo.isServerStream) PlayerPreference.INTERNAL else viewModel.playerPreference.first()
         if (uiState.isDirectAutoPlayFlow) {
             // Respect player preference even in direct autoplay flow
             when (preference) {
@@ -282,7 +285,7 @@ fun StreamScreen(
             return
         } else {
             pendingRestoreOnResume = true
-            routePlayback(playbackInfo.copy(autoSelected = true))
+            routePlayback(playbackInfo.copy(autoSelected = true), preference)
             viewModel.onEvent(StreamScreenEvent.OnAutoPlayConsumed)
         }
     }
@@ -331,7 +334,7 @@ fun StreamScreen(
         }
         if (playbackInfo.url != null) {
             // Respect player preference for cached links too
-            when (playerPreference ?: return@LaunchedEffect) {
+            when (viewModel.playerPreference.first()) {
                 PlayerPreference.EXTERNAL -> {
                     val url = playbackInfo.url
                     url?.let { urlString ->

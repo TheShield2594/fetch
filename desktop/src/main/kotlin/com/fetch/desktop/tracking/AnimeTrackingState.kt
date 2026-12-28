@@ -306,26 +306,29 @@ class AnimeTrackingState(
     /**
      * Moves [media]'s entry on [service] to the finished episode, when it can be found; nothing is
      * guessed, and nothing is written once the sign-in has changed from [connection]. Null when
-     * not connected (or signed out by the service); throws when it couldn't be reached.
+     * that stopped it, or when not connected (or signed out by the service); throws when it
+     * couldn't be reached.
      */
     private suspend fun finished(service: AnimeService, media: TrackingMediaReference, connection: Int): Unit? = withToken(service) { token ->
         updateLock.withLock {
+            /** False once the sign-in has changed. */
+            suspend fun write(save: suspend () -> Unit): Boolean = (connection(service) == connection).also { if (it) save() }
             when (service) {
                 AnimeService.ANILIST -> {
-                    val target = entryOf { lookup.forAniList(media, token) } ?: return@withLock
-                    val id = target.aniListId ?: return@withLock
-                    val update = nextAnimeProgress(aniList.entry(token, id), target.episode) ?: return@withLock
-                    if (connection(service) == connection) aniList.saveProgress(token, id, update.progress, update.status)
+                    val target = entryOf { lookup.forAniList(media, token) } ?: return@withLock true
+                    val id = target.aniListId ?: return@withLock true
+                    val update = nextAnimeProgress(aniList.entry(token, id), target.episode) ?: return@withLock true
+                    write { aniList.saveProgress(token, id, update.progress, update.status) }
                 }
                 AnimeService.MAL -> {
-                    val target = entryOf { lookup.forMal(media) } ?: return@withLock
-                    val id = target.malId ?: return@withLock
-                    val update = nextAnimeProgress(mal.entry(token, id) ?: return@withLock, target.episode) ?: return@withLock
-                    if (connection(service) == connection) mal.saveProgress(token, id, update.progress, update.status)
+                    val target = entryOf { lookup.forMal(media) } ?: return@withLock true
+                    val id = target.malId ?: return@withLock true
+                    val update = nextAnimeProgress(mal.entry(token, id) ?: return@withLock true, target.episode) ?: return@withLock true
+                    write { mal.saveProgress(token, id, update.progress, update.status) }
                 }
             }
         }
-    }
+    }?.takeIf { it }?.let { }
 
     /** What [find] finds; throws when Simkl couldn't be asked, which the lookup itself answers like "not anime". */
     private suspend fun entryOf(find: suspend () -> AnimeTarget?): AnimeTarget? {
@@ -362,11 +365,12 @@ class AnimeTrackingState(
     /**
      * Takes [service]'s list in as watched marks (an entry at episode 7 marks 1 to 7), by the TVs'
      * rule. Marks are only added, to this profile on this computer: no resume points, and nothing
-     * is sent to the website or a tracker.
+     * is sent to the website or a tracker. Nothing is added once the account it was asked of has gone.
      */
     fun import(service: AnimeService) {
         if (importing != null) return
         importing = service
+        val connection = connection(service)
         scope.launch {
             try {
                 val ids = withToken(service) { token ->
@@ -377,6 +381,7 @@ class AnimeTrackingState(
                         }
                     )
                 } ?: return@launch
+                if (connection(service) != connection) return@launch
                 val added = addWatched(ids.toSet())
                 onMessage(
                     when {

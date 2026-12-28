@@ -1915,8 +1915,7 @@ class AppState(
         persist()
         pushAddonsToServer(removed = setOf(addon.baseUrl))
         rows.removeAll { it.addon.baseUrl == addon.baseUrl }
-        discover.setAddons(activeAddons, settings.discoverCatalog)
-        liveTv.refreshSources()
+        askedAddonsChanged()
     }
 
     /** The addon's own settings page, for addons that say they're configurable. */
@@ -1967,6 +1966,11 @@ class AppState(
 
     private fun addonsChanged() {
         reloadRows()
+        askedAddonsChanged()
+    }
+
+    /** Everything but Home's rows that asks the addons. */
+    private fun askedAddonsChanged() {
         liveTv.refreshSources()
         discover.setAddons(activeAddons, settings.discoverCatalog)
         tracking.addonsChanged()
@@ -2616,15 +2620,16 @@ class AppState(
                 }
             }
             val isServer = ServerItemRef.isServerId(preview.id)
-            val meta = when {
+            // No addon knows it: your media servers may.
+            suspend fun fromServers(type: String) = preview.id.takeIf { it.startsWith("tt") }?.let { servers.detailsByImdb(it, type, preview.name) }
+            var meta = when {
                 // A title only on your media server comes from the server, not the addons.
                 isServer -> servers.details(preview.id)
                 TmdbClient.parseTmdbId(preview.id) != null -> tmdb.metaFor(tmdbOnly!!, preview.type == ContentType.SERIES)
                 else -> withContext(Dispatchers.IO) {
                     client.meta(com.fetch.desktop.home.metaAddonOrder(activeAddons, preview, settings.layout.preferExternalMeta), preview.rawType, preview.id)
-                } ?: preview.id.takeIf { it.startsWith("tt") }
-                    // No addon knows it: your media servers may, and a series can't be played without its episodes.
-                    ?.let { servers.detailsByImdb(it, if (preview.type == ContentType.SERIES) "series" else "movie", preview.name) }
+                    // A series can't be played without its episodes. A movie can: its details come after its sources.
+                } ?: if (preview.type == ContentType.SERIES) fromServers("series") else null
             }
             val current = screen
             if (current is Screen.Detail && current.preview.id == preview.id) {
@@ -2642,6 +2647,10 @@ class AppState(
                 when {
                     !isSeries -> offerSources(preview)
                     episode != null -> offerSources(preview, episode)
+                }
+                if (meta == null && !isSeries && !isServer && TmdbClient.parseTmdbId(preview.id) == null) {
+                    meta = fromServers("movie")
+                    if (meta != null && detailMeta == null && (screen as? Screen.Detail)?.preview?.id == preview.id) detailMeta = meta
                 }
                 // TMDB's details arrive after the addon's, so the page and sources don't wait.
                 if (meta != null && !isServer && TmdbClient.parseTmdbId(meta.id) == null) {
@@ -4059,7 +4068,10 @@ class AppState(
     }
 
     /** The tracks picked for each title in the built-in player, for its next episode. */
-    val trackMemory = com.fetch.desktop.player.TrackMemory(com.fetch.desktop.player.trackMemoryFile(profileDir(profile)))
+    val trackMemory = com.fetch.desktop.player.TrackMemory(
+        com.fetch.desktop.player.trackMemoryFile(profileDir(profile)),
+        trailerPlaying = { extras.postPlay?.trailerPlaying == true }
+    )
 
     /** Every addon subtitle for what's playing, for the player's Subtitles panel. */
     fun loadAddonSubtitles() {

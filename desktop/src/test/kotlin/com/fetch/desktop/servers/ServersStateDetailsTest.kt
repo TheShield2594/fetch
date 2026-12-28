@@ -30,8 +30,10 @@ class ServersStateDetailsTest {
     fun stop() = scope.cancel()
 
     private val show = """{"Id":"s1","Name":"Home Show","Type":"Series","ProviderIds":{"Imdb":"tt77"}}"""
+    @Volatile private var slowMs = 0L
     private val http = FakeHttp { request ->
         val path = request.url.encodedPath
+        Thread.sleep(slowMs)
         when {
             path.endsWith("/Items/s1") -> 200 to show
             path.endsWith("/Episodes") -> 200 to """{"Items":[
@@ -57,6 +59,14 @@ class ServersStateDetailsTest {
         assertTrue("its list may be short, so it numbers nothing", servers.describesPartly("tt77"))
         assertNull(servers.detailsByImdb("tt78", "series", "Other"))
         assertFalse(servers.describesPartly("tt78"))
+    }
+
+    @Test
+    fun `a slow server is given up on, so the page doesn't wait for it`() = runBlocking {
+        slowMs = 3_000
+        val started = System.nanoTime()
+        assertNull(servers.detailsByImdb("tt77", "series", "Home Show", timeoutMs = 200))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 2_500)
     }
 
     @Test

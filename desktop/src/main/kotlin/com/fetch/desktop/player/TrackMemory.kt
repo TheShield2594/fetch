@@ -29,7 +29,7 @@ fun trackMemoryFile(dir: File) = JsonFile(File(dir, "tracks.json"), RememberedTr
  * Only what the viewer picks is kept: go through [pickAudio] and the subtitle picks for that, and
  * straight to mpv for anything the app chooses itself (Auto Sync's re-timed copies).
  */
-class TrackMemory(private val store: JsonFile<RememberedTrackStore>) {
+class TrackMemory(private val store: JsonFile<RememberedTrackStore>, private val trailerPlaying: () -> Boolean = { false }) {
     private var titles = store.load()
 
     operator fun get(contentId: String): RememberedTracks? = titles[contentId]
@@ -69,8 +69,8 @@ class TrackMemory(private val store: JsonFile<RememberedTrackStore>) {
     /**
      * Puts the remembered tracks of [contentId] on in the file just loaded, once it has opened and
      * its tracks are known. [current] is whether that file is still the one playing. An addon's
-     * subtitle waits for the addons ([askAddons]), and a media server's for mpv to add it; a
-     * subtitle picked meanwhile stands.
+     * subtitle waits for the addons ([askAddons]), and a media server's for mpv to add it;
+     * audio or a subtitle picked meanwhile stands.
      */
     suspend fun restore(session: PlayerSession, contentId: String, current: () -> Boolean, askAddons: () -> Unit) {
         val remembered = titles[contentId] ?: return
@@ -80,7 +80,10 @@ class TrackMemory(private val store: JsonFile<RememberedTrackStore>) {
             delay(POLL_MS)
         }
         if (!current()) return
-        remembered.audioIn(mpv.tracks)?.takeUnless { it.selected }?.let { mpv.selectAudio(it.id) }
+        if (titles[contentId]?.sameAudio(remembered) == true) {
+            remembered.audioIn(mpv.tracks)?.takeUnless { it.selected }?.let { mpv.selectAudio(it.id) }
+        }
+        if (!stands(contentId, remembered)) return
         when (remembered.subtitle) {
             SUBTITLE_OFF -> mpv.selectSubtitle(null)
             SUBTITLE_FILE -> {
@@ -109,9 +112,10 @@ class TrackMemory(private val store: JsonFile<RememberedTrackStore>) {
         if (added != null) session.mpv.selectSubtitle(added.id) else session.mpv.addSubtitle(subtitle.url, label, subtitle.language)
     }
 
-    /** Nothing for a live channel or a trailer: only a title's session has a target. */
+    /** Nothing for a live channel, nor for a trailer played after a film, whose target is still the film's. */
     private fun remember(session: PlayerSession, change: (RememberedTracks) -> RememberedTracks) {
         val target = session.target ?: return
+        if (session.channel != null || trailerPlaying()) return
         titles = titles.with(target.contentId, change)
         // A full or read-only disk costs the memory, not the pick.
         runCatching { store.save(titles) }
@@ -141,6 +145,9 @@ internal fun RememberedTracks.withSubtitle(kind: String, language: String? = nul
 
 internal fun RememberedTracks.sameSubtitle(other: RememberedTracks) =
     copy(audioLanguage = other.audioLanguage, audioName = other.audioName) == other
+
+internal fun RememberedTracks.sameAudio(other: RememberedTracks) =
+    audioLanguage == other.audioLanguage && audioName == other.audioName
 
 internal fun RememberedTracks.audioIn(tracks: List<MpvTrack>): MpvTrack? {
     val audio = tracks.filter { it.type == "audio" }

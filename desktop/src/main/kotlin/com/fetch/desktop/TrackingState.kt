@@ -361,30 +361,34 @@ class TrackingState(
         connected.forEach { service ->
             val account = account(service)?.userName
             jobs += scope.launch {
+                var mapped: TraktNumbering.OnTrakt? = null
                 val sent = attempt {
                     withTokens(service) { tokens ->
                         when (service) {
-                            TrackingService.TRAKT -> trakt.scrobble(tokens, action, onTrakt(tokens, target, item), percent)
+                            TrackingService.TRAKT -> {
+                                mapped = onTrakt(tokens, target, item)
+                                trakt.scrobble(tokens, action, mapped?.item ?: item, percent)
+                            }
                             TrackingService.SIMKL -> simkl.scrobble(tokens, action, item, percent)
                         }
                     }
                 }
-                heard(service.key, account, target, sent, finished, at)
+                heard(service.key, account, target, sent, finished, at, mapped)
             }
         }
         return jobs
     }
 
-    /** [item], [target]'s, by Trakt's episode numbers; as it is when the addons can't list the show's episodes now. */
-    private suspend fun onTrakt(tokens: TrackingTokens, target: PlaybackTarget, item: TrackedItem): TrackedItem =
-        numbering.toTrakt(tokens, item, target.contentType, target.video?.id, if (partialEpisodes(target.contentId)) emptyList() else target.episodes) ?: item
+    /** [item], [target]'s, by Trakt's episode numbers; null when the addons can't list the show's episodes now. */
+    private suspend fun onTrakt(tokens: TrackingTokens, target: PlaybackTarget, item: TrackedItem): TraktNumbering.OnTrakt? =
+        numbering.toTrakt(tokens, item, target.contentType, target.video?.id, if (partialEpisodes(target.contentId)) emptyList() else target.episodes)
 
     /** The profile's addons changed, and with them perhaps how shows are numbered. */
     fun addonsChanged() = numbering.forgetAddonLists()
 
     /** After a scrobble: one that got through tries what waits; a finish that didn't waits too. */
-    private fun heard(provider: String, account: String?, target: PlaybackTarget, sent: Boolean, finished: Boolean, at: Long) {
-        if (sent) outbox?.drain() else if (finished) outbox?.keep(playEntry(provider, account, target, at))
+    private fun heard(provider: String, account: String?, target: PlaybackTarget, sent: Boolean, finished: Boolean, at: Long, mapped: TraktNumbering.OnTrakt? = null) {
+        if (sent) outbox?.drain() else if (finished) outbox?.keep(playEntry(provider, account, target, at, mapped))
     }
 
     /** Whether [block]'s request got through; null from it means the service has signed the profile out. */
@@ -409,7 +413,8 @@ class TrackingState(
         )
     }
 
-    private fun playEntry(provider: String, account: String?, target: PlaybackTarget, at: Long) = OutboxEntry(
+    /** [mapped] is the episode on Trakt, where that is known already: other addons may number the show by the time it is sent. */
+    private fun playEntry(provider: String, account: String?, target: PlaybackTarget, at: Long, mapped: TraktNumbering.OnTrakt? = null) = OutboxEntry(
         id = WebsiteWatchTracker.newClientWriteId(),
         provider = provider,
         kind = OutboxKind.PLAY,
@@ -419,6 +424,8 @@ class TrackingState(
         videoId = target.video?.id,
         season = target.video?.season,
         episode = target.video?.episode,
+        serviceSeason = mapped?.takeIf { it.sure }?.item?.season,
+        serviceEpisode = mapped?.takeIf { it.sure }?.item?.episode,
         title = target.name,
         atMs = at,
         account = account,
@@ -467,10 +474,12 @@ class TrackingState(
                 OutboxKind.PLAY -> {
                     val item = TrackedItem(imdb, if (entry.contentType == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES, entry.season, entry.episode, entry.title)
                     when (service) {
-                        // Kept by the addon's numbers. Without its episode list Trakt's aren't known: it
-                        // waits, uncounted, as nothing was sent.
-                        TrackingService.TRAKT -> numbering.toTrakt(tokens, item, entry.contentType, entry.videoId)
-                            ?.let { trakt.addToHistory(tokens, it, entry.atMs) }
+                        // By Trakt's numbers if they were known when it was kept, else mapped now. Without
+                        // the addon's episode list they still aren't: it waits, uncounted, as nothing was sent.
+                        TrackingService.TRAKT -> (
+                            if (entry.serviceEpisode != null) item.copy(season = entry.serviceSeason, episode = entry.serviceEpisode)
+                            else numbering.toTrakt(tokens, item, entry.contentType, entry.videoId)?.item
+                        )?.let { trakt.addToHistory(tokens, it, entry.atMs) }
                         TrackingService.SIMKL -> simkl.addToHistory(tokens, item, entry.atMs)
                     }
                 }
@@ -504,8 +513,8 @@ class TrackingState(
      */
     fun setWatched(target: PlaybackTarget, watched: Boolean, time: WatchTime? = null) {
         val at = time?.atMs ?: System.currentTimeMillis()
-        fun settle(provider: String, account: String?, sent: Boolean) {
-            if (!sent && watched) outbox?.keep(playEntry(provider, account, target, at))
+        fun settle(provider: String, account: String?, sent: Boolean, mapped: TraktNumbering.OnTrakt? = null) {
+            if (!sent && watched) outbox?.keep(playEntry(provider, account, target, at, mapped))
         }
         if (!watched) outbox?.drop { with(TrackerOutbox) { it.isPlayOf(it.provider, target.contentId, target.video?.season, target.video?.episode) } }
         mdbList()?.takeIf { it.connected }?.let { tracker ->
@@ -517,17 +526,21 @@ class TrackingState(
         connected.forEach { service ->
             val account = account(service)?.userName
             scope.launch {
+                var mapped: TraktNumbering.OnTrakt? = null
                 val sent = attempt {
                     withTokens(service) { tokens ->
                         when (service) {
-                            TrackingService.TRAKT -> onTrakt(tokens, target, item).let {
-                                if (watched) trakt.addToHistory(tokens, it, time?.atMs) else trakt.removeFromHistory(tokens, it)
+                            TrackingService.TRAKT -> {
+                                mapped = onTrakt(tokens, target, item)
+                                (mapped?.item ?: item).let {
+                                    if (watched) trakt.addToHistory(tokens, it, time?.atMs) else trakt.removeFromHistory(tokens, it)
+                                }
                             }
                             TrackingService.SIMKL -> if (watched) simkl.addToHistory(tokens, item, time?.atMs) else simkl.removeFromHistory(tokens, item)
                         }
                     }
                 }
-                settle(service.key, account, sent)
+                settle(service.key, account, sent, mapped)
             }
         }
     }

@@ -141,12 +141,39 @@ class TrackingStateNumberingTest {
     }
 
     @Test
+    fun `a finish kept with Trakt's numbers known is that episode whatever addons come`() = runBlocking {
+        historyFails = true
+        tracking.scrobble(target(), ScrobbleAction.STOP, 100f).forEach { it.join() }
+        historyFails = false
+        // Now season 2 starts at the fifth.
+        addonAnswers = (1..4).map { video(1, it) } + video(2, 1)
+        tracking.addonsChanged()
+        tracking.outbox!!.drain()!!.join()
+        assertTrue(bodies("/sync/history").single(), "\"number\":3" in bodies("/sync/history").single())
+    }
+
+    @Test
+    fun `a special keeps its numbers and doesn't wait for a list`() = runBlocking {
+        historyFails = true
+        val special = video(0, 1)
+        addonAnswers = listOf(special)
+        tracking.scrobble(PlaybackTarget("tt9", "series", "Show", null, null, null, special, listOf(special)), ScrobbleAction.STOP, 100f).forEach { it.join() }
+        historyFails = false
+        tracking.outbox!!.drain()!!.join()
+        assertTrue(tracking.outbox!!.entries.isEmpty())
+        assertTrue(bodies("/sync/history").single(), "\"number\":0" in bodies("/sync/history").single())
+    }
+
+    @Test
     fun `a finish that waited is mapped when it is sent, and waits on while no addon lists the show`() = runBlocking {
         historyFails = true
+        traktListFails = true
         tracking.scrobble(target(), ScrobbleAction.STOP, 100f).forEach { it.join() }
         val kept = tracking.outbox!!.entries.single()
         assertEquals("kept by the addon's numbers", 2 to 1, kept.season to kept.episode)
+        assertEquals("Trakt's weren't known", null, kept.serviceEpisode)
         historyFails = false
+        traktListFails = false
         addonAnswers = null
         tracking.outbox!!.drain()!!.join()
         assertEquals(1, tracking.outbox!!.entries.size)

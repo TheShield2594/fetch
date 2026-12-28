@@ -282,9 +282,13 @@ class ServersState(
 
     /**
      * What a server says about a title with IMDb id [imdb], for one no addon describes. It keeps
-     * the IMDb ids, episodes too, so sources, history and trackers treat it like an addon's.
+     * the IMDb ids, episodes too, so sources, history and trackers treat it like an addon's. Null
+     * once [timeoutMs] is up: a server that can't look up an id has its whole library read through.
      */
-    suspend fun detailsByImdb(imdb: String, type: String, title: String?): Meta? = withContext(Dispatchers.IO) {
+    suspend fun detailsByImdb(imdb: String, type: String, title: String?, timeoutMs: Long = DETAILS_TIMEOUT_MS): Meta? =
+        kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { findByImdb(imdb, type, title) }
+
+    private suspend fun findByImdb(imdb: String, type: String, title: String?): Meta? = withContext(Dispatchers.IO) {
         for (account in enabled) {
             val found = try {
                 val client = client(account.kind)
@@ -495,6 +499,7 @@ class ServersState(
 
     companion object {
         const val STREAM_TIMEOUT_MS = 12_000L
+        const val DETAILS_TIMEOUT_MS = 12_000L
         const val ROW_SIZE = 30
         /** How many titles a search asks each library for, as on the TVs. */
         const val SEARCH_LIMIT = 30

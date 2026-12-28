@@ -114,6 +114,16 @@ class SearchScreenTest {
         assertEquals(keys.size, keys.toSet().size)
     }
 
+    @Test
+    fun `an addon taken out takes its results along`() = withAddons { state ->
+        secondAnswers.countDown()
+        waitUntil("the addons are loaded", timeoutMillis = 10_000) { !state.addonsLoading && state.search.canSearch }
+        state.search.search("dark")
+        waitUntil("both answered", timeoutMillis = 10_000) { state.search.results.topSources.size == 2 }
+        state.removeAddon(state.addons.last())
+        waitUntil("only one is left", timeoutMillis = 10_000) { state.search.results.topSources == listOf("One") }
+    }
+
     private val saved = MetaPreview(
         id = "tt0111161", type = ContentType.MOVIE, name = "Saved", poster = null, posterShape = PosterShape.POSTER, background = null,
         logo = null, description = null, releaseInfo = null, imdbRating = null, genres = emptyList()

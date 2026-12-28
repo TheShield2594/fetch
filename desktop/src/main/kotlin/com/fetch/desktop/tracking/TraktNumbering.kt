@@ -50,19 +50,25 @@ internal class TraktNumbering(
     /** One read per show at a time: marking a season asks for the same two lists once per episode. */
     private val reading = ConcurrentHashMap<String, Mutex>()
 
+    /** An episode by Trakt's numbers. Not [sure] when Trakt's list couldn't be read: they are then still the addon's. */
+    class OnTrakt(val item: TrackedItem, val sure: Boolean)
+
     /**
      * [item] by Trakt's numbers. [known] is the show's episode list where the caller has it;
      * without it the addons are asked. Null when they can't say, so it isn't known which episode
      * this is on Trakt.
      */
-    suspend fun toTrakt(tokens: TrackingTokens, item: TrackedItem, contentType: String, videoId: String?, known: List<Video> = emptyList()): TrackedItem? {
-        val season = item.season ?: return item
-        val episode = item.episode ?: return item
-        if (!item.isEpisode) return item
+    suspend fun toTrakt(tokens: TrackingTokens, item: TrackedItem, contentType: String, videoId: String?, known: List<Video> = emptyList()): OnTrakt? {
+        val same = OnTrakt(item, sure = true)
+        val season = item.season ?: return same
+        val episode = item.episode ?: return same
+        // Specials are in neither list: they keep their numbers.
+        if (!item.isEpisode || season <= 0) return same
         val addon = known.toEpisodeMappingEntries().ifEmpty { ofAddon(item.imdbId, contentType) }
         if (addon.isEmpty()) return null
-        val mapped = traktEpisodeFor(season, episode, videoId, null, addon, ofTrakt(tokens, item.imdbId)) ?: return item
-        return item.copy(season = mapped.season, episode = mapped.episode)
+        val trakt = ofTrakt(tokens, item.imdbId).ifEmpty { return OnTrakt(item, sure = false) }
+        val mapped = traktEpisodeFor(season, episode, videoId, null, addon, trakt) ?: return same
+        return OnTrakt(item.copy(season = mapped.season, episode = mapped.episode), sure = true)
     }
 
     /**

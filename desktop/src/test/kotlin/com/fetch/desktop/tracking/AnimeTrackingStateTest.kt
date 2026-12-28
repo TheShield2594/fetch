@@ -39,6 +39,8 @@ class AnimeTrackingStateTest {
     private var progress = 3
     private var simklDown: Pair<Int, String>? = null
     private var nameless = false
+    /** Runs as a list is being read. */
+    private var whileReading: () -> Unit = {}
     private var refresh = 200 to """{"access_token":"mal-2","refresh_token":"mal-r2","expires_in":2678400}"""
     private val messages = java.util.Collections.synchronizedList(mutableListOf<String>())
     private var marked: Set<String> = emptySet()
@@ -51,10 +53,10 @@ class AnimeTrackingStateTest {
             request.url.host == "graphql.anilist.co" -> when {
                 token == "bad" -> 400 to """{"errors":[{"message":"Invalid token","status":400}]}"""
                 "Viewer" in body -> 200 to """{"data":{"Viewer":{"id":9,"name":"ann"}}}"""
-                "MediaListCollection" in body -> 200 to """{"data":{"MediaListCollection":{"lists":[{"entries":[
+                "MediaListCollection" in body -> 200.also { whileReading() } to """{"data":{"MediaListCollection":{"lists":[{"entries":[
                     {"status":"CURRENT","progress":2,"media":{"id":21,"idMal":20,"format":"TV"}}]}]}}}"""
                 "SaveMediaListEntry" in body -> 200 to """{"data":{"SaveMediaListEntry":{"id":1}}}"""
-                else -> 200 to """{"data":{"Media":{"id":21,"episodes":12,"mediaListEntry":{"status":"CURRENT","progress":$progress}}}}"""
+                else -> 200.also { whileReading() } to """{"data":{"Media":{"id":21,"episodes":12,"mediaListEntry":{"status":"CURRENT","progress":$progress}}}}"""
             }
             request.url.encodedPath == "/v1/oauth2/token" -> if ("refresh_token=" in body) refresh else if ("code=good" in body) {
                 200 to """{"access_token":"mal-1","refresh_token":"mal-r1","expires_in":2678400}"""
@@ -69,7 +71,7 @@ class AnimeTrackingStateTest {
             nameless && request.url.encodedPath == "/v2/users/@me" -> 503 to "{}"
             request.url.encodedPath == "/v2/users/@me" -> 200 to """{"id":1,"name":"mal-ann"}"""
             token == "expired" -> 401 to "{}"
-            request.url.encodedPath.startsWith("/v2/anime/") -> 200 to """{"num_episodes":12,"my_list_status":{"status":"watching","num_episodes_watched":$progress}}"""
+            request.url.encodedPath.startsWith("/v2/anime/") -> 200.also { whileReading() } to """{"num_episodes":12,"my_list_status":{"status":"watching","num_episodes_watched":$progress}}"""
             else -> 404 to "{}"
         }
     }
@@ -142,7 +144,7 @@ class AnimeTrackingStateTest {
     @Test
     fun `nothing is written once the sign-in it was heard under has changed`() = runBlocking {
         val state = state(AnimeAccounts(mal = mal()))
-        assertNotNull(state.finished(AnimeService.MAL, target, connection = 5))
+        assertNull(state.finished(AnimeService.MAL, target, connection = 5))
         assertTrue(sent("num_watched_episodes").isEmpty())
     }
 
@@ -209,6 +211,33 @@ class AnimeTrackingStateTest {
         tracking.outbox.keep(entry("mal-ann"))
         tracking.outbox.drain()!!.join()
         assertEquals(1, tracking.outbox.entries.size)
+    }
+
+    @Test
+    fun `a waiting finish waits on when its account is disconnected as it is being sent`() = runBlocking {
+        AnimeService.entries.forEach { service ->
+            val anime = state(AnimeAccounts(aniList, mal()))
+            val tracking = tracking(anime)
+            tracking.outbox!!.drop { true }
+            offline = true
+            tracking.scrobble(target, ScrobbleAction.STOP, 100f).forEach { it.join() }
+            offline = false
+            tracking.outbox.drop { it.provider != service.key }
+            whileReading = { anime.signOut(service) }
+            tracking.outbox.drain()!!.join()
+            whileReading = {}
+            assertEquals(listOf(service.key), tracking.outbox.entries.map { it.provider })
+        }
+        assertTrue(sent("num_watched_episodes").isEmpty() && sent("SaveMediaListEntry").isEmpty())
+    }
+
+    @Test
+    fun `an import adds nothing once its account is disconnected`() {
+        val state = state(AnimeAccounts(aniList = aniList))
+        whileReading = { state.signOut(AnimeService.ANILIST) }
+        state.import(AnimeService.ANILIST)
+        until { messages.isNotEmpty() && state.importing == null }
+        assertTrue(marked.isEmpty())
     }
 
     private fun imdbTarget(id: String) = episode.copy(id = "$id:1:4").let { PlaybackTarget(id, "series", "Show", null, null, null, it, listOf(it)) }

@@ -106,20 +106,22 @@ class TrackMemoryTest {
             }
             suspend fun play(
                 memory: TrackMemory, file: File, target: PlaybackTarget, addons: List<AddonSubtitle> = emptyList(),
-                server: List<ServerSubtitle> = emptyList(), whileAsking: () -> Unit = {}
+                server: List<ServerSubtitle> = emptyList(), asItOpens: () -> Unit = {}, whileAsking: () -> Unit = {}
             ) {
                 session.target = target
                 session.addonSubtitles = null
                 session.serverSubtitles = server
                 mpv.load(file.absolutePath, "Test", null, listOf("--ao=null", "--hwdec=no", "--alang=eng", "--slang=ita") + server.map { "--sub-file=${it.url}" }, emptyMap(), freshTracks = true)
                 val flusher = Thread { runCatching { while (!Thread.interrupted()) { Thread.sleep(10); flush() } } }.apply { isDaemon = true; start() }
-                memory.restore(session, target.contentId, current = { true }) { whileAsking(); session.addonSubtitles = addons }
+                var opened = false
+                memory.restore(session, target.contentId, current = { if (mpv.fileOpened && !opened) { opened = true; asItOpens() }; true }) { whileAsking(); session.addonSubtitles = addons }
                 withTimeout(10_000) { while (!mpv.fileOpened) delay(20) }
                 flusher.interrupt()
                 flusher.join()
             }
             val file = trackMemoryFile(folder.root)
-            val memory = TrackMemory(file)
+            var trailer = false
+            val memory = TrackMemory(file, trailerPlaying = { trailer })
             play(memory, first!!, target("show"))
             expect("eng", "ita")
             memory.pickAudio(session, mpv.tracks.first { it.type == "audio" && it.lang == "jpn" })
@@ -154,6 +156,24 @@ class TrackMemoryTest {
                 memory.pickAudio(session, mpv.tracks.first { it.type == "audio" && it.lang == "eng" })
             }
             expect("eng", "de")
+
+            // Picked as the file opens, before what's remembered is put on: the pick stands.
+            memory.subtitlesOff(session)
+            play(memory, second, target("show"), asItOpens = {
+                memory.pickAudio(session, mpv.tracks.first { it.type == "audio" && it.lang == "jpn" })
+                memory.pickSubtitle(session, mpv.tracks.first { it.type == "sub" && it.lang == "spa" })
+            })
+            expect("jpn", "spa")
+
+            // A channel's and a trailer's picks aren't the title's.
+            val before = memory["show"]
+            session.channel = com.fetch.tv.domain.livetv.LiveChannel("addon", "ch1", "tv", "One")
+            memory.subtitlesOff(session)
+            session.channel = null
+            trailer = true
+            memory.subtitlesOff(session)
+            trailer = false
+            assertEquals(before, memory["show"])
 
             // A media server's own subtitle file, which mpv is given without a language.
             fun fromServer(name: String) = ServerSubtitle(

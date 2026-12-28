@@ -7,10 +7,10 @@ writing).
 
 | File                              | Source                                                                 | SHA-256                                                            |
 |-----------------------------------|------------------------------------------------------------------------|--------------------------------------------------------------------|
-| `lib-decoder-av1-release.aar`     | `androidx/media` 1.8.0 `libraries/decoder_av1` with libgav1 v0.20.0 | `17bda93f821f54560e12b24b14bc0560676a60125e987098a7a0aeae05929474` |
+| `lib-decoder-av1-release.aar`     | `androidx/media` 1.8.0 `libraries/decoder_av1` with libgav1 `a0774c7` (`main`, December 2026) | `0a18aa924267d62fcc92beef5b5e4a3bae1b96e639821ebec9292aa710225e55` |
 | `lib-decoder-ffmpeg-release.aar`  | `ffmpeg-decoder-downmix/` in this repo, with FFmpeg 7.1.6 (decoders below) | `450c4afedbf3434484dae07a390c5a2d1165b83f1d66538d43dbbbdad9aae7dd` |
 | `lib-decoder-iamf-release.aar`    | `androidx/media` 1.8.0 `libraries/decoder_iamf` with `AOMediaCodec/libiamf` `4826ee2`; natives rebuilt for 16 KB pages (#663) | `db3c1dfc3966a8ac518cc6763695a58777a3c1c67853b44b3717befc2fc5bb0b` |
-| `lib-decoder-mpegh-release.aar`   | `androidx/media` 1.8.0 `libraries/decoder_mpegh` with Fraunhofer mpeghdec r2.0.0 | `e21884ef2f0e88b97a6baa0442d3e63696d64fd6743c30675661501d9079b114` |
+| `lib-decoder-mpegh-release.aar`   | `androidx/media` 1.8.0 `libraries/decoder_mpegh` with Fraunhofer mpeghdec r4.0.1 | `f8f768a82b588ad45735026424bb7c820dac3ed34633c78b7ed0a1eca3e204f0` |
 | `nextlib-mediainfo-local.aar`     | [nextlib](https://github.com/anilbeesetti/nextlib) `v1.9.1-0.11.0` (`302adbf`) `mediainfo`, with FFmpeg 6.1.7 and mbedTLS 3.6.8 linked statically; see below | `1c8e0d0efb46f11734b28f3b1e637abf1ebcd6d4140e84f2b32249652225ac52` |
 
 Every one has a script that builds its native libraries from pinned sources:
@@ -34,13 +34,17 @@ of using the prebuilt AAR.
 
 These were added without their sources recorded (#1728). `scripts/rebuild_media3_decoders.sh` rebuilds
 them and compares the result with the AARs here. Every library came out the same on all four ABIs,
-except for the build ID and the compiler's name. MPEG-H is still the original file; FFmpeg was then
-moved from 7.0 to 7.1.6 for its security fixes.
+except for the build ID and the compiler's name. Since then all three have moved to newer sources,
+because they read whatever is played: FFmpeg from 7.0 to 7.1.6, libgav1 from v0.20.0 to a commit on
+its `main` branch (it has had no release since), and mpeghdec from r2.0.0 to r4.0.1 (#1739).
 
-AV1 is the original on three ABIs. The arm64 library was rebuilt with a newer `cpu_features`, v0.10.1:
-with v0.9.0, which gives the original, the decoder was compiled to answer "Neon is not supported" on
-every arm64 device. Don't go back to a `cpu_features` older than v0.10.0. `Av1DecodeTest` decodes a
-clip, but CI's emulators are x86, so run it on an arm64 device after rebuilding.
+- Don't go back to a `cpu_features` older than v0.10.0. With v0.9.0 the AV1 decoder was compiled to
+  answer "Neon is not supported" on every arm64 device.
+- mpeghdec r4 can prefix its symbols so that it links beside libfdk-aac. The script turns that off:
+  nothing here links libfdk-aac, and the prefix header isn't found when mpeghdec is built as a
+  subproject, as Media3 does.
+- `Av1DecodeTest` decodes a clip, but CI's emulators are x86, so run it on an arm64 device after
+  rebuilding.
 
 ## FFmpeg extension
 

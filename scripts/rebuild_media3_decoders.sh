@@ -4,8 +4,8 @@
 # The Java classes are kept: app/libs/README.md says where they come from.
 #
 # Sources:
-#   av1     androidx/media 1.8.0 (the JNI wrapper), libgav1 v0.20.0, cpu_features, Abseil
-#   mpegh   androidx/media 1.8.0 (the JNI wrapper), Fraunhofer mpeghdec r2.0.0
+#   av1     androidx/media 1.8.0 (the JNI wrapper), libgav1 main at a0774c7, cpu_features, Abseil
+#   mpegh   androidx/media 1.8.0 (the JNI wrapper), Fraunhofer mpeghdec r4.0.1
 #   ffmpeg  ffmpeg-decoder-downmix/src/main/jni in this repo, FFmpeg 7.1: keep it on the series' newest release,
 #           which has its security fixes (https://ffmpeg.org/security.html)
 #
@@ -17,10 +17,10 @@
 set -euo pipefail
 
 MEDIA3_COMMIT=b7bbc6e2bc3e45ff3ed99884c114c50f03bba5c9 # 1.8.0
-LIBGAV1_COMMIT=c05bf9be660cf170d7c26bd06bb42b3322180e58 # v0.20.0
+LIBGAV1_COMMIT=a0774c7f2b727de2bf028f61e9e9318ea7b9212c # main, December 2026
 CPU_FEATURES_COMMIT=d3b2440fcfc25fe8e6d0d4a85f06d68e98312f5b # v0.10.1
 ABSEIL_COMMIT=273292d1cfc0a94a65082ee350509af1d113344d # 20220623.0
-MPEGHDEC_COMMIT=4555490b82ff4cdb965c9501a96d1c248804fcb6 # r2.0.0
+MPEGHDEC_COMMIT=4448b69738da2fa5f2f2f2b0ce29eea32509e046 # r4.0.1
 FFMPEG_VERSION=7.1.6
 FFMPEG_SHA256=1a7aae86579728e9516fd3736771f513d25643fd205beb0feda7672bd06be7d8
 FFMPEG_DECODERS=(vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd)
@@ -73,7 +73,9 @@ prepare_mpegh() {
   checkout https://github.com/Fraunhofer-IIS/mpeghdec.git "$MPEGHDEC_COMMIT" mpegh/jni/libmpegh
 }
 build_mpegh() {
-  build mpegh "$NDK27" mpeghJNI 21 -DCMAKE_BUILD_TYPE=RelWithDebInfo
+  # The prefix keeps mpeghdec apart from a libfdk-aac in the same binary. There is none here, and
+  # r4.0.1 looks for its header in the wrong folder when it is built as part of another project.
+  build mpegh "$NDK27" mpeghJNI 21 -DCMAKE_BUILD_TYPE=RelWithDebInfo -Dmpeghdec_SYMBOL_PREFIX=OFF
 }
 
 prepare_ffmpeg() {

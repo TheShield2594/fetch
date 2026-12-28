@@ -3,7 +3,12 @@ package com.fetch.tv.data.youtube
 import com.fetch.tv.data.remote.http.HttpRequest
 import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.remote.http.HttpTransport
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
@@ -177,6 +182,47 @@ class YouTubeTrailersTest {
         val http = Fake(HttpResponse(429, ""), listOf(bot, bot, bot))
         assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), trailers(http).resolve("dQw4w9WgXcQ", "de", "DE"))
         assertEquals(3, http.players.size)
+    }
+
+    @Test
+    fun `a failed request for a new id leaves the other client to try`() = runTest {
+        val fake = Fake(visitor("A"), listOf(bot, bot, hls))
+        val offline = object : HttpTransport {
+            override suspend fun execute(request: HttpRequest): HttpResponse {
+                if (request.url == YouTubeVisitorId.URL && fake.idRequests == 1) error("offline")
+                return fake.execute(request)
+            }
+        }
+        assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), trailers(offline).resolve("dQw4w9WgXcQ", "de", "DE"))
+        assertEquals(listOf<String?>("A", "A", "A"), fake.players.map { it.headers["x-goog-visitor-id"] })
+    }
+
+    @Test
+    fun `a refusal pauses at once while another play waits for an id`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val fake = Fake(listOf(visitor("A"), visitor("B"), visitor("C")), listOf(hls, bot, bot, bot, bot))
+        var holdNextId = false
+        val http = object : HttpTransport {
+            override suspend fun execute(request: HttpRequest): HttpResponse {
+                if (request.url == YouTubeVisitorId.URL && holdNextId) { holdNextId = false; gate.await() }
+                val last = "/player?" in request.url && fake.players.size == 4
+                if (last) {
+                    // Another play finds the id expired and holds the lock on its request for one.
+                    clock += 4 * 60 * 60 * 1000L
+                    holdNextId = true
+                    other = launch { trailers.resolve("aaaaaaaaaaa", "de", "DE") }
+                    yield()
+                }
+                return fake.execute(request)
+            }
+            var other: Job? = null
+            lateinit var trailers: YouTubeTrailers
+        }
+        val trailers = trailers(http).also { http.trailers = it }
+        trailers.resolve("dQw4w9WgXcQ", "de", "DE")
+        assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
+        assertTrue(http.other!!.isActive)
+        http.other!!.cancelAndJoin()
     }
 
     @Test

@@ -63,6 +63,9 @@ class YouTubeTrailers(
 
     private val configLock = Mutex()
     private var config: Config? = null
+
+    /** The id that ended in a pause: never used again, whichever config holds it. */
+    private var refusedId: String? = null
     private var strikes = 0
     private var blockedUntil = 0L
 
@@ -174,8 +177,9 @@ class YouTubeTrailers(
         }
         progressive?.let { return Attempt.Done(TrailerResult.Playable(it, isHls = false)) }
         if (botRefused) {
-            // The next play asks for a new id rather than start from this one.
-            configLock.withLock { if (this.config === config) this.config = null }
+            // The next play asks for a new id rather than start from this one. Noted without the
+            // lock, which another play can hold for a whole request.
+            refusedId = config.visitorData
             return Attempt.BotRefused
         }
         if (loginRequired == CLIENTS.size) return Attempt.Stale
@@ -192,11 +196,20 @@ class YouTubeTrailers(
      */
     private suspend fun config(replacing: Config? = null): Config = configLock.withLock {
         val cached = config
-        if (cached != null && cached !== replacing && now() - cached.fetchedAt < cached.ttlMs) return@withLock cached
-        val response = http.execute(
-            HttpRequest("POST", YouTubeVisitorId.URL, YouTubeVisitorId.headers, YouTubeVisitorId.body, "application/json"),
-        )
-        val id = if (response.isSuccessful) YouTubeVisitorId.parse(response.body) else null
+        val refused = cached != null && (
+            (replacing != null && cached.visitorData == replacing.visitorData) ||
+                (cached.visitorData != null && cached.visitorData == refusedId)
+            )
+        if (cached != null && !refused && now() - cached.fetchedAt < cached.ttlMs) return@withLock cached
+        val id = try {
+            http.execute(
+                HttpRequest("POST", YouTubeVisitorId.URL, YouTubeVisitorId.headers, YouTubeVisitorId.body, "application/json"),
+            ).takeIf { it.isSuccessful }?.let { YouTubeVisitorId.parse(it.body) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
         val fresh = if (id != null) {
             Config(id, now(), CONFIG_TTL_MS)
         } else {

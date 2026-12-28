@@ -21,6 +21,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.net.URL
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -461,6 +462,10 @@ class InAppYouTubeExtractor internal constructor(
     private val cachedConfig = AtomicReference<VisitorConfig?>(null)
     private val configMutex = Mutex()
 
+    /** The id that ended in a pause: never used again, whichever config holds it. */
+    @Volatile
+    private var refusedId: String? = null
+
     private val rateLimitGate = YouTubeRateLimitGate()
 
     companion object {
@@ -482,7 +487,11 @@ class InAppYouTubeExtractor internal constructor(
      * refused: a new id is asked for, unless another extraction already did.
      */
     private suspend fun visitorConfig(replacing: VisitorConfig? = null): VisitorConfig {
-        fun usable() = cachedConfig.get()?.takeIf { it !== replacing && !it.isStale() }
+        fun usable() = cachedConfig.get()?.takeIf {
+            val refused = (replacing != null && it.visitorData == replacing.visitorData) ||
+                (it.visitorData != null && it.visitorData == refusedId)
+            !refused && !it.isStale()
+        }
 
         usable()?.let { return it }
         // Only one request at a time; the others use its answer.
@@ -490,19 +499,24 @@ class InAppYouTubeExtractor internal constructor(
             usable()?.let { return@withLock it }
 
             Log.d(TAG, "Asking for a visitor id (replacing=${replacing != null})")
-            val response = performRequest(
-                url = YouTubeVisitorId.URL,
-                method = "POST",
-                headers = YouTubeVisitorId.headers,
-                body = YouTubeVisitorId.body
-            )
-            val visitorData = if (response.ok) YouTubeVisitorId.parse(response.body) else null
+            val response = try {
+                performRequest(
+                    url = YouTubeVisitorId.URL,
+                    method = "POST",
+                    headers = YouTubeVisitorId.headers,
+                    body = YouTubeVisitorId.body
+                )
+            } catch (e: IOException) {
+                Log.w(TAG, "Visitor id request failed: ${e.message}")
+                null
+            }
+            val visitorData = response?.takeIf { it.ok }?.let { YouTubeVisitorId.parse(it.body) }
             val config = if (visitorData != null) {
                 VisitorConfig(visitorData, CONFIG_TTL_MS)
             } else {
                 // The player API may still answer, with the old id or none, so carry on. Kept only
                 // briefly, so a new id is asked for soon, but not on every extraction.
-                Log.w(TAG, "No visitor id (${response.status}), carrying on with the last one")
+                Log.w(TAG, "No visitor id (${response?.status}), carrying on with the last one")
                 VisitorConfig(cachedConfig.get()?.visitorData, FALLBACK_CONFIG_TTL_MS)
             }
             cachedConfig.set(config)
@@ -606,6 +620,7 @@ class InAppYouTubeExtractor internal constructor(
         maxVideoHeight: Int,
         audioTrackId: String?
     ): TrailerPlaybackSource? {
+        val videoId = extractVideoId(youtubeUrl) ?: return null
         var refused: VisitorConfig? = null
         var refreshes = 0
         while (true) {
@@ -616,7 +631,7 @@ class InAppYouTubeExtractor internal constructor(
                     val sameId = refused?.let { config.visitorData == null || config.visitorData == it.visitorData } == true
                     refused = config
                     extractPlaybackSourceInternal(
-                        youtubeUrl = youtubeUrl,
+                        videoId = videoId,
                         config = config,
                         lastTry = sameId || refreshes == YouTubeVisitorId.MAX_REFRESHES,
                         singleUrl = singleUrl,
@@ -636,15 +651,13 @@ class InAppYouTubeExtractor internal constructor(
 
     /** [lastTry]: no new visitor id follows, so a bot check from one client leaves the others to try. */
     private suspend fun extractPlaybackSourceInternal(
-        youtubeUrl: String,
+        videoId: String,
         config: VisitorConfig,
         lastTry: Boolean,
         singleUrl: Boolean,
         maxVideoHeight: Int,
         audioTrackId: String?
     ): TrailerPlaybackSource? {
-        val videoId = extractVideoId(youtubeUrl) ?: return null
-
         val streams = ClientStreams()
         val country = innertubeLocale(locale()).gl
         val pendingClients = CLIENTS.iterator()
@@ -722,7 +735,7 @@ class InAppYouTubeExtractor internal constructor(
             // Every client was asked and none returned anything.
             if (botCheckCount > 0) {
                 // The next extraction asks for a new id rather than start from this one.
-                cachedConfig.compareAndSet(config, null)
+                refusedId = config.visitorData
                 throw RateLimitedException("$botCheckCount of ${CLIENTS.size} clients hit the bot check")
             }
             if (loginRequiredCount == CLIENTS.size) {

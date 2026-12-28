@@ -80,6 +80,7 @@ import com.fetch.tv.ui.screens.player.autosync.AutoSyncedChip
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 
 private const val SubtitleOffLanguageKey = "__off__"
 private const val SubtitleUnknownLanguageKey = "__unknown__"
@@ -1597,6 +1598,7 @@ private fun StepperRow(
         StepperButton(
             icon = Icons.Default.Remove,
             contentDescription = stringResource(R.string.cd_decrease_setting, label),
+            value = value,
             onClick = onDecrease,
             onMoveLeft = onMoveLeft,
             focusRequester = decrementFocusRequester,
@@ -1619,6 +1621,7 @@ private fun StepperRow(
         StepperButton(
             icon = Icons.Default.Add,
             contentDescription = stringResource(R.string.cd_increase_setting, label),
+            value = value,
             onClick = onIncrease,
             focusRequester = incrementFocusRequester,
             focusKey = incrementFocusKey,
@@ -1631,6 +1634,8 @@ private fun StepperRow(
 private fun StepperButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
+    /** What the setting is now: read with the button, and again when a press changes it. */
+    value: String,
     onClick: () -> Unit,
     onMoveLeft: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
@@ -1644,6 +1649,7 @@ private fun StepperButton(
     IconButton(
         onClick = onClick,
         modifier = Modifier
+            .semantics { stateDescription = value }
             .size(40.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onPreviewKeyEvent { event ->

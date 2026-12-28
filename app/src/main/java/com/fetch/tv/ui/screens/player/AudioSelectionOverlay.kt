@@ -54,6 +54,8 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -745,6 +747,7 @@ private fun AdjustmentSection(
             StepCard(
                 icon = Icons.Default.Remove,
                 contentDescription = stringResource(R.string.cd_decrease_setting, title),
+                value = valueText,
                 enabled = canDecrease,
                 focusRequester = minusFocusRequester,
                 leftFocusRequester = minusLeftFocusRequester,
@@ -757,6 +760,7 @@ private fun AdjustmentSection(
             StepCard(
                 icon = Icons.Default.Add,
                 contentDescription = stringResource(R.string.cd_increase_setting, title),
+                value = valueText,
                 enabled = canIncrease,
                 focusRequester = plusFocusRequester,
                 leftFocusRequester = plusLeftFocusRequester,
@@ -779,6 +783,8 @@ private fun AdjustmentSection(
 private fun StepCard(
     icon: ImageVector,
     contentDescription: String,
+    /** What the setting is now: read with the button, and again when a press changes it. */
+    value: String,
     enabled: Boolean,
     focusRequester: FocusRequester,
     leftFocusRequester: FocusRequester,
@@ -823,6 +829,7 @@ private fun StepCard(
         },
         interactionSource = interactionSource,
         modifier = Modifier
+            .semantics { stateDescription = value }
             .width(FetchTheme.spacing.huge)
             .focusRequester(focusRequester)
             .focusProperties {

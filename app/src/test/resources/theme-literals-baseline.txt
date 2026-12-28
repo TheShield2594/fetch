@@ -194,8 +194,8 @@ com/fetch/tv/ui/screens/player/PauseOverlay.kt|DP|6
 com/fetch/tv/ui/screens/player/PlayerDebugStatsOverlay.kt|DP|2
 com/fetch/tv/ui/screens/player/PlayerProgressFill.kt|ALPHA|1
 com/fetch/tv/ui/screens/player/PlayerProgressFill.kt|DP|4
-com/fetch/tv/ui/screens/player/PlayerScreen.kt|ALPHA|4
-com/fetch/tv/ui/screens/player/PlayerScreen.kt|DP|41
+com/fetch/tv/ui/screens/player/PlayerScreen.kt|ALPHA|3
+com/fetch/tv/ui/screens/player/PlayerScreen.kt|DP|36
 com/fetch/tv/ui/screens/player/PlayerScreen.kt|FOCUS_SCALE|2
 com/fetch/tv/ui/screens/player/PlayerScreen.kt|SPACING_AS_STROKE|3
 com/fetch/tv/ui/screens/player/PlayerSidePanel.kt|DP|3

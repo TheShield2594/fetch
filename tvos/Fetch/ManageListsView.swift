@@ -139,16 +139,10 @@ private struct ListEditorView: View {
                 }
                 Section {
                     ForEach(management.privacyOptions, id: \.self) { option in
-                        Button {
+                        TickRow(on: option == privacy) {
                             privacy = option
-                        } label: {
-                            HStack {
-                                Text(tr(ListPrivacy.shared.name(privacy: option)))
-                                Spacer()
-                                if option == privacy {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
+                        } content: {
+                            Text(tr(ListPrivacy.shared.name(privacy: option)))
                         }
                     }
                 } header: {

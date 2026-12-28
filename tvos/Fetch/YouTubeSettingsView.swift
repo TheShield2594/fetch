@@ -19,11 +19,9 @@ struct YouTubeSettingsView: View {
                         if channels.count > 1 {
                             Menu {
                                 ForEach(channels, id: \.name) { channel in
-                                    Button {
+                                    MenuChoice(title: channel.name, on: channel.selected) {
                                         store.kit.selectYouTubeChannel(pageId: channel.pageId, name: channel.name)
                                         reload()
-                                    } label: {
-                                        if channel.selected { Label(channel.name, systemImage: "checkmark") } else { Text(verbatim: channel.name) }
                                     }
                                 }
                             } label: {

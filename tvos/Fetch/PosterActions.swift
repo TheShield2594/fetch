@@ -241,7 +241,7 @@ struct TitleListsSheet: View {
     }
 
     private func toggleRow(_ title: String, on: Bool, apply: @escaping () async throws -> Void) -> some View {
-        Button {
+        TickRow(on: on) {
             Task {
                 busy = true
                 error = nil
@@ -253,12 +253,8 @@ struct TitleListsSheet: View {
                     self.error = error.localizedDescription
                 }
             }
-        } label: {
-            HStack {
-                Text(verbatim: title)
-                Spacer()
-                if on { Image(systemName: "checkmark") }
-            }
+        } content: {
+            Text(verbatim: title)
         }
         .disabled(busy)
     }

@@ -619,24 +619,16 @@ private struct AllowedAddonsView: View {
     var body: some View {
         List {
             Section {
-                Button {
+                TickRow(on: selected.isEmpty) {
                     selected = []
-                } label: {
-                    HStack {
-                        Text("All installed addons")
-                        Spacer()
-                        if selected.isEmpty { Image(systemName: "checkmark") }
-                    }
+                } content: {
+                    Text("All installed addons")
                 }
                 ForEach(names, id: \.self) { name in
-                    Button {
+                    TickRow(on: selected.contains(name)) {
                         if selected.contains(name) { selected.remove(name) } else { selected.insert(name) }
-                    } label: {
-                        HStack {
-                            Text(verbatim: name)
-                            Spacer()
-                            if selected.contains(name) { Image(systemName: "checkmark") }
-                        }
+                    } content: {
+                        Text(verbatim: name)
                     }
                 }
             } footer: {

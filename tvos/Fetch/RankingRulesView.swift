@@ -149,11 +149,12 @@ private struct RankingChoicesView: View {
                                 if rule.ordered {
                                     Text(verbatim: "\(index + 1)")
                                 } else {
-                                    Image(systemName: "checkmark")
+                                    Tick()
                                 }
                             }
                         }
                     }
+                    .chosen(picked.contains(option.value))
                 }
             } footer: {
                 if let subtitle = rule.subtitle { Text(verbatim: tr(subtitle)) }

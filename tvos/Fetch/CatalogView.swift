@@ -135,12 +135,7 @@ struct CatalogView: View {
 
     /// A menu choice, checked when [selected].
     private func option(_ title: String, selected: Bool, choose: @escaping () -> Void) -> some View {
-        Button {
-            guard !selected else { return }
-            choose()
-        } label: {
-            if selected { Label(title, systemImage: "checkmark") } else { Text(verbatim: title) }
-        }
+        MenuChoice(title: title, on: selected, choose: choose)
     }
 
     private func clearFilters() {
@@ -156,14 +151,10 @@ struct CatalogView: View {
     private func genreMenu(_ genres: CatalogGenres) -> some View {
         Menu {
             if !genres.required {
-                Button { choose(nil) } label: {
-                    if genre == nil { Label("All genres", systemImage: "checkmark") } else { Text("All genres") }
-                }
+                option(tr("All genres"), selected: genre == nil) { choose(nil) }
             }
-            ForEach(genres.options, id: \.self) { option in
-                Button { choose(option) } label: {
-                    if option == genre { Label(option, systemImage: "checkmark") } else { Text(verbatim: option) }
-                }
+            ForEach(genres.options, id: \.self) { name in
+                option(name, selected: name == genre) { choose(name) }
             }
         } label: {
             Label(genre ?? tr("All genres"), systemImage: "line.3.horizontal.decrease.circle")

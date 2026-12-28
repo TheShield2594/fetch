@@ -149,7 +149,7 @@ struct ProfileEditorView: View {
             Section("Choose avatar") {
                 ScrollView(.horizontal) {
                     HStack(spacing: 24) {
-                        ForEach(store.kit.profileAvatarColors, id: \.self) { (hex: String) in
+                        ForEach(Array(store.kit.profileAvatarColors.enumerated()), id: \.element) { (index: Int, hex: String) in
                             Button {
                                 draft.avatarColorHex = hex
                             } label: {
@@ -158,11 +158,13 @@ struct ProfileEditorView: View {
                                     .frame(width: 70, height: 70)
                                     .overlay {
                                         if draft.avatarColorHex?.uppercased() == hex.uppercased() {
-                                            Image(systemName: "checkmark").font(.title3.bold()).foregroundStyle(.white)
+                                            Tick().font(.title3.bold()).foregroundStyle(.white)
                                         }
                                     }
                             }
                             .buttonStyle(.card)
+                            .accessibilityLabel(Text(verbatim: ColourNames.profile(at: index)))
+                            .chosen(draft.avatarColorHex?.uppercased() == hex.uppercased())
                         }
                     }
                     .padding(20)

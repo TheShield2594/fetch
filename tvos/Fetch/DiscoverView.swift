@@ -137,12 +137,9 @@ struct DiscoverView: View {
 
     /// A menu choice, checked when [selected]; choosing it reloads the grid.
     private func option(_ title: String, selected: Bool, choose: @escaping () -> Void) -> some View {
-        Button {
-            guard !selected else { return }
+        MenuChoice(title: title, on: selected) {
             choose()
             restart()
-        } label: {
-            if selected { Label(title, systemImage: "checkmark") } else { Text(verbatim: title) }
         }
     }
 

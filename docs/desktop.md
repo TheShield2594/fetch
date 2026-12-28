@@ -87,6 +87,7 @@ Everything is kept in `$XDG_CONFIG_HOME/fetch` (normally `~/.config/fetch`):
 | `library.json` | Titles saved with Add to library |
 | `progress.json` | Where you stopped each title (Continue Watching) and what you finished |
 | `tracking.json` | Trakt and Simkl sign-ins (owner-readable only) |
+| `anime-tracking.json` | AniList and MyAnimeList sign-ins (owner-readable only) |
 | `profiles.json` | The profiles, and which one opened last |
 | `servers.json` | Jellyfin, Emby and Plex sign-ins (owner-readable only), beside the addons |
 | `device-id` | The id media servers list this installation under |
@@ -97,6 +98,7 @@ Everything is kept in `$XDG_CONFIG_HOME/fetch` (normally `~/.config/fetch`):
 | `screen-time.json`, `stream-badges.json` | Per profile: today's screen time, imported badge URLs |
 | `stream-cache.json` | Per profile: the last link per movie or episode (Reuse Last Link) and each show's binge group |
 | `youtube-auth.json` | Per profile: the YouTube sign-in (owner-readable only) |
+| `tracks.json` | Per profile: the audio and subtitle tracks picked for each title in the built-in player |
 | `youtube.json` | Per profile: YouTube searches and where each video stopped |
 | `parental-titles.json` | Titles hidden from or always allowed on each profile |
 | `website.json` | The Fetch website sign-in (owner-readable only), for the whole app |
@@ -193,7 +195,13 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   Trakt, since Simkl's remove also clears that title's history there. Builds need the TV app's
   client IDs: `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI` and `SIMKL_CLIENT_ID` from the environment
   (the release workflow passes the repository secrets) or the root `local.properties`. As on TV,
-  `TRAKT_CLIENT_SECRET` is only for older Trakt apps that have one; new apps get none.
+  `TRAKT_CLIENT_SECRET` is only for older Trakt apps that have one; new apps get none. Shows Trakt
+  numbers unlike your addon (anime above all) are matched episode by episode, as on TV
+  ([watch-sync.md](architecture/watch-sync.md)).
+- **AniList and MyAnimeList** (Settings › Tracking › Anime lists): connect in the browser and paste
+  back the token or code. Finishing an episode moves your list forward, and Import watched
+  episodes adds a list's watched marks here ([anime-tracking.md](anime-tracking.md)). Builds need
+  `ANILIST_CLIENT_ID` and `MAL_CLIENT_ID`.
 - **Media servers** (Settings › Content & Discovery › Media servers): Jellyfin and Emby with
   address, user name and password; Plex with a code at plex.tv/link, adding every server on the
   account. Your copies of a title or episode (matched by IMDb id) are listed as sources and,
@@ -410,7 +418,11 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   arriving from sync or an old `settings.json` reads as its nearest kept theme.
 - Home rows from every addon catalog that needs no search or genre input. Rows keep the
   catalog's poster shape, and hovering one shows arrows to page through it.
-- Search across every addon catalog that takes a search (Ctrl+F or Ctrl+K from anywhere).
+- Search across every addon catalog that takes a search and the libraries of the Jellyfin, Emby and
+  Plex servers you're signed in to (Ctrl+F or Ctrl+K from anywhere). A title several of them have
+  shows once, as the server's copy when a server has it, under the best match and a row per type;
+  filters narrow it to movies, series or your library. People TMDB knows by that name have a row
+  that opens their page (needs TMDB on, in Settings › TMDB).
 - Title pages like the TV detail page: backdrop, logo, facts, a Play (or Resume) button that
   names the best source's specs, Add to library, the best match card, the trailer, episodes by
   season and the cast, from the first addon that serves metadata.
@@ -465,6 +477,11 @@ These are the main profile's. Every other profile keeps its own copies in `profi
 - **Mark watched**: titles, episodes, earlier episodes and seasons, from the title page, an
   episode's or any poster's right-click menu; synced to Trakt, Simkl, MDBList and the Fetch website.
   Episodes show watched marks, progress and "Not aired yet". Start over on the title page.
+- **Remembered tracks**: the audio track and subtitle (or none) you pick in the built-in player
+  are used for the show's next episodes, found again by the TV's rules (language, then name, then
+  channels and codec; forced and full subtitles apart; an addon's subtitle in the same language).
+  They come before the preferred languages, stay on this computer per profile, and don't apply to
+  live TV, YouTube or mpv's own window, which can't tell Fetch what was picked there.
 - **More player settings** passed to mpv: secondary audio and subtitle languages, forced
   subtitles, removing hearing-impaired text, subtitle bold, color, outline, position and ASS
   styling, downmix channels, normalization, volume boost, cache size; an IntroDB server of
@@ -565,9 +582,8 @@ Two Kotlin rules now apply across the module boundary:
 
 ## Next steps
 
-Whatever the owner and friends need next. On the TV and not here yet: people and media servers in
-Search, AniList and MyAnimeList, remembering a show's audio and subtitle tracks, matching
-Trakt's episode numbering, and scheduling recordings on a media server.
+Whatever the owner and friends need next. On the TV and not here yet: scheduling recordings on
+a media server.
 
 Two standing rules:
 

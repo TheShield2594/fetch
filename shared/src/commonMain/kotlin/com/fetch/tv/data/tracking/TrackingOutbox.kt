@@ -32,7 +32,8 @@ enum class OutboxOutcome {
  * One write waiting for [provider] (a tracker's key: "trakt", "simkl", "mdblist", "anilist",
  * "mal", or "fetch_website"). [contentId] is the title as the device plays it, [imdbId] as the
  * trackers know it; [season] and [episode] the episode's numbers (as the service numbers them,
- * where the device knew that when it was kept). [atMs] is when it was watched, or removed.
+ * where the device knew that when it was kept). A device that keeps its own numbers there puts the
+ * service's, once known, in [serviceSeason] and [serviceEpisode] (the desktop, for Trakt). [atMs] is when it was watched, or removed.
  * [account] is the account (or website profile) it was made for: a different one connected
  * later never gets it.
  */
@@ -53,7 +54,9 @@ data class OutboxEntry(
     val account: String? = null,
     val keptAtMs: Long = atMs,
     val attempts: Int = 0,
-    val lastAttemptAtMs: Long = 0L
+    val lastAttemptAtMs: Long = 0L,
+    val serviceSeason: Int? = null,
+    val serviceEpisode: Int? = null
 ) {
     /** The same title and kind of write for the same service: the newer replaces it. */
     fun sameWriteAs(other: OutboxEntry): Boolean =

@@ -474,7 +474,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         val subs = mpv.tracks.filter { it.type == "sub" }
                         if (subs.isEmpty()) toast.show(tr("No subtitles")) else {
                             val next = nextInCycle(subs, subs.firstOrNull { it.selected }, withOff = true)
-                            mpv.selectSubtitle(next?.id)
+                            if (next == null) state.trackMemory.subtitlesOff(session) else state.trackMemory.pickSubtitle(session, next, session.extras.syncedFiles)
                             toast.show(tr("Subtitles: %1\$s", next?.label ?: tr("Off")))
                         }
                     }
@@ -487,7 +487,7 @@ fun PlayerScreen(state: AppState, session: PlayerSession) {
                         val audio = mpv.tracks.filter { it.type == "audio" }
                         if (audio.size < 2) toast.show(tr("No other audio track")) else {
                             val next = nextInCycle(audio, audio.firstOrNull { it.selected }, withOff = false) ?: audio.first()
-                            mpv.selectAudio(next.id)
+                            state.trackMemory.pickAudio(session, next)
                             toast.show(tr("Audio: %1\$s", next.label))
                         }
                     }

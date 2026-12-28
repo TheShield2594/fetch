@@ -23,7 +23,11 @@ import com.fetch.tv.data.history.CaughtUpShow
 import com.fetch.desktop.data.LibraryEntry
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.desktop.tracking.AnimeService
+import com.fetch.desktop.tracking.AnimeTrackingState
+import com.fetch.desktop.tracking.NextUpWindow
 import com.fetch.desktop.tracking.SimklClient
+import com.fetch.desktop.tracking.TraktNumbering
 import com.fetch.desktop.tracking.TrackingAccount
 import com.fetch.desktop.tracking.TrackingAccounts
 import com.fetch.desktop.tracking.TrackingCredentials
@@ -84,8 +88,23 @@ class TrackingState(
     private val website: () -> com.fetch.desktop.website.FetchWebsiteTracker? = { null },
     /** A service was disconnected, by the user or because it refused the sign-in. */
     private val onSignedOut: (TrackingService) -> Unit = {},
-    outboxFile: com.fetch.desktop.data.JsonFile<List<OutboxEntry>>? = null
+    outboxFile: com.fetch.desktop.data.JsonFile<List<OutboxEntry>>? = null,
+    /** A show's episodes as the addons it plays from list them, for Trakt's numbering; null when none could say. */
+    addonEpisodes: suspend (contentId: String, contentType: String) -> List<com.fetch.tv.domain.model.Video>? = { _, _ -> null },
+    /** A show's episodes as its open page lists them, saving a question to the addons; null when it isn't open. */
+    openEpisodes: (contentId: String) -> List<com.fetch.tv.domain.model.Video>? = { null },
+    /** Whether a show's page lists only the episodes a media server has, which can't be matched to Trakt's by position. */
+    private val partialEpisodes: (contentId: String) -> Boolean = { false },
+    /** Which shows Next Up can offer: only those are read from Trakt in the addon's numbering. */
+    private val nextUpWindow: () -> NextUpWindow = { NextUpWindow() },
+    /** AniList and MyAnimeList, which only hear finished episodes; null without them (tests). */
+    private val anime: AnimeTrackingState? = null
 ) {
+    private val numbering = TraktNumbering(
+        { id, type -> openEpisodes(id)?.takeIf { it.isNotEmpty() && !partialEpisodes(id) } ?: addonEpisodes(id, type) },
+        trakt::showEpisodes
+    )
+
     var accounts: TrackingAccounts by mutableStateOf(store.load())
         private set
     var pending: PendingSignIn? by mutableStateOf(null)
@@ -329,27 +348,47 @@ class TrackingState(
             jobs += scope.launch { heard(MDBLIST, account, target, tracker.scrobble(target, action, percent), finished, at) }
         }
         website()?.takeIf { it.paired }?.let { tracker -> jobs += scope.launch { tracker.scrobble(target, action, percent) } }
+        if (finished) anime?.connected?.forEach { service ->
+            val account = anime.account(service)?.identity
+            val connection = anime.connection(service)
+            jobs += scope.launch {
+                val sent = attempt { anime.finished(service, target, connection) }
+                // Disconnected, or connected to another account, meanwhile: not theirs to hear later.
+                if (sent || anime.connection(service) == connection) heard(service.key, account, target, sent, true, at)
+            }
+        }
         val item = trackedItem(target) ?: return jobs
         connected.forEach { service ->
             val account = account(service)?.userName
             jobs += scope.launch {
+                var mapped: TraktNumbering.OnTrakt? = null
                 val sent = attempt {
                     withTokens(service) { tokens ->
                         when (service) {
-                            TrackingService.TRAKT -> trakt.scrobble(tokens, action, item, percent)
+                            TrackingService.TRAKT -> {
+                                mapped = onTrakt(tokens, target, item)
+                                trakt.scrobble(tokens, action, mapped?.item ?: item, percent)
+                            }
                             TrackingService.SIMKL -> simkl.scrobble(tokens, action, item, percent)
                         }
                     }
                 }
-                heard(service.key, account, target, sent, finished, at)
+                heard(service.key, account, target, sent, finished, at, mapped)
             }
         }
         return jobs
     }
 
+    /** [item], [target]'s, by Trakt's episode numbers; null when the addons can't list the show's episodes now. */
+    private suspend fun onTrakt(tokens: TrackingTokens, target: PlaybackTarget, item: TrackedItem): TraktNumbering.OnTrakt? =
+        numbering.toTrakt(tokens, item, target.contentType, target.video?.id, if (partialEpisodes(target.contentId)) emptyList() else target.episodes)
+
+    /** The profile's addons changed, and with them perhaps how shows are numbered. */
+    fun addonsChanged() = numbering.forgetAddonLists()
+
     /** After a scrobble: one that got through tries what waits; a finish that didn't waits too. */
-    private fun heard(provider: String, account: String?, target: PlaybackTarget, sent: Boolean, finished: Boolean, at: Long) {
-        if (sent) outbox?.drain() else if (finished) outbox?.keep(playEntry(provider, account, target, at))
+    private fun heard(provider: String, account: String?, target: PlaybackTarget, sent: Boolean, finished: Boolean, at: Long, mapped: TraktNumbering.OnTrakt? = null) {
+        if (sent) outbox?.drain() else if (finished) outbox?.keep(playEntry(provider, account, target, at, mapped))
     }
 
     /** Whether [block]'s request got through; null from it means the service has signed the profile out. */
@@ -374,7 +413,8 @@ class TrackingState(
         )
     }
 
-    private fun playEntry(provider: String, account: String?, target: PlaybackTarget, at: Long) = OutboxEntry(
+    /** [mapped] is the episode on Trakt, where that is known already: other addons may number the show by the time it is sent. */
+    private fun playEntry(provider: String, account: String?, target: PlaybackTarget, at: Long, mapped: TraktNumbering.OnTrakt? = null) = OutboxEntry(
         id = WebsiteWatchTracker.newClientWriteId(),
         provider = provider,
         kind = OutboxKind.PLAY,
@@ -384,6 +424,8 @@ class TrackingState(
         videoId = target.video?.id,
         season = target.video?.season,
         episode = target.video?.episode,
+        serviceSeason = mapped?.takeIf { it.sure }?.item?.season,
+        serviceEpisode = mapped?.takeIf { it.sure }?.item?.episode,
         title = target.name,
         atMs = at,
         account = account,
@@ -414,6 +456,15 @@ class TrackingState(
             }
             return if (sent) OutboxOutcome.SENT else OutboxOutcome.FAILED
         }
+        AnimeService.entries.firstOrNull { it.key == entry.provider }?.let { service ->
+            val signedIn = anime?.account(service) ?: return OutboxOutcome.WAITING
+            if (entry.kind != OutboxKind.PLAY) return OutboxOutcome.DROPPED
+            // Sent only to the account it was made under. One whose name couldn't be read may be that one: it waits.
+            if (entry.account == null || entry.account != signedIn.identity) {
+                return if (signedIn.userName.isNullOrBlank()) OutboxOutcome.WAITING else OutboxOutcome.DROPPED
+            }
+            return if (anime.finished(service, entry) != null) OutboxOutcome.SENT else OutboxOutcome.WAITING
+        }
         val service = TrackingService.entries.firstOrNull { it.key == entry.provider } ?: return OutboxOutcome.DROPPED
         val signedIn = account(service) ?: return OutboxOutcome.WAITING
         if (otherAccount(signedIn.userName)) return OutboxOutcome.DROPPED
@@ -423,7 +474,12 @@ class TrackingState(
                 OutboxKind.PLAY -> {
                     val item = TrackedItem(imdb, if (entry.contentType == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES, entry.season, entry.episode, entry.title)
                     when (service) {
-                        TrackingService.TRAKT -> trakt.addToHistory(tokens, item, entry.atMs)
+                        // By Trakt's numbers if they were known when it was kept, else mapped now. Without
+                        // the addon's episode list they still aren't: it waits, uncounted, as nothing was sent.
+                        TrackingService.TRAKT -> (
+                            if (entry.serviceEpisode != null) item.copy(season = entry.serviceSeason, episode = entry.serviceEpisode)
+                            else numbering.toTrakt(tokens, item, entry.contentType, entry.videoId)?.item
+                        )?.let { trakt.addToHistory(tokens, it, entry.atMs) }
                         TrackingService.SIMKL -> simkl.addToHistory(tokens, item, entry.atMs)
                     }
                 }
@@ -457,8 +513,8 @@ class TrackingState(
      */
     fun setWatched(target: PlaybackTarget, watched: Boolean, time: WatchTime? = null) {
         val at = time?.atMs ?: System.currentTimeMillis()
-        fun settle(provider: String, account: String?, sent: Boolean) {
-            if (!sent && watched) outbox?.keep(playEntry(provider, account, target, at))
+        fun settle(provider: String, account: String?, sent: Boolean, mapped: TraktNumbering.OnTrakt? = null) {
+            if (!sent && watched) outbox?.keep(playEntry(provider, account, target, at, mapped))
         }
         if (!watched) outbox?.drop { with(TrackerOutbox) { it.isPlayOf(it.provider, target.contentId, target.video?.season, target.video?.episode) } }
         mdbList()?.takeIf { it.connected }?.let { tracker ->
@@ -470,15 +526,21 @@ class TrackingState(
         connected.forEach { service ->
             val account = account(service)?.userName
             scope.launch {
+                var mapped: TraktNumbering.OnTrakt? = null
                 val sent = attempt {
                     withTokens(service) { tokens ->
                         when (service) {
-                            TrackingService.TRAKT -> if (watched) trakt.addToHistory(tokens, item, time?.atMs) else trakt.removeFromHistory(tokens, item)
+                            TrackingService.TRAKT -> {
+                                mapped = onTrakt(tokens, target, item)
+                                (mapped?.item ?: item).let {
+                                    if (watched) trakt.addToHistory(tokens, it, time?.atMs) else trakt.removeFromHistory(tokens, it)
+                                }
+                            }
                             TrackingService.SIMKL -> if (watched) simkl.addToHistory(tokens, item, time?.atMs) else simkl.removeFromHistory(tokens, item)
                         }
                     }
                 }
-                settle(service.key, account, sent)
+                settle(service.key, account, sent, mapped)
             }
         }
     }
@@ -580,13 +642,10 @@ class TrackingState(
         for (service in connected) {
             try {
                 withTokens(service) { tokens ->
-                    val remotePlayback = when (service) {
-                        TrackingService.TRAKT -> trakt.playback(tokens)
-                        TrackingService.SIMKL -> simkl.playback(tokens)
-                    }
-                    val remoteWatched = when (service) {
-                        TrackingService.TRAKT -> trakt.watched(tokens)
-                        TrackingService.SIMKL -> simkl.watched(tokens)
+                    val (remotePlayback, remoteWatched) = when (service) {
+                        // By the addon's episode numbers, so a mark and Next Up land on the episode that plays.
+                        TrackingService.TRAKT -> numbering.toAddon(tokens, trakt.playback(tokens), trakt.watched(tokens), nextUpWindow())
+                        TrackingService.SIMKL -> simkl.playback(tokens) to simkl.watched(tokens)
                     }
                     val list = when (service) {
                         TrackingService.TRAKT -> trakt.watchlist(tokens)

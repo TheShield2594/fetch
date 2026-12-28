@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fetch.tv.data.history.FinishedTitle
 import com.fetch.desktop.data.TmdbSettings
+import com.fetch.tv.data.tmdb.TmdbPersonHit
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaPreview
 import kotlinx.coroutines.CancellationException
@@ -122,6 +123,9 @@ class TmdbState(
     }
 
     // --- People ---
+
+    /** People named like [query], for Search; none with TMDB off or without a key. */
+    suspend fun searchPeople(query: String): List<TmdbPersonHit> = if (active) client.searchPeople(query, language) else emptyList()
 
     var person: TmdbPerson? by mutableStateOf(null)
         private set

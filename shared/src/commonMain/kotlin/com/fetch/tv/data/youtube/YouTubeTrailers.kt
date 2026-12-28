@@ -214,7 +214,7 @@ class YouTubeTrailers(
             Config(id, now(), CONFIG_TTL_MS)
         } else {
             // The player API may still answer, even without an id. Briefly, then ask again.
-            Config(cached?.visitorData, now(), FALLBACK_CONFIG_TTL_MS)
+            Config(cached?.visitorData?.takeIf { it != refusedId }, now(), FALLBACK_CONFIG_TTL_MS)
         }
         config = fresh
         fresh

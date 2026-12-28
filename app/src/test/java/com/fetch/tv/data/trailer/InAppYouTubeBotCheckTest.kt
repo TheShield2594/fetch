@@ -55,7 +55,10 @@ class InAppYouTubeBotCheckTest {
             .body(body.toResponseBody("application/json".toMediaType())).build()
     }
 
+    private var clock = 1_000_000L
+
     private fun extractor(youTube: FakeYouTube) = InAppYouTubeExtractor(
+        rateLimitGate = YouTubeRateLimitGate { clock },
         testHttpClient = OkHttpClient.Builder().addInterceptor(youTube).build(),
         canDecodeVideo = { _, _, _, _ -> true }
     )
@@ -131,6 +134,17 @@ class InAppYouTubeBotCheckTest {
 
         assertEquals(rateLimited, extractor.play())
         assertTrue(extractor.isRateLimited())
+    }
+
+    @Test
+    fun `after a pause the refused id isn't used, even when no new one can be had`() {
+        val youTube = FakeYouTube(idsUntilOffline = 3) { id, _ -> if (id == null) plays else bot }
+        val extractor = extractor(youTube)
+        assertEquals(rateLimited, extractor.play())
+
+        clock += YouTubeRateLimitGate.BASE_COOLDOWN_MS
+        assertTrue(extractor.play() is YouTubeExtractionResult.Success)
+        assertEquals(listOf<String?>("id1", "id2", "id3", "id3", "id3", null), youTube.playerIds)
     }
 
     @Test

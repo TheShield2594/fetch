@@ -431,6 +431,7 @@ class InAppYouTubeExtractor internal constructor(
     private val locale: () -> Locale = { Locale.getDefault() },
     /** For tests: the client requests go through, in place of the app's. */
     private val testHttpClient: OkHttpClient? = null,
+    private val rateLimitGate: YouTubeRateLimitGate = YouTubeRateLimitGate(),
     private val canDecodeVideo: (codecs: String, width: Int, height: Int, fps: Int) -> Boolean
 ) {
     @Inject
@@ -466,7 +467,6 @@ class InAppYouTubeExtractor internal constructor(
     @Volatile
     private var refusedId: String? = null
 
-    private val rateLimitGate = YouTubeRateLimitGate()
 
     companion object {
         /** How long a visitor id is used before a proactive refresh. */
@@ -517,7 +517,7 @@ class InAppYouTubeExtractor internal constructor(
                 // The player API may still answer, with the old id or none, so carry on. Kept only
                 // briefly, so a new id is asked for soon, but not on every extraction.
                 Log.w(TAG, "No visitor id (${response?.status}), carrying on with the last one")
-                VisitorConfig(cachedConfig.get()?.visitorData, FALLBACK_CONFIG_TTL_MS)
+                VisitorConfig(cachedConfig.get()?.visitorData?.takeIf { it != refusedId }, FALLBACK_CONFIG_TTL_MS)
             }
             cachedConfig.set(config)
             config

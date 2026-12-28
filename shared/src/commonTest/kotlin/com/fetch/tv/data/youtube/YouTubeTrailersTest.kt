@@ -198,6 +198,16 @@ class YouTubeTrailersTest {
     }
 
     @Test
+    fun `after a pause the refused id isn't used - even when no new one can be had`() = runTest {
+        val http = Fake(listOf(visitor("A"), visitor("B"), visitor("C"), HttpResponse(503, "")), listOf(bot, bot, bot, bot, hls))
+        val trailers = trailers(http)
+        assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
+        clock += YouTubeTrailers.BASE_COOLDOWN_MS
+        assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
+        assertEquals(listOf<String?>("A", "B", "C", "C", null), http.players.map { it.headers["x-goog-visitor-id"] })
+    }
+
+    @Test
     fun `a refusal pauses at once while another play waits for an id`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val fake = Fake(listOf(visitor("A"), visitor("B"), visitor("C")), listOf(hls, bot, bot, bot, bot))

@@ -15,7 +15,8 @@ exits non-zero only if nothing was written.
 
 The trim keeps every key YouTubeResponseParser reads. It drops tracking, logging, styling and
 accessibility data, keeps only the widest thumbnail, and shortens long lists to their first
-items plus the last one, where YouTube puts the continuation.
+items plus the last one, where YouTube puts the continuation. A Shorts shelf is kept wherever it is:
+channels move theirs around, and the parser's checks need it.
 """
 
 import argparse
@@ -57,6 +58,7 @@ DROPPED_KEYS = {
     "transcriptRenderer", "reelPlayerOverlayRenderer", "commonConfig",
 }
 LIST_HEAD = 5
+SHORTS_SHELF = "TVHTML5_SHELF_RENDERER_TYPE_SHORTS"
 
 
 def innertube(endpoint, params, token=None, kids=False):
@@ -102,6 +104,11 @@ def innertube(endpoint, params, token=None, kids=False):
         return json.load(response)
 
 
+def is_shorts_shelf(item):
+    shelf = item.get("shelfRenderer") if isinstance(item, dict) else None
+    return isinstance(shelf, dict) and shelf.get("tvhtml5ShelfRendererType") == SHORTS_SHELF
+
+
 def trim(value):
     if isinstance(value, dict):
         out = {}
@@ -115,7 +122,7 @@ def trim(value):
         return out
     if isinstance(value, list):
         if len(value) > LIST_HEAD + 1:
-            value = value[:LIST_HEAD] + value[-1:]
+            value = value[:LIST_HEAD] + [v for v in value[LIST_HEAD:-1] if is_shorts_shelf(v)] + value[-1:]
         return [trim(child) for child in value]
     return value
 

@@ -121,11 +121,13 @@ fun StreamBadgeChips(
         1f
     }
 
+    // As FocusMarqueeText: a few passes, then still, and none at all with reduced motion.
+    val marquee = focused && FetchTheme.fullMotion
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clipToBounds()
-            .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = MarqueeVelocity, spacing = MarqueeSpacing(36.dp)) else Modifier)
+            .then(if (marquee) Modifier.basicMarquee(iterations = MarqueeIterations, velocity = MarqueeVelocity, spacing = MarqueeSpacing(36.dp)) else Modifier)
             .then(if (chipAlpha < 1f) Modifier.alpha(chipAlpha) else Modifier),
         contentAlignment = Alignment.CenterStart
     ) {

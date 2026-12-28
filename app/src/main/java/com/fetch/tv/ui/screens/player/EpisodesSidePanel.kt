@@ -94,9 +94,12 @@ import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.launch as coroutineLaunch
 import androidx.compose.ui.res.stringResource
 import com.fetch.tv.R
+import kotlin.math.roundToInt
 import com.fetch.tv.ui.screens.stream.StreamCard
 import com.fetch.tv.ui.util.dpadRepeatThrottle
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -838,6 +841,9 @@ private fun EpisodeItem(
     val progressFraction = watchProgress
         ?.takeIf { !isWatched && it.isInProgress() }
         ?.progressPercentage
+    val progressLabel = progressFraction?.let {
+        stringResource(R.string.cw_percent_watched, (it * 100f).roundToInt().coerceIn(0, 100))
+    }
     val episodeCode = remember(episode.season, episode.episode, resources) {
         val s = episode.season
         val e = episode.episode
@@ -852,6 +858,8 @@ private fun EpisodeItem(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = Modifier
+            // The bar on the thumbnail, for TalkBack.
+            .semantics { if (progressLabel != null) stateDescription = progressLabel }
             .fillMaxWidth()
             .then(if (requestInitialFocus) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }
@@ -931,7 +939,8 @@ private fun EpisodeItem(
                             }
                         }
                         .build(),
-                    contentDescription = episodeTitle,
+                    // The title is read once, from the text beside it.
+                    contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .then(if (isUnaired) Modifier.alpha(UnairedThumbnailAlpha) else Modifier),

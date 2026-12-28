@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -571,6 +572,7 @@ private fun ChannelRow(
         GuideCell(
             onClick = onPlay,
             onLongClick = onToggleFavourite,
+            onLongClickLabel = stringResource(if (favourite) R.string.live_tv_favourite_remove else R.string.live_tv_favourite_add),
             modifier = Modifier.focusRequester(channelFocus).width(CHANNEL_COLUMN_WIDTH).fillMaxHeight()
         ) {
             Row(
@@ -637,12 +639,14 @@ private fun ChannelRow(
                     val reminderText = stringResource(R.string.live_tv_reminder_set)
                     val watchAgain = program.catchUpUrl != null && program.startMs <= nowMs
                     val watchAgainText = stringResource(R.string.live_tv_catch_up)
+                    val liveText = stringResource(R.string.live_tv_on_now)
                     // Keyed by programme, so the focused block keeps focus while the window moves under it.
                     key(program.startMs) {
                         GuideCell(
                             onClick = { onOpenProgram(program) },
                             // Hold OK, or Menu, for the details of any programme (#1692).
                             onLongClick = { onShowDetails(program) },
+                            onLongClickLabel = stringResource(R.string.live_tv_program_details),
                             modifier = Modifier
                                 .menuKey { onShowDetails(program) }
                                 .guideEdgeKeys(firstBlock = index == 0, lastBlock = index == shown.lastIndex, onEdge = onEdge)
@@ -652,6 +656,7 @@ private fun ChannelRow(
                                 .semantics {
                                     contentDescription = "${channel.name}, ${program.title}, " +
                                         "${format.format(Date(program.startMs))}–${format.format(Date(program.endMs))}" +
+                                        (if (live) ", $liveText" else "") +
                                         (if (reminderSet) ", $reminderText" else "") +
                                         if (watchAgain) ", $watchAgainText" else ""
                                 }
@@ -870,17 +875,24 @@ private const val CHANNEL_ITEM_PREFIX = "channel:"
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun GuideCell(
+internal fun GuideCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    /** What holding OK does, for TalkBack. */
+    onLongClickLabel: String? = null,
     content: @Composable () -> Unit
 ) {
     val shape = RoundedCornerShape(FetchTheme.radii.sm)
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier,
+        modifier = if (onLongClick == null) modifier else modifier.semantics {
+            onLongClick(label = onLongClickLabel) {
+                onLongClick()
+                true
+            }
+        },
         colors = ClickableSurfaceDefaults.colors(
             containerColor = FetchTheme.colors.BackgroundCard,
             focusedContainerColor = FetchTheme.colors.FocusBackground

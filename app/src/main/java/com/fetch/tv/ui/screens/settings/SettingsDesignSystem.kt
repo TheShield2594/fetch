@@ -662,6 +662,10 @@ internal fun <T> SettingsSingleChoiceDialog(
                             onOptionSelected(option.value)
                         },
                         modifier = Modifier
+                            .semantics {
+                                role = Role.RadioButton
+                                selected = isSelected
+                            }
                             .fillMaxWidth()
                             .then(if (index == focusedIndex) Modifier.focusRequester(focusRequester) else Modifier)
                             .focusRequester(rowRequester(itemKeys[index]))
@@ -708,7 +712,7 @@ internal fun <T> SettingsSingleChoiceDialog(
                                 Spacer(modifier = Modifier.width(FetchTheme.spacing.md))
                                 Icon(
                                     imageVector = Icons.Default.Check,
-                                    contentDescription = stringResource(R.string.cd_selected),
+                                    contentDescription = null, // The row says it.
                                     tint = FetchTheme.colors.TextPrimary,
                                     modifier = Modifier.size(FetchTheme.sizes.settings.rowIcon)
                                 )
@@ -792,6 +796,10 @@ internal fun <T> SettingsMultiChoiceDialog(
                                 }
                             },
                             modifier = Modifier
+                                .semantics {
+                                    role = Role.Checkbox
+                                    toggleableState = ToggleableState(isSelected)
+                                }
                                 .fillMaxWidth()
                                 .then(if (index == firstSelectedIndex) Modifier.focusRequester(focusRequester) else Modifier),
                             colors = CardDefaults.colors(
@@ -840,7 +848,7 @@ internal fun <T> SettingsMultiChoiceDialog(
                                     Spacer(modifier = Modifier.width(FetchTheme.spacing.md))
                                     Icon(
                                         imageVector = Icons.Default.Check,
-                                        contentDescription = stringResource(R.string.cd_selected),
+                                        contentDescription = null, // The row says it.
                                         tint = FetchTheme.colors.TextPrimary,
                                         modifier = Modifier.size(FetchTheme.sizes.settings.rowIcon)
                                     )

@@ -39,6 +39,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.ui.res.stringResource
 import com.fetch.tv.R
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.fetch.tv.domain.model.Video
 import com.fetch.tv.ui.theme.FetchContentColors
 import com.fetch.tv.ui.theme.FetchPrimitives
@@ -178,6 +182,10 @@ fun EpisodeRatingsSection(
                         Card(
                             onClick = { selectedSeason = season },
                             modifier = Modifier
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                }
                                 .focusRequester(focusRequester)
                                 .focusProperties {
                                     val upRequester = currentUpFocusRequester

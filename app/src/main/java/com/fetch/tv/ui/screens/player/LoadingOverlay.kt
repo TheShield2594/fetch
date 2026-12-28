@@ -24,10 +24,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -255,18 +257,22 @@ fun LoadingOverlay(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .offset(y = messageOffset)
+                            // Placed as if the message were its usual height, so one that larger
+                            // text makes taller grows downwards, not over the logo.
+                            .height(if (showHorizontalBar) LoadingMessageHeight + LoadingBarGap + FetchTheme.spacing.xs else LoadingMessageHeight)
+                            .wrapContentHeight(align = Alignment.Top, unbounded = true)
                             .padding(horizontal = FetchTheme.spacing.xl)
                     ) {
                         Crossfade(
                             targetState = message?.takeIf { it.isNotBlank() },
                             animationSpec = tween(durationMillis = FetchMotion.tokens.durations.fast),
                             label = "loadingMessageCrossfade",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(40.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) { loadingMessage ->
                             Box(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = LoadingMessageHeight),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (loadingMessage != null) {
@@ -275,14 +281,13 @@ fun LoadingOverlay(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = FetchTheme.colors.Player.TextTertiary,
                                         textAlign = TextAlign.Center,
-                                        maxLines = 2,
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
                             }
                         }
                         if (showHorizontalBar) {
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(LoadingBarGap))
                             val animatedProgress = animateFloatAsState(
                                 targetValue = progress.coerceIn(0f, 1f),
                                 // Constant-rate indicator: linear, and read only while drawing.
@@ -317,6 +322,12 @@ fun LoadingOverlay(
         }
     }
 }
+
+/** Two lines of the message at the usual text size. */
+private val LoadingMessageHeight = 40.dp
+
+/** Between the message and the progress bar under it. */
+private val LoadingBarGap = 10.dp
 
 /**
  * The idle logo's slow breathing scale, or null when it should hold still. Read the value

@@ -530,5 +530,8 @@
   "Nothing watched on this profile yet.": "இந்தச் சுயவிவரத்தில் இதுவரை எதுவும் பார்க்கப்படவில்லை.",
   "Couldn’t load this. Check your connection and try again.": "ஏற்ற முடியவில்லை. உங்கள் இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.",
   "Tab bar": "தாவல் பட்டி",
-  "Show its tab at the top of the screen.": "இதன் தாவலைத் திரையின் மேலே காட்டு."
+  "Show its tab at the top of the screen.": "இதன் தாவலைத் திரையின் மேலே காட்டு.",
+  "Live now": "இப்போது நேரலை",
+  "Emerald": "மரகதம்",
+  "Amber": "செம்மஞ்சள்"
 }

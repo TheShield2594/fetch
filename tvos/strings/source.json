@@ -509,5 +509,8 @@
   "Nothing watched on this profile yet.": "A profile's viewing activity when it's empty",
   "Couldn’t load this. Check your connection and try again.": "A profile's viewing activity couldn't be read from the website",
   "Tab bar": "Settings › Layout: the section that shows or hides the app's tabs",
-  "Show its tab at the top of the screen.": "Settings › Layout, under Discover and Library: whether the app's tab for it shows"
+  "Show its tab at the top of the screen.": "Settings › Layout, under Discover and Library: whether the app's tab for it shows",
+  "Live now": "Live TV: a game or programme that is on right now, as a row title and as VoiceOver's word on a card",
+  "Emerald": "A colour: a theme and app icon name, and a profile colour VoiceOver reads",
+  "Amber": "A colour: a theme name, and a profile colour VoiceOver reads"
 }

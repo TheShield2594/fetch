@@ -544,5 +544,8 @@
   "Nothing watched on this profile yet.": "В этом профиле пока ничего не смотрели.",
   "Couldn’t load this. Check your connection and try again.": "Не удалось загрузить. Проверьте подключение и повторите попытку.",
   "Tab bar": "Панель вкладок",
-  "Show its tab at the top of the screen.": "Показывать вкладку в верхней части экрана."
+  "Show its tab at the top of the screen.": "Показывать вкладку в верхней части экрана.",
+  "Live now": "Сейчас в эфире",
+  "Emerald": "Изумрудный",
+  "Amber": "Янтарный"
 }

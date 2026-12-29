@@ -558,5 +558,8 @@
   "Nothing watched on this profile yet.": "لم تتم مشاهدة أي شيء على هذا الملف الشخصي بعد.",
   "Couldn’t load this. Check your connection and try again.": "تعذّر التحميل. تحقق من اتصالك وحاول مرة أخرى.",
   "Tab bar": "شريط التبويبات",
-  "Show its tab at the top of the screen.": "إظهار علامة تبويبه أعلى الشاشة."
+  "Show its tab at the top of the screen.": "إظهار علامة تبويبه أعلى الشاشة.",
+  "Live now": "مباشر الآن",
+  "Emerald": "الزمردي",
+  "Amber": "الكهرماني"
 }

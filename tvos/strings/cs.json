@@ -544,5 +544,8 @@
   "Nothing watched on this profile yet.": "Na tomto profilu se zatím nic nesledovalo.",
   "Couldn’t load this. Check your connection and try again.": "Načtení se nezdařilo. Zkontrolujte připojení a zkuste to znovu.",
   "Tab bar": "Panel karet",
-  "Show its tab at the top of the screen.": "Zobrazit jeho kartu v horní části obrazovky."
+  "Show its tab at the top of the screen.": "Zobrazit jeho kartu v horní části obrazovky.",
+  "Live now": "Právě živě",
+  "Emerald": "Smaragdová",
+  "Amber": "Jantarová"
 }

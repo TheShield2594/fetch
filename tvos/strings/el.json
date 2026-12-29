@@ -530,5 +530,8 @@
   "Nothing watched on this profile yet.": "Δεν έχει προβληθεί τίποτα ακόμη σε αυτό το προφίλ.",
   "Couldn’t load this. Check your connection and try again.": "Δεν ήταν δυνατή η φόρτωση. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
   "Tab bar": "Γραμμή καρτελών",
-  "Show its tab at the top of the screen.": "Εμφάνιση της καρτέλας του στο πάνω μέρος της οθόνης."
+  "Show its tab at the top of the screen.": "Εμφάνιση της καρτέλας του στο πάνω μέρος της οθόνης.",
+  "Live now": "Ζωντανά τώρα",
+  "Emerald": "Σμαραγδί",
+  "Amber": "Κεχριμπάρι"
 }

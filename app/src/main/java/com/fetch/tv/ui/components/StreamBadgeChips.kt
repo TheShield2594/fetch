@@ -9,6 +9,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -121,28 +122,40 @@ fun StreamBadgeChips(
         1f
     }
 
-    // As FocusMarqueeText: a few passes, then still, and none at all with reduced motion.
-    val marquee = focused && FetchTheme.fullMotion
+    val chips: @Composable () -> Unit = {
+        imageBadges.forEach { badge ->
+            StreamImportedBadgeChip(badge = badge)
+        }
+        if (sizeBytes != null) {
+            StreamFileSizeBadge(bytes = sizeBytes)
+        }
+    }
+    val fade = if (chipAlpha < 1f) Modifier.alpha(chipAlpha) else Modifier
+
+    // With reduced motion nothing scrolls, so the focused row wraps to show the badges that don't fit.
+    if (focused && !FetchTheme.fullMotion) {
+        FlowRow(
+            modifier = modifier.fillMaxWidth().then(fade),
+            horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
+        ) { chips() }
+        return
+    }
+
+    // As FocusMarqueeText: a few passes, then still.
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clipToBounds()
-            .then(if (marquee) Modifier.basicMarquee(iterations = MarqueeIterations, velocity = MarqueeVelocity, spacing = MarqueeSpacing(36.dp)) else Modifier)
-            .then(if (chipAlpha < 1f) Modifier.alpha(chipAlpha) else Modifier),
+            .then(if (focused) Modifier.basicMarquee(iterations = MarqueeIterations, velocity = MarqueeVelocity, spacing = MarqueeSpacing(36.dp)) else Modifier)
+            .then(fade),
         contentAlignment = Alignment.CenterStart
     ) {
         Row(
             modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)
-        ) {
-            imageBadges.forEach { badge ->
-                StreamImportedBadgeChip(badge = badge)
-            }
-            if (sizeBytes != null) {
-                StreamFileSizeBadge(bytes = sizeBytes)
-            }
-        }
+        ) { chips() }
     }
 }
 

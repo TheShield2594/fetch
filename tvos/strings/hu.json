@@ -530,5 +530,8 @@
   "Nothing watched on this profile yet.": "Ezen a profilon még semmit sem néztek meg.",
   "Couldn’t load this. Check your connection and try again.": "Nem sikerült betölteni. Ellenőrizd a kapcsolatot, és próbáld újra.",
   "Tab bar": "Lapsáv",
-  "Show its tab at the top of the screen.": "A lapjának megjelenítése a képernyő tetején."
+  "Show its tab at the top of the screen.": "A lapjának megjelenítése a képernyő tetején.",
+  "Live now": "Most élőben",
+  "Emerald": "Smaragd",
+  "Amber": "Borostyán"
 }

@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.fetch.tv.R
 import com.fetch.tv.ui.theme.FetchTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -159,5 +161,14 @@ class SubtitleDelayOverlayTest {
         assertDelayRead()
         assertEquals(SUBTITLE_DELAY_MAX_MS, subtitleDelayTargetMs(SUBTITLE_DELAY_MAX_MS + 1_000f))
         assertEquals(SUBTITLE_DELAY_MIN_MS, subtitleDelayTargetMs(SUBTITLE_DELAY_MIN_MS - 1_000f))
+    }
+
+    @Test
+    fun `Play or Pause bringing the controls up leaves the overlay on screen`() {
+        val open = PlayerUiState(activeOverlay = PlayerOverlay.SUBTITLE_DELAY, showLoadingOverlay = false)
+        assertTrue(open.copy(showControls = false).isSubtitleDelayOverlayVisible)
+        assertTrue(open.copy(showControls = true).isSubtitleDelayOverlayVisible)
+        assertFalse(open.copy(activeOverlay = null).isSubtitleDelayOverlayVisible)
+        assertFalse(open.copy(error = "Failed").isSubtitleDelayOverlayVisible)
     }
 }

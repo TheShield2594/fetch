@@ -530,5 +530,8 @@
   "Nothing watched on this profile yet.": "Inget har setts på den här profilen än.",
   "Couldn’t load this. Check your connection and try again.": "Det gick inte att läsa in. Kontrollera anslutningen och försök igen.",
   "Tab bar": "Flikfält",
-  "Show its tab at the top of the screen.": "Visa dess flik högst upp på skärmen."
+  "Show its tab at the top of the screen.": "Visa dess flik högst upp på skärmen.",
+  "Live now": "Live nu",
+  "Emerald": "Smaragd",
+  "Amber": "Bärnsten"
 }

@@ -523,5 +523,8 @@
   "Nothing watched on this profile yet.": "このプロフィールではまだ何も視聴していません。",
   "Couldn’t load this. Check your connection and try again.": "読み込めませんでした。接続を確認してもう一度お試しください。",
   "Tab bar": "タブバー",
-  "Show its tab at the top of the screen.": "画面上部にタブを表示します。"
+  "Show its tab at the top of the screen.": "画面上部にタブを表示します。",
+  "Live now": "現在ライブ配信中",
+  "Emerald": "エメラルド",
+  "Amber": "アンバー"
 }

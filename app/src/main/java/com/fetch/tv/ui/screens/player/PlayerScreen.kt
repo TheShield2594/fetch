@@ -681,6 +681,7 @@ fun PlayerScreen(
         if (shouldConfirmNextEpisodeOnEnd || postPlayRecommendationState.isVisible) return@LaunchedEffect
         if (uiState.error != null) return@LaunchedEffect
         if (uiState.showControls && !uiState.isPanelOpen) {
+            subtitleDelayHadFocus = false
             // Focus as soon as the controls' content is attached; it can take focus while it
             // is still fading in. A fixed wait let early D-pad presses land elsewhere first.
             val returnTo = panelReturnFocus
@@ -1824,14 +1825,10 @@ fun PlayerScreen(
             )
         }
 
-        // Subtitle delay overlay (slider, Reset, Sync by line), shown on its own while the
-        // controls are hidden.
+        // Subtitle delay overlay (slider, Reset, Sync by line), shown on its own: the controls
+        // wait until it closes.
         AnimatedVisibility(
-            visible = uiState.showSubtitleDelayOverlay &&
-                !uiState.showControls &&
-                uiState.error == null &&
-                !uiState.showLoadingOverlay &&
-                !uiState.showPauseOverlay,
+            visible = uiState.isSubtitleDelayOverlayVisible,
             enter = fadeIn(animationSpec = tween(FetchMotion.tokens.durations.quick)),
             exit = fadeOut(animationSpec = tween(FetchMotion.tokens.durations.quick)),
             modifier = Modifier

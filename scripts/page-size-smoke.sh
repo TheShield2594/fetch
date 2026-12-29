@@ -15,6 +15,9 @@ release_apk="app/build/outputs/apk/release/app-x86_64-release.apk"
 # The whole device log after launch, kept for the workflow's artifact whatever the outcome.
 full_log="app/build/reports/page-size-smoke/logcat.txt"
 mkdir -p "$(dirname "$full_log")"
+# Where Gradle writes the results of the instrumented tests, cleared so they are this run's.
+results_dir="app/build/outputs/androidTest-results/connected"
+rm -rf "$results_dir"
 
 actual_page_size="$(adb shell getconf PAGE_SIZE | tr -d '\r')"
 echo "Device page size: $actual_page_size (expected $expected_page_size)"
@@ -28,6 +31,19 @@ timeout --kill-after=1m 20m ./gradlew --no-daemon :app:connectedDebugAndroidTest
   -Pandroid.testInstrumentationRunnerArguments.package=com.fetch.tv.core.nativelibs \
   -Pandroid.testInstrumentationRunnerArguments.nativeSmoke=true \
   -Pandroid.testInstrumentationRunnerArguments.expectedPageSize="$expected_page_size"
+
+# Gradle also reports success when the emulator dies before the first test: the results then hold
+# only a "Test run failed to complete" entry. So the results have to show tests that ran and passed.
+summary="$(find "$results_dir" -name 'TEST-*.xml' -exec grep -ho '<testsuites [^>]*>' {} + 2>/dev/null || true)"
+total() { echo "$summary" | sed -n "s/.* $1=\"\([0-9]*\)\".*/\1/p" | awk '{ n += $1 } END { print n + 0 }'; }
+failed=$(($(total failures) + $(total errors)))
+passed=$(($(total tests) - failed - $(total skipped)))
+if [ "$failed" -gt 0 ] || [ "$passed" -le 0 ]; then
+  find "$results_dir" -name 'TEST-*.xml' -exec grep -hA1 -E '<(failure|error)' {} + 2>/dev/null || true
+  echo "::error::Gradle reported success, but the native tests did not all run ($passed passed, $failed failed)"
+  exit 1
+fi
+echo "Native tests: $passed passed."
 
 adb install -r "$release_apk"
 adb logcat -c

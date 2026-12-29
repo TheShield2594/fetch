@@ -344,7 +344,7 @@ private fun CueSelectionPanel(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    LoadingIndicator(modifier = Modifier.size(FetchTheme.spacing.xl))
+                    LoadingIndicator(modifier = Modifier.size(FetchTheme.spacing.xl), contentDescription = null)
                     Text(
                         text = stringResource(R.string.subtitle_timing_loading),
                         style = MaterialTheme.typography.bodyMedium,

@@ -1,5 +1,8 @@
 package com.fetch.tv.ui.components
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +71,8 @@ fun EmptyScreenState(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             color = FetchTheme.colors.TextPrimary,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
 
         if (subtitle != null) {
@@ -77,7 +81,8 @@ fun EmptyScreenState(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = FetchTheme.colors.TextSecondary,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
 

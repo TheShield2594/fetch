@@ -4690,7 +4690,7 @@ private fun PlayerBufferingIndicator(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // The loading overlay draws its own spinner; only the reason is added over it.
-                if (!showLoadingOverlay) LoadingIndicator()
+                if (!showLoadingOverlay) LoadingIndicator(contentDescription = null)
                 Text(
                     text = stringResource(R.string.player_waiting_for_network),
                     style = MaterialTheme.typography.titleSmall,

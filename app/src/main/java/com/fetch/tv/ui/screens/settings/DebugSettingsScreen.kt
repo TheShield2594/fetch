@@ -185,7 +185,7 @@ private fun DebugProgressIndicatorPreview(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
     ) {
-        LoadingIndicator(modifier = Modifier.size(size))
+        LoadingIndicator(modifier = Modifier.size(size), contentDescription = null)
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,

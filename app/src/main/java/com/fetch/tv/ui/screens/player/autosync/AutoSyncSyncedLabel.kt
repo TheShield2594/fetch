@@ -47,10 +47,10 @@ internal fun AutoSyncedChip(subtitleUrl: String, selected: Boolean) {
     val syncedUrl by AutoSyncSyncedSubtitle.url.collectAsStateWithLifecycle()
     if (!selected || syncedUrl != subtitleUrl) return
 
-    val contentColor = FetchTheme.colors.OnSecondary.copy(alpha = 0.9f)
+    val contentColor = FetchTheme.colors.OnSelectedRow
     Row(
         modifier = Modifier
-            .background(FetchTheme.colors.OnSecondary.copy(alpha = 0.14f), RoundedCornerShape(FetchTheme.radii.full))
+            .background(FetchTheme.colors.SelectedRowChip, RoundedCornerShape(FetchTheme.radii.full))
             .padding(horizontal = FetchTheme.spacing.sm, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,

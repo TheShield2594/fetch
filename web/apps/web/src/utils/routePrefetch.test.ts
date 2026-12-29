@@ -15,13 +15,7 @@ import { cacheKeys } from "./cacheKeys";
 // A nav item with no loader still navigates — it just pays for its chunk on the
 // click instead of on the approach, silently, which is the delay this module
 // exists to remove. Adding a destination has to mean adding a loader, so pin it.
-//
-// The exception is a route already in the entry bundle: there is no chunk to
-// warm, so it declares itself eager instead of carrying a loader that would
-// only make the build warn about a mixed static/dynamic import (see the note
-// above the loaders in routePrefetch.ts).
-const EAGER_ROUTES = new Set(["/"]);
-const isCovered = (to: string) => EAGER_ROUTES.has(to) || typeof ROUTE_LOADERS[to] === "function";
+const isCovered = (to: string) => typeof ROUTE_LOADERS[to] === "function";
 
 // Prefetch state is process-wide, and a stubbed `api` would otherwise be the
 // one the next file's dynamic import resolves to.

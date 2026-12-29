@@ -85,6 +85,8 @@ const useOnceTrue = (value: boolean, resetKey: string | null): boolean => {
   return value || already;
 };
 
+const NO_TITLES: TrendingMeta[] = [];
+
 let listsAsked: ReturnType<typeof api.getLists> | null = null;
 /**
  * The profile's lists, asked for once by the two sections that want them in the
@@ -828,6 +830,12 @@ export function DiscoverPage() {
   const featurePending =
     features === null && (trendingMovies.loading || trendingSeries.loading || liveFeatures.length > 0);
   const lead = features?.[0] ?? null;
+  // The rails under the lead draw with it, not before. Their posters used to
+  // start over a second ahead of the lead's picture and hold the connection it
+  // then needed, and the title chosen to lead dropped out of its rail on screen.
+  // Once drawn they stay: the lead is chosen again when the window changes.
+  // A rail that failed doesn't wait to say so.
+  const leadAnswered = useOnceTrue(!featurePending, profileId);
 
   // Every title the trending and anime rails were given, which the genre
   // rails leave out (#1297) so a title is offered once.
@@ -1150,8 +1158,8 @@ export function DiscoverPage() {
           <DiscoverRail
             title="Trending films"
             reason={`What people are watching ${trendingWords}`}
-            items={unseen(trendingMovies.value)}
-            loading={trendingMovies.loading && trendingMovies.value.length === 0}
+            items={leadAnswered ? unseen(trendingMovies.value) : NO_TITLES}
+            loading={trendingMovies.value.length > 0 ? !leadAnswered : trendingMovies.loading}
             failed={trendingMovies.failed && trendingMovies.value.length === 0}
             onRetry={() => void loadTrendingMovies()}
             empty={trendingFailed ? undefined : <EmptyState size="section" title={`Nothing trending ${trendingWords}`} />}
@@ -1174,8 +1182,8 @@ export function DiscoverPage() {
           <DiscoverRail
             title="Trending shows"
             reason={`The series everyone is talking about ${trendingWords}`}
-            items={unseen(trendingSeries.value)}
-            loading={trendingSeries.loading && trendingSeries.value.length === 0}
+            items={leadAnswered ? unseen(trendingSeries.value) : NO_TITLES}
+            loading={trendingSeries.value.length > 0 ? !leadAnswered : trendingSeries.loading}
             failed={trendingSeries.failed && trendingSeries.value.length === 0}
             onRetry={() => void loadTrendingSeries()}
             onSelect={openMeta}
@@ -1190,8 +1198,8 @@ export function DiscoverPage() {
           <DiscoverRail
             title="Anime"
             reason="Popular anime series"
-            items={unseen(anime.value)}
-            loading={anime.loading && anime.value.length === 0}
+            items={leadAnswered ? unseen(anime.value) : NO_TITLES}
+            loading={anime.value.length > 0 ? !leadAnswered : anime.loading}
             failed={anime.failed && anime.value.length === 0}
             onRetry={() => void loadAnime()}
             onSelect={openMeta}

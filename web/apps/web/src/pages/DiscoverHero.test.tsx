@@ -136,15 +136,19 @@ describe("Discover's lead", () => {
 
     // Trending is in, but what the viewer has seen is not: hold the slot.
     await waitFor(() => expect(api.getTrending).toHaveBeenCalledTimes(2));
-    // (Rail cards and the lead share the "Open details for" label.)
-    await screen.findByRole("button", { name: "Open details for Solaris" });
+    await screen.findByRole("heading", { name: "Trending films" });
+    await act(async () => {});
     expect(skeleton()).not.toBeNull();
     expect(leadHeading()).toBeNull();
+    // Nor do the rails draw ahead of it (#1735): their posters would hold up
+    // the lead's picture. (Rail cards and the lead share this label.)
+    expect(screen.queryByRole("button", { name: "Open details for Solaris" })).toBeNull();
 
     await act(async () => watched.resolve({ movies: [ARRIVAL.id], series: [] }));
 
     await waitFor(() => expect(leadHeading()).toHaveTextContent("Dark"));
     expect(featureList()).not.toContain("Arrival");
+    expect(screen.getAllByRole("button", { name: "Open details for Solaris" }).length).toBeGreaterThan(0);
   });
 
   it("keeps the list it chose when the watchlist and watched titles land late", async () => {

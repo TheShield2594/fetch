@@ -30,7 +30,6 @@ import { useIdleLock } from "./hooks/useIdleLock";
 import { AccountProvider } from "./hooks/useAccount";
 import { useTranslation } from "react-i18next";
 import { i18n } from "./i18n";
-import { ShelfPage } from "./pages/ShelfPage";
 import {
   loadCalendarPage,
   loadDiscoverPage,
@@ -40,6 +39,7 @@ import {
   loadProfileSwitcher,
   loadSearchPage,
   loadSettingsPage,
+  loadShelfPage,
   loadProfilePage,
   loadSetupWizard,
   loadLandingPage,
@@ -64,9 +64,10 @@ import { RESUME_SETUP_EVENT, shouldResumeSetup } from "./utils/setupProgress";
 /** Read once: the platform doesn't change under a running page. */
 const SHORTCUT_HINT = paletteShortcutHint();
 
-// ShelfPage stays eager — it is the landing route. The profile switcher and
-// the setup wizard are first-run/occasional surfaces, so they ride in their own
-// chunks rather than in the entry bundle every visit pays for.
+// Every page is its own chunk, the Shelf included: in the entry bundle it was
+// downloaded by every other page. index.html starts the opened page's chunk
+// during HTML parse (vite.config.ts's PAGE_MODULES), so it doesn't wait for the
+// entry. The profile switcher and the setup wizard ride in their own chunks too.
 //
 // The loaders come from routePrefetch so a nav link can warm the very same chunk
 // on hover, before the click that renders it.
@@ -93,6 +94,7 @@ const SIGN_IN_PATH = "/signin";
 // a title opened from one of them.
 const CommandPalette = lazyWithRetry(() => loadCommandPalette().then((m) => ({ default: m.CommandPalette })));
 
+const ShelfPage = lazyWithRetry(() => loadShelfPage().then((m) => ({ default: m.ShelfPage })));
 const CalendarPage = lazyWithRetry(() => loadCalendarPage().then((m) => ({ default: m.CalendarPage })));
 // Discovery — trending, recommendations, the poster rails. This was the landing
 // route until the Shelf took that job; it is now the second destination rather

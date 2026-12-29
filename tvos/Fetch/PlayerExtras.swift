@@ -1181,6 +1181,7 @@ struct PostPlayView: View {
         .ignoresSafeArea()
         .onAppear { playFocused = true }
         .onExitCommand { close() }
+        .onPlayPauseCommand(perform: stopsTrailer)
         .task(id: title.id) {
             guard ratings[title.id] == nil else { return }
             let found = await ratingsOf(title)
@@ -1203,6 +1204,12 @@ struct PostPlayView: View {
         let player = AVPlayer(url: url)
         player.play()
         withAnimation(.easeInOut(duration: 0.6)) { trailer = player }
+    }
+
+    /// Play/Pause stops the trailer while one plays.
+    private var stopsTrailer: (() -> Void)? {
+        guard trailer != nil else { return nil }
+        return { stopTrailer() }
     }
 
     private func stopTrailer() {

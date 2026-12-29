@@ -155,18 +155,19 @@ struct TrailerItem: Identifiable {
 }
 
 /// Whether a trailer may start by itself: not with this Apple TV's Reduce Motion on, or its
-/// Auto-Play Video Previews off (both in Settings › Accessibility › Motion).
+/// Auto-Play Video Previews off (both in Settings › Accessibility › Motion), and not with
+/// VoiceOver on, which its sound would talk over.
 enum TrailerMotion {
     @MainActor static var allowed: Bool {
-        !UIAccessibility.isReduceMotionEnabled && UIAccessibility.isVideoAutoplayEnabled
+        !UIAccessibility.isReduceMotionEnabled && UIAccessibility.isVideoAutoplayEnabled && !UIAccessibility.isVoiceOverRunning
     }
 }
 
 /// A title page's trailer playing by itself, as on the Android TV (`MetaDetailsViewModel`'s idle
 /// timer): once the page's first button has kept focus for the profile's delay, the trailer plays
 /// in place of the page, or behind it when the profile plays trailers in the background. Pressing
-/// anything stops one playing in place of the page (a background one plays on, paused while the
-/// page is scrolled down if the profile says so). It plays once per visit to the page, and is
+/// anything stops one playing in place of the page (a background one plays on until Play/Pause,
+/// paused while the page is scrolled down if the profile says so). It plays once per visit to the page, and is
 /// never watched: nothing reaches watch progress or a tracker. Of the page's trailers, the first
 /// YouTube can play is played; one that fails before it starts gives way to the next.
 @MainActor

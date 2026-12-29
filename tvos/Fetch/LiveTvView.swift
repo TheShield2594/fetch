@@ -395,6 +395,7 @@ enum GuideWindow {
     static let timelineWidth: CGFloat = 1320
     static let arrowWidth: CGFloat = 48
     static let gap: CGFloat = 8
+    /// At the usual text size; `LiveGuideRow` grows it with larger text.
     static let rowHeight: CGFloat = 104
 
     static func ms(_ date: Date) -> Int64 { Int64(date.timeIntervalSince1970 * 1000) }
@@ -509,6 +510,7 @@ private struct LiveGuideRow: View {
     @State private var programmes: [LiveProgrammeSummary] = []
     /// The time what's on is worked out for, moved on each minute even when a read fails.
     @State private var clockNow = Date()
+    @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = GuideWindow.rowHeight
 
     var body: some View {
         HStack(spacing: GuideWindow.gap) {
@@ -519,7 +521,7 @@ private struct LiveGuideRow: View {
                 .frame(width: GuideWindow.timelineWidth, alignment: .leading)
             arrow("chevron.right", label: tr("Later"), slots: 2)
         }
-        .frame(height: GuideWindow.rowHeight)
+        .frame(height: rowHeight)
         // Read again every minute while the row shows, so what's on moves with the clock; the
         // kit keeps a channel's guide for half an hour, so this rarely asks the addon.
         .task(id: channel.key) {
@@ -557,7 +559,7 @@ private struct LiveGuideRow: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 12)
-            .frame(width: GuideWindow.channelWidth, height: GuideWindow.rowHeight)
+            .frame(width: GuideWindow.channelWidth, height: rowHeight)
         }
         .buttonStyle(.card)
         .contextMenu {
@@ -576,7 +578,7 @@ private struct LiveGuideRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 16)
-                    .frame(width: GuideWindow.timelineWidth, height: GuideWindow.rowHeight, alignment: .leading)
+                    .frame(width: GuideWindow.timelineWidth, height: rowHeight, alignment: .leading)
             }
             .buttonStyle(.card)
             .contextMenu { favouriteButton }
@@ -604,13 +606,17 @@ private struct LiveGuideRow: View {
                 if width > 70 {
                     HStack(spacing: 8) {
                         if reminder { Image(systemName: "bell.fill").font(.caption2) }
-                        Text(verbatim: programme.title).font(.caption).bold(onNow).lineLimit(1)
+                        Text(verbatim: programme.title).font(.caption).bold(onNow).labelLines()
                     }
-                    Text(verbatim: GuideWindow.times(programme)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    // Grey is too faint on the accent's tint in most themes.
+                    Text(verbatim: GuideWindow.times(programme))
+                        .font(.caption2)
+                        .foregroundStyle(onNow ? .primary : .secondary)
+                        .lineLimit(1)
                 }
             }
             .padding(.horizontal, width > 70 ? 16 : 0)
-            .frame(width: width, height: GuideWindow.rowHeight, alignment: .leading)
+            .frame(width: width, height: rowHeight, alignment: .leading)
             .background(onNow ? Color.accentColor.opacity(0.3) : Color.clear)
         }
         .buttonStyle(.card)
@@ -625,7 +631,7 @@ private struct LiveGuideRow: View {
         Button { move(slots) } label: {
             Image(systemName: symbol)
                 .font(.caption)
-                .frame(width: GuideWindow.arrowWidth, height: GuideWindow.rowHeight)
+                .frame(width: GuideWindow.arrowWidth, height: rowHeight)
         }
         .buttonStyle(.card)
         .accessibilityLabel(Text(verbatim: label))

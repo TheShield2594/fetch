@@ -373,7 +373,8 @@ struct YouTubeSaveView: View {
 }
 
 /// The end of a video, as on the Android TV: YouTube's Up Next pick (or the playlist's, or the kids
-/// feed's next), playing by itself after ten seconds while autoplay is on, and more to pick from.
+/// feed's next), playing by itself after ten seconds (longer with VoiceOver, which is told what's
+/// next) while autoplay is on, and more to pick from.
 /// Moving to anything else stops the countdown, as does enough videos in a row ([asks]).
 struct YouTubeUpNextView: View {
     let next: YouTubeVideoSummary?
@@ -386,14 +387,14 @@ struct YouTubeUpNextView: View {
     let onPlay: (YouTubeVideoSummary, Bool) -> Void
     let onClose: () -> Void
 
-    @State private var secondsLeft = 10
+    @State private var secondsLeft = PlayerSpeech.linger(10)
     @State private var stopped = false
     @FocusState private var closeFocused: Bool
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 40) {
-                Text(playlistTitle.map { tr("Next in %@", $0) } ?? tr("Up next")).font(.title2.bold())
+                Text(heading).font(.title2.bold())
                 HStack(alignment: .center, spacing: 60) {
                     if let next {
                         YouTubeVideoCard(video: next, action: { onPlay(next, false) }, takesFocus: true)
@@ -423,7 +424,15 @@ struct YouTubeUpNextView: View {
             if focused { stopped = true }
         }
         .task { await countDown() }
+        .task {
+            // Once the first card has focus and is being read, or the move of focus cuts this off.
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            PlayerSpeech.announce([heading, next?.title, status].compactMap { $0 }.joined(separator: ". "))
+        }
     }
+
+    private var heading: String { playlistTitle.map { tr("Next in %@", $0) } ?? tr("Up next") }
 
     private var countsDown: Bool { autoplay && !asks && next != nil && !stopped }
 

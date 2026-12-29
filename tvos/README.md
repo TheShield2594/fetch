@@ -590,6 +590,8 @@ In mpv:
     stay up three times as long, at least 15 seconds.
     Everywhere else, what's chosen in a list is said as "Selected": build such rows with
     `TickRow`, `PanelRow`, `ChoiceButton` or `MenuChoice` (`Choices.swift`), not a bare checkmark.
+    Text that takes focus only to be scrolled to uses `focusableText()` (`Components.swift`), which
+    draws a ring: a plain `focusable()` shows nothing.
   - **Parental guide:** as the video starts, IMDb's parents guide for the title (nudity,
     violence, profanity, alcohol and drugs, frightening scenes, each with how much) shows at the
     top left for five seconds. Off unless the profile turns it on.
@@ -763,11 +765,11 @@ page until you press something (Back or Play/Pause stop it without acting; movin
 does too). It plays once per visit to the page. The profile's trailer settings (Settings › Layout
 on the website or the Android TV) turn it off, change the delay, or play it behind the page
 instead, where it keeps playing as you move about and pauses while the page is scrolled down
-(unless that's turned off too).
+(unless that's turned off too); Play/Pause stops it there as well, and one after a movie.
 
 No trailer starts by itself, here, on Home or after a movie, with this Apple TV's **Reduce Motion**
-on or its **Auto-Play Video Previews** off (Settings › Accessibility › Motion). A title's Trailer
-button still plays it.
+on or its **Auto-Play Video Previews** off (Settings › Accessibility › Motion), or with
+**VoiceOver** on, as its sound would talk over it. A title's Trailer button still plays it.
 
 ## YouTube
 
@@ -799,7 +801,8 @@ While a video plays, the transport bar (swipe down) has:
   loaded as you scroll.
 
 When a video ends, **Up next** offers YouTube's pick (or the playlist's next video) and related
-ones. The pick plays by itself after ten seconds; moving to anything else stops the countdown.
+ones. The pick plays by itself after ten seconds (thirty with VoiceOver, which says what is next);
+moving to anything else stops the countdown.
 After as many videos in a row as "Are You Still Watching?" is set to, it asks first. **Auto-play
 next video** in Settings › YouTube turns the countdown off. A kids profile's screen time counts
 YouTube too, and nothing starts once it's used up.

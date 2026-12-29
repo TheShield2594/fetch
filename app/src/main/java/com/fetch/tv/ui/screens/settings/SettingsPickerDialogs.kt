@@ -43,8 +43,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -241,19 +243,26 @@ internal fun ColorSelectionDialog(
 
             Spacer(modifier = Modifier.height(FetchTheme.spacing.lg))
 
+            val opacityLabel = stringResource(R.string.sub_opacity)
+            val decreaseOpacity = stringResource(R.string.cd_decrease_setting, opacityLabel)
+            val increaseOpacity = stringResource(R.string.cd_increase_setting, opacityLabel)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = stringResource(R.string.sub_opacity),
+                    text = opacityLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = FetchTheme.colors.TextSecondary,
                     modifier = Modifier.width(70.dp)
                 )
                 Card(
                     onClick = { alphaPercent = (alphaPercent - 10).coerceAtLeast(minAlphaPercent) },
+                    modifier = Modifier.semantics {
+                        contentDescription = decreaseOpacity
+                        stateDescription = "$alphaPercent%"
+                    },
                     colors = CardDefaults.colors(
                         containerColor = FetchTheme.colors.BackgroundElevated,
                         contentColor = FetchTheme.colors.TextPrimary,
@@ -271,7 +280,7 @@ internal fun ColorSelectionDialog(
                     Text(
                         text = "−",
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(horizontal = FetchTheme.spacing.lg, vertical = FetchTheme.spacing.sm)
+                        modifier = Modifier.clearAndSetSemantics { }.padding(horizontal = FetchTheme.spacing.lg, vertical = FetchTheme.spacing.sm)
                     )
                 }
                 Box(
@@ -296,6 +305,10 @@ internal fun ColorSelectionDialog(
                 )
                 Card(
                     onClick = { alphaPercent = (alphaPercent + 10).coerceAtMost(100) },
+                    modifier = Modifier.semantics {
+                        contentDescription = increaseOpacity
+                        stateDescription = "$alphaPercent%"
+                    },
                     colors = CardDefaults.colors(
                         containerColor = FetchTheme.colors.BackgroundElevated,
                         contentColor = FetchTheme.colors.TextPrimary,
@@ -313,7 +326,7 @@ internal fun ColorSelectionDialog(
                     Text(
                         text = "+",
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(horizontal = FetchTheme.spacing.lg, vertical = FetchTheme.spacing.sm)
+                        modifier = Modifier.clearAndSetSemantics { }.padding(horizontal = FetchTheme.spacing.lg, vertical = FetchTheme.spacing.sm)
                     )
                 }
             }

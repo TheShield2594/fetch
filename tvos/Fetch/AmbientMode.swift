@@ -300,16 +300,12 @@ struct AmbientSettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         ForEach(catalogs, id: \.key) { catalog in
-                            Button {
+                            TickRow(on: keys.contains(catalog.key)) {
                                 toggle(catalog.key)
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading) {
-                                        Text(verbatim: catalog.title)
-                                        Text(verbatim: catalog.source).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if keys.contains(catalog.key) { Image(systemName: "checkmark") }
+                            } content: {
+                                VStack(alignment: .leading) {
+                                    Text(verbatim: catalog.title)
+                                    Text(verbatim: catalog.source).font(.caption).foregroundStyle(.secondary)
                                 }
                             }
                             .disabled(!keys.contains(catalog.key) && keys.count >= Int(store.kit.ambientMaxCatalogs))

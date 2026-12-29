@@ -615,6 +615,9 @@ private struct LiveGuideRow: View {
         }
         .buttonStyle(.card)
         .accessibilityLabel(Text(verbatim: "\(programme.title), \(GuideWindow.times(programme))"))
+        // What the cell shows by its tint and its bell.
+        .accessibilityValue(Text(verbatim: [onNow ? tr("Live now") : nil, reminder ? tr("Reminder set") : nil]
+                .compactMap { $0 }.joined(separator: ", ")))
         .contextMenu { favouriteButton }
     }
 
@@ -796,6 +799,7 @@ struct LiveNowRow: View {
         Button { pick(league) } label: {
             Text(verbatim: title).font(.caption).bold(now.league == league)
         }
+        .chosen(now.league == league)
     }
 }
 

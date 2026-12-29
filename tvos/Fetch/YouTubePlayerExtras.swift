@@ -292,19 +292,18 @@ struct YouTubeSaveView: View {
                             HStack {
                                 Text(verbatim: playlist.title)
                                 Spacer()
-                                if holding.contains(playlist.id) { Image(systemName: "checkmark") }
+                                if holding.contains(playlist.id) { Tick() }
                             }
                             .frame(maxWidth: 1000)
                         }
+                        .chosen(holding.contains(playlist.id))
                         .disabled(busy)
                     }
                     Text(tr("New playlist")).font(.headline).padding(.top, 20)
                     TextField(tr("Name"), text: $newTitle).frame(maxWidth: 1000)
                     HStack(spacing: 24) {
                         ForEach(Self.privacies, id: \.0) { choice in
-                            Button { privacy = choice.0 } label: {
-                                if privacy == choice.0 { Label(tr(choice.1), systemImage: "checkmark") } else { Text(tr(choice.1)) }
-                            }
+                            ChoiceButton(title: tr(choice.1), on: privacy == choice.0) { privacy = choice.0 }
                         }
                     }
                     Button(tr("Create")) { create() }

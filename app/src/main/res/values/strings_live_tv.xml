@@ -23,6 +23,10 @@
     <string name="live_tv_genre_widened">Nothing in %1$s right now, so every channel is shown.</string>
     <string name="live_tv_no_favourites">No favourites yet. Hold OK on a channel to add it.</string>
     <string name="live_tv_favourite">Favourite</string>
+    <!-- What holding OK does on a channel and on a programme in the guide, read by TalkBack (#1747). -->
+    <string name="live_tv_favourite_add">Add to favourites</string>
+    <string name="live_tv_favourite_remove">Remove from favourites</string>
+    <string name="live_tv_program_details">Programme details</string>
     <string name="live_tv_program_time">%1$s–%2$s</string>
     <string name="live_tv_watch_channel">Watch %1$s now</string>
     <string name="live_tv_later_hint">This hasn’t started yet. The channel plays what’s on now.</string>

@@ -336,7 +336,7 @@ struct LibraryView: View {
             .posterButton()
             .accessibilityLabel(item.name)
             .accessibilityValue(CardSpeech.value(caption(item)))
-            .accessibilityAddTraits(selecting && isChosen ? .isSelected : [])
+            .chosen(selecting && isChosen)
             .contextMenu { menu(item) }
             if let caption = caption(item) {
                 Text(verbatim: caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
@@ -522,15 +522,7 @@ struct LibraryView: View {
     private func choiceMenu(_ title: String, _ choices: [(String, String)], _ value: Binding<String>) -> some View {
         Menu {
             ForEach(choices, id: \.0) { choice in
-                Button {
-                    value.wrappedValue = choice.0
-                } label: {
-                    if choice.0 == value.wrappedValue {
-                        Label(tr(choice.1), systemImage: "checkmark")
-                    } else {
-                        Text(tr(choice.1))
-                    }
-                }
+                MenuChoice(title: tr(choice.1), on: choice.0 == value.wrappedValue) { value.wrappedValue = choice.0 }
             }
         } label: {
             let current = choices.first { $0.0 == value.wrappedValue }?.1 ?? ""

@@ -588,6 +588,8 @@ In mpv:
     the remote does. Skip, Up Next, "Are you still watching?" and the other cards are announced as
     they appear, and so is where a skip or scrub lands. The controls and "Prefer this next time?"
     stay up three times as long, at least 15 seconds.
+    Everywhere else, what's chosen in a list is said as "Selected": build such rows with
+    `TickRow`, `PanelRow`, `ChoiceButton` or `MenuChoice` (`Choices.swift`), not a bare checkmark.
   - **Parental guide:** as the video starts, IMDb's parents guide for the title (nudity,
     violence, profanity, alcohol and drugs, frightening scenes, each with how much) shows at the
     top left for five seconds. Off unless the profile turns it on.

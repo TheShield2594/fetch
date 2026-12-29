@@ -575,14 +575,10 @@ struct MPVPlayer: View {
                         .focused($focus, equals: .track(Self.channelKey(0)))
                     }
                     ForEach(Array(extras.channels.enumerated()), id: \.element.key) { index, channel in
-                        Button {
+                        PanelRow(on: index == 0) {
                             if index == 0 { closeSwitcher() } else { tuneTo(channel) }
-                        } label: {
-                            HStack(spacing: 16) {
-                                Image(systemName: "checkmark").opacity(index == 0 ? 1 : 0)
-                                Text(verbatim: extras.channelLabel(channel)).lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        } content: {
+                            Text(verbatim: extras.channelLabel(channel)).lineLimit(1)
                         }
                         .focused($focus, equals: .track(Self.channelKey(index + first)))
                     }
@@ -613,22 +609,19 @@ struct MPVPlayer: View {
 
     private func episodeButton(_ episode: EpisodeSummary) -> some View {
         let playing = episode.id == extras.videoId
-        return Button {
+        return PanelRow(on: playing) {
             if playing {
                 closeSwitcher()
             } else {
                 extras.chooseEpisode(episode)
             }
-        } label: {
-            HStack(spacing: 16) {
-                Image(systemName: "checkmark").opacity(playing ? 1 : 0)
-                Text(verbatim: "\(episode.episode). \(episode.title)").lineLimit(1)
-                Spacer(minLength: 0)
-                if episode.watched {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary)
-                }
+        } content: {
+            Text(verbatim: "\(episode.episode). \(episode.title)").lineLimit(1)
+            Spacer(minLength: 0)
+            if episode.watched {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("Watched"))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .focused($focus, equals: .track("episode:\(episode.id)"))
     }
@@ -744,33 +737,30 @@ struct MPVPlayer: View {
     private func chipButton(_ title: String, selected: Bool, key: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: "checkmark").opacity(selected ? 1 : 0)
+                Tick(shown: selected)
                 Text(verbatim: title).lineLimit(1)
             }
         }
+        .chosen(selected)
         .focused($focus, equals: .track(key))
     }
 
     private func sourceButton(_ source: StreamSummary, index: Int) -> some View {
         let playing = source.url == url.absoluteString
-        return Button {
+        return PanelRow(on: playing, alignment: .top) {
             if playing {
                 closeSwitcher()
             } else {
                 extras.chooseSource(source, at: state.position)
             }
-        } label: {
-            HStack(alignment: .top, spacing: 16) {
-                Image(systemName: "checkmark").opacity(playing ? 1 : 0)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: source.addonName + " · " + source.name).lineLimit(1)
-                    let chips = source.chips.prefix(5).joined(separator: " · ")
-                    if !chips.isEmpty {
-                        Text(verbatim: chips).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
+        } content: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: source.addonName + " · " + source.name).lineLimit(1)
+                let chips = source.chips.prefix(5).joined(separator: " · ")
+                if !chips.isEmpty {
+                    Text(verbatim: chips).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .focused($focus, equals: .track(Self.sourceKey(index)))
     }
@@ -1062,14 +1052,12 @@ struct MPVPlayer: View {
                     styleButton("Position", "\(subtitleStyle.verticalOffset)%", key: "position") { $0.nextPosition() }
                     styleButton("Bold", subtitleStyle.bold ? tr("On") : tr("Off"), key: "bold") { $0.toggledBold() }
                     styleButton("Outline", subtitleStyle.outline ? tr("On") : tr("Off"), key: "outline") { $0.toggledOutline() }
+                    let timing = subtitleDelay == 0 ? tr("In time with the video") : String(format: "%+.2f s", subtitleDelay)
                     HStack(spacing: 12) {
-                        Button("Earlier") { shiftSubtitles(by: -0.25) }
-                            .focused($focus, equals: .track("style:earlier"))
-                        Button("Later") { shiftSubtitles(by: 0.25) }
-                            .focused($focus, equals: .track("style:later"))
+                        timingButton("Earlier", of: "Subtitles", timing: timing, key: "style:earlier") { shiftSubtitles(by: -0.25) }
+                        timingButton("Later", of: "Subtitles", timing: timing, key: "style:later") { shiftSubtitles(by: 0.25) }
                     }
-                    Text(subtitleDelay == 0 ? tr("In time with the video") : String(format: "%+.2f s", subtitleDelay))
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: timing).font(.caption).foregroundStyle(.secondary)
                     // The Android TV's Sync Line: Sync when a line is heard, then pick that line.
                     Button("Sync Line") { openLineSync() }
                         .focused($focus, equals: .track("style:syncline"))
@@ -1089,15 +1077,11 @@ struct MPVPlayer: View {
                     // Above the speeds, so it's reached without scrolling past them.
                     aspectRows
                     ForEach(Self.speeds, id: \.self) { choice in
-                        Button {
+                        PanelRow(on: speed == choice) {
                             speed = choice
                             state.controller?.setSpeed(choice)
-                        } label: {
-                            HStack(spacing: 16) {
-                                Image(systemName: "checkmark").opacity(speed == choice ? 1 : 0)
-                                Text(choice == 1 ? tr("Normal") : Self.speedLabel(choice)).lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        } content: {
+                            Text(choice == 1 ? tr("Normal") : Self.speedLabel(choice)).lineLimit(1)
                         }
                         .focused($focus, equals: .track("speed:\(choice)"))
                     }
@@ -1107,14 +1091,10 @@ struct MPVPlayer: View {
                         sleepButton(choice, key: "sleep:\(choice.label)")
                     }
                     // The Android TV's "Custom…": any length, every 5 minutes up to four hours.
-                    Button {
+                    PanelRow(on: sleepTimer.isCustom) {
                         customSleepShown.toggle()
-                    } label: {
-                        HStack(spacing: 16) {
-                            Image(systemName: "checkmark").opacity(sleepTimer.isCustom ? 1 : 0)
-                            Text(sleepTimer.isCustom ? sleepTimer.choice?.label ?? tr("Custom…") : tr("Custom…")).lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    } content: {
+                        Text(sleepTimer.isCustom ? sleepTimer.choice?.label ?? tr("Custom…") : tr("Custom…")).lineLimit(1)
                     }
                     .focused($focus, equals: .track("sleep:custom"))
                     if customSleepShown {
@@ -1145,17 +1125,25 @@ struct MPVPlayer: View {
     /// the addon's delay for the file on top.
     private var audioDelayControls: some View {
         VStack(alignment: .leading, spacing: 8) {
+            let total = deviceAudioDelayMs + streamAudioDelayMs
+            let timing = total == 0 ? tr("In time with the video") : String(format: "%+d ms", total)
             Text("Audio timing").font(.headline).foregroundStyle(.secondary)
             HStack(spacing: 12) {
-                Button("Earlier") { shiftAudio(byMs: -AudioDelay.stepMs) }
-                    .focused($focus, equals: .track("audio:earlier"))
-                Button("Later") { shiftAudio(byMs: AudioDelay.stepMs) }
-                    .focused($focus, equals: .track("audio:later"))
+                timingButton("Earlier", of: "Audio timing", timing: timing, key: "audio:earlier") { shiftAudio(byMs: -AudioDelay.stepMs) }
+                timingButton("Later", of: "Audio timing", timing: timing, key: "audio:later") { shiftAudio(byMs: AudioDelay.stepMs) }
             }
-            let total = deviceAudioDelayMs + streamAudioDelayMs
-            Text(total == 0 ? tr("In time with the video") : String(format: "%+d ms", total))
-                .font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: timing).font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// "Earlier" or "Later". VoiceOver says what it moves too, and the [timing] it is at, which it
+    /// says again as a press changes it.
+    private func timingButton(_ title: String, of what: String, timing: String, key: String, action: @escaping () -> Void) -> some View {
+        Button(tr(title), action: action)
+            .accessibilityLabel(Text(verbatim: tr(what) + ", " + tr(title)))
+            // A hyphen isn't read out; a minus sign is.
+            .accessibilityValue(Text(verbatim: timing.replacingOccurrences(of: "-", with: "\u{2212}")))
+            .focused($focus, equals: .track(key))
     }
 
     /// Stream info, as the Android TV's: the video's and the audio's format, the bitrate, how
@@ -1187,15 +1175,11 @@ struct MPVPlayer: View {
     /// The Android TV's aspect modes: Fit, Crop, Stretch, the two zooms and the two fits.
     @ViewBuilder private var aspectRows: some View {
         ForEach(MPVViewController.aspectModes.modes, id: \.self) { mode in
-            Button {
+            PanelRow(on: aspectMode == mode) {
                 aspectMode = mode
                 state.controller?.setAspect(mode)
-            } label: {
-                HStack(spacing: 16) {
-                    Image(systemName: "checkmark").opacity(aspectMode == mode ? 1 : 0)
-                    Text(Self.aspectLabel(mode)).lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            } content: {
+                Text(Self.aspectLabel(mode)).lineLimit(1)
             }
             .focused($focus, equals: .track("aspect:\(mode)"))
         }
@@ -1228,18 +1212,14 @@ struct MPVPlayer: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(state.chapters.enumerated()), id: \.offset) { index, chapter in
                         let current = state.chapters.lastIndex { $0.time <= state.position + 0.5 } == index
-                        Button {
+                        PanelRow(on: current) {
                             state.seek(to: chapter.time)
                             closeTracks()
-                        } label: {
-                            HStack(spacing: 16) {
-                                Image(systemName: "checkmark").opacity(current ? 1 : 0)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(chapter.title ?? tr("Chapter %@", String(index + 1))).lineLimit(1)
-                                    Text(Self.clock(chapter.time)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                                }
+                        } content: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(chapter.title ?? tr("Chapter %@", String(index + 1))).lineLimit(1)
+                                Text(Self.clock(chapter.time)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .focused($focus, equals: .track("chapter:\(index)"))
                     }
@@ -1251,14 +1231,10 @@ struct MPVPlayer: View {
     }
 
     private func sleepButton(_ choice: SleepTimer.Choice?, key: String) -> some View {
-        Button {
+        PanelRow(on: sleepTimer.choice == choice) {
             sleepTimer.set(choice)
-        } label: {
-            HStack(spacing: 16) {
-                Image(systemName: "checkmark").opacity(sleepTimer.choice == choice ? 1 : 0)
-                Text(choice?.label ?? tr("Off")).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        } content: {
+            Text(choice?.label ?? tr("Off")).lineLimit(1)
         }
         .focused($focus, equals: .track(key))
     }
@@ -1471,18 +1447,14 @@ struct MPVPlayer: View {
     }
 
     private func trackButton(label: String, selected: Bool, key: String, select: @escaping () -> Void) -> some View {
-        Button {
+        PanelRow(on: selected) {
             select()
             // Show the choice at once; mpv's own list follows a moment later.
             if let current = self.tracks {
                 self.tracks = current.map { $0.choosing(key: key) }
             }
-        } label: {
-            HStack(spacing: 16) {
-                Image(systemName: "checkmark").opacity(selected ? 1 : 0)
-                Text(label).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        } content: {
+            Text(label).lineLimit(1)
         }
         .focused($focus, equals: .track(key))
     }

@@ -92,6 +92,11 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.request.transformations
 import com.fetch.tv.R
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.fetch.tv.domain.model.Video
 import com.fetch.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.fetch.tv.ui.components.FocusMarqueeText
@@ -264,6 +269,8 @@ fun SeasonTabs(
         }
     }
 
+    val seasonActionsLabel = stringResource(R.string.episodes_season_actions)
+
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -301,6 +308,15 @@ fun SeasonTabs(
                     }
                 },
                 modifier = Modifier
+                    .semantics {
+                        role = Role.Tab
+                        selected = isSelected
+                        // Holding OK or pressing Menu opens these; TalkBack needs it as a long click.
+                        onLongClick(label = seasonActionsLabel) {
+                            onSeasonLongPress(season)
+                            true
+                        }
+                    }
                     .focusRequester(seasonFocusRequester)
                     .focusProperties {
                         canFocus = isFocusEnabled

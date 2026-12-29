@@ -36,7 +36,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +45,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -106,7 +104,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.fetch.tv.ui.components.focusLabelEntrance
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -336,10 +333,9 @@ fun PlayerScreen(
     val panelButtonFocus = remember { PlayerPanelButtonFocus() }
     // The button that opened the side panel now open; focus goes back to it when the panel closes.
     var panelReturnFocus by remember { mutableStateOf<FocusRequester?>(null) }
-    var subtitleDelayFocusTarget by remember { mutableStateOf(SubtitleDelayFocusTarget.SLIDER) }
-    val subtitleDelayResetFocusRequester = remember { FocusRequester() }
-    val subtitleDelaySyncLineFocusRequester = remember { FocusRequester() }
-    var subtitleTimingConsumeNextConfirmKeyUp by remember { mutableStateOf(false) }
+    val subtitleDelaySliderFocusRequester = remember { FocusRequester() }
+    // The delay overlay held the focus, which goes with it when it closes.
+    var subtitleDelayHadFocus by remember { mutableStateOf(false) }
     // OK that toggled playback here on key-down: its key-up must not reach the play/pause button
     // that the controls focus meanwhile, which clicks on key-up and would toggle back (#711).
     var playPauseConsumeNextConfirmKeyUp by remember { mutableStateOf(false) }
@@ -685,6 +681,7 @@ fun PlayerScreen(
         if (shouldConfirmNextEpisodeOnEnd || postPlayRecommendationState.isVisible) return@LaunchedEffect
         if (uiState.error != null) return@LaunchedEffect
         if (uiState.showControls && !uiState.isPanelOpen) {
+            subtitleDelayHadFocus = false
             // Focus as soon as the controls' content is attached; it can take focus while it
             // is still fading in. A fixed wait let early D-pad presses land elsewhere first.
             val returnTo = panelReturnFocus
@@ -705,7 +702,15 @@ fun PlayerScreen(
             // the container here left the prompt unreachable by D-pad/OK (NuvioTV#3768).
             val nextEpisodeVisible = uiState.postPlayMode is PostPlayMode.AutoPlay ||
                 uiState.postPlayMode is PostPlayMode.StillWatching
-            if (!skipVisible && !nextEpisodeVisible) {
+            val delayOverlayClosed = subtitleDelayHadFocus && !uiState.showSubtitleDelayOverlay
+            subtitleDelayHadFocus = uiState.showSubtitleDelayOverlay
+            if (uiState.showSubtitleDelayOverlay) {
+                // Its slider takes the arrow keys, over a Skip pill or next-episode card as well.
+                requestFocusWithinFrames { subtitleDelaySliderFocusRequester.requestFocus() }
+            } else if ((!skipVisible && !nextEpisodeVisible) ||
+                // A pill or card that was already up doesn't ask for focus again.
+                (delayOverlayClosed && uiState.postPlayMode !is PostPlayMode.StillWatching)
+            ) {
                 try {
                     containerFocusRequester.requestFocus()
                 } catch (e: Exception) {
@@ -731,13 +736,19 @@ fun PlayerScreen(
             currentShouldConfirmNextEpisodeOnEnd || postPlayRecommendationState.isVisible ||
             preferNextTimeFocused
     }
+    // The subtitle delay overlay is a panel whose focus the leaving pill or card may have taken.
+    val currentDelayOverlayShown by rememberUpdatedState(uiState.showSubtitleDelayOverlay)
     LaunchedEffect(transportOverlayVisible) {
         val wasVisible = transportOverlayWasVisible
         transportOverlayWasVisible = transportOverlayVisible
         if (transportOverlayVisible || !wasVisible) return@LaunchedEffect
         requestFocusWithinFrames {
             // Returning true ends the retries when something else now owns focus.
-            if (transportFocusBlocked()) true else containerFocusRequester.requestFocus()
+            when {
+                currentDelayOverlayShown -> subtitleDelaySliderFocusRequester.requestFocus()
+                transportFocusBlocked() -> true
+                else -> containerFocusRequester.requestFocus()
+            }
         }
     }
 
@@ -762,14 +773,6 @@ fun PlayerScreen(
     LaunchedEffect(Unit) {
         if (uiState.error == null) {
             containerFocusRequester.requestFocus()
-        }
-    }
-    LaunchedEffect(uiState.showSubtitleDelayOverlay) {
-        subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SLIDER
-    }
-    LaunchedEffect(uiState.showSubtitleTimingDialog) {
-        if (!uiState.showSubtitleTimingDialog) {
-            subtitleTimingConsumeNextConfirmKeyUp = false
         }
     }
     LaunchedEffect(uiState.showStreamInfoOverlay, uiState.showControls, uiState.showMoreDialog) {
@@ -829,19 +832,6 @@ fun PlayerScreen(
             .focusRequester(containerFocusRequester)
             .focusable(enabled = uiState.error == null)
             .onPreviewKeyEvent { keyEvent ->
-                // Consume the confirm KEY_UP that opened the subtitle timing dialog before
-                // the newly focused "Sync" button can treat it as a second click. Preview
-                // is required: after open, focus moves into the dialog so onKeyEvent on
-                // this container no longer receives the release.
-                if (subtitleTimingConsumeNextConfirmKeyUp &&
-                    keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP &&
-                    (keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
-                        keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_ENTER ||
-                        keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
-                ) {
-                    subtitleTimingConsumeNextConfirmKeyUp = false
-                    return@onPreviewKeyEvent true
-                }
                 if (playPauseConsumeNextConfirmKeyUp &&
                     keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP &&
                     isConfirmKey(keyEvent.nativeKeyEvent.keyCode)
@@ -897,108 +887,13 @@ fun PlayerScreen(
                 true
             }
             .onKeyEvent { keyEvent ->
-                // KEY_UP confirm for Sync Line is consumed in onPreviewKeyEvent so it still
-                // runs after focus moves into the timing dialog.
+                // The overlay's slider and buttons have the focus and answer their own keys. An arrow
+                // key only gets here when a Skip pill or next-episode card took the focus: give it back.
                 if (uiState.showSubtitleDelayOverlay) {
-                    if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
-                        when (subtitleDelayFocusTarget) {
-                            SubtitleDelayFocusTarget.SLIDER -> {
-                                when (keyEvent.nativeKeyEvent.keyCode) {
-                                    KeyEvent.KEYCODE_DPAD_LEFT -> {
-                                        viewModel.onEvent(PlayerEvent.OnAdjustSubtitleDelay(-SUBTITLE_DELAY_STEP_MS))
-                                        return@onKeyEvent true
-                                    }
-                                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                                        viewModel.onEvent(PlayerEvent.OnAdjustSubtitleDelay(SUBTITLE_DELAY_STEP_MS))
-                                        return@onKeyEvent true
-                                    }
-                                    KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                        subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SYNC_LINE
-                                        return@onKeyEvent true
-                                    }
-                                    KeyEvent.KEYCODE_DPAD_CENTER,
-                                    KeyEvent.KEYCODE_ENTER,
-                                    KeyEvent.KEYCODE_NUMPAD_ENTER,
-                                    KeyEvent.KEYCODE_DPAD_UP -> {
-                                        return@onKeyEvent true
-                                    }
-                                }
-                            }
-                            SubtitleDelayFocusTarget.RESET -> {
-                                val towardSyncLine = if (isRtl) {
-                                    KeyEvent.KEYCODE_DPAD_LEFT
-                                } else {
-                                    KeyEvent.KEYCODE_DPAD_RIGHT
-                                }
-                                val awayFromSyncLine = if (isRtl) {
-                                    KeyEvent.KEYCODE_DPAD_RIGHT
-                                } else {
-                                    KeyEvent.KEYCODE_DPAD_LEFT
-                                }
-                                when (keyEvent.nativeKeyEvent.keyCode) {
-                                    KeyEvent.KEYCODE_DPAD_CENTER,
-                                    KeyEvent.KEYCODE_ENTER,
-                                    KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                                        viewModel.onEvent(PlayerEvent.OnResetSubtitleDelay())
-                                        subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SLIDER
-                                        return@onKeyEvent true
-                                    }
-                                    KeyEvent.KEYCODE_DPAD_UP -> {
-                                        subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SLIDER
-                                        return@onKeyEvent true
-                                    }
-                                    towardSyncLine -> {
-                                        subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SYNC_LINE
-                                        return@onKeyEvent true
-                                    }
-                                    KeyEvent.KEYCODE_DPAD_DOWN,
-                                    awayFromSyncLine -> {
-                                        return@onKeyEvent true
-                                    }
-                                }
-                            }
-                            SubtitleDelayFocusTarget.SYNC_LINE -> {
-                                val towardReset = if (isRtl) {
-                                    KeyEvent.KEYCODE_DPAD_RIGHT
-                                } else {
-                                    KeyEvent.KEYCODE_DPAD_LEFT
-                                }
-                                val awayFromReset = if (isRtl) {
-                                    KeyEvent.KEYCODE_DPAD_LEFT
-                                } else {
-                                    KeyEvent.KEYCODE_DPAD_RIGHT
-                                }
-                                when (keyEvent.nativeKeyEvent.keyCode) {
-                                    KeyEvent.KEYCODE_DPAD_CENTER,
-                                    KeyEvent.KEYCODE_ENTER,
-                                    KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                                        subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SLIDER
-                                        // KEY_DOWN open: swallow the trailing KEY_UP so the
-                                        // dialog's Sync control does not treat it as a click.
-                                        subtitleTimingConsumeNextConfirmKeyUp = true
-                                        viewModel.onEvent(PlayerEvent.OnShowSubtitleTimingDialog)
-                                        return@onKeyEvent true
-                                    }
-                                    KeyEvent.KEYCODE_DPAD_UP -> {
-                                        subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SLIDER
-                                        return@onKeyEvent true
-                                    }
-                                    towardReset -> {
-                                        subtitleDelayFocusTarget = SubtitleDelayFocusTarget.RESET
-                                        return@onKeyEvent true
-                                    }
-                                    KeyEvent.KEYCODE_DPAD_DOWN,
-                                    awayFromReset -> {
-                                        return@onKeyEvent true
-                                    }
-                                }
-                            }
+                    if (isDpadDirection(keyEvent.nativeKeyEvent.keyCode)) {
+                        if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                            runCatching { subtitleDelaySliderFocusRequester.requestFocus() }
                         }
-                    }
-                    if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP &&
-                        (keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
-                            keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
-                    ) {
                         return@onKeyEvent true
                     }
                     // Volume and mute belong to the system, and media keys still drive playback (#713).
@@ -1630,11 +1525,7 @@ fun PlayerScreen(
             focusRequester = skipIntroFocusRequester,
             downFocusRequester = if (uiState.showControls) progressBarFocusRequester else null,
             upFocusRequester = if (uiState.showSubtitleDelayOverlay || uiState.showSubtitleTimingDialog) {
-                if (subtitleDelayFocusTarget == SubtitleDelayFocusTarget.RESET) {
-                    subtitleDelayResetFocusRequester
-                } else {
-                    subtitleDelaySyncLineFocusRequester
-                }
+                subtitleDelaySliderFocusRequester
             } else {
                 null
             },
@@ -1934,14 +1825,10 @@ fun PlayerScreen(
             )
         }
 
-        // Subtitle delay overlay (slider, Reset, Sync by line), shown on its own while the
-        // controls are hidden.
+        // Subtitle delay overlay (slider, Reset, Sync by line), shown on its own: the controls
+        // wait until it closes.
         AnimatedVisibility(
-            visible = uiState.showSubtitleDelayOverlay &&
-                !uiState.showControls &&
-                uiState.error == null &&
-                !uiState.showLoadingOverlay &&
-                !uiState.showPauseOverlay,
+            visible = uiState.isSubtitleDelayOverlayVisible,
             enter = fadeIn(animationSpec = tween(FetchMotion.tokens.durations.quick)),
             exit = fadeOut(animationSpec = tween(FetchMotion.tokens.durations.quick)),
             modifier = Modifier
@@ -1951,23 +1838,10 @@ fun PlayerScreen(
         ) {
             SubtitleDelayOverlay(
                 subtitleDelayMs = uiState.subtitleDelayMs,
-                isResetButtonFocused = subtitleDelayFocusTarget == SubtitleDelayFocusTarget.RESET,
-                isSyncLineButtonFocused = subtitleDelayFocusTarget == SubtitleDelayFocusTarget.SYNC_LINE,
-                isSliderFocused = subtitleDelayFocusTarget == SubtitleDelayFocusTarget.SLIDER,
-                resetFocusRequester = subtitleDelayResetFocusRequester,
-                syncLineFocusRequester = subtitleDelaySyncLineFocusRequester,
-                onResetFocused = { subtitleDelayFocusTarget = SubtitleDelayFocusTarget.RESET },
-                onSyncLineFocused = { subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SYNC_LINE },
-                onResetDelay = {
-                    viewModel.onEvent(PlayerEvent.OnResetSubtitleDelay())
-                    subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SLIDER
-                },
-                onOpenSyncByLine = {
-                    subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SLIDER
-                    // Card onClick already runs on confirm KEY_UP — no trailing release
-                    // to swallow. KEY_DOWN open (SYNC_LINE branch above) sets the flag.
-                    viewModel.onEvent(PlayerEvent.OnShowSubtitleTimingDialog)
-                }
+                sliderFocusRequester = subtitleDelaySliderFocusRequester,
+                onAdjustDelay = { deltaMs -> viewModel.onEvent(PlayerEvent.OnAdjustSubtitleDelay(deltaMs)) },
+                onResetDelay = { viewModel.onEvent(PlayerEvent.OnResetSubtitleDelay()) },
+                onOpenSyncByLine = { viewModel.onEvent(PlayerEvent.OnShowSubtitleTimingDialog) }
             )
         }
 
@@ -4299,183 +4173,6 @@ private fun PlayerEngineSwitchIndicator(
     }
 }
 
-private enum class SubtitleDelayFocusTarget {
-    SLIDER,
-    RESET,
-    SYNC_LINE
-}
-
-@Composable
-private fun SubtitleDelayOverlay(
-    subtitleDelayMs: Int,
-    isResetButtonFocused: Boolean,
-    isSyncLineButtonFocused: Boolean,
-    isSliderFocused: Boolean,
-    onResetDelay: () -> Unit,
-    onOpenSyncByLine: () -> Unit,
-    resetFocusRequester: FocusRequester,
-    syncLineFocusRequester: FocusRequester,
-    onResetFocused: () -> Unit = {},
-    onSyncLineFocused: () -> Unit = {}
-) {
-    val fraction = ((subtitleDelayMs - SUBTITLE_DELAY_MIN_MS).toFloat() /
-        (SUBTITLE_DELAY_MAX_MS - SUBTITLE_DELAY_MIN_MS).toFloat()).coerceIn(0f, 1f)
-    val sliderAccent = if (isSliderFocused) FetchTheme.colors.Secondary else FetchTheme.colors.Player.TextSecondary
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth(0.6f)
-            .clip(RoundedCornerShape(FetchTheme.radii.xl))
-            .background(FetchTheme.colors.PlayerOverlay)
-            .padding(horizontal = FetchTheme.spacing.xl, vertical = FetchTheme.spacing.lg)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.player_subtitle_delay),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = FetchTheme.colors.Player.TextPrimary
-            )
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(
-                    text = formatSubtitleDelay(subtitleDelayMs),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = FetchTheme.colors.Player.TextPrimary
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(FetchTheme.spacing.xl)
-        ) {
-            val thumbWidth = 22.dp
-            val thumbOffset = (maxWidth - thumbWidth) * fraction
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(FetchTheme.spacing.xs)
-                    .clip(RoundedCornerShape(FetchTheme.radii.xxs))
-                    .align(AbsoluteAlignment.CenterLeft)
-                    .background(FetchTheme.colors.Player.Track)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                repeat(5) { index ->
-                    val tickHeight = if (index == 2) 13.dp else 9.dp
-                    Box(
-                        modifier = Modifier
-                            .width(FetchTheme.spacing.hairline)
-                            .height(tickHeight)
-                            .background(sliderAccent.copy(alpha = if (isSliderFocused) 0.52f else 0.22f))
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .absoluteOffset(x = thumbOffset)
-                    .align(AbsoluteAlignment.CenterLeft)
-                    .width(thumbWidth)
-                    .height(FetchTheme.spacing.sm)
-                    .clip(RoundedCornerShape(FetchTheme.radii.sm))
-                    .background(sliderAccent.copy(alpha = 0.95f))
-            )
-        }
-
-        Spacer(modifier = Modifier.height(FetchTheme.spacing.lg))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Card(
-                onClick = onResetDelay,
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(resetFocusRequester)
-                    .onFocusChanged { focusState ->
-                        if (focusState.isFocused) {
-                            onResetFocused()
-                        }
-                    },
-                colors = CardDefaults.colors(
-                    containerColor = if (isResetButtonFocused) {
-                        FetchTheme.colors.Player.Focus
-                    } else {
-                        FetchTheme.colors.Player.Control
-                    },
-                    focusedContainerColor = FetchTheme.colors.Player.Focus
-                ),
-                shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.subtitle_delay_reset),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = if (isResetButtonFocused) FetchTheme.colors.Player.OnFocus else FetchTheme.colors.Player.TextPrimary,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Card(
-                onClick = onOpenSyncByLine,
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(syncLineFocusRequester)
-                    .onFocusChanged { focusState ->
-                        if (focusState.isFocused) {
-                            onSyncLineFocused()
-                        }
-                    },
-                colors = CardDefaults.colors(
-                    containerColor = if (isSyncLineButtonFocused) {
-                        FetchTheme.colors.Player.Focus
-                    } else {
-                        FetchTheme.colors.Player.Control
-                    },
-                    focusedContainerColor = FetchTheme.colors.Player.Focus
-                ),
-                shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = FetchTheme.spacing.md, vertical = FetchTheme.spacing.sm),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.player_sync_line),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = if (isSyncLineButtonFocused) FetchTheme.colors.Player.OnFocus else FetchTheme.colors.Player.TextPrimary,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun ErrorOverlay(
     display: PlayerErrorDisplay,
@@ -5032,7 +4729,7 @@ private const val PREFER_NEXT_TIME_VISIBLE_MS = 12_000L
 private const val RESUME_CHOICE_VISIBLE_MS = 20_000L
 private const val PREFER_NEXT_TIME_MAX_AGE_MS = 3 * 60_000L
 
-private fun isConfirmKey(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+internal fun isConfirmKey(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
     keyCode == KeyEvent.KEYCODE_ENTER ||
     keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
 

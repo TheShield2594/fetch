@@ -291,6 +291,14 @@ data class PlayerUiState(
     val showQuickTracks: Boolean get() = activeOverlay == PlayerOverlay.QUICK_TRACKS
     val showSubtitleTimingDialog: Boolean get() = activeOverlay == PlayerOverlay.SUBTITLE_TIMING
     val showSubtitleDelayOverlay: Boolean get() = activeOverlay == PlayerOverlay.SUBTITLE_DELAY
+
+    /**
+     * The delay overlay is on screen. Not tied to [showControls]: Play/Pause turns that on, and
+     * the controls stay away while the overlay is open, so hiding it left neither on screen and
+     * the arrow keys doing nothing.
+     */
+    val isSubtitleDelayOverlayVisible: Boolean
+        get() = showSubtitleDelayOverlay && error == null && !showLoadingOverlay && !showPauseOverlay
     val showSpeedDialog: Boolean get() = activeOverlay == PlayerOverlay.SPEED
     val showMoreDialog: Boolean get() = activeOverlay == PlayerOverlay.MORE
     val showEpisodesPanel: Boolean get() = activeOverlay == PlayerOverlay.EPISODES

@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
@@ -429,6 +431,7 @@ fun HeroContentSection(
                             contentDescription = if (isInLibrary) stringResource(R.string.hero_remove_from_library) else stringResource(R.string.hero_add_to_library),
                             onClick = onToggleLibrary,
                             onLongPress = onLibraryLongPress,
+                            longPressLabel = stringResource(R.string.library_manage_lists),
                             onFocused = onHeroActionFocused,
                             upFocusRequester = actionsUp,
                             label = if (isInLibrary) stringResource(R.string.hero_in_library) else stringResource(R.string.hero_add_to_library)
@@ -593,6 +596,15 @@ private fun HeroMoreMenu(
     }
 }
 
+/** Holding OK or pressing Menu runs [action]; TalkBack needs it as a long click, named [label]. */
+private fun Modifier.longClickAction(label: String?, action: (() -> Unit)?): Modifier =
+    if (action == null) this else semantics {
+        onLongClick(label = label) {
+            action()
+            true
+        }
+    }
+
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun PlayButton(
@@ -633,6 +645,7 @@ internal fun PlayButton(
             }
         },
         modifier = modifier
+            .longClickAction(stringResource(R.string.cd_card_options), onLongPress.takeIf { enabled })
             .onGloballyPositioned { launchBounds[0] = it.boundsInWindow() }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
@@ -769,6 +782,8 @@ private fun ActionIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
+    /** What holding OK does, for TalkBack. */
+    longPressLabel: String? = null,
     enabled: Boolean = true,
     selected: Boolean = false,
     onFocused: () -> Unit = {},
@@ -788,6 +803,7 @@ private fun ActionIconButton(
         }
     }
     val keyModifier = Modifier
+        .longClickAction(longPressLabel, onLongPress.takeIf { enabled })
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .onFocusChanged { state ->
             isFocused = state.isFocused

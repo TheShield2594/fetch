@@ -1162,7 +1162,8 @@ internal fun PlayerRuntimeController.setSubtitleDelayMs(targetMs: Int, showOverl
 internal fun PlayerRuntimeController.scheduleHideSubtitleDelayOverlay() {
     hideSubtitleDelayOverlayJob?.cancel()
     hideSubtitleDelayOverlayJob = scope.launch {
-        delay(SUBTITLE_DELAY_OVERLAY_TIMEOUT_MS)
+        // Longer with a screen reader, as for the controls: hearing the value takes longer.
+        delay(com.fetch.tv.ui.theme.controlsAutoHideDelayMs(SUBTITLE_DELAY_OVERLAY_TIMEOUT_MS, com.fetch.tv.ui.theme.isScreenReaderOn(context)))
         _uiState.update { it.copy(activeOverlay = it.activeOverlay.closing(PlayerOverlay.SUBTITLE_DELAY)) }
     }
 }

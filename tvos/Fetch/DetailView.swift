@@ -855,6 +855,7 @@ struct DetailView: View {
                         Button(item.name) { season = index }
                             .buttonStyle(.bordered)
                             .tint(index == season ? .white : .gray)
+                            .chosen(index == season)
                             .contextMenu { seasonMenu(meta, item) }
                     }
                 }
@@ -893,6 +894,7 @@ struct DetailView: View {
                             Spacer()
                             if episode.watched {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                    .accessibilityLabel(Text("Watched"))
                             }
                         }
                         .padding(12)
@@ -943,6 +945,7 @@ struct DetailView: View {
                         Button(tr("S%@", String(number))) { ratingsSeason = number }
                             .buttonStyle(.bordered)
                             .tint(number == shown ? .white : .gray)
+                            .chosen(number == shown)
                     }
                 }
                 .padding(.vertical, 12)
@@ -1119,16 +1122,10 @@ private struct SimklSheet: View {
                     Text(tr(placement.name)).foregroundStyle(.secondary)
                 }
                 ForEach(placement.choices, id: \.status) { choice in
-                    Button {
+                    TickRow(on: choice.selected) {
                         Task { await apply(choice.status) }
-                    } label: {
-                        HStack {
-                            Text(tr(choice.name))
-                            Spacer()
-                            if choice.selected {
-                                Image(systemName: "checkmark")
-                            }
-                        }
+                    } content: {
+                        Text(tr(choice.name))
                     }
                     .disabled(busy || choice.selected)
                 }
@@ -1184,16 +1181,10 @@ private struct ListsSheet: View {
         NavigationStack {
             List {
                 ForEach(membership.lists, id: \.id) { list in
-                    Button {
+                    TickRow(on: list.contains) {
                         Task { await toggle(list) }
-                    } label: {
-                        HStack {
-                            Text(list.name)
-                            Spacer()
-                            if list.contains {
-                                Image(systemName: "checkmark")
-                            }
-                        }
+                    } content: {
+                        Text(list.name)
                     }
                     .disabled(busy)
                 }
@@ -1325,9 +1316,10 @@ private struct ShuffleSheet: View {
                 Text(verbatim: label)
                 Spacer()
                 if let count { Text(verbatim: "\(count)").foregroundStyle(.secondary) }
-                if includeWatched == all { Image(systemName: "checkmark") }
+                if includeWatched == all { Tick() }
             }
         }
+        .chosen(includeWatched == all)
     }
 
     private func load(again: Bool) async {
@@ -1494,11 +1486,17 @@ private struct WatchedOnSheet: View {
 
     /// One part of the date, changed with Left and Right; never past today.
     private func stepper(_ label: String, _ unit: Calendar.Component, _ format: DateFormatter) -> some View {
-        HStack(spacing: 30) {
+        // Each arrow says what it changes and, once pressed, what that now is.
+        let value = Text(verbatim: format.string(from: day))
+        return HStack(spacing: 30) {
             Text(verbatim: label).frame(width: 200, alignment: .leading)
             Button { move(unit, by: -1) } label: { Image(systemName: "chevron.left") }
-            Text(verbatim: format.string(from: day)).font(.headline).frame(width: 260)
+                .accessibilityLabel(Text(verbatim: tr("Decrease %@", label)))
+                .accessibilityValue(value)
+            value.font(.headline).frame(width: 260)
             Button { move(unit, by: 1) } label: { Image(systemName: "chevron.right") }
+                .accessibilityLabel(Text(verbatim: tr("Increase %@", label)))
+                .accessibilityValue(value)
         }
     }
 

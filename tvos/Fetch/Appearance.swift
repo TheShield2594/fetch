@@ -60,20 +60,16 @@ struct ThemeView: View {
             if let settings {
                 Section {
                     ForEach(store.kit.themeNames, id: \.self) { name in
-                        Button {
+                        TickRow(on: settings.theme == name) {
                             if name == "CUSTOM" {
                                 editing = true
                             } else {
                                 select(name)
                             }
-                        } label: {
+                        } content: {
                             HStack(spacing: 30) {
                                 AccentSwatch(look: store.kit.themeLook(theme: name, customColors: settings.customColors))
                                 Text(themeName(name))
-                                Spacer()
-                                if settings.theme == name {
-                                    Image(systemName: "checkmark").accessibilityLabel(tr("Selected"))
-                                }
                             }
                         }
                     }
@@ -157,12 +153,13 @@ private struct CustomThemeEditor: View {
                                     .frame(width: 60, height: 60)
                                     .overlay {
                                         if colors[gradient ? editingIndex : 1] == swatch {
-                                            Image(systemName: "checkmark").foregroundStyle(.black)
+                                            Tick().foregroundStyle(.black)
                                         }
                                     }
                             }
                             .buttonStyle(.card)
-                            .accessibilityLabel(swatch)
+                            .accessibilityLabel(Text(verbatim: ColourNames.of(swatch)))
+                            .chosen(colors[gradient ? editingIndex : 1] == swatch)
                         }
                     }
                     .padding(.vertical, 12)
@@ -248,13 +245,14 @@ struct AppIconView: View {
                                 HStack {
                                     Text(tr(style.name))
                                     if current == style.icon {
-                                        Image(systemName: "checkmark.circle.fill").accessibilityLabel(tr("Selected"))
+                                        Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
                                     }
                                 }
                                 .padding(.bottom, 12)
                             }
                         }
                         .buttonStyle(.card)
+                        .chosen(current == style.icon)
                     }
                 }
                 if failed {

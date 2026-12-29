@@ -45,16 +45,11 @@ struct CopySettingsView: View {
         List {
             Section {
                 ForEach(sources, id: \.slot) { (profile: ProfileSummary) in
-                    Button {
+                    TickRow(on: source == profile.slot) {
                         source = profile.slot
-                    } label: {
-                        HStack {
-                            Text(verbatim: label(profile))
-                            Spacer()
-                            if source == profile.slot { Image(systemName: "checkmark") }
-                        }
+                    } content: {
+                        Text(verbatim: label(profile))
                     }
-                    .accessibilityAddTraits(source == profile.slot ? .isSelected : [])
                 }
             } header: {
                 Text("Copy from")

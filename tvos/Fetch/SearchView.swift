@@ -124,7 +124,6 @@ struct SearchView: View {
                             .contextMenu {
                                 Button("Remove", role: .destructive) { recent = store.kit.forgetSearch(query: search) }
                             }
-                            .accessibilityHint(Text(tr("Remove %@ from recent searches", search)))
                         }
                     }
                     .padding(.vertical, 20)
@@ -194,15 +193,7 @@ struct SearchView: View {
     private func filterRow(_ filters: [String]) -> some View {
         HStack(spacing: 24) {
             ForEach(filters, id: \.self) { key in
-                Button {
-                    filter = key
-                } label: {
-                    if key == filter {
-                        Label(tr(filterName(key)), systemImage: "checkmark")
-                    } else {
-                        Text(tr(filterName(key)))
-                    }
-                }
+                ChoiceButton(title: tr(filterName(key)), on: key == filter) { filter = key }
             }
         }
         .accessibilityLabel(Text("Filter results"))

@@ -79,7 +79,7 @@ class StatusAnnouncementsTest {
     @Test
     fun `the sources panel says it is loading`() {
         show { SourcesPanel(PlayerUiState(isLoadingSourceStreams = true)) }
-        compose.onNodeWithContentDescription(string(R.string.discover_loading)).assertExists()
+        compose.onNodeWithContentDescription(string(R.string.discover_loading)).assertAnnounced()
     }
 
     @Test

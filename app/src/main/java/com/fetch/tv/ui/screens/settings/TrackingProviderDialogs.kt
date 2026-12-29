@@ -894,8 +894,7 @@ private fun TrackingBrandPrimaryButton(
             if (loading) {
                 LoadingIndicator(
                     modifier = Modifier.size(FetchTheme.sizes.settings.rowIcon),
-                    color = TrackingBrandButtonContent,
-                    contentDescription = null
+                    color = TrackingBrandButtonContent
                 )
             } else {
                 Icon(

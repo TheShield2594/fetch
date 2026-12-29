@@ -134,6 +134,7 @@ struct DetailView: View {
         // wherever it plays, behind the page too.
         .onExitCommand(perform: stopsTrailerInPlace)
         .onPlayPauseCommand(perform: stopsTrailer)
+        .onVoiceOverStart { autoTrailer.stop() }
         .onDisappear {
             autoTrailer.pageClosed()
             bestMatch.pause()

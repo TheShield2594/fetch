@@ -428,8 +428,18 @@ struct YouTubeUpNextView: View {
             // Once the first card has focus and is being read, or the move of focus cuts this off.
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard !Task.isCancelled else { return }
-            PlayerSpeech.announce([heading, next?.title, status].compactMap { $0 }.joined(separator: ". "))
+            announceNext()
         }
+        .onVoiceOverStart {
+            if countsDown { secondsLeft = max(secondsLeft, PlayerSpeech.linger(10)) }
+            announceNext()
+        }
+    }
+
+    /// Not once focus has moved on: what it moved to is being read.
+    private func announceNext() {
+        guard !stopped else { return }
+        PlayerSpeech.announce([heading, next?.title, status].compactMap { $0 }.joined(separator: ". "))
     }
 
     private var heading: String { playlistTitle.map { tr("Next in %@", $0) } ?? tr("Up next") }

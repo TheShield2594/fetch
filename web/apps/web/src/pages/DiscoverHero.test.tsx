@@ -195,6 +195,15 @@ describe("Discover's lead", () => {
     expect(featureList()).toEqual(["Dark", "Fargo"]);
     expect(skeleton()).toBeNull();
   });
+
+  it("draws a rail that has its titles after the grace period, though trending hasn't answered", async () => {
+    vi.mocked(api.getTrending).mockReturnValue(new Promise(() => {}) as never);
+    vi.mocked(api.getAnime).mockResolvedValueOnce({ metas: [DARK] } as never);
+    renderDiscover();
+
+    await screen.findByRole("button", { name: "Open details for Dark" }, { timeout: FEATURE_GRACE_MS + 2000 });
+    expect(skeleton()).not.toBeNull();
+  });
 });
 
 // #1084: a "Because you watched" title leads, saying so, and the slide on

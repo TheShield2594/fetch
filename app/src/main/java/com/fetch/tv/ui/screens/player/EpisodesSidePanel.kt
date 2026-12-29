@@ -407,7 +407,7 @@ private fun EpisodeStreamsView(
                     .padding(vertical = FetchTheme.spacing.xl),
                 contentAlignment = Alignment.Center
             ) {
-                LoadingIndicator()
+                LoadingIndicator(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
 
@@ -575,7 +575,7 @@ private fun EpisodesListView(
                     .padding(vertical = FetchTheme.spacing.xl),
                 contentAlignment = Alignment.Center
             ) {
-                LoadingIndicator()
+                LoadingIndicator(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
 

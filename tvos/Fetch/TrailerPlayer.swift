@@ -163,6 +163,15 @@ enum TrailerMotion {
     }
 }
 
+extension View {
+    /// Runs [action] when VoiceOver is turned on while this is on screen.
+    @MainActor func onVoiceOverStart(perform action: @escaping () -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
+            if UIAccessibility.isVoiceOverRunning { action() }
+        }
+    }
+}
+
 /// A title page's trailer playing by itself, as on the Android TV (`MetaDetailsViewModel`'s idle
 /// timer): once the page's first button has kept focus for the profile's delay, the trailer plays
 /// in place of the page, or behind it when the profile plays trailers in the background. Pressing

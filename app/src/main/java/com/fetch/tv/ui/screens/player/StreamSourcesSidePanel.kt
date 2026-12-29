@@ -338,7 +338,7 @@ internal fun StreamSourcesSidePanel(
                         .padding(vertical = FetchTheme.spacing.xl),
                     contentAlignment = Alignment.Center
                 ) {
-                    LoadingIndicator()
+                    LoadingIndicator(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }
 

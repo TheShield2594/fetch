@@ -1182,6 +1182,7 @@ struct PostPlayView: View {
         .onAppear { playFocused = true }
         .onExitCommand { close() }
         .onPlayPauseCommand(perform: stopsTrailer)
+        .onVoiceOverStart { stopTrailer() }
         .task(id: title.id) {
             guard ratings[title.id] == nil else { return }
             let found = await ratingsOf(title)

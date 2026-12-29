@@ -43,6 +43,7 @@ import {
   type PersonalPick,
   pickFeatureCandidates,
   useFrozenCandidates,
+  FEATURE_GRACE_MS,
 } from "../components/discover/featureCandidates";
 import { DiscoverRail } from "../components/discover/DiscoverRail";
 import { interleave } from "../components/discover/interleave";
@@ -834,8 +835,17 @@ export function DiscoverPage() {
   // start over a second ahead of the lead's picture and hold the connection it
   // then needed, and the title chosen to lead dropped out of its rail on screen.
   // Once drawn they stay: the lead is chosen again when the window changes.
-  // A rail that failed doesn't wait to say so.
-  const leadAnswered = useOnceTrue(!featurePending, profileId);
+  // A rail that failed doesn't wait to say so, and one with titles waits no
+  // longer than the lead itself would: with trending slow there may be no lead.
+  const [railsDueFor, setRailsDueFor] = useState<{ profileId: string | null } | null>(null);
+  const leadAnswered = useOnceTrue(!featurePending || railsDueFor?.profileId === profileId, profileId);
+  const railWaiting =
+    !leadAnswered && [trendingMovies, trendingSeries, anime].some((section) => section.value.length > 0);
+  useEffect(() => {
+    if (!railWaiting) return;
+    const timer = setTimeout(() => setRailsDueFor({ profileId }), FEATURE_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, [railWaiting, profileId]);
 
   // Every title the trending and anime rails were given, which the genre
   // rails leave out (#1297) so a title is offered once.

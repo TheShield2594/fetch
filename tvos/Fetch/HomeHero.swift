@@ -328,7 +328,7 @@ final class HeroTrailerPlayer: ObservableObject {
                let url = URL(string: link) {
                 // Read now, not before the wait: a mute change while looking up must hold.
                 let settings = kit.heroTrailer
-                guard !Task.isCancelled, settings.enabled || settings.inCard else { return }
+                guard !Task.isCancelled, TrailerMotion.allowed, settings.enabled || settings.inCard else { return }
                 start(url: url, muted: settings.muted)
                 return
             }

@@ -94,6 +94,12 @@ struct MPVPlayer: View {
     @State private var lineSyncTask: Task<Void, Never>?
     /// What Sync Line last set ("Sync applied: +1.700s"), shown for a moment.
     @State private var lineSyncNote: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// How a panel comes and goes: up from the bottom, or only a fade with Reduce Motion on.
+    private var panelTransition: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
+    }
 
     private enum Focus: Hashable {
         case player
@@ -132,15 +138,15 @@ struct MPVPlayer: View {
             }
             if let tracks {
                 trackPanel(tracks)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(panelTransition)
             }
             if switching {
                 switchPanel
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(panelTransition)
             }
             if let lineSync {
                 lineSyncPanel(lineSync)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(panelTransition)
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -770,10 +776,34 @@ struct MPVPlayer: View {
         DispatchQueue.main.async { focus = .player }
     }
 
+    /// The Down panel. Its columns share the screen's width while each has room for a track's name;
+    /// with more of them (chapters, Stream info) they keep that width and the panel scrolls sideways.
     private func trackPanel(_ tracks: [MPVTrack]) -> some View {
+        GeometryReader { screen in
+            ScrollView(.horizontal, showsIndicators: false) {
+                trackColumns(tracks, width: panelColumnWidth(in: screen.size.width))
+                    .padding(.horizontal, Self.panelMargin)
+            }
+            // The focused button's lift isn't cut at the panel's edge.
+            .scrollClipDisabled()
+        }
+        .frame(height: 520)
+        .padding(.vertical, 40)
+        .background(.ultraThinMaterial)
+    }
+
+    private static let panelMargin: CGFloat = 80
+    private static let panelGap: CGFloat = 60
+
+    private func panelColumnWidth(in screenWidth: CGFloat) -> CGFloat {
+        let columns = CGFloat(4 + (state.chapters.isEmpty ? 0 : 1) + (streamInfo.isEmpty ? 0 : 1))
+        return max((screenWidth - 2 * Self.panelMargin - Self.panelGap * (columns - 1)) / columns, 355)
+    }
+
+    private func trackColumns(_ tracks: [MPVTrack], width: CGFloat) -> some View {
         let audio = tracks.filter { $0.kind == .audio }
         let subtitles = tracks.filter { $0.kind == .subtitle }
-        return HStack(alignment: .top, spacing: 60) {
+        return HStack(alignment: .top, spacing: Self.panelGap) {
             VStack(alignment: .leading, spacing: 12) {
                 trackColumn("Audio", tracks: audio, empty: state.tracksLoaded ? "No audio tracks" : "Loading tracks…")
                 audioDelayControls
@@ -791,7 +821,7 @@ struct MPVPlayer: View {
                 .focused($focus, equals: .track("audio:night"))
                 boostControls
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(width: width, alignment: .leading)
             VStack(alignment: .leading, spacing: 12) {
                 Text("Subtitles").font(.headline).foregroundStyle(.secondary)
                 ScrollView {
@@ -815,20 +845,16 @@ struct MPVPlayer: View {
                     .padding(.vertical, 8)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            styleColumn
+            .frame(width: width, alignment: .leading)
+            styleColumn.frame(width: width)
             if !state.chapters.isEmpty {
-                chapterColumn
+                chapterColumn.frame(width: width)
             }
-            sleepColumn
+            sleepColumn.frame(width: width)
             if !streamInfo.isEmpty {
-                streamInfoColumn
+                streamInfoColumn.frame(width: width)
             }
         }
-        .frame(maxHeight: 520)
-        .padding(.horizontal, 80)
-        .padding(.vertical, 40)
-        .background(.ultraThinMaterial)
     }
 
     /// The addons' subtitles not yet loaded, the profile's languages first. Choosing one loads it
@@ -1159,14 +1185,14 @@ struct MPVPlayer: View {
                         } else {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(tr(row.label)).font(.caption).foregroundStyle(.secondary)
-                                Text(verbatim: row.value).font(.callout.monospacedDigit()).lineLimit(1)
+                                Text(verbatim: row.value).font(.callout.monospacedDigit())
                             }
                             // Focusable, so the column scrolls with the remote.
-                            .focusable()
+                            .focusableText()
                         }
                     }
                 }
-                .padding(.vertical, 8)
+                .padding(8)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1217,7 +1243,7 @@ struct MPVPlayer: View {
                             closeTracks()
                         } content: {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(chapter.title ?? tr("Chapter %@", String(index + 1))).lineLimit(1)
+                                Text(chapter.title ?? tr("Chapter %@", String(index + 1)))
                                 Text(Self.clock(chapter.time)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                             }
                         }
@@ -1454,7 +1480,7 @@ struct MPVPlayer: View {
                 self.tracks = current.map { $0.choosing(key: key) }
             }
         } content: {
-            Text(label).lineLimit(1)
+            Text(label)
         }
         .focused($focus, equals: .track(key))
     }

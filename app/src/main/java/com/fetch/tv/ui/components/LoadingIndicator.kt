@@ -1,5 +1,9 @@
 package com.fetch.tv.ui.components
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.fetch.tv.R
 import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.ui.theme.accentBrush
 
@@ -26,10 +30,12 @@ import androidx.compose.ui.util.lerp
 
 private val LoadingEasing = CubicBezierEasing(0.333f, 0f, 0.667f, 1f)
 
+/** The spinner. Pass a null [contentDescription] where text beside it already says what is going on. */
 @Composable
 fun LoadingIndicator(
     modifier: Modifier = Modifier,
-    color: Color = Color.Unspecified
+    color: Color = Color.Unspecified,
+    contentDescription: String? = stringResource(R.string.discover_loading)
 ) {
     val brush = if (color == Color.Unspecified) FetchTheme.palette.accentBrush() else SolidColor(color)
     val frame = rememberInfiniteTransition(label = "loading_indicator").animateFloat(
@@ -39,7 +45,7 @@ fun LoadingIndicator(
         label = "loading_frame"
     )
     Box(
-        modifier = modifier,
+        modifier = if (contentDescription == null) modifier else modifier.semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
     ) {
         Spacer(

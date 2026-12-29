@@ -1,6 +1,7 @@
-import { render, act } from "@testing-library/react";
+import { render, act, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useWindowedGrid } from "./useWindowedGrid";
+import { resetPageSettledForTests } from "../utils/pageSettled";
 
 function Grid({ count }: { count: number }) {
   const { gridRef, start, end, style } = useWindowedGrid(count, { threshold: 100 });
@@ -29,15 +30,27 @@ function fakeLayout() {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  resetPageSettledForTests();
   scrollY = 0;
 });
 
 const cells = (container: HTMLElement) => [...container.querySelectorAll("[data-cell]")].map((el) => Number((el as HTMLElement).dataset.cell));
 
 describe("useWindowedGrid", () => {
-  it("draws everything below the threshold", () => {
+  it("draws the rows near the viewport first, then everything below the threshold", async () => {
+    fakeLayout();
+    const { container, getByTestId } = render(<Grid count={80} />);
+    expect(cells(container)).toHaveLength(40);
+    expect(getByTestId("grid").style.paddingBottom).toBe(`${(20 - 10) * 200}px`);
+
+    await waitFor(() => expect(cells(container)).toHaveLength(80));
+    expect(getByTestId("grid").style.paddingBottom).toBe("");
+  });
+
+  it("draws the rest at the first key, without waiting for the page to settle", () => {
     fakeLayout();
     const { container } = render(<Grid count={80} />);
+    act(() => void window.dispatchEvent(new Event("keydown")));
     expect(cells(container)).toHaveLength(80);
   });
 

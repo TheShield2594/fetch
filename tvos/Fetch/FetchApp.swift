@@ -113,13 +113,14 @@ struct FetchApp: App {
 }
 
 /// A Simple profile reads bigger, as on the Android TV (its `SIMPLE_PROFILE_FONT_SCALE`, 1.2):
-/// two Dynamic Type sizes up, about a fifth larger. Anyone else keeps the system's own size.
+/// two Dynamic Type sizes up, about a fifth larger, or the system's own size where that is larger
+/// still. Anyone else keeps the system's own size.
 struct SimpleProfileText: ViewModifier {
     let isSimple: Bool
 
     func body(content: Content) -> some View {
         if isSimple {
-            content.dynamicTypeSize(.xxLarge)
+            content.dynamicTypeSize(.xxLarge...)
         } else {
             content
         }

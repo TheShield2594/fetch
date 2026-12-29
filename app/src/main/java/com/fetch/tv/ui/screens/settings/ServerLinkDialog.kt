@@ -129,7 +129,7 @@ private fun LinkProgress(text: String) {
         horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        LoadingIndicator(modifier = Modifier.size(18.dp))
+        LoadingIndicator(modifier = Modifier.size(18.dp), contentDescription = null)
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,

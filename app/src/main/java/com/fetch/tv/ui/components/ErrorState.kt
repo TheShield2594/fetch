@@ -9,6 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.fetch.tv.ui.theme.FetchPrimitives
 import com.fetch.tv.ui.theme.FetchTheme
 
@@ -77,7 +80,9 @@ fun ErrorState(
             text = presentation.annotated,
             style = if (presentation.details != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
             color = if (presentation.details != null) FetchTheme.colors.TextPrimary else FetchTheme.colors.TextSecondary,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            // Focus goes to Retry, so this is how TalkBack says what went wrong.
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
         // The technical why (which addon, which id) for whoever runs the setup, one press away
         // rather than in front of everyone.
@@ -87,7 +92,8 @@ fun ErrorState(
                 text = presentation.details,
                 style = MaterialTheme.typography.bodyMedium,
                 color = FetchTheme.colors.TextTertiary,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
         Spacer(modifier = Modifier.height(FetchTheme.spacing.xl))

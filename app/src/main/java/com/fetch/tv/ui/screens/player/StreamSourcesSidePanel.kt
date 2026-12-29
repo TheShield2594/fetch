@@ -6,6 +6,9 @@
 package com.fetch.tv.ui.screens.player
 
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.fetch.tv.ui.components.focusRequesterFor
 import com.fetch.tv.ui.theme.FetchMotion
 import androidx.compose.animation.AnimatedVisibility
@@ -335,13 +338,14 @@ internal fun StreamSourcesSidePanel(
                         .padding(vertical = FetchTheme.spacing.xl),
                     contentAlignment = Alignment.Center
                 ) {
-                    LoadingIndicator()
+                    LoadingIndicator(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }
 
             uiState.sourceStreamsError != null -> {
                 Text(
                     text = uiState.sourceStreamsError,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyLarge,
                     color = FetchTheme.colors.Player.TextSecondary
                 )
@@ -350,6 +354,7 @@ internal fun StreamSourcesSidePanel(
             uiState.sourceFilteredStreams.isEmpty() -> {
                 Text(
                     text = stringResource(R.string.sources_no_streams),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyLarge,
                     color = FetchTheme.colors.Player.TextTertiary
                 )

@@ -1,5 +1,8 @@
 package com.fetch.tv.ui.screens.player
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.fetch.tv.ui.theme.FetchMotion
 import com.fetch.tv.ui.theme.FetchTheme
 
@@ -241,7 +244,7 @@ fun LoadingOverlay(
                             modifier = Modifier.size(180.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            LoadingIndicator()
+                            if (message.isNullOrBlank()) LoadingIndicator() else LoadingIndicator(contentDescription = null)
                         }
                     }
 
@@ -281,7 +284,9 @@ fun LoadingOverlay(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = FetchTheme.colors.Player.TextTertiary,
                                         textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .semantics { liveRegion = LiveRegionMode.Polite }
                                     )
                                 }
                             }

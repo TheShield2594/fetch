@@ -125,6 +125,7 @@ struct HomeView: View {
             heroTrailer.stop()
             commitRemoval()
         }
+        .onVoiceOverStart { heroTrailer.stop() }
         .task(id: "\(store.currentSlot)-\(store.isSimple)-\(store.resumeCount)-\(store.traktConnected)-\(store.mdbListConnected)") {
             await loadSimpleWatchlist()
         }

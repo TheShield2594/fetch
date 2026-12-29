@@ -1468,7 +1468,7 @@ private fun CountBadge(
         modifier = Modifier
             .background(
                 color = if (selected) {
-                    FetchTheme.colors.Player.ControlSelected
+                    FetchTheme.colors.SelectedRowChip
                 } else {
                     FetchTheme.colors.Secondary.copy(alpha = 0.85f)
                 },
@@ -1490,7 +1490,7 @@ private fun SourceChip(label: String, selected: Boolean = false) {
         modifier = Modifier
             .background(
                 if (selected) {
-                    FetchTheme.colors.OnSecondary.copy(alpha = 0.14f)
+                    FetchTheme.colors.SelectedRowChip
                 } else {
                     FetchTheme.colors.Player.Control
                 },
@@ -1513,7 +1513,7 @@ private fun SourceChip(label: String, selected: Boolean = false) {
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = if (selected) {
-                FetchTheme.colors.OnSecondary.copy(alpha = 0.9f)
+                FetchTheme.colors.OnSelectedRow
             } else {
                 FetchTheme.colors.Player.TextTertiary
             }
@@ -1533,7 +1533,7 @@ private fun OverlayLoadingCard(text: String) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            LoadingIndicator(modifier = Modifier.size(FetchTheme.spacing.xl))
+            LoadingIndicator(modifier = Modifier.size(FetchTheme.spacing.xl), contentDescription = null)
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,

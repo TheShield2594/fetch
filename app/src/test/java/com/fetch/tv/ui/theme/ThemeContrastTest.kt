@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.fetch.tv.domain.model.AppTheme
+import com.fetch.tv.domain.model.CustomThemeColors
 import com.fetch.tv.ui.screens.detail.episodeRatingChipColor
 import com.fetch.tv.ui.screens.detail.episodeRatingChipTextColor
 import org.junit.Assert.fail
@@ -43,6 +44,18 @@ class ThemeContrastTest {
                 }
             }
         }.distinct()
+        if (failures.isNotEmpty()) fail("Below ${MIN_RATIO}:1\n" + failures.joinToString("\n"))
+    }
+
+    @Test
+    fun `text on a selected player row meets WCAG AA for any custom accent`() {
+        val steps = listOf(0x00, 0x33, 0x66, 0x99, 0xCC, 0xFF)
+        val failures = steps.flatMap { r -> steps.flatMap { g -> steps.map { b -> (r shl 16) or (g shl 8) or b } } }.mapNotNull { rgb ->
+            val scheme = FetchColorScheme(ThemeColors.getColorPalette(AppTheme.CUSTOM, CustomThemeColors.solid(rgb)), false, false, false)
+            val muted = contrast(scheme.OnSelectedRowMuted, scheme.SelectedRow, scheme.Background)
+            val chip = contrast(scheme.OnSelectedRow, scheme.SelectedRowChip, scheme.SelectedRow)
+            if (minOf(muted, chip) < MIN_RATIO) String.format(Locale.US, "#%06X: muted %.2f:1, chip %.2f:1", rgb, muted, chip) else null
+        }
         if (failures.isNotEmpty()) fail("Below ${MIN_RATIO}:1\n" + failures.joinToString("\n"))
     }
 

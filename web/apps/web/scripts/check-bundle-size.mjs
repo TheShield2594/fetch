@@ -21,8 +21,10 @@ import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const BUDGET_KB = {
-  // The entry script alone.
-  entry: 135,
+  // The entry script alone. 36, from 135 (#1735): the Shelf's page is its own
+  // chunk now, and the entry measures 34.1 kB. The old budget dated from before
+  // the vendor split and would have passed anything.
+  entry: 36,
   // Entry plus every modulepreload: everything fetched before the first paint.
   // 148: the shell fixes in #1058/#1062/#1064/#1066/#1067/#1068 add real UI to the
   // top bar, the rail and the update prompt, and 146.5 had no slack left — main
@@ -66,7 +68,11 @@ const BUDGET_KB = {
   // 172.04 kB (176,166 B), 38 bytes over. The router is on the cold start by
   // design (it renders the shell), so a patch release of it is not a leak to
   // chase. Raised with room for one more change of that size.
-  initial: 173,
+  // 152: down on purpose (#1735). The Shelf left the entry for a chunk of its
+  // own, which index.html starts early, so the other pages no longer download
+  // it first: 172.3 kB in 13 files became 149.4 kB in 8. Lower it again with
+  // each gain.
+  initial: 152,
 };
 
 // Chunk names that must never be on the cold-start path. A chunk is named after

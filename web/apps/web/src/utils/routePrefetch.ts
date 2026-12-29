@@ -3,7 +3,7 @@ import { PAGE_SIZE as HISTORY_PAGE_SIZE } from "../pages/history-paging";
 import { cacheKeys, type AnyCacheKey } from "./cacheKeys";
 import { whenPageSettled } from "./pageSettled";
 
-// Every route but Discover is code-split, so the first visit to one spends
+// Every route is code-split, so the first visit to one spends
 // a network round trip fetching its chunk *before* the page mounts and can even
 // start requesting data. That round trip is what the spinner after a nav click
 // mostly is, and it is entirely avoidable: the chunk can be in memory before the
@@ -18,12 +18,7 @@ import { whenPageSettled } from "./pageSettled";
 // named export straight out of a prefetch loader in `lazy()`.
 type Loader = () => Promise<unknown>;
 
-// The Shelf ("/") has no loader on purpose. App.tsx imports it statically — it
-// is the landing route, so it ships in the entry bundle — and a dynamic import
-// of a statically-imported module can't be split out, so Rollup folds the chunk
-// back in and warns about the mixed import for every build. There is nothing to
-// prefetch: the code is already loaded before any nav link exists to hover.
-
+export const loadShelfPage = () => import("../pages/ShelfPage");
 export const loadSearchPage = () => import("../pages/SearchPage");
 export const loadDiscoverPage = () => import("../pages/DiscoverPage");
 export const loadListsPage = () => import("../pages/ListsPage");
@@ -118,6 +113,7 @@ const ROUTE_DATA_WARMERS: Record<string, (scope: string) => Promise<void>> = {
 
 /** Keyed by the `to` of every nav link that points at a code-split route. */
 const ROUTE_LOADERS: Record<string, Loader> = {
+  "/": loadShelfPage,
   "/search": loadSearchPage,
   "/discover": loadDiscoverPage,
   "/lists": loadListsPage,

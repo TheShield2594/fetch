@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin, type Rolldown } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import packageJson from "./package.json";
@@ -97,6 +97,7 @@ const inlineThemeInit = {
 
 /** The pages index.html gives a head start, by route: the same modules App.tsx loads for them. */
 const PAGE_MODULES: Record<string, string> = {
+  "/": "ShelfPage",
   "/search": "SearchPage",
   "/discover": "DiscoverPage",
   "/lists": "ListsPage",
@@ -134,6 +135,36 @@ const pageCode: Plugin = {
       return html.replace(slot, () => JSON.stringify(Object.fromEntries(pages)));
     },
   },
+};
+
+/**
+ * The chunk for a module more than one page uses. Left to itself the bundler
+ * makes a file for every different set of users, so a page was up to thirty
+ * requests, most under 1 kB, and over HTTP/1.1 a browser makes six at a time.
+ *
+ * A module goes with the others used by the same page or two; from three pages
+ * on, with everything that common. What a module imports is used by at least the
+ * same pages, so these chunks never import each other in a circle. Left to the
+ * bundler (undefined): what the app's entry loads, which is there before any
+ * page, what one page alone uses, and what a page shares only with something
+ * smaller, such as a menu, that would then download the page's parts too.
+ */
+const pageParts = (id: string, chunks: Rolldown.ChunkingContext): string | undefined => {
+  const seen = new Set([id]);
+  const roots: string[] = [];
+  // A Set visits what is added to it on the way.
+  for (const module of seen) {
+    const info = chunks.getModuleInfo(module);
+    if (!info) return undefined;
+    if (info.isEntry) return undefined;
+    if (info.dynamicImporters.length > 0) roots.push(module);
+    for (const importer of info.importers) seen.add(importer);
+  }
+  if (roots.length < 2) return undefined;
+  const pages = Object.values(PAGE_MODULES).filter((name) => roots.some((root) => root.endsWith(`/src/pages/${name}.tsx`)));
+  if (pages.length >= 3) return "page-parts";
+  if (pages.length === 0 || (pages.length === 1 && !roots.every((root) => root.includes("/src/pages/")))) return undefined;
+  return `${pages.join("-")}-parts`;
 };
 
 const LICENSES_FILE = "licenses.txt";
@@ -296,6 +327,13 @@ export default defineConfig({
               name: "vendor",
               test: /[\\/]node_modules[\\/](react|react-dom|react-router|scheduler|cookie|set-cookie-parser)[\\/]/,
               priority: 10,
+            },
+            // What pages share, in a few files rather than one per component.
+            // Without their dependencies: those can be what the entry loads.
+            {
+              name: pageParts,
+              test: /[\\/](apps[\\/]web[\\/]src|packages[\\/]shared)[\\/]/,
+              includeDependenciesRecursively: false,
             },
             // Named so the service worker's precache can leave it out (see
             // globIgnores above); src/sentry.ts loads it only with a DSN set.

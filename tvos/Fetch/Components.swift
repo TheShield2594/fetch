@@ -90,6 +90,42 @@ extension View {
     func cardPicture() -> some View { modifier(CardPicture()) }
 }
 
+/// One line at the usual text size, two at a larger one, where one would cut more of the text off.
+private struct LabelLines: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content.lineLimit(typeSize > .xLarge ? 2 : 1)
+    }
+}
+
+/// Text that takes focus only so the remote can scroll to it, with a ring while it has it: tvOS
+/// draws nothing of its own on a plain `focusable()`.
+private struct FocusableText: ViewModifier {
+    let cornerRadius: CGFloat
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focusable()
+            .focused($focused)
+            .overlay {
+                // Outside the text's own edge, so a chip's colour never touches the ring.
+                RoundedRectangle(cornerRadius: cornerRadius + 6)
+                    .stroke(.white, lineWidth: 4)
+                    .padding(-6)
+                    .opacity(focused ? 1 : 0)
+            }
+    }
+}
+
+extension View {
+    func labelLines() -> some View { modifier(LabelLines()) }
+
+    /// Use this, not a bare `focusable()`, on text that only shows something.
+    func focusableText(cornerRadius: CGFloat = 8) -> some View { modifier(FocusableText(cornerRadius: cornerRadius)) }
+}
+
 /// A movie's full release date in the Apple TV's language ("15 March 2024"), from an addon's
 /// `released` (yyyy-MM-dd, maybe with a time), as the Android TV shows it with "Full release
 /// date" on; nil when it can't be read.
@@ -212,13 +248,13 @@ struct PosterCard: View {
             if labels {
                 Text(name)
                     .font(.caption)
-                    .lineLimit(1)
+                    .labelLines()
                     .frame(width: width, alignment: .leading)
                 if let caption {
                     Text(caption)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .labelLines()
                         .frame(width: width, alignment: .leading)
                 }
             }
@@ -320,13 +356,13 @@ struct LandscapeCard: View {
             if labels {
                 Text(verbatim: meta.name)
                     .font(.caption)
-                    .lineLimit(1)
+                    .labelLines()
                     .frame(width: width, alignment: .leading)
                 if let caption {
                     Text(verbatim: caption)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .labelLines()
                         .frame(width: width, alignment: .leading)
                 }
             }

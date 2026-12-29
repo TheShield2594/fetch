@@ -217,7 +217,7 @@ com/fetch/tv/ui/screens/player/StreamInfoOverlay.kt|ALPHA|2
 com/fetch/tv/ui/screens/player/StreamInfoOverlay.kt|DP|12
 com/fetch/tv/ui/screens/player/StreamInfoOverlay.kt|FOCUS_SCALE|1
 com/fetch/tv/ui/screens/player/StreamSourcesSidePanel.kt|DP|1
-com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|ALPHA|5
+com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|ALPHA|3
 com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|DP|21
 com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|FOCUS_SCALE|7
 com/fetch/tv/ui/screens/player/SubtitleSelectionOverlay.kt|SPACING_AS_STROKE|2
@@ -225,7 +225,6 @@ com/fetch/tv/ui/screens/player/SubtitleTimingDialog.kt|ALPHA|1
 com/fetch/tv/ui/screens/player/SubtitleTimingDialog.kt|DP|9
 com/fetch/tv/ui/screens/player/SubtitleTimingDialog.kt|FOCUS_SCALE|1
 com/fetch/tv/ui/screens/player/SubtitleTimingDialog.kt|SPACING_AS_STROKE|3
-com/fetch/tv/ui/screens/player/autosync/AutoSyncSyncedLabel.kt|ALPHA|2
 com/fetch/tv/ui/screens/player/autosync/AutoSyncSyncedLabel.kt|DP|3
 com/fetch/tv/ui/screens/profile/ProfileLimitsDialog.kt|DP|2
 com/fetch/tv/ui/screens/profile/ProfileSelectionScreen.kt|ALPHA|17

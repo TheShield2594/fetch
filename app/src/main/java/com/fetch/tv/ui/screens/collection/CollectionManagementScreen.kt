@@ -509,7 +509,7 @@ private fun ImportContent(
 
                         if (isLoadingImport) {
                             Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
-                            LoadingIndicator()
+                            LoadingIndicator(contentDescription = null)
                         }
                     }
                 }

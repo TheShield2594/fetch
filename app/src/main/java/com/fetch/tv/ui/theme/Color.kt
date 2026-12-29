@@ -3,6 +3,7 @@ package com.fetch.tv.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 
 @Immutable
 data class FetchSurfaceColors(
@@ -173,8 +174,18 @@ class FetchColorScheme(
      */
     val SelectedRow = Secondary
     val OnSelectedRow = OnSecondary
-    /** Secondary lines (language, codec, source) on a [SelectedRow]. */
+    /** Secondary lines (language, codec, source) on a [SelectedRow]: muted only where that still reads. */
     val OnSelectedRowMuted = OnSecondary.copy(alpha = 0.72f)
+        .takeIf { contrastRatio(it.compositeOver(SelectedRow), SelectedRow) >= MIN_TEXT_CONTRAST }
+        ?: OnSelectedRow
+    /**
+     * Fill of a chip or count badge on a [SelectedRow], labelled in [OnSelectedRow]. A tint of the
+     * label, except where that brings the fill too close to the label (white on Fetch red): there
+     * it is tinted the other way.
+     */
+    val SelectedRowChip = OnSecondary.copy(alpha = 0.14f)
+        .takeIf { contrastRatio(OnSelectedRow, it.compositeOver(SelectedRow)) >= MIN_TEXT_CONTRAST }
+        ?: (if (OnSelectedRow.luminance() > 0.5f) FetchPrimitives.black else FetchPrimitives.white).copy(alpha = 0.22f)
     val FocusScrim = FetchPrimitives.black.copy(alpha = 0.32f)
 
     val Rating = FetchPrimitives.rating
@@ -324,6 +335,8 @@ class FetchColorScheme(
             add(FetchContrastPair(OnPrimary, Primary, "onPrimary on primary"))
             add(FetchContrastPair(OnSecondary, Secondary, "onSecondary on secondary"))
             add(FetchContrastPair(OnSecondaryVariant, SecondaryVariant, "onSecondaryVariant on secondaryVariant"))
+            add(FetchContrastPair(OnSelectedRowMuted, SelectedRow, "onSelectedRowMuted on selectedRow"))
+            add(FetchContrastPair(OnSelectedRow, SelectedRowChip.compositeOver(SelectedRow), "onSelectedRow on selectedRowChip"))
             add(FetchContrastPair(FocusContent, FocusBackground, "focusContent on focusBackground"))
             add(FetchContrastPair(OnHighlight, Highlight, "onHighlight on highlight"))
             // A selected option chip (the collection editors): the accent at 30% over a card, labelled in TextPrimary.

@@ -446,7 +446,7 @@ internal fun TrackingDeviceAuthContent(
                 ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LoadingIndicator(modifier = Modifier.size(28.dp))
+                LoadingIndicator(modifier = Modifier.size(28.dp), contentDescription = null)
                 Text(
                     text = stringResource(R.string.tracking_connecting_provider, providerName),
                     style = MaterialTheme.typography.bodyMedium,
@@ -492,7 +492,7 @@ internal fun TrackingDeviceAuthContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isPolling && errorMessage == null) {
-                LoadingIndicator(modifier = Modifier.size(18.dp))
+                LoadingIndicator(modifier = Modifier.size(18.dp), contentDescription = null)
             }
             Text(
                 text = visibleStatus,

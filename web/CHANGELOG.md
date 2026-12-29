@@ -12,6 +12,12 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+### Changed
+
+- **Discover, Lists and TV open sooner on a slow phone.** Each page is a few larger files instead of up to twenty-two small ones, and the Shelf's code no longer downloads before every other page.
+- **Discover draws its lead before the rows under it.** The rows' posters used to load first and hold up the lead's picture.
+- **A library of up to 240 titles draws faster.** The Shelf draws the rows near the screen first and the rest a moment later.
+
 ## [2.0.0-beta.8] - 2026-12-27
 
 No website changes. Released with the TV app.

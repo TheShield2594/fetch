@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.tv.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -347,6 +349,7 @@ private fun GuideFilters(
         if (state.genreWidened && state.selectedGenre != null) {
             Text(
                 text = stringResource(R.string.live_tv_genre_widened, state.selectedGenre),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall,
                 color = FetchTheme.colors.TextSecondary
             )
@@ -453,6 +456,7 @@ private fun LiveTvGuide(
                         ) {
                             Text(
                                 text = stringResource(R.string.live_tv_guide_failed),
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = FetchTheme.colors.TextSecondary
                             )
@@ -864,7 +868,12 @@ private fun ProgramDetailDialog(
                 }
             }
             record.error?.let {
-                Text(text = stringResource(it), style = MaterialTheme.typography.bodySmall, color = FetchTheme.colors.Error)
+                Text(
+                    text = stringResource(it),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FetchTheme.colors.Error
+                )
             }
         }
     }

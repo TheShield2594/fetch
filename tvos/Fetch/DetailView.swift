@@ -130,9 +130,11 @@ struct DetailView: View {
                 autoTrailer.candidatesChanged(kit: store.kit, ytIds: ids, settings: store.kit.trailerAutoplay)
             }
         }
-        // While it plays in place of the page, Back and Play/Pause stop it rather than act.
+        // While it plays in place of the page, Back stops it rather than act. Play/Pause stops it
+        // wherever it plays, behind the page too.
         .onExitCommand(perform: stopsTrailerInPlace)
-        .onPlayPauseCommand(perform: stopsTrailerInPlace)
+        .onPlayPauseCommand(perform: stopsTrailer)
+        .onVoiceOverStart { autoTrailer.stop() }
         .onDisappear {
             autoTrailer.pageClosed()
             bestMatch.pause()
@@ -275,6 +277,11 @@ struct DetailView: View {
     private var stopsTrailerInPlace: (() -> Void)? {
         guard autoTrailer.mode == .inPlace else { return nil }
         return { autoTrailer.interacted() }
+    }
+
+    private var stopsTrailer: (() -> Void)? {
+        guard autoTrailer.mode != .off else { return nil }
+        return { autoTrailer.stop() }
     }
 
     /// The backdrop, or the trailer playing by itself in its place (shaded as the backdrop is
@@ -960,7 +967,7 @@ struct DetailView: View {
                     .foregroundStyle(Color(argb: chip.textColor))
                     .frame(width: 130, height: 80)
                     .background(Color(argb: chip.color), in: RoundedRectangle(cornerRadius: 12))
-                    .focusable()
+                    .focusableText(cornerRadius: 12)
                 }
             }
         }

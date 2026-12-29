@@ -92,7 +92,7 @@ internal fun PhoneAddonConfirmContent(
         // Back is already ignored then: rejectPendingAddon() skips a request that is installing.
         SettingsDialogActionRow {
             if (request.installing) {
-                LoadingIndicator(modifier = Modifier.size(18.dp))
+                LoadingIndicator(modifier = Modifier.size(18.dp), contentDescription = null)
             }
             SettingsDialogActionButton(
                 text = stringResource(R.string.phone_addon_decline),

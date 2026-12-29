@@ -7,6 +7,8 @@ package com.fetch.tv.ui.screens.player
 
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import com.fetch.tv.ui.components.focusRequesterFor
 import com.fetch.tv.ui.theme.FetchMotion
 import android.view.KeyEvent
@@ -405,13 +407,14 @@ private fun EpisodeStreamsView(
                     .padding(vertical = FetchTheme.spacing.xl),
                 contentAlignment = Alignment.Center
             ) {
-                LoadingIndicator()
+                LoadingIndicator(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
 
         uiState.episodeStreamsError != null -> {
             Text(
                 text = uiState.episodeStreamsError,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyLarge,
                 color = FetchTheme.colors.Player.TextSecondary
             )
@@ -420,6 +423,7 @@ private fun EpisodeStreamsView(
         uiState.episodeFilteredStreams.isEmpty() -> {
             Text(
                 text = stringResource(R.string.episodes_panel_no_streams),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyLarge,
                 color = FetchTheme.colors.Player.TextTertiary
             )
@@ -571,13 +575,14 @@ private fun EpisodesListView(
                     .padding(vertical = FetchTheme.spacing.xl),
                 contentAlignment = Alignment.Center
             ) {
-                LoadingIndicator()
+                LoadingIndicator(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
 
         uiState.episodesError != null -> {
             Text(
                 text = uiState.episodesError,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyLarge,
                 color = FetchTheme.colors.Player.TextSecondary
             )
@@ -586,6 +591,7 @@ private fun EpisodesListView(
         uiState.episodes.isEmpty() -> {
             Text(
                 text = stringResource(R.string.episodes_panel_no_episodes),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyLarge,
                 color = FetchTheme.colors.Player.TextTertiary
             )

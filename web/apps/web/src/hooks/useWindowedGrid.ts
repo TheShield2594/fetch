@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
+import { whenPageSettled } from "../utils/pageSettled";
 
 /**
  * Renders only the rows of a grid near the viewport, once there are enough of
@@ -17,9 +27,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
  * without restating them. Until that first measure (and in a test, where
  * nothing has a size) it draws the first `initialCount` cells.
  *
- * Below `threshold` items it is off and the whole grid is drawn: a few hundred
- * cells cost little, and a complete grid is one that find-in-page and a
- * screen reader's list of links can see all of.
+ * Up to `threshold` items the whole grid is drawn: a few hundred cells cost
+ * little, and a complete grid is one that find-in-page and a screen reader's
+ * list of links can see all of. Not in the first frame, though, where they cost
+ * a phone most of its first render: that has the rows near the viewport too,
+ * with the page at its full height, and the rest follow once the page has
+ * settled or at the first tap or key.
+ *
+ * `initialCount` is a phone's screenful. It is drawn to be measured, so more of
+ * it is laid out for nothing; a wider screen fills its window before it paints.
  */
 
 type Layout = { columns: number; rowHeight: number };
@@ -28,17 +44,28 @@ const OVERSCAN_PX = 1200;
 
 export function useWindowedGrid(
   count: number,
-  { threshold = 240, initialCount = 60 }: { threshold?: number; initialCount?: number } = {}
+  { threshold = 240, initialCount = 24 }: { threshold?: number; initialCount?: number } = {}
 ): {
   gridRef: RefObject<HTMLDivElement | null>;
   start: number;
   end: number;
   style: CSSProperties | undefined;
 } {
-  const enabled = count > threshold;
+  const [complete, setComplete] = useState(false);
+  const enabled = count > (complete ? threshold : Math.min(initialCount, threshold));
   const gridRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [rows, setRows] = useState<{ first: number; last: number } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    whenPageSettled(() => {
+      if (live) startTransition(() => setComplete(true));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const measure = useCallback(() => {
     const grid = gridRef.current;

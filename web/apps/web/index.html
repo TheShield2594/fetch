@@ -223,6 +223,19 @@
             "x-profile-id": profileId,
           };
 
+          // The page's code first: nothing is drawn without it. It doesn't hold
+          // up the app's own bundle, which the browser finds further down the
+          // page while it waits for config.js, before this runs. After the
+          // answers and at low priority, it came last, behind what the shell
+          // loads for itself.
+          for (var j = 0; code && j < code.length; j++) {
+            var link = document.createElement("link");
+            link.rel = "modulepreload";
+            link.crossOrigin = "";
+            link.href = "/assets/" + code[j];
+            document.head.appendChild(link);
+          }
+
           // The shell asks for these two on every page, and the TV and Settings
           // pages show nothing until they know the profile isn't a child's.
           var paths = ["/profiles", "/auth/me"].concat(page ? page(profileId) : []);
@@ -270,17 +283,6 @@
           window.__FETCH_PRELOAD__ = preloaded;
           // Whose answers these are: api/client.ts leaves them once it isn't them.
           window.__FETCH_PRELOAD_FOR__ = sessionId + " " + profileId;
-
-          // After the requests above, which are small, and at low priority: the
-          // app's own bundle is needed first.
-          for (var j = 0; code && j < code.length; j++) {
-            var link = document.createElement("link");
-            link.rel = "modulepreload";
-            link.crossOrigin = "";
-            link.setAttribute("fetchpriority", "low");
-            link.href = "/assets/" + code[j];
-            document.head.appendChild(link);
-          }
         } catch {
           // Private-mode localStorage, a blocked fetch, anything at all — startup
           // matters more than this optimisation.

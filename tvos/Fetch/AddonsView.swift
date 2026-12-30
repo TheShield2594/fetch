@@ -98,6 +98,7 @@ struct AddonsView: View {
                     .disabled(installing || link.isEmpty)
                     if let error = store.installError {
                         Text(error).foregroundStyle(.red)
+                            .announced(error)
                     }
                 }
             }

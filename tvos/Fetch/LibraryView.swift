@@ -82,6 +82,7 @@ struct LibraryView: View {
                     }
                     if let actionError {
                         Text(verbatim: actionError).foregroundStyle(.red)
+                            .announced(actionError)
                     }
                     grid
                 }

@@ -192,6 +192,7 @@ struct ProfileEditorView: View {
                 .disabled(saving || draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 if let message {
                     Text(message).foregroundStyle(.red)
+                        .announced(message)
                 }
                 if !draft.isNew && !draft.isPrimary && !draft.isOpen {
                     Button("Delete profile", role: .destructive) { confirmDelete = true }
@@ -487,6 +488,7 @@ struct ProfilePinForm: View {
             }
             if let message {
                 Text(message).foregroundStyle(.red).multilineTextAlignment(.center)
+                    .announced(message)
             }
             HStack(spacing: 40) {
                 Button("OK") { Task { await submit() } }.disabled(working)

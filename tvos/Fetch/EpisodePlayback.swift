@@ -139,6 +139,7 @@ struct EpisodePlayback: View {
                 .padding(80)
             }
         }
+        .announced(status)
         .onAppear {
             if playing == nil && choosing == nil && finding == nil && tuning == nil && retrying == nil && failure == nil && blocked == nil {
                 AudioBoost.begin()
@@ -169,6 +170,18 @@ struct EpisodePlayback: View {
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
             }
         }
+    }
+
+    /// What shows in the player's place, for VoiceOver, in the order [body] picks it. The limit
+    /// screen says its own.
+    private var status: String? {
+        if playing != nil || choosing != nil || recommending != nil { return nil }
+        if let finding { return tr("Finding a source for %@…", "S\(finding.season) E\(finding.episode)") }
+        if retrying != nil { return tr("Trying another source…") }
+        if let tuning { return reconnecting ? tr("Reconnecting to %@…", tuning.name) : tr("Finding a source for %@…", tuning.name) }
+        if blocked != nil { return nil }
+        guard let failure else { return nil }
+        return (failureTitle ?? tr("Couldn't play the next episode")) + ". " + tr(failure)
     }
 
     /// Opens the title in the player.
@@ -700,6 +713,7 @@ struct ScreenTimeLimitView: View {
             }
         }
         .padding(80)
+        .announced(tr("That’s all for today") + ". " + (choosing ? tr("How much more time?") : EpisodePlayback.message(for: block)))
         .fullScreenCover(item: $asking) { request in
             PinEntryView(profile: request.profile, purpose: .parent) {
                 asking = nil

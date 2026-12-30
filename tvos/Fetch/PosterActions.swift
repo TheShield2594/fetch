@@ -141,6 +141,7 @@ struct RatingSheet: View {
             }
             if let message {
                 Text(message).foregroundStyle(.secondary)
+                    .announced(message)
             } else if current == nil {
                 ProgressView()
             }
@@ -176,7 +177,8 @@ struct RatingSheet: View {
             current = try await store.kit.rate(type: type, id: id, name: name, rating: score)
             changed(score)
             message = score > 0 ? tr("Rated %@/10", "\(score)") : tr("Rating removed")
-            try? await Task.sleep(nanoseconds: 800_000_000)
+            // Longer with VoiceOver, so the result is heard before the sheet goes.
+            try? await Task.sleep(nanoseconds: UIAccessibility.isVoiceOverRunning ? 4_000_000_000 : 800_000_000)
             dismiss()
         } catch is CancellationError {
             return
@@ -218,6 +220,7 @@ struct TitleListsSheet: View {
                 }
                 if let error {
                     Text(error).foregroundStyle(.red)
+                        .announced(error)
                 }
             }
             .navigationTitle(Text(verbatim: name))

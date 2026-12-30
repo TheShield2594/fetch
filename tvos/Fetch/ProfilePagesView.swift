@@ -186,6 +186,7 @@ struct TitleApprovalSheet: View {
             }
             if let message {
                 Text(message).foregroundStyle(.red)
+                    .announced(message)
             }
             Button("Close") { dismiss() }
         }

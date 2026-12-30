@@ -107,6 +107,7 @@ struct CollectionsEditorView: View {
                 }
                 if let error = model.error {
                     Text(verbatim: error).foregroundStyle(.red)
+                        .announced(error)
                 }
             }
             if !model.collections.isEmpty {
@@ -233,6 +234,7 @@ private struct CollectionEditor: View {
                 }
                 if let error = model.error {
                     Text(verbatim: error).foregroundStyle(.red)
+                        .announced(error)
                 }
             }
             .navigationTitle("Edit folder row")
@@ -316,6 +318,7 @@ private struct FolderEditor: View {
                 }
                 if let error = model.error {
                     Text(verbatim: error).foregroundStyle(.red)
+                        .announced(error)
                 }
             }
             .navigationTitle("Edit folder")
@@ -420,6 +423,7 @@ private struct TmdbSourcePicker: View {
                 }
                 if let error {
                     Text(verbatim: error).foregroundStyle(.red)
+                        .announced(error)
                 }
             }
             Section {

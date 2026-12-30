@@ -342,6 +342,7 @@ struct DetailView: View {
                 }
                 if let traktError {
                     Text(traktError).font(.caption).foregroundStyle(.red)
+                        .announced(traktError)
                 }
                 if meta.isSeries {
                     seasons(meta)
@@ -1146,6 +1147,7 @@ private struct SimklSheet: View {
                 }
                 if let error {
                     Text(error).foregroundStyle(.red)
+                        .announced(error)
                 }
             }
             .navigationTitle(Text(verbatim: "Simkl"))
@@ -1197,6 +1199,7 @@ private struct ListsSheet: View {
                 }
                 if let error {
                     Text(error).foregroundStyle(.red)
+                        .announced(error)
                 }
             }
             .navigationTitle(title)
@@ -1306,6 +1309,7 @@ private struct ShuffleSheet: View {
                 }
                 if let error {
                     Text(error).foregroundStyle(.red)
+                        .announced(error)
                 }
             }
             .navigationTitle(Text("Shuffle"))

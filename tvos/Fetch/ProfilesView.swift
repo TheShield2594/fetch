@@ -125,6 +125,8 @@ struct PinEntryView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var pin = ""
     @State private var message: String?
+    /// PINs refused: the same message is said again for each.
+    @State private var refusals = 0
     @State private var checking = false
     @State private var check: Task<Void, Never>?
     @State private var useKeyboard = false
@@ -146,6 +148,10 @@ struct PinEntryView: View {
                 Text(String(repeating: "●", count: min(pin.count, 12)).padding(toLength: max(4, min(pin.count, 12)), withPad: "○", startingAt: 0))
                     .font(.system(size: 50, design: .monospaced))
                     .tracking(16)
+                    // The dots mean nothing read out: "PIN", and how many digits are in.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("PIN"))
+                    .accessibilityValue(Text(verbatim: "\(pin.count)"))
             }
             if let message {
                 Text(tr(message)).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -162,6 +168,7 @@ struct PinEntryView: View {
                             Text(key == "OK" ? tr("OK") : key).font(.title2).frame(width: 120, height: 70)
                         }
                         .disabled(checking || (key == "OK" && pin.count < 4))
+                        .accessibilityLabel(Text(verbatim: key == "⌫" ? tr("Delete") : key == "OK" ? tr("OK") : key))
                     }
                 }
             }
@@ -177,6 +184,7 @@ struct PinEntryView: View {
             }
         }
         .padding(60)
+        .announced(message.map { tr($0) }, count: refusals)
         .onDisappear { check?.cancel() }
     }
 
@@ -208,6 +216,7 @@ struct PinEntryView: View {
             // Left the screen meanwhile: the answer opens nothing.
             guard !Task.isCancelled else { return }
             pin = ""
+            if !result.opened { refusals += 1 }
             if result.opened {
                 onOpened()
             } else if result.retryAfterSeconds > 0 {
@@ -221,6 +230,7 @@ struct PinEntryView: View {
             return
         } catch {
             pin = ""
+            refusals += 1
             message = error.localizedDescription
         }
     }

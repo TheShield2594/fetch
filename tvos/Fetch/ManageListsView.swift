@@ -32,9 +32,9 @@ struct ManageListsView: View {
                 }
                 if let error {
                     Text(error).foregroundStyle(.red)
-                        .announced(error)
                 }
             }
+            .announced(error)
             .navigationTitle(Text("Manage lists"))
         }
         .task { await load() }
@@ -154,9 +154,9 @@ private struct ListEditorView: View {
                 Button("Cancel", role: .cancel) { dismiss() }
                 if let error {
                     Text(error).foregroundStyle(.red)
-                        .announced(error)
                 }
             }
+            .announced(error)
             .navigationTitle(tr(list == nil ? "Create list" : "Edit list"))
         }
     }

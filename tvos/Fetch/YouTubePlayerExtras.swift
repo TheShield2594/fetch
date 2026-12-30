@@ -47,6 +47,8 @@ final class YouTubeExtrasModel: ObservableObject {
     private(set) var playlistTitle: String?
     private var captionTask: Task<Void, Never>?
     private var noteTask: Task<Void, Never>?
+    /// The player has gone: a rating or subscription still on its way has nowhere to show its note.
+    private var closed = false
 
     /// [kidsFeed] is the YouTube Kids tab the video came from: its next videos play after it, in order.
     init(video: YouTubeVideoSummary, kids: Bool, kidsFeed: [YouTubeVideoSummary], kit: FetchKit) {
@@ -191,7 +193,12 @@ final class YouTubeExtrasModel: ObservableObject {
         count.formatted(.number.notation(.compactName))
     }
 
+    func close() {
+        closed = true
+    }
+
     func show(note text: String) {
+        guard !closed else { return }
         noteTask?.cancel()
         note = tr(text)
         PlayerSpeech.announce(tr(text))

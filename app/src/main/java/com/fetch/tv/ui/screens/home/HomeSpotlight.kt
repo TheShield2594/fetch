@@ -24,6 +24,13 @@ internal const val SPOTLIGHT_ADVANCE_MS = 10_000L
 internal fun spotlightMayRotate(fullMotion: Boolean, screenReaderOn: Boolean, viewerMoved: Boolean): Boolean =
     fullMotion && !screenReaderOn && !viewerMoved
 
+/**
+ * Whether Left or Right takes the viewer to another Spotlight card. Not at either end of the row,
+ * where the key leaves it (for the sidebar) or does nothing.
+ */
+internal fun spotlightKeyChangesCard(index: Int, itemCount: Int, towardsEnd: Boolean): Boolean =
+    if (towardsEnd) index < itemCount - 1 else index > 0
+
 /** A Spotlight pick and the row it came from, which its card opens through. */
 internal data class SpotlightPick(val row: CatalogRow, val item: MetaPreview)
 

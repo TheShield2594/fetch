@@ -104,6 +104,8 @@ import com.fetch.tv.ui.util.formatHeroRuntime
 import com.fetch.tv.ui.util.recompositionHighlighter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -341,6 +343,8 @@ fun ModernHomeContent(
             ) != HomeBackStep.OPEN_SIDEBAR
         }
     }
+    // Set once the viewer moves along the Spotlight, which then stays put (spotlightMayRotate).
+    val spotlightMovedByViewer = remember { mutableStateOf(false) }
     IsolatedReadScope {
         BackHandler(enabled = shouldInterceptBack.value) {
             if (fullscreenTrailerPlayingSource.value.value) {
@@ -366,6 +370,7 @@ fun ModernHomeContent(
                 HomeBackStep.ROW_START -> {
                     val listState = rowListStates[rowKey]
                     focusedItemByRow[rowKey] = 0
+                    if (rowKey == MODERN_SPOTLIGHT_ROW_KEY) spotlightMovedByViewer.value = true
                     focusController.requestRowFocus(rowKey, 0)
                     backScrollScope.launch {
                         listState?.scrollToItem(0, 0)
@@ -387,7 +392,7 @@ fun ModernHomeContent(
     // SPOTLIGHT_ADVANCE_MS, so the hero walks through the featured titles (#813). Any key restarts
     // the wait (spotlightKeyNonce). See spotlightMayRotate for when it stays put.
     val spotlightKeyNonce = remember { mutableIntStateOf(0) }
-    val spotlightMovedByViewer = remember { mutableStateOf(false) }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val screenReaderOn = rememberScreenReaderOn()
     IsolatedReadScope {
         val restingOnSpotlight = spotlightMayRotate(fullMotion, screenReaderOn, spotlightMovedByViewer.value) &&
@@ -399,6 +404,7 @@ fun ModernHomeContent(
             if (!restingOnSpotlight) return@LaunchedEffect
             while (true) {
                 delay(SPOTLIGHT_ADVANCE_MS)
+                if (spotlightMovedByViewer.value) break
                 if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) continue
                 if (fullscreenTrailerPlayingSource.value.value) continue
                 val row = latestRowsForScrollToTop.value.list
@@ -1364,9 +1370,21 @@ fun ModernHomeContent(
                             spotlightKeyNonce.intValue++
                             if ((event.key == Key.DirectionLeft || event.key == Key.DirectionRight) &&
                                 focusController.activeRowKey.value == MODERN_SPOTLIGHT_ROW_KEY &&
-                                !contentFilterFocused.value
+                                !contentFilterFocused.value &&
+                                !spotlightMovedByViewer.value
                             ) {
-                                spotlightMovedByViewer.value = true
+                                val row = latestRowsForScrollToTop.value.list
+                                    .firstOrNull { it.key == MODERN_SPOTLIGHT_ROW_KEY }
+                                if (row != null && spotlightKeyChangesCard(
+                                        index = focusedItemByRow[row.key] ?: 0,
+                                        itemCount = row.items.size,
+                                        towardsEnd = (event.key == Key.DirectionRight) != isRtl
+                                    )
+                                ) {
+                                    spotlightMovedByViewer.value = true
+                                    // A move the rotation asked for but that hasn't happened yet.
+                                    focusController.clearPendingRowFocus()
+                                }
                             }
                         }
                         false

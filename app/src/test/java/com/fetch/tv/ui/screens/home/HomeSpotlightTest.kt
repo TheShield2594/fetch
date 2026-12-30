@@ -77,4 +77,12 @@ class HomeSpotlightTest {
         assertFalse(spotlightMayRotate(fullMotion = true, screenReaderOn = true, viewerMoved = false))
         assertFalse(spotlightMayRotate(fullMotion = true, screenReaderOn = false, viewerMoved = true))
     }
+
+    @Test
+    fun `a key at either end of the row is not a move along it`() {
+        assertTrue(spotlightKeyChangesCard(index = 0, itemCount = 3, towardsEnd = true))
+        assertTrue(spotlightKeyChangesCard(index = 1, itemCount = 3, towardsEnd = false))
+        assertFalse(spotlightKeyChangesCard(index = 0, itemCount = 3, towardsEnd = false))
+        assertFalse(spotlightKeyChangesCard(index = 2, itemCount = 3, towardsEnd = true))
+    }
 }

@@ -173,6 +173,8 @@ struct TitleApprovalSheet: View {
     @State private var profiles: [TitleApprovalSummary] = []
     @State private var saving = false
     @State private var message: String?
+    /// Goes up with each failure, so VoiceOver says the same words again.
+    @State private var failures = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 32) {
@@ -186,7 +188,7 @@ struct TitleApprovalSheet: View {
             }
             if let message {
                 Text(message).foregroundStyle(.red)
-                    .announced(message)
+                    .announced(message, count: failures)
             }
             Button("Close") { dismiss() }
         }
@@ -200,10 +202,12 @@ struct TitleApprovalSheet: View {
         do {
             let change = try await store.kit.setTitleApprovedAsync(slot: profile.slot, title: title, approved: !profile.approved)
             message = profileChangeMessage(change, failed: "Could not save profile. Try again.")
+            if message != nil { failures += 1 }
             profiles = store.kit.titleApprovals(id: title.id)
         } catch is CancellationError {
         } catch {
             message = error.localizedDescription
+            failures += 1
         }
     }
 }

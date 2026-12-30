@@ -8,6 +8,8 @@ final class CollectionsEditorModel: ObservableObject {
     @Published var collections: [EditableCollection] = []
     @Published var loaded = false
     @Published var error: String?
+    /// Goes up with each failure, so VoiceOver says the same words again.
+    @Published private(set) var failures = 0
     @Published var busy = false
     private let store: AddonStore
 
@@ -39,7 +41,7 @@ final class CollectionsEditorModel: ObservableObject {
         } catch is CancellationError {
             return
         } catch {
-            self.error = error.localizedDescription
+            fail(error)
         }
         loaded = true
     }
@@ -57,7 +59,7 @@ final class CollectionsEditorModel: ObservableObject {
                 store.collectionsChanged()
             } catch is CancellationError {
             } catch {
-                self.error = error.localizedDescription
+                fail(error)
             }
         }
         saving = task
@@ -69,6 +71,11 @@ final class CollectionsEditorModel: ObservableObject {
                 busy = false
             }
         }
+    }
+
+    private func fail(_ problem: Error) {
+        error = problem.localizedDescription
+        failures += 1
     }
 
     func collection(_ id: String) -> EditableCollection? {
@@ -107,7 +114,6 @@ struct CollectionsEditorView: View {
                 }
                 if let error = model.error {
                     Text(verbatim: error).foregroundStyle(.red)
-                        .announced(error)
                 }
             }
             if !model.collections.isEmpty {
@@ -130,6 +136,7 @@ struct CollectionsEditorView: View {
                 }
             }
         }
+        .announced(model.error, count: model.failures)
         .navigationTitle("Home folders")
         .task { await model.load() }
         .alert("New folder row", isPresented: $naming) {
@@ -234,9 +241,9 @@ private struct CollectionEditor: View {
                 }
                 if let error = model.error {
                     Text(verbatim: error).foregroundStyle(.red)
-                        .announced(error)
                 }
             }
+            .announced(model.error, count: model.failures)
             .navigationTitle("Edit folder row")
             .onAppear { title = collection.title }
             .alert("New folder", isPresented: $naming) {
@@ -318,9 +325,9 @@ private struct FolderEditor: View {
                 }
                 if let error = model.error {
                     Text(verbatim: error).foregroundStyle(.red)
-                        .announced(error)
                 }
             }
+            .announced(model.error, count: model.failures)
             .navigationTitle("Edit folder")
             .onAppear {
                 title = folder.title
@@ -403,6 +410,8 @@ private struct TmdbSourcePicker: View {
     @State private var hits: [TmdbSourceHit] = []
     @State private var searching = false
     @State private var error: String?
+    /// Goes up with each search that found nothing or failed, so VoiceOver says the same words again.
+    @State private var failures = 0
     /// Counts searches: only the latest one's answer is shown.
     @State private var searchCount = 0
 
@@ -423,7 +432,6 @@ private struct TmdbSourcePicker: View {
                 }
                 if let error {
                     Text(verbatim: error).foregroundStyle(.red)
-                        .announced(error)
                 }
             }
             Section {
@@ -447,6 +455,7 @@ private struct TmdbSourcePicker: View {
                 }
             }
         }
+        .announced(error, count: failures)
         .navigationTitle("Add TMDB source")
         .onChange(of: kind) { _, _ in
             hits = []
@@ -471,10 +480,12 @@ private struct TmdbSourcePicker: View {
             guard current == searchCount else { return }
             hits = found
             error = found.isEmpty ? tr("No results") : nil
+            if found.isEmpty { failures += 1 }
         } catch is CancellationError {
         } catch {
             guard current == searchCount else { return }
             self.error = error.localizedDescription
+            failures += 1
         }
     }
 }

@@ -577,6 +577,7 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
         guard let overlay = controller.contentOverlayView, let player = controller.player else { return }
         let captions = YouTubeCaptionOverlay(in: overlay)
         coordinator.captions = captions
+        coordinator.extras = extras
         coordinator.captionObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { time in
             MainActor.assumeIsolated {
                 captions.show(extras.note ?? extras.caption(at: Int64(time.seconds * 1000)))
@@ -628,6 +629,7 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
         if let observer = coordinator.timeObserver { coordinator.player?.removeTimeObserver(observer) }
         if let observer = coordinator.captionObserver { coordinator.player?.removeTimeObserver(observer) }
         coordinator.extrasChanges = nil
+        coordinator.extras?.close()
         if let observer = coordinator.endObserver { NotificationCenter.default.removeObserver(observer) }
         coordinator.player?.pause()
         controller.player = nil
@@ -642,6 +644,7 @@ private struct YouTubeSurface: UIViewControllerRepresentable {
         var captionObserver: Any?
         var captions: YouTubeCaptionOverlay?
         var extrasChanges: AnyCancellable?
+        weak var extras: YouTubeExtrasModel?
     }
 }
 

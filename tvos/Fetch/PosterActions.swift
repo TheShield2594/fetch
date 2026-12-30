@@ -116,6 +116,8 @@ struct RatingSheet: View {
     @State private var current: TitleRatingSummary?
     @State private var busy = false
     @State private var message: String?
+    /// Goes up with each failure, so VoiceOver says the same words again.
+    @State private var failures = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 32) {
@@ -141,7 +143,7 @@ struct RatingSheet: View {
             }
             if let message {
                 Text(message).foregroundStyle(.secondary)
-                    .announced(message)
+                    .announced(message, count: failures)
             } else if current == nil {
                 ProgressView()
             }
@@ -167,6 +169,7 @@ struct RatingSheet: View {
             // Not read: rating still works, from nothing.
             current = TitleRatingSummary(rating: 0, providers: store.kit.ratingProviders)
             message = tr(error.localizedDescription)
+            failures += 1
         }
     }
 
@@ -184,6 +187,7 @@ struct RatingSheet: View {
             return
         } catch {
             message = tr(error.localizedDescription)
+            failures += 1
         }
     }
 }
@@ -220,9 +224,9 @@ struct TitleListsSheet: View {
                 }
                 if let error {
                     Text(error).foregroundStyle(.red)
-                        .announced(error)
                 }
             }
+            .announced(error)
             .navigationTitle(Text(verbatim: name))
         }
         .task { await load() }

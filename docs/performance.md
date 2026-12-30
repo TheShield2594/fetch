@@ -26,6 +26,8 @@ Fire OS 5 (API 22) cannot install Fetch: `minSdk` is 24 (`app/build.gradle.kts`)
 - Playback buffers are capped by `MemoryBudget` (`ui/screens/settings/MemoryBudget.kt`).
   Heaps under 512 MB are the low-RAM tier: the buffer gets 65 % of the heap, less a 210 MB
   reserve for UI, decoders and caches, and stream chunks are capped at 16 MB.
+- The artwork memory cache is held to 16 MB while a player is open on devices with up to 3 GB of
+  RAM, and gets its full size back afterwards (`core/memory/PlaybackImageCacheCap.kt`).
 - Baseline profiles (`baselineprofile/`), at most 3 home catalog loads at once, and decoder
   probing for stream ranking off the main thread.
 

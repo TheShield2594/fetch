@@ -99,6 +99,8 @@ class PlayerViewModel @Inject constructor(
         // Release trailer player codec resources so the full-screen player can
         // claim hardware decoders without contention (prevents black screen).
         trailerPlayerPool.yield()
+        // Home's posters make room for the video buffer until this player closes.
+        com.fetch.tv.core.memory.PlaybackImageCacheCap.get(context).acquire(this)
     }
 
     internal val controller = PlayerRuntimeController(
@@ -328,6 +330,7 @@ class PlayerViewModel @Inject constructor(
         PlaybackRequests.remove(controller.navigationArgs.requestId)
         // Allow the trailer player to be re-created when returning to home screen.
         trailerPlayerPool.reclaim()
+        com.fetch.tv.core.memory.PlaybackImageCacheCap.get(context).release(this)
         super.onCleared()
     }
 

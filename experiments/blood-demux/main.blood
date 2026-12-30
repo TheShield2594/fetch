@@ -1,0 +1,523 @@
+namespace demux
+
+const SEG: u64 = 65536
+const SEGS: u64 = 256
+
+/// Where one track's samples land: a recycled 16 MiB ring of 64 KiB segments, like a drained SampleQueue.
+pub struct Track {
+    id: u64
+    video: bool
+    nal_len: u64
+    ring: Vec<u8>
+    pos: u64 = 0
+    samples: u64 = 0
+    keys: u64 = 0
+    bytes: u64 = 0
+    last_pts_us: i64 = 0
+    hash: u32 = 0
+}
+
+pub fn Track.make(id: u64, video: bool, nal_len: u64) -> Track {
+    Track { id, video, nal_len, ring: Vec.filled(SEG * SEGS, 0) }
+}
+
+@overflow(wrap)
+fn hash_bytes(h: u32, d: [u8]) -> u32 {
+    let acc: u32 = h
+    for b in d { acc = acc * 31 + b.to_u32() }
+    acc
+}
+
+/// Copies `src[from..from + count]` into the ring, splitting at segment edges as Media3 does.
+fn Track.write(mut t: Track, src: [u8], from: u64, count: u64, verify: bool) {
+    if verify { t.hash = hash_bytes(t.hash, src[from..from + count]) }
+    let at: u64 = from
+    let left: u64 = count
+    while left > 0 {
+        let off = t.pos % (SEG * SEGS)
+        let n = std.num.min(left, SEG - off % SEG)
+        t.ring.copy_from_slice(off, src, at, n)
+        t.pos += n
+        at += n
+        left -= n
+    }
+}
+
+/// Queues one sample. H.264 length prefixes become start codes, which is what the decoder takes.
+fn Track.sample(mut t: Track, d: [u8], from: u64, size: u64, pts_us: i64, key: bool, verify: bool) fails { std.Malformed } {
+    if t.nal_len == 4 {
+        let at: u64 = from
+        let end = from + size
+        while at < end {
+            if end - at < 4 { fail std.Malformed { at } }
+            let n = std.bytes.load_u32_be(d, at).to_u64()
+            if n > end - at - 4 { fail std.Malformed { at } }
+            t.write(b"\x00\x00\x00\x01", 0, 4, verify)
+            t.write(d, at + 4, n, verify)
+            at += 4 + n
+        }
+    } else {
+        t.write(d, from, size, verify)
+    }
+    t.samples += 1
+    t.bytes += size
+    t.last_pts_us = pts_us
+    if key { t.keys += 1 }
+}
+
+fn u32_at(d: [u8], at: u64) -> u64 { std.bytes.load_u32_be(d, at).to_u64() }
+
+fn nal_len_of(cfg: [u8]) -> u64 {
+    if cfg.len() > 4 { (cfg[4] & 3).to_u64() + 1 } else { 0 }
+}
+
+pub fn demux(d: [u8], verify: bool) -> Vec<Track> fails { std.Malformed } {
+    if d.len() < 16 { fail std.Malformed { at: 0 } }
+    if u32_at(d, 0) == 0x1A45DFA3 { mkv(d, verify)? } else { mp4(d, verify)? }
+}
+
+// ---- MP4 ----
+
+@derive(Copy)
+struct Table {
+    kind: u64 = 0
+    timescale: u64 = 1
+    edit: u64 = 0
+    /// Leading empty edit, in movie (mvhd) ticks.
+    delay: u64 = 0
+    nal_len: u64 = 0
+    stsz: u64 = 0
+    stco: u64 = 0
+    co64: u64 = 0
+    stsc: u64 = 0
+    stts: u64 = 0
+    ctts: u64 = 0
+    stss: u64 = 0
+}
+
+@derive(Copy)
+struct Item { offset: u64, size: u64, pts_us: i64, key: bool }
+
+fn boxes(d: [u8], from: u64, end: u64, mut t: Table, mut all: Vec<Table>) fails { std.Malformed } {
+    let at: u64 = from
+    while at + 8 <= end {
+        let size = u32_at(d, at)
+        let kind = u32_at(d, at + 4)
+        let body: u64 = at + 8
+        if size == 1 {
+            size = std.bytes.load_u64_be(d, at + 8)
+            body = at + 16
+        }
+        if size == 0 { size = end - at }
+        if size < body - at || size > end - at { fail std.Malformed { at } }
+        let next = at + size
+        match kind {
+            0x6D6F6F76 | 0x6D646961 | 0x6D696E66 | 0x7374626C | 0x65647473 => boxes(d, body, next, mut t, mut all)?
+            0x7472616B => {
+                let inner = Table {}
+                boxes(d, body, next, mut inner, mut all)?
+                all.push(move inner)
+            }
+            0x6D646864 | 0x6D766864 => t.timescale = u32_at(d, body + if d[body] == 1 { 20 } else { 12 })
+            0x68646C72 => t.kind = u32_at(d, body + 8)
+            0x656C7374 => {
+                // Empty edits (media time 0xFFFFFFFF) delay the track; the other entry sets its start.
+                for i in 0..u32_at(d, body + 4) {
+                    let m = u32_at(d, body + 12 + i * 12)
+                    if m == 0xFFFFFFFF { t.delay += u32_at(d, body + 8 + i * 12) } else { t.edit = m }
+                }
+            }
+            0x73747364 => {
+                if u32_at(d, body + 12) == 0x61766331 { boxes(d, body + 94, next, mut t, mut all)? }
+            }
+            0x61766343 => t.nal_len = nal_len_of(d[body..next])
+            0x7374737A => t.stsz = body
+            0x7374636F => t.stco = body
+            0x636F3634 => t.co64 = body
+            0x73747363 => t.stsc = body
+            0x73747473 => t.stts = body
+            0x63747473 => t.ctts = body
+            0x73747373 => t.stss = body
+            _ => {}
+        }
+        at = next
+    }
+}
+
+/// Walks one track's sample tables in place, so no per-sample memory is needed.
+struct Cursor {
+    t: Table
+    delay_us: i64
+    count: u64
+    chunk: u64 = 0
+    in_chunk: u64 = 0
+    run: u64 = 0
+    offset: u64 = 0
+    stts_i: u64 = 0
+    stts_left: u64 = 0
+    ctts_i: u64 = 0
+    ctts_left: u64 = 0
+    sync_i: u64 = 0
+    dts: u64 = 0
+    n: u64 = 0
+}
+
+fn Cursor.next(mut c: Cursor, d: [u8]) -> Option<Item> {
+    if c.n >= c.count { return .None }
+    while c.in_chunk == 0 {
+        // Entering chunk `c.chunk` (0-based).
+        if c.chunk > 0 && c.run + 1 < u32_at(d, c.t.stsc + 4) && u32_at(d, c.t.stsc + 8 + (c.run + 1) * 12) == c.chunk + 1 { c.run += 1 }
+        c.offset = if c.t.co64 != 0 { std.bytes.load_u64_be(d, c.t.co64 + 8 + c.chunk * 8) } else { u32_at(d, c.t.stco + 8 + c.chunk * 4) }
+        c.in_chunk = u32_at(d, c.t.stsc + 12 + c.run * 12)
+        c.chunk += 1
+    }
+    let fixed = u32_at(d, c.t.stsz + 4)
+    let size = if fixed != 0 { fixed } else { u32_at(d, c.t.stsz + 12 + c.n * 4) }
+    while c.stts_left == 0 {
+        c.stts_left = u32_at(d, c.t.stts + 8 + c.stts_i * 8)
+        c.stts_i += 1
+    }
+    let shift: i64 = 0
+    if c.t.ctts != 0 {
+        while c.ctts_left == 0 {
+            c.ctts_left = u32_at(d, c.t.ctts + 8 + c.ctts_i * 8)
+            c.ctts_i += 1
+        }
+        shift = std.bytes.load_i32_be(d, c.t.ctts + 12 + (c.ctts_i - 1) * 8).to_i64()
+        c.ctts_left -= 1
+    }
+    let key = c.t.stss == 0
+    if !key && c.sync_i < u32_at(d, c.t.stss + 4) && u32_at(d, c.t.stss + 8 + c.sync_i * 4) == c.n + 1 {
+        key = true
+        c.sync_i += 1
+    }
+    let ticks = c.dts.to_i64() + shift - c.t.edit.to_i64()
+    let item = Item { offset: c.offset, size, key, pts_us: c.delay_us + ticks * 1000000 / c.t.timescale.to_i64() }
+    c.dts += u32_at(d, c.t.stts + 12 + (c.stts_i - 1) * 8)
+    c.stts_left -= 1
+    c.in_chunk -= 1
+    c.offset += size
+    c.n += 1
+    .Some(item)
+}
+
+fn mp4(d: [u8], verify: bool) -> Vec<Track> fails { std.Malformed } {
+    let tables: Vec<Table> = []
+    let root = Table {}
+    boxes(d, 0, d.len(), mut root, mut tables)?
+    let tracks: Vec<Track> = []
+    let cursors: Vec<Cursor> = []
+    let next: Vec<Option<Item>> = []
+    for i in 0..tables.len() {
+        let t = tables[i]
+        tracks.push(Track.make(i, t.kind == 0x76696465, t.nal_len))
+        let c = Cursor { t, delay_us: (t.delay * 1000000 / root.timescale).to_i64(), count: u32_at(d, t.stsz + 8) }
+        next.push(c.next(d))
+        cursors.push(move c)
+    }
+    // Emit in file order, so a stream would never seek.
+    loop {
+        let best: u64 = tracks.len()
+        let low: u64 = std.u64.MAX
+        for i in 0..tracks.len() {
+            if next[i] is .Some(it) && it.offset < low {
+                low = it.offset
+                best = i
+            }
+        }
+        if best == tracks.len() { break }
+        let .Some(it) = next[best] else { break }
+        if it.offset > d.len() || it.size > d.len() - it.offset { fail std.Malformed { at: it.offset } }
+        tracks[best].sample(d, it.offset, it.size, it.pts_us, it.key, verify)?
+        next[best] = cursors[best].next(d)
+    }
+    tracks
+}
+
+// ---- Matroska ----
+
+@derive(Copy)
+struct Vint { value: u64, width: u64, unknown: bool }
+
+/// Reads an EBML variable-length integer; element IDs keep their marker bit.
+fn vint(d: [u8], at: u64, keep_marker: bool) -> Vint fails { std.Malformed } {
+    if at >= d.len() || d[at] == 0 { fail std.Malformed { at } }
+    let first = d[at].to_u64()
+    let width: u64 = 1
+    let mask: u64 = 0x80
+    while first & mask == 0 {
+        mask = mask >> 1
+        width += 1
+    }
+    if width > d.len() - at { fail std.Malformed { at } }
+    let value: u64 = if keep_marker { first } else { first & (mask - 1) }
+    let ones = first & (mask - 1) == mask - 1
+    for i in 1..width {
+        let b = d[at + i].to_u64()
+        value = value << 8 | b
+        if b != 0xFF { ones = false }
+    }
+    Vint { value, width, unknown: ones && !keep_marker }
+}
+
+fn uint(d: [u8], from: u64, size: u64) -> u64 {
+    let v: u64 = 0
+    for i in 0..size { v = v << 8 | d[from + i].to_u64() }
+    v
+}
+
+struct Mkv {
+    tracks: Vec<Track>
+    scale: u64 = 1000000
+    cluster: u64 = 0
+    number: u64 = 0
+    kind: u64 = 0
+    nal_len: u64 = 0
+    avc: bool = false
+    block_at: u64 = 0
+    block_end: u64 = 0
+    has_ref: bool = false
+}
+
+fn block(d: [u8], from: u64, end: u64, simple: bool, mut m: Mkv, verify: bool) fails { std.Malformed } {
+    let id = vint(d, from, false)?
+    let at = from + id.width
+    if at + 3 > end { fail std.Malformed { at } }
+    let rel = std.bytes.load_i16_be(d, at).to_i64()
+    let flags = d[at + 2]
+    // Lacing is not supported; say so instead of queueing wrong samples.
+    if flags & 0x06 != 0 { fail std.Malformed { at } }
+    let key = if simple { flags & 0x80 != 0 } else { !m.has_ref }
+    let pts = (m.cluster.to_i64() + rel) * m.scale.to_i64() / 1000
+    for i in 0..m.tracks.len() {
+        if m.tracks[i].id == id.value {
+            m.tracks[i].sample(d, at + 3, end - at - 3, pts, key, verify)?
+            return
+        }
+    }
+}
+
+fn elements(d: [u8], from: u64, end: u64, mut m: Mkv, verify: bool) fails { std.Malformed } {
+    let at: u64 = from
+    while at < end {
+        let id = vint(d, at, true)?
+        let size = vint(d, at + id.width, false)?
+        let body = at + id.width + size.width
+        let next = if size.unknown { end } else { body + size.value }
+        if next > end { fail std.Malformed { at } }
+        match id.value {
+            0x18538067 | 0x1549A966 | 0x1654AE6B | 0x1F43B675 => elements(d, body, next, mut m, verify)?
+            0x2AD7B1 => m.scale = uint(d, body, next - body)
+            0xAE => {
+                m.nal_len = 0
+                m.avc = false
+                elements(d, body, next, mut m, verify)?
+                let nal = if m.avc { m.nal_len } else { 0 }
+                m.tracks.push(Track.make(m.number, m.kind == 1, nal))
+            }
+            0xD7 => m.number = uint(d, body, next - body)
+            0x83 => m.kind = uint(d, body, next - body)
+            0x86 => m.avc = d[body..next].starts_with(b"V_MPEG4/ISO/AVC")
+            0x63A2 => m.nal_len = nal_len_of(d[body..next])
+            0xE7 => m.cluster = uint(d, body, next - body)
+            0xA3 => block(d, body, next, true, mut m, verify)?
+            0xA0 => {
+                m.has_ref = false
+                m.block_end = 0
+                elements(d, body, next, mut m, verify)?
+                if m.block_end != 0 { block(d, m.block_at, m.block_end, false, mut m, verify)? }
+            }
+            0xA1 => {
+                m.block_at = body
+                m.block_end = next
+            }
+            0xFB => m.has_ref = true
+            _ => {}
+        }
+        at = next
+    }
+}
+
+fn mkv(d: [u8], verify: bool) -> Vec<Track> fails { std.Malformed } {
+    let m = Mkv { tracks: [] }
+    elements(d, 0, d.len(), mut m, verify)?
+    m.tracks
+}
+
+// ---- Subtitle timings ----
+
+/// One subtitle packet; `duration` is in the file's own ticks.
+@derive(Copy)
+struct SubPacket { at: i64, duration: Option<u64>, size: u64 }
+
+/// Timings of the `ordinal`-th subtitle track, without touching any other track's data.
+struct Subs {
+    ordinal: u64
+    seen: u64 = 0
+    track: Option<u64> = .None
+    scale: u64 = 1000000
+    cluster: u64 = 0
+    number: u64 = 0
+    kind: u64 = 0
+    block: Option<SubPacket> = .None
+    duration: Option<u64> = .None
+    out: Vec<SubPacket>
+}
+
+fn sub_block(d: [u8], from: u64, end: u64, s: Subs) -> Option<SubPacket> fails { std.Malformed } {
+    let id = vint(d, from, false)?
+    let at = from + id.width
+    if at + 3 > end { fail std.Malformed { at } }
+    let .Some(track) = s.track else { return .None }
+    if id.value != track { return .None }
+    if d[at + 2] & 0x06 != 0 { fail std.Malformed { at } }
+    let rel = std.bytes.load_i16_be(d, at).to_i64()
+    .Some(SubPacket { at: s.cluster.to_i64() + rel, duration: .None, size: end - at - 3 })
+}
+
+fn sub_elements(d: [u8], from: u64, end: u64, mut s: Subs) fails { std.Malformed } {
+    let at: u64 = from
+    while at < end {
+        let id = vint(d, at, true)?
+        let size = vint(d, at + id.width, false)?
+        let body = at + id.width + size.width
+        let next = if size.unknown { end } else { body + size.value }
+        if next > end { fail std.Malformed { at } }
+        match id.value {
+            0x18538067 | 0x1549A966 | 0x1654AE6B | 0x1F43B675 => sub_elements(d, body, next, mut s)?
+            0x2AD7B1 => s.scale = uint(d, body, next - body)
+            0xAE => {
+                s.number = 0
+                s.kind = 0
+                sub_elements(d, body, next, mut s)?
+                if s.kind == 0x11 {
+                    if s.seen == s.ordinal { s.track = .Some(s.number) }
+                    s.seen += 1
+                }
+            }
+            0xD7 => s.number = uint(d, body, next - body)
+            0x83 => s.kind = uint(d, body, next - body)
+            0xE7 => s.cluster = uint(d, body, next - body)
+            0xA3 => {
+                if sub_block(d, body, next, s)? is .Some(p) { s.out.push(p) }
+            }
+            0xA0 => {
+                s.block = .None
+                s.duration = .None
+                sub_elements(d, body, next, mut s)?
+                if s.block is .Some(p) { s.out.push(SubPacket { duration: s.duration, ..p }) }
+            }
+            0xA1 => s.block = sub_block(d, body, next, s)?
+            0x9B => s.duration = .Some(uint(d, body, next - body))
+            _ => {}
+        }
+        at = next
+    }
+}
+
+/// Seconds with six decimals, as ffprobe prints them.
+fn push_seconds(mut out: str, us: i64) {
+    let mag = if us < 0 { (0 - us).to_u64() } else { us.to_u64() }
+    if us < 0 { out.push("-") }
+    std.text.push_u64(mut out, mag / 1000000)
+    out.push(".")
+    let unit: u64 = 100000
+    while unit > 0 {
+        std.text.push_u64(mut out, mag / unit % 10)
+        unit = unit / 10
+    }
+}
+
+/// The rows of `ffprobe -select_streams s:N -show_entries packet=pts_time,duration_time,size -of csv=p=0`.
+pub fn subtitle_rows(d: [u8], ordinal: u64) -> str fails { std.Malformed } {
+    if d.len() < 16 || u32_at(d, 0) != 0x1A45DFA3 { fail std.Malformed { at: 0 } }
+    let s = Subs { ordinal, out: [] }
+    sub_elements(d, 0, d.len(), mut s)?
+    let text: str = ""
+    let scale = s.scale.to_i64()
+    for p in s.out {
+        push_seconds(mut text, p.at * scale / 1000)
+        text.push(",")
+        if p.duration is .Some(n) { push_seconds(mut text, n.to_i64() * scale / 1000) } else { text.push("N/A") }
+        text.push(",")
+        std.text.push_u64(mut text, p.size)
+        text.push("\n")
+    }
+    text
+}
+
+// ---- Command line ----
+
+fn bench(path: str, runs: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let data = std.sys.Fs.read(path)?
+    let ms: Vec<u64> = []
+    let out: Vec<Track> = []
+    for _i in 0..runs {
+        let t0 = std.perf.now_ns()
+        out = demux(data, false)?
+        ms.push((std.perf.now_ns() - t0) / 1000)
+    }
+    let first = ms[0]
+    let warm = ms.slice(std.num.min(5, runs - 1), runs)
+    warm.sort()
+    let med = warm[warm.len() / 2]
+    let lo = warm[0]
+    let hi = warm[warm.len() - 1]
+    std.sys.Stdio.write_out("$path first=${first}us warm median=${med}us min=${lo} max=${hi}\n")?
+    let b0 = std.perf.heap_bytes()
+    let a0 = std.perf.heap_allocs()
+    let once = demux(data, false)?
+    let used = std.perf.heap_bytes() - b0 - once.len() * SEG * SEGS
+    std.sys.Stdio.write_out("  heap besides rings: ${used} bytes in ${std.perf.heap_allocs() - a0} allocations (rings included in the count)\n")?
+    let checked = demux(data, true)?
+    for i in 0..out.len() {
+        std.sys.Stdio.write_out("  video=${out[i].video} samples=${out[i].samples} keys=${out[i].keys} bytes=${out[i].bytes} lastPtsUs=${out[i].last_pts_us} hash=${checked[i].hash}\n")?
+    }
+}
+
+/// `bench FILE RUNS` times the reader; `subs FILE N` prints subtitle track N's timings.
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let args = std.os.args()
+    if args.len() == 3 && args[0] == "bench" {
+        bench(args[1], std.num.parse_u64(args[2])?)?
+        return 0
+    }
+    if args.len() == 3 && args[0] == "subs" {
+        let map = std.sys.Fs.mmap_ro_os(std.path.OsPath.from_str(args[1]))?
+        defer { let _closed: bool = try { std.ReadMap.close(move map)?; true } catch { std.os.Errno { .. } => false }; () }
+        std.sys.Stdio.write_out(subtitle_rows(map.view_of(), std.num.parse_u64(args[2])?)?)?
+        return 0
+    }
+    std.sys.Stdio.eprintln("usage: blood-demux bench FILE RUNS | subs FILE TRACK")
+    2
+}
+
+test "vints" {
+    assert vint(b"\x81", 0, false)?.value == 1
+    assert vint(b"\x40\x02", 0, false)?.value == 2
+    assert vint(b"\x1A\x45\xDF\xA3", 0, true)?.value == 0x1A45DFA3
+    assert vint(b"\xFF", 0, false)?.unknown
+}
+
+test "length prefixes become start codes across a segment edge" {
+    let t = Track.make(1, true, 4)
+    t.pos = SEG - 2
+    t.sample(b"\x00\x00\x00\x02\x65\x88", 0, 6, 0, true, false)?
+    assert t.ring[SEG - 2] == 0 && t.ring[SEG] == 0 && t.ring[SEG + 1] == 1
+    assert t.ring[SEG + 2] == 0x65 && t.ring[SEG + 3] == 0x88
+    assert t.samples == 1 && t.keys == 1
+}
+
+test "a NAL longer than its sample is refused" {
+    let t = Track.make(1, true, 4)
+    let r = try t.sample(b"\x00\x00\x00\x09\x65", 0, 5, 0, true, false)
+    assert r.is_err()
+}
+
+test "seconds print as ffprobe prints them" {
+    let s: str = ""
+    push_seconds(mut s, 61050000)
+    s.push(" ")
+    push_seconds(mut s, -21000)
+    assert s == "61.050000 -0.021000"
+}

@@ -19,6 +19,7 @@ import { outboundScopeForProfile } from "./integration-owner.js";
 import { BlockedAddressError, type OutboundScope, guardedFetch, readBodyText } from "./ssrf.js";
 import { importTrackerItems, type ImportedWatch } from "./tracker-import.js";
 import { importPlaybackProgress, type PlaybackImportRow } from "./playback.js";
+import { stripTrailingSlashes } from "./strip-trailing-slashes.js";
 
 // Plex, Jellyfin and Emby sign-ins, as the TV app has them (app/.../data/
 // mediaserver): Plex through a plex.tv link code, Jellyfin and Emby with the
@@ -151,7 +152,7 @@ const serverFetch = async (
 };
 
 const withQuery = (base: string, path: string, query: Record<string, string | undefined> = {}) => {
-  const url = new URL(base.replace(/\/+$/, "") + path);
+  const url = new URL(stripTrailingSlashes(base) + path);
   for (const [key, value] of Object.entries(query)) if (value !== undefined) url.searchParams.set(key, value);
   return url.toString();
 };
@@ -264,7 +265,7 @@ const reachablePlexAddress = async (profileId: string, scope: OutboundScope, ser
     (a, b) => Number(!a.local) - Number(!b.local) || Number(!!a.relay) - Number(!!b.relay)
   );
   for (const connection of ordered) {
-    const address = connection.uri?.replace(/\/+$/, "");
+    const address = stripTrailingSlashes(connection.uri ?? "");
     if (!address) continue;
     try {
       const response = await serverFetch(scope, `${address}/identity`, { headers: plexHeaders(profileId, token) });
@@ -393,7 +394,7 @@ export const normalizeServerAddress = (input: string): string | null => {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   if (url.username || url.password) return null;
-  const path = url.pathname.replace(/\/+$/, "").replace(/\/emby$/i, "");
+  const path = stripTrailingSlashes(url.pathname).replace(/\/emby$/i, "");
   return `${url.protocol}//${url.host}${path}`;
 };
 

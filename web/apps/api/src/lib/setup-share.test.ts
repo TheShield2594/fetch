@@ -48,6 +48,12 @@ describe("parseSetupLink", () => {
     });
   });
 
+  it("reads an API address with a long run of slashes without holding the event loop", () => {
+    const started = performance.now();
+    parseSetupLink(`https://fetch.example/shared/setup/ABCD-EFGH-JKMN?api=https://a.example/${"/".repeat(300_000)}x`);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it("refuses anything else", () => {
     for (const raw of [
       "",

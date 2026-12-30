@@ -24,7 +24,8 @@ vi.mock("./integration-owner.js", () => ({
 
 const resolveAiProviderUrl = vi.fn();
 const guardedFetch = vi.fn();
-vi.mock("./ssrf.js", () => ({
+vi.mock("./ssrf.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ssrf.js")>()),
   resolveAiProviderUrl: (...a: unknown[]) => resolveAiProviderUrl(...a),
   guardedFetch: (...a: unknown[]) => guardedFetch(...a),
 }));
@@ -112,6 +113,28 @@ describe("requestImage", () => {
     await expect(requestImage(config, SCOPE, "p", "SQUARE")).rejects.toThrow("had no image");
     guardedFetch.mockRejectedValue(new Error("ECONNRESET secret"));
     await expect(requestImage(config, SCOPE, "p", "SQUARE")).rejects.toBeInstanceOf(ImageProviderError);
+  });
+});
+
+describe("a provider's answer past the size limit", () => {
+  const endless = () => {
+    const cancelled = vi.fn();
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream({ pull: (controller) => controller.enqueue(chunk), cancel: cancelled });
+    return { cancelled, response: new Response(body) };
+  };
+
+  // No declared length, as with a small compressed body that inflates.
+  it("is dropped while it is read, whether it is the answer or the image it names", async () => {
+    const answer = endless();
+    guardedFetch.mockResolvedValueOnce(answer.response);
+    await expect(requestImage(config, SCOPE, "p", "SQUARE")).rejects.toThrow("too large");
+    expect(answer.cancelled).toHaveBeenCalledOnce();
+
+    const image = endless();
+    guardedFetch.mockResolvedValueOnce(json({ data: [{ url: "https://cdn.example/img.png" }] })).mockResolvedValueOnce(image.response);
+    await expect(requestImage(config, SCOPE, "p", "SQUARE")).rejects.toThrow("too large");
+    expect(image.cancelled).toHaveBeenCalledOnce();
   });
 });
 

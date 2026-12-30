@@ -93,6 +93,16 @@ describe("notification channel routes", () => {
         { method: "PATCH", url: `/notifications/channels/${CHANNEL_ID}`, payload: { adminAlerts: 1 } },
         "adminAlerts must be a boolean",
       ],
+      [
+        "an address past the length limit",
+        { method: "POST", url: "/notifications/channels", payload: { kind: "ntfy", url: `https://ntfy.sh/${"/".repeat(2_048)}x` } },
+        "url must be at most 2048 characters",
+      ],
+      [
+        "an address past the length limit on PATCH",
+        { method: "PATCH", url: `/notifications/channels/${CHANNEL_ID}`, payload: { url: `https://ntfy.sh/${"/".repeat(2_048)}x` } },
+        "url must be at most 2048 characters",
+      ],
       ["a malformed id on PATCH", { method: "PATCH", url: "/notifications/channels/nope", payload: {} }, "id must be a valid UUID"],
       ["a malformed id on DELETE", { method: "DELETE", url: "/notifications/channels/nope" }, "id must be a valid UUID"],
       ["a malformed id on test", { method: "POST", url: "/notifications/channels/nope/test" }, "id must be a valid UUID"],

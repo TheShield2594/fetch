@@ -6,7 +6,7 @@ import { getTmdb } from "./tmdb-client.js";
 import { isTmdbNotConfiguredError } from "./tmdb-errors.js";
 import { getRpdbApiKey, withRpdbPoster } from "./rpdb.js";
 import { upsertMetadata } from "./metadata.js";
-import { guardedFetch, resolveAiProviderUrl } from "./ssrf.js";
+import { guardedFetch, readBodyText, resolveAiProviderUrl } from "./ssrf.js";
 import { readSecretKv } from "./secret-store.js";
 import {
   AI_CONFIG_KEY,
@@ -301,6 +301,36 @@ export const buildTasteProfile = async (profileId?: string) => {
   return { topGenres, topRated, recentTitles, watchedImdbIds, avgRating };
 };
 
+/**
+ * The most a provider's answer may hold once decoded. Far more than the longest
+ * list of picks with its reasoning, and small enough to buffer for anyone.
+ */
+export const MAX_AI_RESPONSE_BYTES = 1024 * 1024;
+
+/**
+ * A model's answer without its reasoning (`<think>…</think>`) and the markdown
+ * fence around it. An unclosed block stays, which is how a truncated answer is
+ * told apart. Each step is one pass over the text: the provider is a server the
+ * account chose, and a regex from every `<think>` to a missing `</think>` would
+ * hold the event loop for everyone.
+ */
+export const cleanAiContent = (raw: string): string => {
+  let kept = "";
+  let from = 0;
+  let blockStart = -1;
+  for (const tag of raw.matchAll(/<\/?think>/gi)) {
+    const closing = tag[0][1] === "/";
+    if (!closing && blockStart === -1) blockStart = tag.index;
+    else if (closing && blockStart !== -1) {
+      kept += raw.slice(from, blockStart);
+      from = tag.index + tag[0].length;
+      blockStart = -1;
+    }
+  }
+  const content = (kept + raw.slice(from)).trim().replace(/^```(?:json)?\s*/i, "").trimEnd();
+  return (content.endsWith("```") ? content.slice(0, -3) : content).trim();
+};
+
 export const callAiProvider = async (
   config: AiProviderConfig,
   scope: OutboundScope,
@@ -361,16 +391,11 @@ export const callAiProvider = async (
       throw new Error(`AI provider error (${response.status})`);
     }
 
-    data = await response.json() as typeof data;
+    data = JSON.parse(await readBodyText(response, MAX_AI_RESPONSE_BYTES)) as typeof data;
   } finally {
     clearTimeout(timeoutId);
   }
-  let content = data.choices?.[0]?.message?.content ?? "";
-
-  content = content.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
-  content = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/i, "").trim();
-
-  return content;
+  return cleanAiContent(data.choices?.[0]?.message?.content ?? "");
 };
 
 type AiRecItem = { title: string; year?: number; type: "movie" | "series"; reason: string };

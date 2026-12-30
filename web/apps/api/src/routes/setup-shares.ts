@@ -27,7 +27,7 @@ import {
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireProfileId } from "../lib/request-profile.js";
 import { withoutAddressSettings } from "../lib/tv-settings-addresses.js";
-import { nullable, stringParams } from "../lib/request-schema.js";
+import { MAX_URL_LENGTH, nullable, stringParams } from "../lib/request-schema.js";
 
 /*
  * Share my setup (lib/setup-share.ts).
@@ -189,10 +189,12 @@ type CreateShareBody = {
 
 // A pasted link or code. Whether it is one is parseSetupLink's call, which
 // answers a person who pasted the wrong thing in words they can act on.
+// Room for a website address with the API's own in its query.
+const MAX_SETUP_LINK_LENGTH = 2 * MAX_URL_LENGTH;
 const openShareBodySchema = {
   type: "object",
   required: ["link"],
-  properties: { link: { type: "string" } },
+  properties: { link: { type: "string", maxLength: MAX_SETUP_LINK_LENGTH } },
 } as const;
 
 const setupShareRoutes: FastifyPluginAsync = async (app) => {

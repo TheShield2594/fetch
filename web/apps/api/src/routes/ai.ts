@@ -10,6 +10,7 @@ import { aiRecsCacheDeleteForProfiles, trendingCacheGet, trendingCacheSet } from
 import {
   AI_CONFIG_KEY,
   AI_LAST_RECS_GENERATED_AT_KEY,
+  MAX_AI_RESPONSE_BYTES,
   MIN_AI_CONFIG_MAX_TOKENS,
   MASKED_AI_AUTHORIZATION,
   getAiConfig,
@@ -23,7 +24,7 @@ import { resolveProfile } from "../lib/profile.js";
 import { outboundScopeForOwner, ownerForRequest, ownerKvKey } from "../lib/integration-owner.js";
 import { writeSecretKv } from "../lib/secret-store.js";
 import { loadRecommendations } from "../lib/recommendations.js";
-import { guardedFetch, resolveAiProviderUrl, validateAiProviderUrl } from "../lib/ssrf.js";
+import { guardedFetch, readBodyText, resolveAiProviderUrl, validateAiProviderUrl } from "../lib/ssrf.js";
 import { outboundFailure } from "../lib/outbound-test.js";
 import { getMetadataType } from "../lib/types.js";
 import type { StremioMetaPreview, StremioMetaType } from "../lib/types.js";
@@ -632,7 +633,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     }
 
     try {
-      const data = await response.json() as {
+      const data = JSON.parse(await readBodyText(response, MAX_AI_RESPONSE_BYTES)) as {
         choices?: Array<{ message?: { content?: string } }>;
       };
       // Checked for shape, never repeated: whatever the endpoint said is not

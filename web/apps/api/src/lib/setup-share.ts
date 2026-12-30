@@ -4,6 +4,7 @@ import { hashSecret } from "./device-token.js";
 import { normalizeManifestUrl } from "./addon-manifest.js";
 import { prepareHomeFoldersForSharing, type HomeFolderRowJson } from "@fetch/shared/home-folders";
 import { validateCollections } from "./collections.js";
+import { stripTrailingSlashes } from "./strip-trailing-slashes.js";
 
 /*
  * Share my setup: a profile's addons, TV settings and Home folders as a link a
@@ -122,7 +123,7 @@ export const parseSetupLink = (raw: string): ParsedSetupLink | null => {
     try {
       const parsed = new URL(api);
       if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-      apiBase = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+      apiBase = `${parsed.origin}${stripTrailingSlashes(parsed.pathname)}`;
     } catch {
       return null;
     }

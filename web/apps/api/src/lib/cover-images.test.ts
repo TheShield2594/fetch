@@ -42,6 +42,21 @@ describe("encodeCover (#1647)", () => {
     }
   });
 
+  // Enlarged to cover the tile before the crop, 1 × 600 already took over a gigabyte.
+  it("refuses a sliver that would be enlarged past the pixel limit, whichever way it is turned", async () => {
+    await expect(encodeCover(await png(1, 100), "LANDSCAPE", "upload")).rejects.toThrow("too long and thin");
+    await expect(encodeCover(await png(200, 1), "POSTER", "upload")).rejects.toThrow("too long and thin");
+    // Within the limit as stored (1 × 120), past it as shown (120 × 1).
+    const turned = await sharp(await png(1, 120)).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    await expect(encodeCover(turned, "POSTER", "upload")).rejects.toThrow("too long and thin");
+  });
+
+  it("still takes small pictures and wide banners", async () => {
+    for (const [width, height] of [[1, 1], [16, 16], [3000, 300], [300, 3000]] as const) {
+      expect((await encodeCover(await png(width, height), "LANDSCAPE", "upload")).width).toBe(800);
+    }
+  });
+
   // Re-encoding strips the provider's own mark, so a generated cover gets ours (EU AI Act, Art. 50(2)).
   it("marks a generated cover as made by AI, and keeps no metadata on an upload", async () => {
     const xmp = async (source: "upload" | "generated") =>

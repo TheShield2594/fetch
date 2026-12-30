@@ -2,7 +2,7 @@ import { prisma } from "./prisma.js";
 import { readSecretKv } from "./secret-store.js";
 import { accountOwnerForProfile, outboundScopeForOwner, ownerKvKey, type IntegrationOwner } from "./integration-owner.js";
 import { AI_IMAGE_CONFIG_KEY } from "./owner-keys.js";
-import { guardedFetch, resolveAiProviderUrl, type OutboundScope } from "./ssrf.js";
+import { guardedFetch, readBodyBytes, resolveAiProviderUrl, ResponseTooLargeError, type OutboundScope } from "./ssrf.js";
 import { encodeCover, storeCover, type TileShape } from "./cover-images.js";
 
 /**
@@ -124,9 +124,13 @@ export const releaseImages = async (owner: IntegrationOwner, count: number, now:
 const readCapped = async (response: Response): Promise<Buffer> => {
   const declared = Number(response.headers.get("content-length") ?? "0");
   if (declared > MAX_PROVIDER_BYTES) throw new ImageProviderError("The provider's image was too large.");
-  const body = Buffer.from(await response.arrayBuffer());
-  if (body.length > MAX_PROVIDER_BYTES) throw new ImageProviderError("The provider's image was too large.");
-  return body;
+  try {
+    // Counted after decoding: a small gzip body can hold gigabytes.
+    return await readBodyBytes(response, MAX_PROVIDER_BYTES);
+  } catch (error) {
+    if (error instanceof ResponseTooLargeError) throw new ImageProviderError("The provider's image was too large.");
+    throw error;
+  }
 };
 
 /** One image from the provider, as bytes. */

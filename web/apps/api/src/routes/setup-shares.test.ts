@@ -341,6 +341,9 @@ describe("setup shares: the sharer", () => {
     expect(create.statusCode).toBe(400);
     expect(create.json()).toEqual({ error: "addonIds must be an array" });
 
+    const long = await app.inject({ method: "POST", url: "/setup-shares/open", payload: { link: "/".repeat(4_097) } });
+    expect(long.statusCode).toBe(400);
+    expect(long.json()).toEqual({ error: "link must be at most 4096 characters" });
     const open = await app.inject({ method: "POST", url: "/setup-shares/open", payload: {} });
     expect(open.statusCode).toBe(400);
     expect(open.json()).toEqual({ error: "link is required" });

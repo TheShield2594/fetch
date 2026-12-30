@@ -802,7 +802,7 @@ any more is removed after 7 days.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/images/covers/<id>.jpg` | The cover, without a sign-in (the TV loads it like TMDB artwork; the random id keeps it private). `Cache-Control: public, max-age=31536000, immutable`. |
-| `POST` | `/profiles/:id/collections/cover-images` | `{ data, shape }`: the image as base64 (a `data:` URL's prefix is allowed), at most 10 MB, and `POSTER`/`LANDSCAPE`/`SQUARE` → `201 { id, path }`. Not an image: `400 invalid_image`. |
+| `POST` | `/profiles/:id/collections/cover-images` | `{ data, shape }`: the image as base64 (a `data:` URL's prefix is allowed), at most 10 MB, and `POSTER`/`LANDSCAPE`/`SQUARE` → `201 { id, path }`. Not an image, or one too long and thin for its tile: `400 invalid_image`. |
 | `POST` | `/profiles/:id/collections/cover-images/generate` | `{ title, shape, rowTitle? }` → `{ covers: [{ id, path }], remainingToday }`: 2 images, each billed to the account, at most 20 an account a UTC day (`429 image_quota`). No provider: `409 image_generation_not_configured`; the provider failed: `502 image_generation_failed`. Refused to someone helping from another account. |
 | `GET` | `/ai/image-config` | `{ configured, config, imagesPerRequest, dailyLimit }`, headers redacted. |
 | `POST` | `/ai/image-config` | `{ config: { url, headers, payload: { model, quality?, size? } } }`, saved for the caller's account. `prompt` and `n` are set per request and dropped. A redacted key is kept only for the address it was saved for. |

@@ -17,7 +17,7 @@ import {
   syncMediaServer,
 } from "../lib/media-servers.js";
 import { requireProfileId } from "../lib/request-profile.js";
-import { optionalBody, stringParams, uuidSchema } from "../lib/request-schema.js";
+import { MAX_URL_LENGTH, optionalBody, stringParams, uuidSchema } from "../lib/request-schema.js";
 
 // A profile's Plex, Jellyfin and Emby sign-ins, as the TV app keeps them. Every
 // route acts on the requesting profile's. Plex signs in with a link code
@@ -40,7 +40,7 @@ const BY_ID = { schema: { params: idParamsSchema } };
 const signInBodySchema = {
   type: "object",
   properties: {
-    address: { type: "string" },
+    address: { type: "string", maxLength: MAX_URL_LENGTH },
     username: { type: "string" },
     password: { type: "string" },
   },

@@ -71,7 +71,8 @@ vi.mock("../lib/image-generation.js", async (importOriginal) => ({
 vi.mock("../lib/recommendations.js", () => ({
   loadRecommendations: (...a: unknown[]) => loadRecommendations(...a),
 }));
-vi.mock("../lib/ssrf.js", () => ({
+vi.mock("../lib/ssrf.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/ssrf.js")>()),
   validateAiProviderUrl: (...a: unknown[]) => validateAiProviderUrl(...a),
   resolveAiProviderUrl: (...a: unknown[]) => resolveAiProviderUrl(...a),
   // The global fetch with redirects refused: what these tests can see of it.
@@ -612,7 +613,7 @@ describe("ai routes", () => {
         "fetch",
         vi.fn().mockResolvedValue({
           ok: true,
-          json: async () => ({ choices: [{ message: { content: " OK " } }] }),
+          body: new Response(JSON.stringify({ choices: [{ message: { content: " OK " } }] })).body,
         })
       );
       const app = await buildApp();
@@ -626,7 +627,7 @@ describe("ai routes", () => {
       getAiConfig.mockResolvedValue(validConfig);
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ choices: [{ message: { content: "OK" } }] }),
+        body: new Response(JSON.stringify({ choices: [{ message: { content: "OK" } }] })).body,
       });
       vi.stubGlobal("fetch", fetchMock);
       const app = await buildApp();
@@ -665,7 +666,7 @@ describe("ai routes", () => {
         "fetch",
         vi.fn().mockResolvedValue({
           ok: true,
-          json: async () => ({ choices: [{ message: { content: "db password is hunter2" } }] }),
+          body: new Response(JSON.stringify({ choices: [{ message: { content: "db password is hunter2" } }] })).body,
         })
       );
       const app = await buildApp();
@@ -679,7 +680,7 @@ describe("ai routes", () => {
     it("does not follow redirects, so an allowed host cannot bounce the request inward", async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ choices: [{ message: { content: "OK" } }] }),
+        body: new Response(JSON.stringify({ choices: [{ message: { content: "OK" } }] })).body,
       });
       vi.stubGlobal("fetch", fetchMock);
       const app = await buildApp();
@@ -714,9 +715,7 @@ describe("ai routes", () => {
         "fetch",
         vi.fn().mockResolvedValue({
           ok: true,
-          json: async () => {
-            throw new Error("Unexpected token < in JSON at position 0");
-          },
+          body: new Response("<html>").body,
         })
       );
       const app = await buildApp();
@@ -724,6 +723,25 @@ describe("ai routes", () => {
       const res = await app.inject({ method: "POST", url: "/ai/test", payload: { config: validConfig } });
 
       expect(res.json()).toMatchObject({ success: false, outcome: "rejected" });
+    });
+
+    it("stops reading an answer past the size limit", async () => {
+      const cancelled = vi.fn();
+      const chunk = new Uint8Array(256 * 1024);
+      vi.stubGlobal(
+        "fetch",
+        // Never ends: only the reader giving up finishes this test.
+        vi.fn().mockResolvedValue({
+          ok: true,
+          body: new ReadableStream({ pull: (controller) => controller.enqueue(chunk), cancel: cancelled }),
+        })
+      );
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/ai/test", payload: { config: validConfig } });
+
+      expect(res.json()).toMatchObject({ success: false, outcome: "rejected" });
+      expect(cancelled).toHaveBeenCalledOnce();
     });
 
     it("refuses a URL whose hostname resolves to a blocked address", async () => {

@@ -25,6 +25,7 @@ import { SECRET_CONTEXT, decryptSecret } from "./secret-box.js";
 import { type GuardedRequest, type OutboundScope, guardedFetch, resolveNotificationUrl } from "./ssrf.js";
 import { OUTBOUND_FAILURE_MESSAGE } from "./outbound-test.js";
 import type { OutboundFailure } from "./outbound-test.js";
+import { stripTrailingSlashes } from "./strip-trailing-slashes.js";
 
 /**
  * A send that failed, carrying both halves of the story: `message` names the
@@ -107,7 +108,7 @@ export const encodeHeaderValue = (value: string): string =>
 // the whole server under a path prefix — so append rather than rebuild from the
 // origin, and don't append twice.
 const gotifyMessageUrl = (raw: string): string => {
-  const trimmed = raw.replace(/\/+$/, "");
+  const trimmed = stripTrailingSlashes(raw);
   return trimmed.endsWith("/message") ? trimmed : `${trimmed}/message`;
 };
 

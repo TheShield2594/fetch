@@ -17,6 +17,11 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Discover, Lists and TV open sooner on a slow phone.** Each page is a few larger files instead of up to twenty-two small ones, and the Shelf's code no longer downloads before every other page.
 - **Discover draws its lead before the rows under it.** The rows' posters used to load first and hold up the lead's picture.
 - **A library of up to 240 titles draws faster.** The Shelf draws the rows near the screen first and the rest a moment later.
+- **Very long, thin pictures are refused as Home folder covers.** The page asks for a crop first.
+
+### Security
+
+- **One signed-in account can no longer stall or crash the server for everyone** with a crafted cover picture, an oversized answer from its own AI or image provider, or a very long address. Pictures, provider answers and addresses now have limits that hold before the work starts. Anyone who lets others sign in should update.
 
 ## [2.0.0-beta.8] - 2026-12-27
 

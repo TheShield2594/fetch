@@ -28,7 +28,11 @@ export const COVER_SIZES: Record<TileShape, { width: number; height: number }> =
 
 /** The largest image taken in, before it is shrunk. */
 export const MAX_COVER_INPUT_BYTES = 10 * 1024 * 1024;
-/** A picture bigger than this many pixels is refused rather than decoded (a "decompression bomb"). */
+/**
+ * A picture bigger than this many pixels is refused rather than decoded (a
+ * "decompression bomb"). So is one that would pass it once enlarged to cover its
+ * tile, before the crop: 1 × 3,000 pixels is a tiny file that fills gigabytes.
+ */
 const MAX_INPUT_PIXELS = 40_000_000;
 
 /** How long an image stays a choice without a save using it. */
@@ -64,8 +68,15 @@ export const encodeCover = async (input: Buffer, shape: TileShape, source: "uplo
   if (input.length === 0) throw new CoverImageError("The image is empty.");
   if (input.length > MAX_COVER_INPUT_BYTES) throw new CoverImageError("The image is larger than 10 MB.");
   const { width, height } = COVER_SIZES[shape];
+  const options = { limitInputPixels: MAX_INPUT_PIXELS, animated: false };
   try {
-    const image = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
+    // As the picture is shown, after its EXIF rotation.
+    const { autoOrient: shown } = await sharp(input, options).metadata();
+    const scale = Math.max(width / shown.width, height / shown.height);
+    if (shown.width * scale * shown.height * scale > MAX_INPUT_PIXELS) {
+      throw new CoverImageError("That image is too long and thin for a cover. Crop it first.");
+    }
+    const image = sharp(input, options)
       .rotate()
       .resize(width, height, { fit: "cover", position: "attention" })
       // Transparent parts on the TV's dark background, not black-on-unknown.
@@ -73,7 +84,8 @@ export const encodeCover = async (input: Buffer, shape: TileShape, source: "uplo
       .jpeg({ quality: 82, mozjpeg: true });
     const data = await (source === "generated" ? image.withXmp(AI_GENERATED_XMP) : image).toBuffer();
     return { data, width, height, contentType: "image/jpeg" };
-  } catch {
+  } catch (error) {
+    if (error instanceof CoverImageError) throw error;
     throw new CoverImageError("That file isn't an image the website can use. Try a JPEG, PNG or WebP.");
   }
 };

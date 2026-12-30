@@ -6,7 +6,7 @@ import { resolveProfile } from "../lib/profile.js";
 import { SECRET_CONTEXT, decryptSecret, encryptSecret } from "../lib/secret-box.js";
 import { type OutboundScope, validateNotificationUrl } from "../lib/ssrf.js";
 import { outboundScopeForProfile } from "../lib/integration-owner.js";
-import { uuidSchema } from "../lib/request-schema.js";
+import { MAX_URL_LENGTH, uuidSchema } from "../lib/request-schema.js";
 import {
   ChannelSendError,
   NOTIFICATION_CHANNEL_KINDS,
@@ -15,6 +15,7 @@ import {
 } from "../lib/notification-channels.js";
 import { outboundFailure } from "../lib/outbound-test.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { stripTrailingSlashes } from "../lib/strip-trailing-slashes.js";
 
 // A ceiling rather than a considered limit: nobody needs ten notification
 // targets per profile, and without one a loop bug in a client could fill the
@@ -90,7 +91,7 @@ const validateForKind = (
 
   // ntfy publishes to a topic, and the topic is the path — posting to the bare
   // server would 404 at send time, hours later and out of sight.
-  if (kind === "ntfy" && parsed.pathname.replace(/\/+$/, "").length <= 1) {
+  if (kind === "ntfy" && stripTrailingSlashes(parsed.pathname).length <= 1) {
     return "url must include the topic, e.g. https://ntfy.sh/my-topic";
   }
   // Gotify rejects an unauthenticated /message outright, so a missing token is
@@ -101,7 +102,7 @@ const validateForKind = (
   // The stateless endpoint has no saved services to send to, so without any
   // in the request Apprise answers 4xx at send time.
   if (kind === "apprise") {
-    const path = parsed.pathname.replace(/\/+$/, "");
+    const path = stripTrailingSlashes(parsed.pathname);
     if (!/\/notify(\/[^/]+)?$/.test(path)) {
       return "url must be an Apprise API notify endpoint, e.g. https://apprise.example.com/notify/my-key";
     }
@@ -124,7 +125,7 @@ type ChannelBody = {
 };
 const channelFieldsSchema = {
   name: { type: "string" },
-  url: { type: "string" },
+  url: { type: "string", maxLength: MAX_URL_LENGTH },
   token: { type: "string" },
   enabled: { type: "boolean" },
   adminAlerts: { type: "boolean" },

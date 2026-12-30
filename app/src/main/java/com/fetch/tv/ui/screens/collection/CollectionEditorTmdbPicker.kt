@@ -1,8 +1,8 @@
 package com.fetch.tv.ui.screens.collection
 
+import com.fetch.tv.ui.components.FetchFocusSpec
 import com.fetch.tv.ui.theme.FetchTheme
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -739,13 +739,9 @@ fun TmdbActionButton(
             focusedContentColor = if (primary) FetchTheme.colors.OnSecondaryVariant else FetchTheme.colors.Primary
         ),
         border = ButtonDefaults.border(
-            focusedBorder = Border(
-                border = if (primary) {
-                    BorderStroke(FetchTheme.spacing.xxs, FetchTheme.colors.SecondaryVariant)
-                } else {
-                    FetchTheme.focusRing.border()
-                },
-                shape = RoundedCornerShape(FetchTheme.radii.md)
+            focusedBorder = FetchFocusSpec.border(
+                shape = RoundedCornerShape(FetchTheme.radii.md),
+                focusedFill = if (primary) FetchTheme.colors.SecondaryVariant else null
             )
         ),
         shape = ButtonDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),

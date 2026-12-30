@@ -2,6 +2,7 @@
 
 package com.fetch.tv.ui.screens.player
 
+import com.fetch.tv.ui.components.FetchFocusSpec
 import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.compose.foundation.BorderStroke
@@ -334,7 +335,7 @@ private fun AudioTrackCard(
             .focusProperties { right = rightFocusRequester },
         colors = playerChoiceRowColors(selected = isSelected),
         shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
-        border = playerChoiceRowBorder(),
+        border = playerChoiceRowBorder(selected = isSelected),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         val primaryTextColor = playerChoiceRowContentColor(selected = isSelected)
@@ -681,9 +682,9 @@ private fun PanelToggleCard(
                     border = BorderStroke(FetchTheme.spacing.xxs, Color.Transparent),
                     shape = RoundedCornerShape(FetchTheme.radii.md)
                 ),
-                focusedBorder = Border(
-                    border = FetchTheme.focusRing.border(),
-                    shape = RoundedCornerShape(FetchTheme.radii.md)
+                focusedBorder = FetchFocusSpec.border(
+                    shape = RoundedCornerShape(FetchTheme.radii.md),
+                    focusedFill = if (checked) FetchTheme.colors.Secondary else null
                 )
             ),
             scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)

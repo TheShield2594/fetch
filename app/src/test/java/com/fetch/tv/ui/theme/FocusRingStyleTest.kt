@@ -44,6 +44,8 @@ class FocusRingStyleTest {
                             "highlight" to scheme.Highlight,
                             "accent (primary)" to scheme.Primary,
                             "accent (secondary)" to scheme.Secondary,
+                            "accent (secondary variant)" to scheme.SecondaryVariant,
+                            "selected row" to scheme.SelectedRow,
                             "error" to scheme.Error,
                             "card" to scheme.BackgroundCard
                         )

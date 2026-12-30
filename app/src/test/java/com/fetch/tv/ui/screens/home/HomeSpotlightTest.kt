@@ -69,4 +69,12 @@ class HomeSpotlightTest {
         val ids = pickSpotlight(rows, { false }, day = 3L).map { it.item.id }.toSet()
         assertEquals((1..SPOTLIGHT_SOURCE_ROWS).map { "r$it-1" }.toSet(), ids)
     }
+
+    @Test
+    fun `the row moves on by itself only for a viewer who is watching it`() {
+        assertTrue(spotlightMayRotate(fullMotion = true, screenReaderOn = false, viewerMoved = false))
+        assertFalse(spotlightMayRotate(fullMotion = false, screenReaderOn = false, viewerMoved = false))
+        assertFalse(spotlightMayRotate(fullMotion = true, screenReaderOn = true, viewerMoved = false))
+        assertFalse(spotlightMayRotate(fullMotion = true, screenReaderOn = false, viewerMoved = true))
+    }
 }

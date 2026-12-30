@@ -17,6 +17,7 @@ import com.fetch.tv.ui.components.PlayLaunchOrigin
 import com.fetch.tv.ui.screens.settings.MemoryBudget
 import com.fetch.tv.ui.theme.FetchMotion
 import com.fetch.tv.ui.theme.FetchTheme
+import com.fetch.tv.ui.theme.rememberScreenReaderOn
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.AnimationSpec
@@ -384,11 +385,12 @@ fun ModernHomeContent(
 
     // While focus rests on the Spotlight untouched, move to its next card every
     // SPOTLIGHT_ADVANCE_MS, so the hero walks through the featured titles (#813). Any key restarts
-    // the wait (spotlightKeyNonce), and reduced motion turns it off.
+    // the wait (spotlightKeyNonce). See spotlightMayRotate for when it stays put.
     val spotlightKeyNonce = remember { mutableIntStateOf(0) }
-    val spotlightRotates = FetchTheme.fullMotion
+    val spotlightMovedByViewer = remember { mutableStateOf(false) }
+    val screenReaderOn = rememberScreenReaderOn()
     IsolatedReadScope {
-        val restingOnSpotlight = spotlightRotates &&
+        val restingOnSpotlight = spotlightMayRotate(fullMotion, screenReaderOn, spotlightMovedByViewer.value) &&
             contentHasFocus.value &&
             !contentFilterFocused.value &&
             !isSidebarExpanded.value &&
@@ -1358,7 +1360,15 @@ fun ModernHomeContent(
                     .onFocusChanged { contentHasFocus.value = it.hasFocus }
                     // Any key stops the Spotlight's rotation until focus rests again (#813).
                     .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown) spotlightKeyNonce.intValue++
+                        if (event.type == KeyEventType.KeyDown) {
+                            spotlightKeyNonce.intValue++
+                            if ((event.key == Key.DirectionLeft || event.key == Key.DirectionRight) &&
+                                focusController.activeRowKey.value == MODERN_SPOTLIGHT_ROW_KEY &&
+                                !contentFilterFocused.value
+                            ) {
+                                spotlightMovedByViewer.value = true
+                            }
+                        }
                         false
                     }
                     .onPreviewKeyEvent { event ->

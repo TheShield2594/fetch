@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = {
+  session: { count: vi.fn() },
+  $executeRaw: vi.fn(),
+  $transaction: vi.fn(),
   accessToken: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
@@ -18,9 +21,13 @@ const { createAccessToken, findAccessToken, MAX_ACCESS_TOKENS_PER_ACCOUNT, revok
 );
 const { hashSecret } = await import("./request-auth.js");
 
+const MAKER = { accountId: "a1", sessionId: "s1" };
+
 describe("access tokens", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.session.count.mockResolvedValue(1);
+    prismaMock.$transaction.mockImplementation(async (work: (tx: typeof prismaMock) => unknown) => work(prismaMock));
     prismaMock.accessToken.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.accessToken.deleteMany.mockResolvedValue({ count: 1 });
   });
@@ -34,7 +41,7 @@ describe("access tokens", () => {
       ...data,
     }));
 
-    const result = await createAccessToken("a1", { name: "Home Assistant", readOnly: true, expiresInDays: null });
+    const result = await createAccessToken(MAKER, { name: "Home Assistant", readOnly: true, expiresInDays: null });
 
     if (!result.ok) throw new Error("expected a token");
     expect(result.token).toMatch(/^fpat_[A-Za-z0-9_-]{43}$/);
@@ -48,9 +55,19 @@ describe("access tokens", () => {
   it("refuses another once the account is at its limit", async () => {
     prismaMock.accessToken.count.mockResolvedValue(MAX_ACCESS_TOKENS_PER_ACCOUNT);
 
-    expect(await createAccessToken("a1", { name: "x", readOnly: false, expiresInDays: 30 })).toEqual({
+    expect(await createAccessToken(MAKER, { name: "x", readOnly: false, expiresInDays: 30 })).toEqual({
       ok: false,
       reason: "limit",
+    });
+    expect(prismaMock.accessToken.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses one for a sign-in that has just been ended", async () => {
+    prismaMock.session.count.mockResolvedValue(0);
+
+    expect(await createAccessToken(MAKER, { name: "x", readOnly: false, expiresInDays: 30 })).toEqual({
+      ok: false,
+      reason: "signed_out",
     });
     expect(prismaMock.accessToken.create).not.toHaveBeenCalled();
   });

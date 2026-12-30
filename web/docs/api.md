@@ -600,7 +600,7 @@ its own token that can be revoked on its own.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/devices` | The caller's account's paired devices (every one, for `API_TOKEN`): `id`, `name`, `createdAt`, `lastSeenAt`, and from the TV's last sync report `appVersion`, `flavor`, `lastSyncAt`, `lastSyncOk`, `lastSyncError`; `profiles` (`[{ id, name, slot }]`, the profiles on it) and `currentProfile` (`{ id, name }` or null, the profile it last reported using). Not with a device token. |
-| `DELETE` | `/devices` | Signs out every device of the caller's account (every one, for `API_TOKEN`) → `{ count }`. Not with a device token. |
+| `DELETE` | `/devices` | Signs out every device of the caller's account (every one, for `API_TOKEN`), and drops pairings not finished yet → `{ count }`. Not with a device token. |
 | `PATCH` | `/devices/:id` | `{ name }`. Only your own account's devices (`404` otherwise). Not with a device token. |
 | `DELETE` | `/devices/:id` | Revokes the device; its next request is `401`. Only your own account's devices. Not with a device token. |
 | `GET` | `/devices/me` | The calling device. Device token only. |
@@ -697,7 +697,7 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `GET` | `/auth/status` | Public. `{ setupRequired, sso }`: `setupRequired` is true until the admin account exists; `sso` is `{ providerName }` when single sign-on is set up, otherwise null. Called with `API_TOKEN`, it also returns `multipleAccounts`, which the add-on service uses to decide whether keyless add-on URLs are safe. |
 | `POST` | `/auth/bootstrap` | `API_TOKEN` only. `{ username, password }` → `{ token, account, sessionId }` (the website: a cookie and `{ account, sessionId }`). Creates the admin, which takes every profile that existed before accounts. `409` once an account exists. |
 | `POST` | `/auth/login` | Public. `{ username, password }` → `{ token, account, sessionId }` (the website: a cookie and `{ account, sessionId }`). `401` for a wrong password or an unknown name alike; `429 { retryAfterSec }` after repeated failures, with the same escalating lockout as profile PINs. For an account with two-factor sign-in on, a right password answers `{ totpRequired: true, challenge }` instead, and no session. |
-| `POST` | `/auth/login/totp` | Public. `{ challenge, code }` or `{ challenge, recoveryCode }` → what `/auth/login` answers on success. `challenge` is good for five minutes and only while the password and two-factor setup are unchanged (`401 totp_challenge_invalid` otherwise: sign in again). `401 totp_incorrect` for a wrong code, a code already used, or a used recovery code; wrong codes count towards the same lockout as wrong passwords. |
+| `POST` | `/auth/login/totp` | Public. `{ challenge, code }` or `{ challenge, recoveryCode }` → what `/auth/login` answers on success. `challenge` is good for five minutes and only while the password and two-factor setup are unchanged (`401 totp_challenge_invalid` otherwise: sign in again). `401 totp_incorrect` for a wrong code, a code already used, or a used recovery code; five wrong codes from one address, or ten for one account from anywhere, lock the step for a while (`429`). |
 | `GET` | `/auth/totp` | `{ enabled, enabledAt, recoveryCodesLeft }`. Session only. |
 | `POST` | `/auth/totp/setup` | `{ currentPassword }` → `{ secret, uri }`: a new secret (base32) and its `otpauth://` URI for a QR code. Two-factor stays off until `/auth/totp/enable`. `409 totp_already_enabled` when it is on. Session only. |
 | `POST` | `/auth/totp/enable` | `{ code }` → `{ recoveryCodes }`. A code from the new secret turns two-factor on. The ten recovery codes are shown only here; only their hashes are stored. `400 totp_incorrect`, `400 totp_setup_missing`. Session only. |
@@ -707,7 +707,7 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `GET` | `/auth/me` | `{ account: { id, username, isAdmin, mustChangePassword, totpEnabled } \| null, isAdmin, sessionId }`. `account` and `sessionId` are null for `API_TOKEN`. `mustChangePassword` is true while the account signs in with a password someone else set. |
 | `PATCH` | `/auth/me` | `{ username, currentPassword }` → `{ account }`. `401 password_incorrect`, `409` for a taken name. |
 | `DELETE` | `/auth/me` | `{ currentPassword }`. Deletes the signed-in account and everything its profiles own. The admin can't (`400 admin_cannot_delete`): hand admin on first. Expires the website's cookies. |
-| `POST` | `/auth/password` | `{ currentPassword, newPassword, signOutTvs? }`. Signs out every other session, and with `signOutTvs: true` every paired device. Clears `mustChangePassword`. `204`. |
+| `POST` | `/auth/password` | `{ currentPassword, newPassword, signOutTvs?, revokeAccessTokens? }`. Signs out every other session, and with `signOutTvs: true` every paired device. Deletes the account's access tokens unless `revokeAccessTokens: false`. A single sign-on link stays (`DELETE /auth/oidc/link` ends it). Clears `mustChangePassword`; only a session signed in with that temporary password may leave `currentPassword` out. `409 sign_in_changed` when the password changed in the meantime. `204`. |
 | `GET` | `/auth/tokens` | The account's personal access tokens: `{ tokens: [{ id, name, readOnly, createdAt, lastUsedAt, expiresAt }] }`. Never the tokens themselves. Session only, as are the two below. |
 | `POST` | `/auth/tokens` | `{ name, readOnly?, expiresInDays? }` → `201 { token, accessToken }`. `name` is up to 60 characters; `expiresInDays` is 1 to 3650, or left out for a token that doesn't expire. `token` is in this response only. At most 25 per account (`409 access_token_limit`). |
 | `DELETE` | `/auth/tokens/:id` | Revokes one of the account's tokens. `204`; it stops working at once. |
@@ -715,25 +715,25 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `POST` | `/auth/oidc/link` | `{ currentPassword }` → `{ url }`: the provider's sign-in page, for the browser to go to. On the way back the provider account is linked to this one, replacing any linked before; one already linked to another account comes back as `#sso-error=taken` instead. `401 password_incorrect`; `404 sso_off`; `502 sso_unreachable`. |
 | `DELETE` | `/auth/oidc/link` | Unlinks the provider account. `204`, or `404` when none is linked. |
 | `POST` | `/auth/oidc/login` | Public. → `{ url }`: the provider's sign-in page, with a cookie that ties the flow to this browser. `404 sso_off` when single sign-on isn't set up. |
-| `GET` | `/auth/oidc/callback` | Public; where the provider sends the browser back. Always a `302` to the website: `#sso=signed-in` with the session cookie set, `#sso-totp=<challenge>` for an account with two-factor on (finish with `POST /auth/login/totp`), `#sso=linked` after linking, or `#sso-error=` one of `not_linked`, `taken`, `denied`, `failed`, `expired`, `account_gone`. |
+| `GET` | `/auth/oidc/callback` | Public; where the provider sends the browser back. Always a `302` to the website: `#sso=signed-in` with the session cookie set, `#sso-totp=<challenge>` for an account with two-factor on (finish with `POST /auth/login/totp`), `#sso=linked` after linking, or `#sso-error=` one of `not_linked`, `taken`, `denied`, `failed`, `expired`, `account_gone`, `password_reset` (the account has a temporary password: sign in with that first). |
 | `GET` | `/auth/sessions` | Where the account is signed in: `{ sessions: [...] }`, browsers (`kind: "browser"`, `id`, `current`, `userAgent`, `ipAddress`, `createdAt`, `lastUsedAt`, `expiresAt`) then TVs (`kind: "tv"`, `id`, `name`, `appVersion`, `createdAt`, `lastUsedAt`). Session only. |
 | `DELETE` | `/auth/sessions/:id` | Ends one of the account's browser sessions. A TV is ended with `DELETE /devices/:id`. Session only. Ending this browser's own session also expires its cookies. |
-| `POST` | `/auth/sessions/revoke-others` | `{ includeTvs? }` → `{ browsers, tvs }`. Ends every other browser session, and every TV with `includeTvs: true`. The calling session stays. Session only. |
-| `GET` | `/auth/activity` | `{ events: [{ id, kind, detail, ipAddress, userAgent, createdAt }] }`, newest first, at most 50, kept 90 days. `kind` is one of `sign_in`, `sign_in_failed`, `password_changed`, `password_reset`, `pin_changed`, `pin_removed`, `pin_cleared`, `tv_paired`, `tv_signed_out`, `session_revoked`, `signed_out_everywhere`, `username_changed`, `admin_granted`, `admin_transferred`, `addon_url_rotated`, `totp_enabled`, `totp_disabled`, `totp_failed`, `recovery_code_used`, `access_token_created`, `access_token_revoked`, `sso_linked`, `sso_unlinked`. A sign-in through single sign-on is `sign_in` with `detail: "Single sign-on"`. Session only. |
+| `POST` | `/auth/sessions/revoke-others` | `{ includeTvs?, revokeAccessTokens? }` → `{ browsers, tvs, accessTokens }`. Ends every other browser session, and every TV with `includeTvs: true`. Deletes the account's access tokens unless `revokeAccessTokens: false`. The calling session stays. Session only. |
+| `GET` | `/auth/activity` | `{ events: [{ id, kind, detail, ipAddress, userAgent, createdAt }] }`, newest first, at most 50, kept 90 days. `kind` is one of `sign_in`, `sign_in_failed`, `password_changed`, `password_reset`, `pin_changed`, `pin_removed`, `pin_cleared`, `pin_locked`, `tv_paired`, `tv_signed_out`, `session_revoked`, `signed_out_everywhere`, `username_changed`, `admin_granted`, `admin_transferred`, `addon_url_rotated`, `totp_enabled`, `totp_disabled`, `totp_failed`, `recovery_code_used`, `access_token_created`, `access_token_revoked`, `sso_linked`, `sso_unlinked`. A sign-in through single sign-on is `sign_in` with `detail: "Single sign-on"`. Session only. |
 | `POST` | `/auth/invites` | Admin. `{ expiresInDays? }` (1–30, default 7) → `{ invite: { id, code, expiresAt }, url }`. The code is shown only here; only its hash is stored. `url` is built from `FETCH_WEB_PUBLIC`, or null when that is unset. |
 | `GET` | `/auth/invites` | Admin. `{ invites: [{ id, createdAt, expiresAt, usedAt, usedBy }] }`. |
 | `DELETE` | `/auth/invites/:id` | Admin. Revokes an invite. |
 | `POST` | `/auth/register` | Public. `{ inviteCode, username, password }` → `{ token, account, sessionId }` (the website: a cookie and `{ account, sessionId }`). Creates the account and a first profile named after it. `400 invite_invalid` for a used, expired or unknown code; `409` for a taken name, which leaves the invite usable. |
 | `GET` | `/auth/accounts` | Admin. `{ accounts: [{ id, username, isAdmin, mustChangePassword, totpEnabled, createdAt, profileCount }] }`. |
-| `DELETE` | `/auth/accounts/:id` | Admin. Deletes the account and everything its profiles own. The admin account can't be deleted. |
-| `POST` | `/auth/accounts/:id/password` | Admin. `{ newPassword, adminPassword }`. Gives a member a temporary password: they are signed out of every browser (not their TVs) and `mustChangePassword` is set until they choose their own. `adminPassword` is the admin's own, asked again (`401 password_incorrect`); `API_TOKEN` needs none. Not for the caller's own account. |
+| `DELETE` | `/auth/accounts/:id` | Admin. `{ adminPassword }`. Deletes the account and everything its profiles own. `adminPassword` as for a temporary password. The admin account can't be deleted. |
+| `POST` | `/auth/accounts/:id/password` | Admin. `{ newPassword, adminPassword }`. Gives a member a temporary password: they are signed out of every browser (not their TVs), their access tokens, single sign-on link and unfinished TV pairings are removed, and `mustChangePassword` is set until they choose their own. `adminPassword` is the admin's own, asked again (`401 password_incorrect`), with a `code` or `recoveryCode` beside it when the admin has two-factor on (`401 totp_required`, `401 totp_incorrect`); `API_TOKEN` needs neither. Not for the caller's own account. |
 | `POST` | `/auth/accounts/:id/totp/remove` | Admin. `{ adminPassword }`. Turns off a member's two-factor sign-in, for a lost authenticator and lost recovery codes. `adminPassword` as for a temporary password. Not for the caller's own account. `204`. |
 | `POST` | `/auth/accounts/:id/make-admin` | Admin. `{ adminPassword }`. Hands the admin role to that account; there is one admin, so the caller stops being it. |
 
 Usernames are 3–32 characters of letters, numbers, `.`, `-` and `_`, and are
 case-insensitive. Passwords are 8–256 characters, hashed with scrypt. Routes
 that ask for a password again count wrong ones towards the same lockout as
-signing in from that address.
+signing in from that address (for IPv6, from the same /64 network).
 
 A forgotten admin password, a PIN nobody can enter or a lost authenticator is
 reset on the server with the `fetch` command; see
@@ -778,9 +778,9 @@ Any OpenAI-compatible chat-completions endpoint, including a local one.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/ai/config` | The caller's account's provider. Headers are redacted. Includes `lastGeneratedAt`. |
-| `POST` | `/ai/config` | `{ config: { url, headers, payload: { model, max_tokens? } } }`, saved for the caller's account and used for its profiles' recommendations. `max_tokens` below 2048 is clamped up — under that, responses truncate mid-JSON. Only the admin's URL may be a private-network or loopback address; anyone else's must be public (400 otherwise). The same rule applies to notification channel URLs. |
-| `DELETE` | `/ai/config` | |
+| `GET` | `/ai/config` | The caller's account's provider. Header values are redacted but for a few that never hold a key, as are values in the URL's query and any name and password in it; sending them back redacted keeps the stored ones. Includes `lastGeneratedAt`. |
+| `POST` | `/ai/config` | `{ config: { url, headers, payload: { model, max_tokens? } } }`, saved for the caller's account and used for its profiles' recommendations. `max_tokens` below 2048 is clamped up — under that, responses truncate mid-JSON. Only the admin's URL may be a private-network or loopback address; anyone else's must be public (400 otherwise). The same rule applies to notification channel URLs. When a profile other than a kids one has a PIN, the request must come from such a profile, opened with its PIN (`403 pin_profile_required`): the provider is sent every profile's watch history. |
+| `DELETE` | `/ai/config` | The same PIN rule as saving. |
 | `POST` | `/ai/test` | Sends one trivial prompt. On failure returns `{ success: false, outcome, error }`, where `outcome` is one of `blocked` / `misconfigured` / `unreachable` / `rejected` / `failed` — never the status code, the socket error or the upstream body, so it can't be used as an SSRF probe. Redirects are not followed; the detail is in the server log. |
 | `GET` | `/recommendations/ai?type=&limit=` | With reasons per title. Falls back to TMDB seeds when no provider is configured. `limit` caps at 20. |
 | `POST` | `/recommendations/ai/refresh` | Drops the cached set; the next request regenerates. |
@@ -823,7 +823,7 @@ and the single-use refresh token.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/trakt/status` | |
-| `GET` | `/trakt/oauth/authorize` | Starts the flow. |
+| `GET` | `/trakt/oauth/authorize` | Starts the flow. Not with a read-only access token. |
 | `GET` | `/trakt/oauth/callback` | The redirect target. No bearer token; bound to the flow by `state`. |
 | `POST` | `/trakt/import` | One-time history import. `409` if an import is already running. |
 | `POST` | `/trakt/poll` | Run the scheduled poll now: history, watchlist, then resume points from Trakt's `/sync/playback`. The response adds `playback: { fetched, resumePoints, removedFromTrakt }`, with an `error` in it when only that step failed. `truncated` says the page cap cut this run's history read short. `backlog` says history an incremental poll or a backdated-play check didn't reach is still waiting, and later polls carry on through it. A full import (`fullBackfill: true`) cut short answers `truncated: true` with `backlog: false`: later polls don't carry it on, and only a higher `TRAKT_BACKFILL_MAX_PAGES` reaches the rest. |
@@ -936,7 +936,7 @@ re-resolved immediately before each send. Redirects are refused, not followed.
 | --- | --- | --- |
 | `GET` | `/notifications/channels` | The profile's channels. The stored token is never returned — only `hasToken` — and `url` is masked (`https://ntfy.sh/…`), since for a webhook the URL is the secret. `urlReadable` is `false` when the URL was encrypted under a previous `API_TOKEN`. |
 | `POST` | `/notifications/channels` | `{ kind, url, name?, token?, enabled?, adminAlerts? }`. An ntfy URL must include its topic; Gotify requires a token; an Apprise URL is the server's `/notify/<key>`, or the bare `/notify` with the Apprise service URLs as `token`. Ten channels per profile. `adminAlerts: true` also sends the channel the server's own alerts, and only the admin may set it (`403 admin_required`). |
-| `PATCH` | `/notifications/channels/:id` | `{ name?, url?, token?, enabled?, adminAlerts? }`. Omitting `url` or `token` keeps the stored one; `""` clears the token. |
+| `PATCH` | `/notifications/channels/:id` | `{ name?, url?, token?, enabled?, adminAlerts? }`. Omitting `url` or `token` keeps the stored one; `""` clears the token. A stored token isn't sent to another server: a `url` on a different one needs `token` too (`400 channel_token_required`). |
 | `DELETE` | `/notifications/channels/:id` | |
 | `POST` | `/notifications/channels/:id/test` | Sends a real test notification. Returns `{ success }`, or `{ success: false, outcome, error }` with the same collapsed `outcome` set as `/ai/test` — an upstream failure is a result, not a `500`, and neither the status code nor the socket error is echoed back. |
 

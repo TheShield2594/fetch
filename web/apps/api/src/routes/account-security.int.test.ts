@@ -112,7 +112,7 @@ describe("where you're signed in", () => {
     const tv = await pairTv(token);
 
     const browsersOnly = await call(token, { method: "POST", url: "/auth/sessions/revoke-others", payload: {} });
-    expect(browsersOnly.json()).toEqual({ browsers: 1, tvs: 0 });
+    expect(browsersOnly.json()).toEqual({ browsers: 1, tvs: 0, accessTokens: 0 });
     expect((await call(other, { method: "GET", url: "/auth/me" })).statusCode).toBe(401);
     expect((await call(tv.token, { method: "GET", url: "/devices/me" })).statusCode).toBe(200);
 
@@ -121,7 +121,7 @@ describe("where you're signed in", () => {
       url: "/auth/sessions/revoke-others",
       payload: { includeTvs: true },
     });
-    expect(everything.json()).toEqual({ browsers: 0, tvs: 1 });
+    expect(everything.json()).toEqual({ browsers: 0, tvs: 1, accessTokens: 0 });
     expect((await call(tv.token, { method: "GET", url: "/devices/me" })).statusCode).toBe(401);
     expect((await call(token, { method: "GET", url: "/auth/me" })).statusCode).toBe(200);
   });

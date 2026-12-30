@@ -57,7 +57,9 @@ const accessTokenRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: `expiresInDays must be a whole number from 1 to ${MAX_ACCESS_TOKEN_DAYS}` });
     }
 
-    const result = await createAccessToken(accountId, { name, readOnly: body.readOnly === true, expiresInDays: days });
+    const sessionId = request.auth?.kind === "session" ? request.auth.sessionId : "";
+    const result = await createAccessToken({ accountId, sessionId }, { name, readOnly: body.readOnly === true, expiresInDays: days });
+    if (!result.ok && result.reason === "signed_out") return reply.code(401).send({ error: "Sign in again" });
     if (!result.ok) {
       return reply.code(409).send({
         error: `An account can have at most ${MAX_ACCESS_TOKENS_PER_ACCOUNT} access tokens. Revoke one first.`,

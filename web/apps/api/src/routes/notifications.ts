@@ -24,6 +24,14 @@ const MAX_CHANNELS_PER_PROFILE = 10;
 const MAX_NAME_LENGTH = 60;
 const MAX_TOKEN_LENGTH = 500;
 
+const originOf = (url: string): string | null => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+};
+
 const DEFAULT_NAMES: Record<NotificationChannelKind, string> = {
   ntfy: "ntfy",
   gotify: "Gotify",
@@ -224,6 +232,18 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
       // An empty string clears a stored token; omitting the field keeps it,
       // which is what the UI sends back when it never saw the token to begin with.
       const newToken = body.token === undefined ? undefined : body.token.trim() || null;
+      // A token is only for the server it was saved with. Kept while the
+      // address moved to another one, it would be sent to that one instead,
+      // by someone who was never shown it.
+      if (newUrl !== undefined && newToken === undefined && existing.token) {
+        const storedUrl = readChannelUrl(existing.url);
+        if (storedUrl === null || originOf(storedUrl) !== originOf(newUrl)) {
+          return reply.code(400).send({
+            error: "This channel's saved token is for its old server. Enter the token for the new one too, or an empty one to remove it.",
+            code: "channel_token_required",
+          });
+        }
+      }
       // Kept tokens stay as they are on disk — already encrypted, and nothing
       // here needs to read one back to decide whether the channel is valid.
       const token =

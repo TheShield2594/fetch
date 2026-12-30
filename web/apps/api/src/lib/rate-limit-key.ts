@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import { readCookie, SESSION_COOKIE } from "./session-cookie.js";
+import { addressKey } from "./address-key.js";
 import { bearerToken } from "./auth.js";
 
 /**
@@ -90,9 +91,9 @@ const hasOwnRouteLimit = (request: FastifyRequest): boolean => {
 
 /** The browser rate-limit key: a verified credential's own bucket, else the address. */
 export const browserRateLimitKey = (request: FastifyRequest): string => {
-  if (hasOwnRouteLimit(request)) return request.ip;
+  if (hasOwnRouteLimit(request)) return addressKey(request.ip);
   const credential = verifiedCredentialKey(request);
-  return credential ? `cred:${credential}` : request.ip;
+  return credential ? `cred:${credential}` : addressKey(request.ip);
 };
 
 /** Whether this request is being counted against its own credential's bucket. */

@@ -46,6 +46,10 @@ const prismaMock = {
   },
   kV: { findUnique: vi.fn(async () => null), upsert: vi.fn(), deleteMany: vi.fn() },
   accountEvent: { create: vi.fn(async () => ({})) },
+  $executeRaw: vi.fn(),
+  // The account's row, read under a lock while a session is made.
+  $queryRaw: vi.fn(async () => [{ passwordHash: ACCOUNT.passwordHash }]),
+  $transaction: vi.fn(async (work: (tx: unknown) => unknown): Promise<unknown> => work(prismaMock)),
 };
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));

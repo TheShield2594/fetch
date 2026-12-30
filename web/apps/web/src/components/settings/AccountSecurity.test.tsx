@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.mocked(api.deleteMyAccount).mockReset().mockResolvedValue(undefined);
   vi.mocked(api.revokeSession).mockReset().mockResolvedValue(undefined);
   vi.mocked(api.revokeDevice).mockReset().mockResolvedValue(undefined);
-  vi.mocked(api.revokeOtherSessions).mockReset().mockResolvedValue({ browsers: 1, tvs: 1 });
+  vi.mocked(api.revokeOtherSessions).mockReset().mockResolvedValue({ browsers: 1, tvs: 1, accessTokens: 0 });
   vi.mocked(api.getSignIns).mockReset().mockResolvedValue({
     sessions: [
       {
@@ -127,7 +127,7 @@ describe("where you're signed in", () => {
     await user.click(within(review).getByRole("checkbox", { name: /sign out the tv too/i }));
     await user.click(within(review).getByRole("button", { name: /sign out everywhere else/i }));
 
-    await waitFor(() => expect(api.revokeOtherSessions).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(api.revokeOtherSessions).toHaveBeenCalledWith({ includeTvs: true, revokeAccessTokens: true }));
   });
 });
 
@@ -157,7 +157,7 @@ describe("where you're signed in, edge cases", () => {
     // Focus moves into the panel, to Cancel, rather than falling to the page.
     expect(within(review).getByRole("button", { name: "Cancel" })).toHaveFocus();
     await user.click(within(review).getByRole("button", { name: "Sign out all TVs" }));
-    await waitFor(() => expect(api.revokeOtherSessions).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(api.revokeOtherSessions).toHaveBeenCalledWith({ includeTvs: true, revokeAccessTokens: false }));
   });
 
   it("offers to try again when the list can't be loaded", async () => {
@@ -194,7 +194,10 @@ describe("changing the password", () => {
     await user.click(screen.getByRole("button", { name: "Change password" }));
 
     await waitFor(() =>
-      expect(api.changePassword).toHaveBeenCalledWith("old-password", "new-password-1", { signOutTvs: true })
+      expect(api.changePassword).toHaveBeenCalledWith("old-password", "new-password-1", {
+        signOutTvs: true,
+        revokeAccessTokens: true,
+      })
     );
     expect(await screen.findByText(/every tv have been signed out/i)).toBeInTheDocument();
   });

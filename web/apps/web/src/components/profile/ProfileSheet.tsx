@@ -416,6 +416,12 @@ function PinSection({
               errorId={error ? errorId : undefined}
             />
           )}
+          {mode === "set" && !profile.hasPin && (
+            <p className="text-xs text-ink-mute">
+              A Stremio addon URL already made for {profile.name} keeps working without the PIN. To stop it, replace the URL
+              in Settings → Stremio addon.
+            </p>
+          )}
           {error && <p id={errorId} role="alert" className="flex items-start gap-1.5 text-xs text-danger"><AlertCircle size={13} className="mt-px flex-none" /> {error}</p>}
           {profile.hasPin && (
             canClearPin ? (

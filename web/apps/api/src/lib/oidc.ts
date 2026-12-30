@@ -183,6 +183,8 @@ export type OidcFlow = {
   purpose: OidcPurpose;
   /** The account linking a provider identity; null when signing in. */
   accountId: string | null;
+  /** The sign-in that asked to link; null when signing in. */
+  sessionId: string | null;
   codeVerifier: string;
   nonce: string;
 };
@@ -211,14 +213,21 @@ const cutoff = () => new Date(Date.now() - OIDC_FLOW_TTL_MS);
 export const startOidcFlow = async (
   settings: OidcSettings,
   purpose: OidcPurpose,
-  accountId: string | null
+  linking: { accountId: string; sessionId: string } | null
 ): Promise<{ url: string; browserNonce: string }> => {
   const config = await oidcConfiguration(settings);
   const state = random();
   const nonce = random();
   const codeVerifier = client.randomPKCECodeVerifier();
   const browserNonce = random();
-  const flow: StoredFlow = { purpose, accountId, codeVerifier, nonce, browserNonceHash: digest(browserNonce) };
+  const flow: StoredFlow = {
+    purpose,
+    accountId: linking?.accountId ?? null,
+    sessionId: linking?.sessionId ?? null,
+    codeVerifier,
+    nonce,
+    browserNonceHash: digest(browserNonce),
+  };
   await prisma.kV.create({ data: { key: flowKey(state), value: JSON.stringify(flow), updatedAt: new Date() } });
   await prisma.kV.deleteMany({ where: { key: { startsWith: FLOW_KEY_PREFIX }, updatedAt: { lt: cutoff() } } });
 
@@ -242,7 +251,9 @@ const parseFlow = (value: string): StoredFlow | null => {
     const parsed = JSON.parse(value) as Partial<StoredFlow> | null;
     if (!parsed || (parsed.purpose !== "login" && parsed.purpose !== "link")) return null;
     const accountId = parsed.accountId ?? null;
-    if (parsed.purpose === "link" ? typeof accountId !== "string" || !UUID_PATTERN.test(accountId) : accountId !== null) {
+    const sessionId = parsed.sessionId ?? null;
+    const isId = (value: unknown) => typeof value === "string" && UUID_PATTERN.test(value);
+    if (parsed.purpose === "link" ? !isId(accountId) || !isId(sessionId) : accountId !== null || sessionId !== null) {
       return null;
     }
     if (typeof parsed.codeVerifier !== "string" || typeof parsed.nonce !== "string") return null;
@@ -250,6 +261,7 @@ const parseFlow = (value: string): StoredFlow | null => {
     return {
       purpose: parsed.purpose,
       accountId,
+      sessionId,
       codeVerifier: parsed.codeVerifier,
       nonce: parsed.nonce,
       browserNonceHash: parsed.browserNonceHash,
@@ -280,7 +292,13 @@ export const consumeOidcFlow = async (state: unknown, browserNonce: unknown): Pr
   if (!flow || !isStartingBrowser(flow, browserNonce)) return null;
   const { count } = await prisma.kV.deleteMany({ where });
   if (count === 0) return null;
-  return { purpose: flow.purpose, accountId: flow.accountId, codeVerifier: flow.codeVerifier, nonce: flow.nonce };
+  return {
+    purpose: flow.purpose,
+    accountId: flow.accountId,
+    sessionId: flow.sessionId,
+    codeVerifier: flow.codeVerifier,
+    nonce: flow.nonce,
+  };
 };
 
 export type OidcIdentityClaims = { issuer: string; subject: string; label: string | null };
@@ -369,11 +387,15 @@ export const accountForIdentity = async (identity: OidcIdentityClaims): Promise<
  * Links an identity to an account, replacing the one it had. Refused when the
  * identity is already another account's: one provider account signs in to one
  * Fetch account, or which one it opens would depend on the order of rows.
+ *
+ * Refused too when the sign-in that asked is gone. The provider can take its
+ * time, and a link started before a password reset or "sign out everywhere"
+ * mustn't land after it.
  */
 export const linkIdentity = async (
-  accountId: string,
+  { accountId, sessionId }: { accountId: string; sessionId: string },
   identity: OidcIdentityClaims
-): Promise<{ ok: true } | { ok: false; reason: "taken" }> => {
+): Promise<{ ok: true } | { ok: false; reason: "taken" | "signed_out" }> => {
   const existing = await prisma.oidcIdentity.findUnique({
     where: { issuer_subject: { issuer: identity.issuer, subject: identity.subject } },
     select: { accountId: true },
@@ -381,7 +403,14 @@ export const linkIdentity = async (
   if (existing && existing.accountId !== accountId) return { ok: false, reason: "taken" };
   const data = { issuer: identity.issuer, subject: identity.subject, label: identity.label, lastUsedAt: null };
   try {
-    await prisma.oidcIdentity.upsert({ where: { accountId }, create: { accountId, ...data }, update: data });
+    const linked = await prisma.$transaction(async (tx) => {
+      // The row a reset takes first, so this waits for one under way.
+      await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR SHARE`;
+      if ((await tx.session.count({ where: { id: sessionId, accountId } })) === 0) return false;
+      await tx.oidcIdentity.upsert({ where: { accountId }, create: { accountId, ...data }, update: data });
+      return true;
+    });
+    if (!linked) return { ok: false, reason: "signed_out" };
   } catch (error) {
     // Linked to another account between the read and the write.
     if ((error as { code?: unknown } | null)?.code === "P2002") return { ok: false, reason: "taken" };

@@ -7,7 +7,7 @@ import { ConfirmReview } from "../ConfirmReview";
 import { newPasswordProblem, PasswordField } from "../PasswordField";
 import { SignInsSettings } from "./SignInsSettings";
 import { ActivitySettings } from "./ActivitySettings";
-import { CodeField, TwoFactorSettings } from "./TwoFactorSettings";
+import { SecondFactorField, TwoFactorSettings } from "./TwoFactorSettings";
 import { USERNAME_PATTERN, USERNAME_RULE } from "../../utils/username";
 
 const SUBHEADING = "text-sm font-semibold";
@@ -92,6 +92,9 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<{ next?: string | undefined; confirm?: string | undefined }>({});
   const [error, setError] = useState<string | null>(null);
+  // A token is a way in that a new password alone would leave open, so
+  // keeping them is the choice to make.
+  const [revokeAccessTokens, setRevokeAccessTokens] = useState(true);
   const [done, setDone] = useState<string | null>(null);
 
   const submit = async (e: FormEvent) => {
@@ -108,7 +111,7 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
     setSaving(true);
     setError(null);
     try {
-      await api.changePassword(current, next, { signOutTvs });
+      await api.changePassword(current, next, { signOutTvs, revokeAccessTokens });
       setCurrent("");
       setNext("");
       setConfirm("");
@@ -118,6 +121,7 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
           : "Password changed. Your other browsers have been signed out."
       );
       setSignOutTvs(false);
+      setRevokeAccessTokens(true);
       onChanged();
     } catch (err) {
       setError(passwordError(err, "Could not change the password."));
@@ -156,6 +160,15 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
           Also sign out every TV. Your other browsers are always signed out; a TV keeps its own sign-in unless you choose
           this, and will need pairing again.
         </span>
+      </label>
+      <label className="flex cursor-pointer items-start gap-2 text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-1 text-ink-dim">
+        <input
+          type="checkbox"
+          checked={revokeAccessTokens}
+          onChange={(e) => setRevokeAccessTokens(e.target.checked)}
+          className="mt-0.5 h-4 w-4 flex-none"
+        />
+        <span>Also delete my access tokens. Any script using one stops working until you give it a new one.</span>
       </label>
       {error && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
@@ -242,24 +255,7 @@ function DeleteAccount({ isAdmin, totpEnabled }: { isAdmin: boolean; totpEnabled
     >
       <PasswordField label="Your password" value={password} onChange={setPassword} autoComplete="current-password" autoFocus />
       {needsCode && (
-        <>
-          <CodeField
-            label={useRecovery ? "Recovery code" : "Code from your authenticator app"}
-            value={code}
-            onChange={setCode}
-            recovery={useRecovery}
-          />
-          <button
-            type="button"
-            className="text-xs font-medium text-accent-text underline"
-            onClick={() => {
-              setUseRecovery((v) => !v);
-              setCode("");
-            }}
-          >
-            {useRecovery ? "Use a code from the app instead" : "Use a recovery code instead"}
-          </button>
-        </>
+        <SecondFactorField value={code} onChange={setCode} recovery={useRecovery} onRecoveryChange={setUseRecovery} />
       )}
     </ConfirmReview>
   );

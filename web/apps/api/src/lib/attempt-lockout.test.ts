@@ -20,7 +20,9 @@ describe("sweepStaleAttempts", () => {
 
     expect(prismaMock.kV.deleteMany).toHaveBeenCalledWith({
       where: {
-        OR: [{ key: { startsWith: "loginattempts:" } }, { key: { startsWith: "pinattempts:" } }],
+        OR: ["loginattempts:", "pinattempts:", "totpattempts:", "helpcodeattempts:", "setupcodeattempts:"].map((prefix) => ({
+          key: { startsWith: prefix },
+        })),
         updatedAt: { lt: new Date("2026-11-11T12:00:00Z") },
       },
     });

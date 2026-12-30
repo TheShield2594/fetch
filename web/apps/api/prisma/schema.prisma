@@ -983,6 +983,10 @@ model SetupShare {
   account     Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
   profileId   String    @db.Uuid
   profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// Whose addons the snapshot holds: the profile's own, or the main profile's
+  /// when it uses those. The link is shown only past that one's PIN too. Null
+  /// for a link from before this was recorded.
+  addonsProfileId String? @db.Uuid
   /// The name the friend sees it from: the profile's, unless the sharer typed another.
   label       String
   snapshot    String

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Attempt } from "../lib/attempt-lockout.js";
 import type { FastifyInstance } from "fastify";
 import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 import type { AuthPrincipal } from "../lib/request-auth.js";
@@ -46,10 +47,10 @@ vi.mock("../lib/ssrf.js", async (importOriginal) => ({
 }));
 vi.mock("../lib/integration-owner.js", () => ({ outboundScopeForOwner: async () => ({ allowPrivateNetwork: false }) }));
 
+const STARTED: Attempt = { locked: false, countBefore: 0, startedLock: null };
 const lockoutMock = {
-  getLockout: vi.fn(async () => ({ locked: false, retryAfterSec: 0 })),
-  recordFailure: vi.fn(async () => undefined),
-  clearAttempts: vi.fn(async () => undefined),
+  beginAttempt: vi.fn<(key: string) => Promise<Attempt>>(async () => STARTED),
+  releaseAttempt: vi.fn(async () => undefined),
 };
 vi.mock("../lib/attempt-lockout.js", () => lockoutMock);
 
@@ -467,7 +468,8 @@ describe("setup shares: the friend", () => {
     const app = await buildApp(FRIEND);
     const response = await app.inject({ method: "POST", url: "/setup-shares/open", payload: { link: "ABCD-EFGH-JKMN" } });
     expect(response.statusCode).toBe(404);
-    expect(lockoutMock.recordFailure).toHaveBeenCalledWith("setupcodeattempts:friend");
+    expect(lockoutMock.beginAttempt).toHaveBeenCalledWith("setupcodeattempts:friend");
+    expect(lockoutMock.releaseAttempt).not.toHaveBeenCalled();
   });
 
   it("says plainly when the other website doesn't answer", async () => {

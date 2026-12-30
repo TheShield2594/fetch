@@ -5,7 +5,7 @@ import { accountScope } from "../lib/request-auth.js";
 import { createProfileForRequest } from "../lib/profile-create.js";
 import { prisma } from "../lib/prisma.js";
 import { writeProfileGuarded } from "../lib/parental-write.js";
-import { clearAttempts, getLockout, recordFailure } from "../lib/attempt-lockout.js";
+import { beginAttempt, clearAttempts } from "../lib/attempt-lockout.js";
 import { mintProfileToken, PROFILE_TOKEN_TTL_MS } from "../lib/profile-token.js";
 import { clearAuthCookies, isWebClient, PROFILE_COOKIE, setProfileCookie } from "../lib/session-cookie.js";
 import {
@@ -29,14 +29,13 @@ import { parseProfileAttributes, PROFILE_VIEW_SELECT, toProfileView } from "../l
 import { deleteProfileConnectionState } from "../lib/profile-connections.js";
 import { resetTraktClient } from "../lib/trakt-client.js";
 import { recordAccountEvent } from "../lib/account-events.js";
+import { verifyOwnPassword } from "../lib/own-password.js";
 import { clearProfilePin } from "../lib/account-admin.js";
 import { isServiceRequest } from "../lib/service-request.js";
 import { stremioManifestFor } from "../lib/stremio-secret.js";
 import type { AddonUrlRotateResponse, StremioKeyGenerationResponse } from "@fetch/shared";
 
 const pinAttemptKey = (profileId: string) => `pinattempts:${profileId}`;
-const getPinLockout = (profileId: string) => getLockout(pinAttemptKey(profileId));
-const recordPinFailure = (profileId: string) => recordFailure(pinAttemptKey(profileId));
 const clearPinAttempts = (profileId: string) => clearAttempts(pinAttemptKey(profileId));
 
 /**
@@ -78,9 +77,10 @@ const upgradePinHashIfNeeded = async (
   if (!needsRehash(pinHash)) return pinHash;
   try {
     const upgraded = await hashPin(pin);
-    await prisma.profile.update({ where: { id: profileId }, data: { pinHash: upgraded } });
+    // Only over the hash that was just checked: a PIN changed meanwhile stays.
+    const { count } = await prisma.profile.updateMany({ where: { id: profileId, pinHash }, data: { pinHash: upgraded } });
     invalidateProfileCache();
-    return upgraded;
+    return count === 1 ? upgraded : pinHash;
   } catch (error) {
     app.log.warn({ err: error, profileId }, "Failed to upgrade a legacy PIN hash");
     return pinHash;
@@ -99,30 +99,55 @@ const TARGET_PROFILE_LOCKED_RESPONSE = {
   code: "profile_pin_required",
 } as const;
 
-const lockedOutBody = async (profileId: string) => ({
-  error: "Too many incorrect attempts. Try again later.",
-  retryAfterSec: (await getPinLockout(profileId)).retryAfterSec,
-});
+type PinCheck = { ok: true } | { ok: false; status: 401 | 429; body: object };
 
 /**
- * Checks a `currentPin` from a request body against a profile's PIN, counting a
- * wrong one towards the lockout. "missing" is no PIN sent at all, which is not
- * counted: the caller may not have known one was needed.
+ * Checks a PIN typed for a profile, counting the guess before it is checked
+ * (`beginAttempt`). The guess that locks the profile goes in the account's
+ * recent activity.
  */
-const verifyCurrentPin = async (
-  profileId: string,
+const checkPin = async (
+  request: FastifyRequest,
+  profile: { id: string; name: string; accountId: string | null },
+  pinHash: string,
+  raw: unknown,
+  wrong: string
+): Promise<PinCheck> => {
+  const attempt = await beginAttempt(pinAttemptKey(profile.id));
+  if (attempt.locked) {
+    return {
+      ok: false,
+      status: 429,
+      body: { error: "Too many incorrect attempts. Try again later.", retryAfterSec: attempt.retryAfterSec },
+    };
+  }
+  const pin = typeof raw === "string" ? raw.trim() : "";
+  if (!pin || !(await pinMatches(pin, pinHash))) {
+    if (attempt.startedLock && profile.accountId) {
+      await recordAccountEvent(profile.accountId, "pin_locked", { request, detail: profile.name });
+    }
+    return { ok: false, status: 401, body: { error: wrong } };
+  }
+  await clearPinAttempts(profile.id);
+  return { ok: true };
+};
+
+const WRONG_CURRENT_PIN = "Incorrect current PIN";
+
+/**
+ * `checkPin` for a change that asks for the PIN only if the caller didn't send
+ * it. No PIN at all is not counted: the caller may not have known one was
+ * needed.
+ */
+const checkCurrentPin = async (
+  request: FastifyRequest,
+  profile: { id: string; name: string; accountId: string | null },
   pinHash: string,
   raw: unknown
-): Promise<"ok" | "missing" | "wrong" | "locked_out"> => {
-  const currentPin = typeof raw === "string" ? raw.trim() : "";
-  if (!currentPin) return "missing";
-  if ((await getPinLockout(profileId)).locked) return "locked_out";
-  if (!(await pinMatches(currentPin, pinHash))) {
-    await recordPinFailure(profileId);
-    return "wrong";
-  }
-  return "ok";
-};
+): Promise<PinCheck> =>
+  typeof raw === "string" && raw.trim()
+    ? checkPin(request, profile, pinHash, raw, WRONG_CURRENT_PIN)
+    : { ok: false, status: 401, body: TARGET_PROFILE_LOCKED_RESPONSE };
 
 /**
  * The profile a route was asked about, or null when it doesn't exist or belongs
@@ -150,7 +175,10 @@ const withBody = (fields: string[], params?: Record<string, unknown>) =>
   optionalBody(parsedFields(...fields), params ? { params } : {});
 const CREATE_OPTIONS = withBody(PROFILE_FIELDS);
 const UPDATE_OPTIONS = withBody([...PROFILE_FIELDS, "currentPin"], idParamsSchema);
-const DELETE_OPTIONS = withBody(["currentPin"], idParamsSchema);
+const DELETE_OPTIONS = {
+  ...withBody(["currentPin"], idParamsSchema),
+  config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+};
 // The add-on service's routes answer any wrong id with 404, as if they weren't there.
 const SERVICE_BY_ID = { schema: { params: stringParams("id") } };
 
@@ -192,22 +220,10 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
 
       if (!profile.pinHash) return verifiedResponse(request, reply, profile, null);
 
-      const lockout = await getPinLockout(profile.id);
-      if (lockout.locked) {
-        return reply
-          .code(429)
-          .send({ error: "Too many incorrect attempts. Try again later.", retryAfterSec: lockout.retryAfterSec });
-      }
+      const check = await checkPin(request, profile, profile.pinHash, request.body?.pin, "Incorrect PIN");
+      if (!check.ok) return reply.code(check.status).send(check.body);
 
-      const body = request.body ?? {};
-      const pin = typeof body.pin === "string" ? body.pin.trim() : "";
-      if (!pin || !(await pinMatches(pin, profile.pinHash))) {
-        await recordPinFailure(profile.id);
-        return reply.code(401).send({ error: "Incorrect PIN" });
-      }
-
-      const storedPinHash = await upgradePinHashIfNeeded(app, profile.id, pin, profile.pinHash);
-      await clearPinAttempts(profile.id);
+      const storedPinHash = await upgradePinHashIfNeeded(app, profile.id, String(request.body?.pin).trim(), profile.pinHash);
       return verifiedResponse(request, reply, profile, storedPinHash);
     },
   );
@@ -275,18 +291,8 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
       }
 
       if (profile.pinHash) {
-        const lockout = await getPinLockout(profile.id);
-        if (lockout.locked) {
-          return reply
-            .code(429)
-            .send({ error: "Too many incorrect attempts. Try again later.", retryAfterSec: lockout.retryAfterSec });
-        }
-
-        const currentPin = typeof body.currentPin === "string" ? body.currentPin.trim() : "";
-        if (!currentPin || !(await pinMatches(currentPin, profile.pinHash))) {
-          await recordPinFailure(profile.id);
-          return reply.code(401).send({ error: "Incorrect current PIN" });
-        }
+        const check = await checkPin(request, profile, profile.pinHash, body.currentPin, WRONG_CURRENT_PIN);
+        if (!check.ok) return reply.code(check.status).send(check.body);
       }
 
       // Derived only once the caller has proved the current PIN — scrypt is
@@ -307,10 +313,8 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     // parental fields — needs the same proof that opening it does: its profile
     // token, or its PIN. (A PIN change has just checked `currentPin` above.)
     if (profile.pinHash && body.pin === undefined && !mayEditProfile(request, profile)) {
-      const proof = await verifyCurrentPin(profile.id, profile.pinHash, body.currentPin);
-      if (proof === "locked_out") return reply.code(429).send(await lockedOutBody(profile.id));
-      if (proof === "missing") return reply.code(401).send(TARGET_PROFILE_LOCKED_RESPONSE);
-      if (proof === "wrong") return reply.code(401).send({ error: "Incorrect current PIN" });
+      const check = await checkCurrentPin(request, profile, profile.pinHash, body.currentPin);
+      if (!check.ok) return reply.code(check.status).send(check.body);
     }
 
     // The parental check above and this write are one step: a parental field
@@ -325,12 +329,18 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
         strict: true,
         initial: profile,
         client: tx,
+        ...(data.pinHash !== undefined ? { expectedPinHash: profile.pinHash } : {}),
       })
     );
     if (written.status === "missing") return reply.code(404).send({ error: "Profile not found" });
     if (written.status === "forbidden") return reply.code(403).send(PARENTAL_AUTHORITY_RESPONSE);
     if (written.status === "last_grown_up") return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
     if (written.status === "conflict") {
+      if (data.pinHash !== undefined) {
+        return reply
+          .code(409)
+          .send({ error: "This profile changed while saving. Try again.", code: "profile_changed" });
+      }
       return reply
         .code(409)
         .send({ error: "This profile's parental limits changed while saving. Try again.", code: "parental_limits_changed" });
@@ -343,6 +353,13 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     // count from the old PIN no longer applies.
     if (data.pinHash !== undefined) {
       await clearPinAttempts(profile.id);
+      // Whoever was let in to help while it had another PIN, or none, asks again.
+      if (data.pinHash) {
+        await prisma.helpSession.updateMany({
+          where: { profileId: profile.id, endedAt: null },
+          data: { endedAt: new Date() },
+        });
+      }
       if (profile.accountId) {
         await recordAccountEvent(profile.accountId, data.pinHash === null ? "pin_removed" : "pin_changed", {
           request,
@@ -374,20 +391,8 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
       if (!account) return reply.code(404).send({ error: "Account not found" });
       // The same lockout as signing in from this address, so this is no
       // faster a way to guess the password.
-      const attemptKey = `loginattempts:${account.username}:${request.ip}`;
-      const lockout = await getLockout(attemptKey);
-      if (lockout.locked) {
-        return reply
-          .code(429)
-          .send({ error: "Too many incorrect attempts. Try again later.", retryAfterSec: lockout.retryAfterSec });
-      }
-      const body = request.body ?? {};
-      const password = typeof body.password === "string" && body.password.length <= 256 ? body.password : "";
-      if (!password || !(await pinMatches(password, account.passwordHash))) {
-        await recordFailure(attemptKey);
-        return reply.code(401).send({ error: "Incorrect password", code: "password_incorrect" });
-      }
-      await clearAttempts(attemptKey);
+      const proof = await verifyOwnPassword(request, account, request.body?.password);
+      if (!proof.ok) return reply.code(proof.status).send(proof.body);
 
       await clearProfilePin(profile.id);
       await recordAccountEvent(account.id, "pin_cleared", { request, detail: profile.name });
@@ -412,11 +417,8 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
       if (!profile) return reply.code(404).send({ error: "Profile not found" });
 
       if (profile.pinHash && !hasValidProfileToken(request, profile)) {
-        const body = request.body ?? {};
-        const proof = await verifyCurrentPin(profile.id, profile.pinHash, body.currentPin);
-        if (proof === "locked_out") return reply.code(429).send(await lockedOutBody(profile.id));
-        if (proof === "missing") return reply.code(401).send(TARGET_PROFILE_LOCKED_RESPONSE);
-        if (proof === "wrong") return reply.code(401).send({ error: "Incorrect current PIN" });
+        const check = await checkCurrentPin(request, profile, profile.pinHash, request.body?.currentPin);
+        if (!check.ok) return reply.code(check.status).send(check.body);
       }
 
       const updated = await prisma.profile.update({
@@ -529,19 +531,8 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     // cleared the PIN gate, so deleting the profile you are currently in does
     // not re-prompt; deleting someone else's locked profile needs its PIN.
     if (profile.pinHash && !hasValidProfileToken(request, profile)) {
-      const lockout = await getPinLockout(profile.id);
-      if (lockout.locked) {
-        return reply
-          .code(429)
-          .send({ error: "Too many incorrect attempts. Try again later.", retryAfterSec: lockout.retryAfterSec });
-      }
-
-      const body = request.body ?? {};
-      const currentPin = typeof body.currentPin === "string" ? body.currentPin.trim() : "";
-      if (!currentPin || !(await pinMatches(currentPin, profile.pinHash))) {
-        await recordPinFailure(profile.id);
-        return reply.code(401).send({ error: "Incorrect current PIN" });
-      }
+      const check = await checkPin(request, profile, profile.pinHash, request.body?.currentPin, WRONG_CURRENT_PIN);
+      if (!check.ok) return reply.code(check.status).send(check.body);
     }
 
     // Its connections cascade; their sync state in KV is removed beside it.

@@ -1,3 +1,4 @@
+import { READ_ONLY_TOKEN_RESPONSE } from "../lib/auth.js";
 import { ItemType, ListItemType, MetadataType } from "@prisma/client";
 import type { FastifyPluginAsync, RouteHandlerMethod } from "fastify";
 import { prisma } from "../lib/prisma.js";
@@ -123,6 +124,8 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get("/trakt/oauth/authorize", { ...OAUTH_RATE_LIMIT, preHandler: resolveProfile }, async (request, reply) => {
+    // A GET, but it starts connecting an account: more than reading.
+    if (request.auth?.kind === "pat" && request.auth.readOnly) return reply.code(403).send(READ_ONLY_TOKEN_RESPONSE);
     const clientId = process.env.TRAKT_CLIENT_ID;
     const redirectUri = traktRedirectUri();
     if (!clientId) {

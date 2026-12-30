@@ -81,6 +81,21 @@ describe("trakt OAuth — the callback is bound to the flow that started it", ()
     expect(JSON.parse(data.value).owner).toBe(PROFILE_ID);
   });
 
+  it("won't start connecting an account for a read-only access token", async () => {
+    const app = await buildRouteApp(() => import("./trakt.js"), {}, {
+      kind: "pat",
+      tokenId: "t1",
+      accountId: "a1",
+      readOnly: true,
+    });
+
+    const response = await app.inject({ method: "GET", url: "/trakt/oauth/authorize" });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json().code).toBe("read_only_token");
+    expect(prismaMock.kV.create).not.toHaveBeenCalled();
+  });
+
   it("signs in on auth.trakt.tv with a PKCE S256 challenge of the stored verifier", async () => {
     const app = await buildApp();
 

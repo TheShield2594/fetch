@@ -153,7 +153,9 @@ at once, so the helper sees it take effect.
   it skips the profile's PIN, as the TV owner asked for help, but never reaches
   the account itself. A profile set to use the main profile's addons runs that
   list on the TV, so the helper may change the main profile's addons (and only
-  those) while the session is open. Codes are stored hashed, wrong codes count toward a lockout,
+  those) while the session is open, unless the main profile has a PIN: the helped
+  profile's owner can't give away what that PIN protects. Setting a PIN on a
+  profile ends help on it. Codes are stored hashed, wrong codes count toward a lockout,
   and a join shows in Recent activity ("A helper joined a TV").
 - API: `POST|GET|DELETE /devices/me/help` and `PUT /devices/me/help/report`
   (the TV), `POST /help/join` and `GET|DELETE /help/sessions/:id` (the helper),

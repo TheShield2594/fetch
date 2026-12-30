@@ -31,7 +31,7 @@ Preconditions:
 - **Stored.** API `/auth/accounts` has the member with `isAdmin: false` and `profileCount: 1`.
 - **Used link.** A second signed-out context opens the same link: heading `This invite can't be used`, alert `This invite link has already been used to make an account…`, no `Create account` button. API `POST /auth/register` with that code → `400 invite_invalid`.
 - **Admin view.** Reload: the member is listed (exact text) with `Remove <member>`; open invites are back to the starting count.
-- **Remove.** Click `Remove <member>`; in alertdialog `Remove <member>?` click `Remove account`. The member is gone from the page and from `/auth/accounts`.
+- **Remove.** Click `Remove <member>`; in alertdialog `Remove <member>?` fill `Your password` = admin password (`Remove account` is disabled until then) and click `Remove account`. The member is gone from the page and from `/auth/accounts`.
 - **Proof.** `01-invite-created` (code masked), `02-join-page`, `03-member-signed-in`, `04-invite-reuse-refused`, `05-admin-sees-member`, `06-remove-confirm`, `07-member-removed`.
 
 ## Gotchas

@@ -192,6 +192,9 @@ export const findHelpGrant = async (
   if (direct || !isAddonsRoute(request)) return direct;
   // A helped profile set to use the main profile's addons runs that list on
   // the TV, so the helper may change it there: its addons only, nothing else.
+  // Not past the main profile's own PIN: starting the session passed the
+  // helped profile's, and anyone can point a profile without one at the main
+  // profile's addons.
   const shared = await prisma.helpSession.findMany({
     where: {
       helperAccountId,
@@ -201,9 +204,16 @@ export const findHelpGrant = async (
     select: { id: true, profileId: true },
   });
   for (const session of shared) {
-    if ((await findAddonsProfileId(session.profileId)) === profileId) return { id: session.id };
+    if ((await findAddonsProfileId(session.profileId)) !== profileId) continue;
+    return (await hasPin(profileId)) ? null : { id: session.id };
   }
   return null;
+};
+
+/** Whether a profile has a PIN. One that doesn't exist answers as if it had. */
+export const hasPin = async (profileId: string): Promise<boolean> => {
+  const profile = await prisma.profile.findUnique({ where: { id: profileId }, select: { pinHash: true } });
+  return !profile || profile.pinHash !== null;
 };
 
 /** `/profiles/:id/addons` and the routes under it. */

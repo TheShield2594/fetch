@@ -18,7 +18,8 @@ signed-in account and every profile in it.
   has "Sign out <name>" → inline confirm "Sign out <name>?" ("Whoever is using it
   will have to sign in again.") → "Sign out". "Sign out everywhere else" →
   "Sign out everywhere else?" ("Sign out every other browser (N)? This browser
-  stays signed in.") → "Sign out everywhere else". TVs get "Sign out all TVs"
+  stays signed in.", with "Delete my access tokens too" ticked) → "Sign out
+  everywhere else". TVs get "Sign out all TVs"
   and a box to include them.
 - **Recent activity** (list "Recent activity", "Kept for 90 days."): newest
   first, for example "Username changed · old → new", "A browser was signed out",

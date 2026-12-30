@@ -8,6 +8,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 const kv = new Map<string, { value: string; updatedAt: Date }>();
 const prismaMock = {
+  session: { count: vi.fn(async () => 1) },
+  $executeRaw: vi.fn(),
+  $transaction: vi.fn(async (work: (tx: unknown) => unknown): Promise<unknown> => work(prismaMock)),
   kV: {
     create: vi.fn(async ({ data }: { data: { key: string; value: string; updatedAt: Date } }) => {
       kv.set(data.key, { value: data.value, updatedAt: data.updatedAt });
@@ -147,7 +150,11 @@ const settingsFor = (overrides: Partial<NonNullable<ReturnType<typeof oidc.oidcS
 
 /** Starts a flow and walks it through the provider; returns what the callback receives. */
 const walk = async (settings = settingsFor(), purpose: "login" | "link" = "login") => {
-  const started = await oidc.startOidcFlow(settings, purpose, purpose === "link" ? "11111111-1111-4111-8111-111111111111" : null);
+  const started = await oidc.startOidcFlow(settings, purpose, 
+    purpose === "link"
+      ? { accountId: "11111111-1111-4111-8111-111111111111", sessionId: "22222222-2222-4222-8222-222222222222" }
+      : null
+  );
   const callbackQuery = provider.authorize(started.url);
   const state = new URLSearchParams(callbackQuery).get("state")!;
   return { started, callbackQuery, state };
@@ -364,7 +371,7 @@ describe("linked identities", () => {
   it("won't link an identity another account already has", async () => {
     prismaMock.oidcIdentity.findUnique.mockResolvedValue({ accountId: "someone-else" });
 
-    expect(await oidc.linkIdentity(ACCOUNT, identity)).toEqual({ ok: false, reason: "taken" });
+    expect(await oidc.linkIdentity({ accountId: ACCOUNT, sessionId: "s1" }, identity)).toEqual({ ok: false, reason: "taken" });
     expect(prismaMock.oidcIdentity.upsert).not.toHaveBeenCalled();
   });
 
@@ -372,16 +379,27 @@ describe("linked identities", () => {
     prismaMock.oidcIdentity.findUnique.mockResolvedValue(null);
     prismaMock.oidcIdentity.upsert.mockResolvedValue({});
 
-    expect(await oidc.linkIdentity(ACCOUNT, identity)).toEqual({ ok: true });
+    expect(await oidc.linkIdentity({ accountId: ACCOUNT, sessionId: "s1" }, identity)).toEqual({ ok: true });
     expect(prismaMock.oidcIdentity.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ where: { accountId: ACCOUNT } })
     );
+  });
+
+  it("won't link for a sign-in that ended while the provider was open", async () => {
+    prismaMock.oidcIdentity.findUnique.mockResolvedValue(null);
+    prismaMock.session.count.mockResolvedValueOnce(0);
+
+    expect(await oidc.linkIdentity({ accountId: ACCOUNT, sessionId: "s1" }, identity)).toEqual({
+      ok: false,
+      reason: "signed_out",
+    });
+    expect(prismaMock.oidcIdentity.upsert).not.toHaveBeenCalled();
   });
 
   it("treats losing a race to another account as taken", async () => {
     prismaMock.oidcIdentity.findUnique.mockResolvedValue(null);
     prismaMock.oidcIdentity.upsert.mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002" }));
 
-    expect(await oidc.linkIdentity(ACCOUNT, identity)).toEqual({ ok: false, reason: "taken" });
+    expect(await oidc.linkIdentity({ accountId: ACCOUNT, sessionId: "s1" }, identity)).toEqual({ ok: false, reason: "taken" });
   });
 });

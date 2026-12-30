@@ -82,6 +82,8 @@ vi.mock("../lib/profile.js", () => ({
   resolveProfile: async (request: { profileId?: string }) => {
     request.profileId = PROFILE_ID;
   },
+  // Its own rule is in account-access.int.test.ts.
+  isPastAccountPins: async () => true,
 }));
 
 const buildApp = (): Promise<FastifyInstance> =>

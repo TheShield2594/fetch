@@ -60,6 +60,7 @@ const {
   isAiConfigured,
   isAiConfiguredForProfile,
   redactAiConfig,
+  restoreMaskedUrl,
   refreshDueAiRecommendations,
   shouldRefreshAiRecs,
   shouldRefreshAiRecsForProfile,
@@ -169,10 +170,33 @@ describe("redactAiConfig", () => {
     expect(JSON.stringify(redacted)).not.toContain("sk-secret-value");
   });
 
-  it("leaves other headers alone — they are not the credential", () => {
-    const redacted = redactAiConfig({ ...CONFIG, headers: { "X-Org": "acme", Authorization: "Bearer x" } });
+  it("masks a key under any other header's name, and shows only the ones known not to hold one", () => {
+    const redacted = redactAiConfig({
+      ...CONFIG,
+      headers: { "X-Goog-Api-Key": "g-secret", "x-acme": "secret", "Content-Type": "application/json" },
+    });
 
-    expect(redacted.headers["X-Org"]).toBe("acme");
+    expect(redacted.headers).toEqual({ "X-Goog-Api-Key": "****", "x-acme": "****", "Content-Type": "application/json" });
+  });
+
+  it("masks a key in the address, and puts it back when the page sends the mask", () => {
+    const url = "https://user:pass@ai.example/v1/chat?api-version=2&key=url-secret";
+    const redacted = redactAiConfig({ ...CONFIG, url });
+
+    expect(redacted.url).toBe("https://****:****@ai.example/v1/chat?api-version=2&key=****");
+    expect(restoreMaskedUrl(redacted.url, { url })).toBe(url);
+    // Another path or model on the same server keeps the key; another server never gets it.
+    expect(restoreMaskedUrl("https://ai.example/v2?key=****", { url })).toBe("https://ai.example/v2?key=url-secret");
+    expect(restoreMaskedUrl("https://evil.example/v1/chat?key=****", { url })).toBeNull();
+    expect(restoreMaskedUrl("https://ai.example/v2?token=****", { url })).toBeNull();
+    expect(restoreMaskedUrl("https://ai.example/v2?key=****", null)).toBeNull();
+  });
+
+  it("leaves an address with nothing to hide exactly as it was typed", () => {
+    const url = "http://ollama.local:11434/v1/chat/completions";
+
+    expect(redactAiConfig({ ...CONFIG, url }).url).toBe(url);
+    expect(restoreMaskedUrl(url, null)).toBe(url);
   });
 
   it("reports the clamped max_tokens, not the stale saved one", () => {

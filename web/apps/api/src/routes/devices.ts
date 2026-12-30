@@ -11,6 +11,7 @@ import {
   generatePollSecret,
   hashSecret,
   invalidateDeviceCache,
+  signOutDevices,
   normalizePairingCode,
   PAIRING_CODE_LENGTH,
 } from "../lib/device-token.js";
@@ -356,9 +357,9 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
 
   // Signs out every TV this account paired (API_TOKEN: every TV).
   app.delete("/devices", { preHandler: requireOwnerToken }, async (request) => {
-    const { count } = await prisma.device.deleteMany({ where: ownedDeviceWhere(request) });
-    invalidateDeviceCache();
     const accountId = accountScope(request);
+    const count = await prisma.$transaction((tx) => signOutDevices(tx, accountId));
+    invalidateDeviceCache();
     if (accountId && count > 0) {
       await recordAccountEvent(accountId, "tv_signed_out", { request, detail: count === 1 ? "1 TV" : `All ${count} TVs` });
     }

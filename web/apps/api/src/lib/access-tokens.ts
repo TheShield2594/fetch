@@ -64,29 +64,38 @@ export const listAccessTokens = async (accountId: string): Promise<AccessTokenSu
 
 export type CreateAccessTokenResult =
   | { ok: true; token: string; accessToken: AccessTokenSummary }
-  | { ok: false; reason: "limit" };
+  | { ok: false; reason: "limit" | "signed_out" };
 
-/** Makes a token and returns it — the only time it is ever available. */
+/**
+ * Makes a token and returns it — the only time it is ever available. Made with
+ * the account row locked, so two at once can't both take the last place, and
+ * only while the session that asked still exists: a token made as that session
+ * is being signed out would outlive it.
+ */
 export const createAccessToken = async (
-  accountId: string,
+  { accountId, sessionId }: { accountId: string; sessionId: string },
   input: { name: string; readOnly: boolean; expiresInDays: number | null }
 ): Promise<CreateAccessTokenResult> => {
   const now = new Date();
-  const existing = await prisma.accessToken.count({ where: { accountId, ...notExpired(now) } });
-  if (existing >= MAX_ACCESS_TOKENS_PER_ACCOUNT) return { ok: false, reason: "limit" };
-
   const token = `${ACCESS_TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
-  const row = await prisma.accessToken.create({
-    data: {
-      accountId,
-      name: input.name,
-      readOnly: input.readOnly,
-      tokenHash: hashSecret(token),
-      expiresAt:
-        input.expiresInDays === null ? null : new Date(now.getTime() + input.expiresInDays * 24 * 60 * 60 * 1000),
-    },
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR NO KEY UPDATE`;
+    if ((await tx.session.count({ where: { id: sessionId, accountId } })) === 0) return { ok: false, reason: "signed_out" };
+    const existing = await tx.accessToken.count({ where: { accountId, ...notExpired(now) } });
+    if (existing >= MAX_ACCESS_TOKENS_PER_ACCOUNT) return { ok: false, reason: "limit" };
+
+    const row = await tx.accessToken.create({
+      data: {
+        accountId,
+        name: input.name,
+        readOnly: input.readOnly,
+        tokenHash: hashSecret(token),
+        expiresAt:
+          input.expiresInDays === null ? null : new Date(now.getTime() + input.expiresInDays * 24 * 60 * 60 * 1000),
+      },
+    });
+    return { ok: true, token, accessToken: summarize(row) };
   });
-  return { ok: true, token, accessToken: summarize(row) };
 };
 
 /** Whether a token of this account was removed. */

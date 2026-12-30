@@ -435,7 +435,11 @@ describe("removing an account", () => {
       (await call(admin.token, { method: "DELETE", url: `/auth/accounts/${admin.account.id}` })).statusCode
     ).toBe(400);
 
-    const removed = await call(admin.token, { method: "DELETE", url: `/auth/accounts/${friend.account.id}` });
+    const removed = await call(admin.token, {
+      method: "DELETE",
+      url: `/auth/accounts/${friend.account.id}`,
+      payload: { adminPassword: "owner-password" },
+    });
     expect(removed.statusCode).toBe(204);
     expect(await prisma.profile.count({ where: { accountId: friend.account.id } })).toBe(0);
     expect((await call(friend.token, { method: "GET", url: "/auth/me" })).statusCode).toBe(401);
@@ -672,7 +676,11 @@ describe("Trakt connections", () => {
     await seedTrakt(friendProfile!.id);
     await prisma.kV.create({ data: { key: `trakt:lastPolledAt:${friendProfile!.id}`, value: "x", updatedAt: new Date() } });
 
-    expect((await call(admin.token, { method: "DELETE", url: `/auth/accounts/${friend.account.id}` })).statusCode).toBe(204);
+    expect((await call(admin.token, {
+      method: "DELETE",
+      url: `/auth/accounts/${friend.account.id}`,
+      payload: { adminPassword: "owner-password" },
+    })).statusCode).toBe(204);
 
     expect((await prisma.traktToken.findMany()).map((row) => row.id)).toEqual([adminProfile!.id]);
     expect(await prisma.kV.count({ where: { key: { endsWith: friendProfile!.id } } })).toBe(0);

@@ -139,7 +139,9 @@ const resetPassword = async (username: string | undefined, chosen: string | unde
   await setTemporaryPassword(account.id, password);
   await recordAccountEvent(account.id, "password_reset", { detail: "From the server" });
   out(`${account.username} has a temporary password and has been signed out of every browser.`);
+  out("Their access tokens are deleted and single sign-on is unlinked.");
   out("Their TVs stay signed in; they can sign those out in Settings → Account.");
+  out("Their profiles' Stremio addon URLs keep working; they can replace those in Settings → Stremio addon.");
   if (chosen === undefined) out(`Temporary password: ${password}`);
   out("They'll be asked to choose a new one when they sign in.");
 };

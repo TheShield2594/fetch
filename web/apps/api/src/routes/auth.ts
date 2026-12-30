@@ -11,8 +11,8 @@ import { prisma } from "../lib/prisma.js";
 import { bearerToken, isApiToken } from "../lib/auth.js";
 import { isServiceRequest } from "../lib/service-request.js";
 import { hashPin, pinMatches } from "../lib/pin-hash.js";
-import { clearAttempts, getLockout, recordFailure } from "../lib/attempt-lockout.js";
-import { invalidateDeviceCache } from "../lib/device-token.js";
+import { beginAttempt, clearAttempts, releaseAttempt } from "../lib/attempt-lockout.js";
+import { invalidateDeviceCache, signOutDevices } from "../lib/device-token.js";
 import { invalidateProfileCache } from "../lib/profile.js";
 import { adoptLegacyAiConfig, claimLegacyIntegrations } from "../lib/integration-owner.js";
 import { resetTraktClient } from "../lib/trakt-client.js";
@@ -36,6 +36,7 @@ import {
   PASSWORD_ERROR,
   removeTotp,
   setTemporaryPassword,
+  totpAttemptKey,
 } from "../lib/account-admin.js";
 import { decryptSecret, encryptSecret, SECRET_CONTEXT } from "../lib/secret-box.js";
 import {
@@ -100,6 +101,7 @@ const normalizeUsername = (value: unknown): string | null => {
 type AccountRow = {
   id: string;
   username: string;
+  passwordHash: string;
   isAdmin: boolean;
   mustChangePassword?: boolean;
   totpSecret?: string | null;
@@ -127,7 +129,7 @@ type TotpAccount = {
  * removed) with a conditional write, so two requests racing with the same code
  * can't both get in.
  *
- * The caller counts a failure towards the lockout.
+ * Call it through `verifySecondFactor`, which counts the attempt.
  */
 const checkSecondFactor = async (
   account: TotpAccount,
@@ -166,6 +168,42 @@ const checkSecondFactor = async (
   return null;
 };
 
+/**
+ * Wrong codes allowed for one account across every address before the code step
+ * locks. Only someone who has the password gets that far, and counted per
+ * address alone, one with many addresses could go on trying codes.
+ */
+const MAX_ACCOUNT_TOTP_ATTEMPTS = 10;
+
+/**
+ * `checkSecondFactor` with its attempt counted, against this address (with the
+ * wrong passwords) and against the account. Both counts are cleared once a
+ * code is right.
+ */
+const verifySecondFactor = async (
+  request: FastifyRequest,
+  account: TotpAccount,
+  body: Record<string, unknown>
+): Promise<{ ok: true; used: "code" | "recovery_code" } | { ok: false; status: 401 | 429; body: object }> => {
+  const addressAttemptKey = loginAttemptKey(account.username, request);
+  const accountAttemptKey = totpAttemptKey(account.id);
+  const byAddress = await beginAttempt(addressAttemptKey);
+  if (byAddress.locked) return { ok: false, status: 429, body: lockedOut(byAddress.retryAfterSec) };
+  const byAccount = await beginAttempt(accountAttemptKey, MAX_ACCOUNT_TOTP_ATTEMPTS);
+  if (byAccount.locked) {
+    await releaseAttempt(addressAttemptKey, byAddress);
+    return { ok: false, status: 429, body: lockedOut(byAccount.retryAfterSec) };
+  }
+  const used = await checkSecondFactor(account, body);
+  if (!used) {
+    await recordAccountEvent(account.id, "totp_failed", { request });
+    return { ok: false, status: 401, body: WRONG_CODE_RESPONSE };
+  }
+  await clearAttempts(addressAttemptKey);
+  await clearAttempts(accountAttemptKey);
+  return { ok: true, used };
+};
+
 /** The recovery codes to show once, and their hashes to keep. */
 const freshRecoveryCodes = () => {
   const codes = generateRecoveryCodes();
@@ -178,15 +216,28 @@ const WRONG_CODE_RESPONSE = { error: "That code isn't right", code: "totp_incorr
 const hasSecondFactorInput = (body: Record<string, unknown>) =>
   [body.code, body.recoveryCode].some((value) => typeof value === "string" && value.trim() !== "");
 
+const TOTP_REQUIRED_RESPONSE = { error: "Enter a code from your authenticator app", code: "totp_required" } as const;
+
 /**
- * The admin's own password, re-entered for an action on someone else's
- * account. `API_TOKEN` is the operator and needs none.
+ * The admin's own password (`adminPassword`), re-entered for an action on
+ * someone else's account, and with two-factor on a code from their app too:
+ * these actions can take over another account, or the server. `API_TOKEN` is
+ * the operator and needs neither.
  */
-const verifyAdminReauth = async (request: FastifyRequest, raw: unknown) => {
+const verifyAdminReauth = async (request: FastifyRequest, body: Record<string, unknown>) => {
   if (request.auth?.kind !== "session") return { ok: true as const };
   const admin = await prisma.account.findUnique({ where: { id: request.auth.accountId } });
   if (!admin) return { ok: false as const, status: 401 as const, body: { error: "Account not found" } };
-  return verifyOwnPassword(request, admin, raw);
+  const hasSecondFactor = Boolean(admin.totpSecret);
+  // Said before the password is checked, so asking for the code costs no attempt.
+  if (hasSecondFactor && !hasSecondFactorInput(body)) {
+    return { ok: false as const, status: 401 as const, body: TOTP_REQUIRED_RESPONSE };
+  }
+  const proof = await verifyOwnPassword(request, admin, body.adminPassword, !hasSecondFactor);
+  if (!proof.ok || !hasSecondFactor) return proof;
+  const factor = await verifySecondFactor(request, admin, body);
+  if (factor.ok && factor.used === "recovery_code") await recordAccountEvent(admin.id, "recovery_code_used", { request });
+  return factor;
 };
 
 const firstHeader = (value: string | string[] | undefined): string | undefined =>
@@ -202,7 +253,9 @@ const bodyOf = (request: FastifyRequest) => (request.body ?? {}) as Record<strin
  * goes.
  */
 const signedIn = async (request: FastifyRequest, reply: FastifyReply, account: AccountRow, status: 200 | 201) => {
-  const { token, sessionId } = await createSession(account.id, requestOrigin(request));
+  const session = await createSession(account, requestOrigin(request));
+  if (!session) return reply.code(401).send({ error: "Your password changed meanwhile. Sign in again." });
+  const { token, sessionId } = session;
   await recordAccountEvent(account.id, "sign_in", { request });
   if (isWebClient(request)) {
     clearAuthCookies(request, reply, [PROFILE_COOKIE]);
@@ -286,8 +339,8 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     // not the account exists: a 429 that only real names could earn would say
     // which names are real.
     const attemptKey = loginAttemptKey(username, request);
-    const lockout = await getLockout(attemptKey);
-    if (lockout.locked) return reply.code(429).send(lockedOut(lockout.retryAfterSec));
+    const attempt = await beginAttempt(attemptKey);
+    if (attempt.locked) return reply.code(429).send(lockedOut(attempt.retryAfterSec));
 
     // Exactly one hash comparison per attempt, whatever the username or the
     // password looks like: an empty or over-long password used to skip it for
@@ -296,7 +349,6 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     const account = await prisma.account.findUnique({ where: { username } });
     const matches = await pinMatches(password || "x", account?.passwordHash ?? DUMMY_PASSWORD_HASH);
     if (!account || !password || !matches) {
-      await recordFailure(attemptKey);
       // Not awaited: the write happens only for names that exist, and waiting
       // for it would make those answers slower than the rest.
       if (account) void recordAccountEvent(account.id, "sign_in_failed", { request });
@@ -308,6 +360,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     // count towards the same lockout and a right password must not reset it
     // between guesses at the code.
     if (account.totpSecret) {
+      await releaseAttempt(attemptKey, attempt);
       return reply.code(200).send({ totpRequired: true, challenge: mintTotpChallenge(account) });
     }
 
@@ -327,19 +380,9 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     const account = await prisma.account.findUnique({ where: { id: accountId } });
     if (!account?.totpSecret || !challengeMatchesAccount(body.challenge as string, account)) return expired();
 
-    const attemptKey = loginAttemptKey(account.username, request);
-    const lockout = await getLockout(attemptKey);
-    if (lockout.locked) return reply.code(429).send(lockedOut(lockout.retryAfterSec));
-
-    const used = await checkSecondFactor(account, body);
-    if (!used) {
-      await recordFailure(attemptKey);
-      await recordAccountEvent(account.id, "totp_failed", { request });
-      return reply.code(401).send(WRONG_CODE_RESPONSE);
-    }
-
-    await clearAttempts(attemptKey);
-    if (used === "recovery_code") {
+    const factor = await verifySecondFactor(request, account, body);
+    if (!factor.ok) return reply.code(factor.status).send(factor.body);
+    if (factor.used === "recovery_code") {
       await recordAccountEvent(account.id, "recovery_code_used", {
         request,
         detail: `${account.totpRecoveryCodes.length - 1} left`,
@@ -452,21 +495,13 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     // before the password is checked, so asking for it costs no attempt.
     const hasSecondFactor = Boolean(account.totpSecret);
     if (hasSecondFactor && !hasSecondFactorInput(body)) {
-      return reply
-        .code(401)
-        .send({ error: "Enter a code from your authenticator app", code: "totp_required" });
+      return reply.code(401).send(TOTP_REQUIRED_RESPONSE);
     }
     const proof = await verifyOwnPassword(request, account, body.currentPassword, !hasSecondFactor);
     if (!proof.ok) return reply.code(proof.status).send(proof.body);
     if (hasSecondFactor) {
-      const attemptKey = loginAttemptKey(account.username, request);
-      const used = await checkSecondFactor(account, body);
-      if (!used) {
-        await recordFailure(attemptKey);
-        await recordAccountEvent(account.id, "totp_failed", { request });
-        return reply.code(401).send(WRONG_CODE_RESPONSE);
-      }
-      await clearAttempts(attemptKey);
+      const factor = await verifySecondFactor(request, account, body);
+      if (!factor.ok) return reply.code(factor.status).send(factor.body);
     }
 
     await deleteAccountAndData(account.id);
@@ -474,7 +509,9 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(204).send();
   });
 
-  // Changing the password signs out every other browser. TVs stay signed in
+  // Changing the password signs out every other browser and deletes the
+  // account's access tokens, which would otherwise go on working for whoever
+  // made one; `revokeAccessTokens: false` keeps them. TVs stay signed in
   // unless `signOutTvs` says otherwise: the password is not what they hold.
   app.post("/auth/password", CREDENTIAL_RATE_LIMIT, async (request, reply) => {
     if (request.auth?.kind !== "session") return reply.code(400).send({ error: "Sign in to change a password" });
@@ -485,16 +522,17 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     if (!account) return reply.code(404).send({ error: "Account not found" });
 
     const attemptKey = loginAttemptKey(account.username, request);
-    const lockout = await getLockout(attemptKey);
-    if (lockout.locked) return reply.code(429).send(lockedOut(lockout.retryAfterSec));
+    const attempt = await beginAttempt(attemptKey);
+    if (attempt.locked) return reply.code(429).send(lockedOut(attempt.retryAfterSec));
     // A temporary password is not asked again: setting one signs the account
     // out everywhere (`setTemporaryPassword`), so a session that is still
     // waiting on a new password was signed in with it moments ago. Asking
     // again stranded anyone who reloaded the page and no longer had it (#1143).
-    if (!account.mustChangePassword) {
+    // Judged by what the session was when this request came in, too: one from
+    // before the reset, still being answered as it landed, never had it.
+    if (!(account.mustChangePassword && request.auth.mustChangePassword)) {
       const current = typeof body.currentPassword === "string" ? body.currentPassword : "";
       if (!current || !(await pinMatches(current, account.passwordHash))) {
-        await recordFailure(attemptKey);
         return reply.code(401).send({ error: "Incorrect current password" });
       }
     }
@@ -502,26 +540,48 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     // password has to be new (#1146). Checked once the current one is known
     // right, so this answer says nothing to someone guessing it.
     if (await pinMatches(body.newPassword as string, account.passwordHash)) {
+      await releaseAttempt(attemptKey, attempt);
       return reply
         .code(400)
         .send({ error: "Choose a password different from your current one", code: "password_unchanged" });
     }
 
-    const sessionId = request.auth.sessionId;
+    const { sessionId } = request.auth;
+    const accountId = account.id;
     const signOutTvs = body.signOutTvs === true;
-    await prisma.$transaction([
-      prisma.account.update({
-        where: { id: account.id },
-        data: { passwordHash: await hashPin(body.newPassword), mustChangePassword: false },
-      }),
-      prisma.session.deleteMany({ where: { accountId: account.id, id: { not: sessionId } } }),
-      ...(signOutTvs ? [prisma.device.deleteMany({ where: { accountId: account.id } })] : []),
-    ]);
+    const passwordHash = await hashPin(body.newPassword);
+    const accessTokens = await prisma
+      .$transaction(async (tx) => {
+        // Only over the password that was checked, and only while this sign-in
+        // still stands: a reset or a "sign out everywhere" that landed
+        // meanwhile wins over this change.
+        const { count } = await tx.account.updateMany({
+          where: { id: accountId, passwordHash: account.passwordHash },
+          data: { passwordHash, mustChangePassword: false },
+        });
+        if (count !== 1 || (await tx.session.count({ where: { id: sessionId, accountId } })) === 0) {
+          throw new SignInChanged();
+        }
+        await tx.session.deleteMany({ where: { accountId, id: { not: sessionId } } });
+        if (signOutTvs) await signOutDevices(tx, accountId);
+        return body.revokeAccessTokens === false ? 0 : (await tx.accessToken.deleteMany({ where: { accountId } })).count;
+      })
+      .catch((error: unknown) => {
+        if (error instanceof SignInChanged) return null;
+        throw error;
+      });
+    if (accessTokens === null) {
+      return reply.code(409).send({
+        error: "Your password or sign-in changed meanwhile. Reload the page and try again.",
+        code: "sign_in_changed",
+      });
+    }
     if (signOutTvs) invalidateDeviceCache();
     await clearAttempts(attemptKey);
-    await recordAccountEvent(account.id, "password_changed", {
+    await clearAttempts(totpAttemptKey(accountId));
+    await recordAccountEvent(accountId, "password_changed", {
       request,
-      detail: signOutTvs ? "TVs signed out" : null,
+      detail: [signOutTvs && "TVs signed out", accessTokens > 0 && "Access tokens deleted"].filter(Boolean).join(" · ") || null,
     });
     return reply.code(204).send();
   });
@@ -587,21 +647,30 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(204).send();
   });
 
-  // Ends every other browser's sign-in, and with `includeTvs` every TV's too.
+  // Ends every other browser's sign-in and deletes the access tokens (unless
+  // `revokeAccessTokens` is false), and with `includeTvs` ends every TV's too.
   // This browser stays signed in; "Sign out" is how it leaves.
   app.post("/auth/sessions/revoke-others", async (request, reply) => {
     if (request.auth?.kind !== "session") return reply.code(400).send({ error: "Sign in to manage your sign-ins" });
     const { accountId, sessionId } = request.auth;
     const includeTvs = bodyOf(request).includeTvs === true;
-    const sessions = await prisma.session.deleteMany({ where: { accountId, id: { not: sessionId } } });
-    const devices = includeTvs ? await prisma.device.deleteMany({ where: { accountId } }) : { count: 0 };
+    const includeTokens = bodyOf(request).revokeAccessTokens !== false;
+    const ended = await prisma.$transaction(async (tx) => {
+      // Making an access token takes this row too, so one being made by a
+      // browser this ends is either deleted here or refused.
+      await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR NO KEY UPDATE`;
+      const browsers = (await tx.session.deleteMany({ where: { accountId, id: { not: sessionId } } })).count;
+      const tvs = includeTvs ? await signOutDevices(tx, accountId) : 0;
+      const accessTokens = includeTokens ? (await tx.accessToken.deleteMany({ where: { accountId } })).count : 0;
+      return { browsers, tvs, accessTokens };
+    });
     // Cleared so a signed-out TV's next request is looked up again and refused.
     if (includeTvs) invalidateDeviceCache();
     await recordAccountEvent(accountId, "signed_out_everywhere", {
       request,
-      detail: includeTvs ? "Browsers and TVs" : "Browsers",
+      detail: `${includeTvs ? "Browsers and TVs" : "Browsers"}${ended.accessTokens > 0 ? " · Access tokens deleted" : ""}`,
     });
-    return { browsers: sessions.count, tvs: devices.count };
+    return ended;
   });
 
   // The account's recent security events: sign-ins, failed attempts, TV
@@ -710,16 +779,12 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       void reply.code(proof.status).send(proof.body);
       return null;
     }
-    const attemptKey = loginAttemptKey(account.username, request);
-    const used = await checkSecondFactor(account, body);
-    if (!used) {
-      await recordFailure(attemptKey);
-      await recordAccountEvent(account.id, "totp_failed", { request });
-      void reply.code(401).send(WRONG_CODE_RESPONSE);
+    const factor = await verifySecondFactor(request, account, body);
+    if (!factor.ok) {
+      void reply.code(factor.status).send(factor.body);
       return null;
     }
-    await clearAttempts(attemptKey);
-    if (used === "recovery_code") await recordAccountEvent(account.id, "recovery_code_used", { request });
+    if (factor.used === "recovery_code") await recordAccountEvent(account.id, "recovery_code_used", { request });
     return account;
   };
 
@@ -853,12 +918,15 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  // Deletes the account and everything its profiles own.
-  app.delete<{ Params: { id: string } }>("/auth/accounts/:id", ADMIN_BY_ID, async (request, reply) => {
+  // Deletes the account and everything its profiles own. The admin's own
+  // password is asked again: nothing here can be undone.
+  app.delete<{ Params: { id: string } }>("/auth/accounts/:id", { ...ADMIN_BY_ID, ...CREDENTIAL_RATE_LIMIT }, async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
     const account = await prisma.account.findUnique({ where: { id: request.params.id } });
     if (!account) return reply.code(404).send({ error: "Account not found" });
     if (account.isAdmin) return reply.code(400).send({ error: "The admin account can't be deleted" });
+    const proof = await verifyAdminReauth(request, bodyOf(request));
+    if (!proof.ok) return reply.code(proof.status).send(proof.body);
 
     await deleteAccountAndData(account.id);
     return reply.code(204).send();
@@ -879,7 +947,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       }
       const target = await prisma.account.findUnique({ where: { id: request.params.id } });
       if (!target) return reply.code(404).send({ error: "Account not found" });
-      const proof = await verifyAdminReauth(request, body.adminPassword);
+      const proof = await verifyAdminReauth(request, body);
       if (!proof.ok) return reply.code(proof.status).send(proof.body);
 
       await setTemporaryPassword(target.id, body.newPassword);
@@ -902,7 +970,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       const target = await prisma.account.findUnique({ where: { id: request.params.id } });
       if (!target) return reply.code(404).send({ error: "Account not found" });
       if (!target.totpSecret) return reply.code(400).send({ error: "That account doesn't use two-factor sign-in" });
-      const proof = await verifyAdminReauth(request, bodyOf(request).adminPassword);
+      const proof = await verifyAdminReauth(request, bodyOf(request));
       if (!proof.ok) return reply.code(proof.status).send(proof.body);
 
       await removeTotp(target.id);
@@ -921,7 +989,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       const target = await prisma.account.findUnique({ where: { id: request.params.id } });
       if (!target) return reply.code(404).send({ error: "Account not found" });
       if (target.isAdmin) return reply.code(400).send({ error: "That account is already the admin" });
-      const proof = await verifyAdminReauth(request, bodyOf(request).adminPassword);
+      const proof = await verifyAdminReauth(request, bodyOf(request));
       if (!proof.ok) return reply.code(proof.status).send(proof.body);
 
       // One transfer at a time: two running at once under READ COMMITTED could
@@ -959,5 +1027,8 @@ const authRoutes: FastifyPluginAsync = async (app) => {
 };
 
 class InviteAlreadyUsed extends Error {}
+
+/** A reset, or this session being ended, landed while its password change was being worked out. */
+class SignInChanged extends Error {}
 
 export default authRoutes;

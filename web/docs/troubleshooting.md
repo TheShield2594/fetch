@@ -185,7 +185,8 @@ profile PIN.
 **A member forgot their password.** The admin opens Settings → Invites &
 accounts, picks **Set temporary password** on that account, and passes the
 password on. The member is signed out of every browser and asked to choose a
-new password when they next sign in.
+new password when they next sign in. Their access tokens are deleted and their
+single sign-on link is removed; they can make and link new ones.
 
 **The admin forgot their password**, or there is no admin who can sign in. Reset
 it from the server, where the API container runs:
@@ -194,13 +195,24 @@ it from the server, where the API container runs:
 docker compose exec api fetch reset-password <username>
 ```
 
-It prints a temporary password, signs the account out of every browser and asks
-for a new password at the next sign-in; until then that sign-in can do nothing
-else. Paired TVs stay signed in: if the account may have been used by someone
-else, sign its TVs out too, from Settings → Account → Where you're signed in
-once signed in again (or TV → Sign out all devices). Add `--password '<new password>'` to choose
+It prints a temporary password, signs the account out of every browser, deletes
+its access tokens, unlinks single sign-on and asks for a new password at the
+next sign-in; until then that sign-in can do nothing else. Two things keep
+working, so check them if someone else may have used the account:
+
+- Paired TVs. Sign them out from Settings → Account → Where you're signed in
+  once signed in again (or TV → Sign out all devices).
+- Each profile's Stremio addon URL. Replace it from Settings → Stremio addon →
+  **Change this profile's addon URL**.
+
+Add `--password '<new password>'` to choose
 it yourself. `docker compose exec api fetch accounts` lists the accounts and
 their profiles if you're not sure of a username.
+
+**Changing your own password** (Settings → Account) signs out your other
+browsers and deletes your access tokens, unless you untick that. It keeps single
+sign-on linked: unlink it in Settings → Single sign-on if someone else may have
+linked theirs.
 
 **A profile's PIN is forgotten.** The admin can clear it on a profile in their
 own account: Settings → Profile, open **Change PIN** on that profile, then
@@ -222,7 +234,8 @@ Use a recovery code** on the code screen); each works once. Then turn
 two-factor off and on again in Settings → Account to set up the new phone, or
 make new recovery codes there. With no recovery codes left, the admin can turn
 it off for a member: Settings → Invites & accounts → **Turn off two-factor** on
-their account, with the admin's own password. For any account, the admin's
+their account, with the admin's own password (and a code, if the admin has
+two-factor on). For any account, the admin's
 included, from the server:
 
 ```bash
@@ -236,7 +249,8 @@ since the secret is encrypted under it: recovery codes still work, and so does
 this command.
 
 **A Stremio addon URL got out.** Anyone holding a profile's addon URL can read
-that profile's lists in Stremio. Replace it from Settings → Stremio addon →
+that profile's lists in Stremio, and setting a PIN on the profile doesn't stop
+an address made before it. Replace it from Settings → Stremio addon →
 **Change this profile's addon URL** while using that profile: the old URL stops
 working at once, and Stremio needs the new one installed to keep syncing. Other
 profiles' URLs are unchanged.

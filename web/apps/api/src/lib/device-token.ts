@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 
 /**
@@ -53,6 +54,22 @@ const deviceCache = new Map<string, CachedDevice>();
 
 export const invalidateDeviceCache = (): void => {
   deviceCache.clear();
+};
+
+/**
+ * Deletes every TV an account paired, and any it confirmed that hasn't
+ * collected its token yet, which would otherwise sign in a moment later. The
+ * pairings go first: a TV collecting its token right now holds that row, so
+ * this waits for it and then deletes the TV it became. Call
+ * `invalidateDeviceCache` once the transaction has committed.
+ */
+export const signOutDevices = async (
+  tx: Pick<Prisma.TransactionClient, "device" | "devicePairing">,
+  accountId: string | null
+): Promise<number> => {
+  const where = accountId ? { accountId } : {};
+  await tx.devicePairing.deleteMany({ where: { ...where, confirmedAt: { not: null } } });
+  return (await tx.device.deleteMany({ where })).count;
 };
 
 /**

@@ -42,7 +42,7 @@ describe("access token routes", () => {
     expect(response.statusCode).toBe(201);
     expect(response.json().token).toBe("fpat_x");
     expect(response.headers["cache-control"]).toBe("no-store");
-    expect(tokens.createAccessToken).toHaveBeenCalledWith("a1", { name: "Script", readOnly: true, expiresInDays: 90 });
+    expect(tokens.createAccessToken).toHaveBeenCalledWith({ accountId: "a1", sessionId: "s1" }, { name: "Script", readOnly: true, expiresInDays: 90 });
     expect(recordAccountEvent).toHaveBeenCalledWith("a1", "access_token_created", expect.objectContaining({ detail: "Script" }));
   });
 
@@ -86,7 +86,7 @@ describe("access token routes", () => {
     });
 
     expect(response.statusCode).toBe(201);
-    expect(tokens.createAccessToken).toHaveBeenCalledWith("a1", { name: "ok", readOnly: false, expiresInDays: null });
+    expect(tokens.createAccessToken).toHaveBeenCalledWith({ accountId: "a1", sessionId: "s1" }, { name: "ok", readOnly: false, expiresInDays: null });
   });
 
   it("refuses a malformed token id", async () => {

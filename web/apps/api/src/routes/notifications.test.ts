@@ -574,4 +574,22 @@ describe("admin alert channels", () => {
     expect((await post(member, { adminAlerts: false })).statusCode).toBe(201);
     expect((await post(admin, { adminAlerts: "yes" })).statusCode).toBe(400);
   });
+
+  // The page never shows the token, so whoever moves a channel elsewhere may
+  // not be someone who has it.
+  it("won't send a saved token to another server", async () => {
+    const change = async (payload: object) =>
+      (await buildApp()).inject({ method: "PATCH", url: `/notifications/channels/${CHANNEL_ID}`, payload });
+    prismaMock.notificationChannel.findFirst.mockResolvedValue(storedChannel({ token: "stored-token" }));
+    prismaMock.notificationChannel.update.mockResolvedValue(storedChannel());
+
+    const moved = await change({ url: "https://elsewhere.example/fetch" });
+    expect(moved.statusCode).toBe(400);
+    expect(moved.json().code).toBe("channel_token_required");
+    expect(prismaMock.notificationChannel.update).not.toHaveBeenCalled();
+
+    expect((await change({ url: "https://ntfy.sh/another-topic" })).statusCode).toBe(200);
+    expect((await change({ url: "https://elsewhere.example/fetch", token: "its-own" })).statusCode).toBe(200);
+    expect((await change({ url: "https://elsewhere.example/fetch", token: "" })).statusCode).toBe(200);
+  });
 });

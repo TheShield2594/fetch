@@ -1,3 +1,4 @@
+import { prisma } from "./prisma.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { SERVICE_TOKEN_HEADER } from "@fetch/shared";
@@ -134,6 +135,10 @@ export const verifyToken = async (request: FastifyRequest, reply: FastifyReply) 
   if (token.startsWith(DEVICE_TOKEN_PREFIX)) {
     const device = await findDeviceByToken(token);
     if (!device) return unauthorized(reply);
+    // Without an account a TV reaches every profile there is, which is right
+    // only while there are no accounts. Creating the first gives it every such
+    // TV, so one still without an owner after that pairs again.
+    if (device.accountId === null && (await prisma.account.count()) > 0) return unauthorized(reply);
     request.deviceId = device.id;
     request.auth = { kind: "device", deviceId: device.id, accountId: device.accountId };
     return;

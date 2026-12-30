@@ -2,13 +2,14 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { findSlotProfileId, MAX_DEVICE_PROFILE_SLOTS, PRIMARY_SLOT } from "../lib/device-slots.js";
-import { clearAttempts, getLockout, recordFailure } from "../lib/attempt-lockout.js";
+import { beginAttempt, releaseAttempt } from "../lib/attempt-lockout.js";
 import { recordAccountEvent } from "../lib/account-events.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { canUnlockProfile, PROFILE_LOCKED_RESPONSE } from "../lib/profile.js";
 import {
   formatHelpCode,
   findAddonsProfileId,
+  hasPin,
   generateHelpCode,
   hashHelpCode,
   HELP_CODE_LENGTH,
@@ -85,17 +86,22 @@ const toDeviceSessionView = (session: SessionRow) => ({
 });
 
 /** What the helper's page draws. */
-const toHelperSessionView = async (session: SessionRow) => ({
-  id: session.id,
-  deviceName: session.device.name,
-  profile: { id: session.profile.id, name: session.profile.name },
-  // Where to change the addons the TV runs: the main profile's, when shared.
-  addonsProfileId: await findAddonsProfileId(session.profile.id),
-  expiresAt: session.expiresAt.toISOString(),
-  open: isOpen(session),
-  report: session.report ?? null,
-  reportAt: session.reportAt?.toISOString() ?? null,
-});
+const toHelperSessionView = async (session: SessionRow) => {
+  const addonsProfileId = await findAddonsProfileId(session.profile.id);
+  return {
+    id: session.id,
+    deviceName: session.device.name,
+    profile: { id: session.profile.id, name: session.profile.name },
+    // Where to change the addons the TV runs: the main profile's, when shared.
+    addonsProfileId,
+    // Those are behind the main profile's own PIN, which the helper wasn't let past.
+    addonsLocked: addonsProfileId !== session.profile.id && (await hasPin(addonsProfileId)),
+    expiresAt: session.expiresAt.toISOString(),
+    open: isOpen(session),
+    report: session.report ?? null,
+    reportAt: session.reportAt?.toISOString() ?? null,
+  };
+};
 
 const parseSlot = (raw: unknown): number | null => {
   if (raw === undefined || raw === null) return PRIMARY_SLOT;
@@ -233,9 +239,9 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
       // Five wrong codes lock this account out for a while, so a signed-in
       // account can't walk the code space.
       const lockKey = `helpcodeattempts:${accountId}`;
-      const lockout = await getLockout(lockKey);
-      if (lockout.locked) {
-        return reply.code(429).header("Retry-After", String(lockout.retryAfterSec)).send({
+      const attempt = await beginAttempt(lockKey);
+      if (attempt.locked) {
+        return reply.code(429).header("Retry-After", String(attempt.retryAfterSec)).send({
           error: "Too many wrong codes. Wait a few minutes and try again.",
         });
       }
@@ -251,7 +257,6 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
         !isOpen(session, now) ||
         (session.helperAccountId !== null && session.helperAccountId !== accountId)
       ) {
-        await recordFailure(lockKey);
         return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
       }
       let joined = session;
@@ -266,12 +271,13 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
             ? await prisma.helpSession.findUnique({ where: { id: session.id }, include: SESSION_INCLUDE })
             : null;
         if (!reread) {
-          await recordFailure(lockKey);
-          return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
+            return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
         }
         joined = reread;
       }
-      await clearAttempts(lockKey);
+      // Not cleared: a code from one's own TV, joined between guesses at other
+      // people's, would start the count over each time.
+      await releaseAttempt(lockKey, attempt);
       const owner = await prisma.profile.findUnique({
         where: { id: session.profileId },
         select: { accountId: true },

@@ -7,6 +7,8 @@ import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 const prismaMock = {
   account: { findUnique: vi.fn() },
   session: { create: vi.fn() },
+  accountEvent: { create: vi.fn() },
+  $queryRaw: vi.fn(async () => [{ passwordHash: ACCOUNT.passwordHash }]),
   kV: { findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
   $transaction: vi.fn(),
   $executeRaw: vi.fn(),
@@ -35,7 +37,7 @@ describe("POST /auth/login", () => {
     );
     prismaMock.kV.findUnique.mockResolvedValue(null);
     prismaMock.kV.deleteMany.mockResolvedValue({ count: 0 });
-    prismaMock.session.create.mockResolvedValue({});
+    prismaMock.session.create.mockResolvedValue({ id: "s1" });
     prismaMock.$transaction.mockImplementation(async (callback: (tx: typeof prismaMock) => unknown) => callback(prismaMock));
     pinHashMock.pinMatches.mockImplementation(async (value: string, hash: string) => hash === `hash-of:${value}`);
   });

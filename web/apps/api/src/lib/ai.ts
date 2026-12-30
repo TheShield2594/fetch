@@ -108,8 +108,83 @@ export const listAiOwners = async (): Promise<IntegrationOwner[]> => {
   return rows.map((row) => (row.key === AI_CONFIG_KEY ? LEGACY_OWNER : row.key.slice(AI_CONFIG_KEY.length + 1)));
 };
 
-/** What `redactAiConfig` puts in place of the stored Authorization header. */
-export const MASKED_AI_AUTHORIZATION = "Bearer ****";
+/** What the redacted config has in place of the stored Authorization header. */
+const MASKED_AI_AUTHORIZATION = "Bearer ****";
+/** What it has in place of any other stored secret. */
+const MASKED_SECRET = "****";
+
+/**
+ * Header names whose value is shown as it is. Every other one is masked:
+ * providers put keys under names of their own (`x-api-key`, `api-key`,
+ * `x-goog-api-key`), and a list of those would always be missing one.
+ */
+const PLAIN_HEADERS = new Set([
+  "accept",
+  "anthropic-version",
+  "content-type",
+  "http-referer",
+  "openai-organization",
+  "openai-project",
+  "user-agent",
+  "x-title",
+]);
+/** Query parameters shown as they are, the same way. */
+const PLAIN_QUERY_PARAMS = new Set(["alt", "api-version", "model", "version"]);
+
+const redactHeaders = (headers: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(headers).map(([name, value]) => {
+      const lower = name.toLowerCase();
+      if (PLAIN_HEADERS.has(lower)) return [name, value];
+      return [name, lower === "authorization" ? MASKED_AI_AUTHORIZATION : MASKED_SECRET];
+    })
+  );
+
+/** The address with any key in it masked: a query value (`?key=…`) or a user name and password. */
+const redactUrl = (raw: string): string => {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return raw;
+  }
+  const secretParams = [...new Set(url.searchParams.keys())].filter((name) => !PLAIN_QUERY_PARAMS.has(name.toLowerCase()));
+  // As it was typed when there is nothing to hide, not as `URL` would write it.
+  if (secretParams.length === 0 && !url.username && !url.password) return raw;
+  for (const name of secretParams) url.searchParams.set(name, MASKED_SECRET);
+  if (url.username) url.username = MASKED_SECRET;
+  if (url.password) url.password = MASKED_SECRET;
+  return url.toString();
+};
+
+/**
+ * The address to use for one the settings page sent back: `redactUrl`'s masks
+ * swapped for what is stored. `null` when there is nothing stored to swap in,
+ * or it is stored for another server, as for a masked header.
+ */
+export const restoreMaskedUrl = (raw: string, stored: Pick<AiProviderConfig, "url"> | null): string | null => {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return raw;
+  }
+  const isMask = (value: string | null) => value === MASKED_SECRET;
+  const maskedParams = [...new Set(url.searchParams.keys())].filter((name) => isMask(url.searchParams.get(name)));
+  if (maskedParams.length === 0 && !isMask(url.username) && !isMask(url.password)) return raw;
+  if (!stored || originOf(stored.url) !== url.origin) return null;
+  // Every masked part back in its place is the stored address itself.
+  if (redactUrl(stored.url) === url.toString()) return stored.url;
+  const storedUrl = new URL(stored.url);
+  for (const name of maskedParams) {
+    const kept = storedUrl.searchParams.get(name);
+    if (kept === null) return null;
+    url.searchParams.set(name, kept);
+  }
+  if (isMask(url.username)) url.username = storedUrl.username;
+  if (isMask(url.password)) url.password = storedUrl.password;
+  return url.toString();
+};
 
 /** A header value that is the mask (with or without "Bearer"), not a real key. */
 export const isMaskedSecret = (value: unknown): boolean =>
@@ -157,14 +232,15 @@ export const restoreMaskedHeaders = (
   return out;
 };
 
-export const redactAiConfig = (config: AiProviderConfig): AiProviderConfig => ({
+/** A provider config as the settings page may see it: every key in it masked. */
+export const redactProviderConfig = <T extends { url: string; headers: Record<string, string> }>(config: T): T => ({
   ...config,
-  headers: Object.fromEntries(
-    Object.entries(config.headers).map(([k, v]) => [
-      k,
-      k.toLowerCase() === "authorization" ? MASKED_AI_AUTHORIZATION : v,
-    ])
-  ),
+  url: redactUrl(config.url),
+  headers: redactHeaders(config.headers),
+});
+
+export const redactAiConfig = (config: AiProviderConfig): AiProviderConfig => ({
+  ...redactProviderConfig(config),
   payload: {
     ...config.payload,
     // Configs saved before MIN_AI_CONFIG_MAX_TOKENS existed may still have a

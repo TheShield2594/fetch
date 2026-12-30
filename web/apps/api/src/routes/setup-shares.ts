@@ -7,7 +7,7 @@ import { decryptSecret, encryptSecret, SECRET_CONTEXT } from "../lib/secret-box.
 import { normalizeManifestUrl } from "../lib/addon-manifest.js";
 import { outboundScopeForOwner } from "../lib/integration-owner.js";
 import { guardedFetch, readBodyText } from "../lib/ssrf.js";
-import { clearAttempts, getLockout, recordFailure } from "../lib/attempt-lockout.js";
+import { beginAttempt, releaseAttempt } from "../lib/attempt-lockout.js";
 import { recordAccountEvent } from "../lib/account-events.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import {
@@ -76,8 +76,7 @@ const requireOwnProfile = async (request: FastifyRequest<{ Params: { id: string 
  * they are the main profile's and its PIN hasn't been passed, as asking for
  * them there directly would be refused.
  */
-const shareableAddons = async (request: FastifyRequest, profileId: string) => {
-  const addonsProfileId = await findAddonsProfileId(profileId);
+const shareableAddons = async (request: FastifyRequest, profileId: string, addonsProfileId: string) => {
   if (addonsProfileId !== profileId && !(await canUnlockProfile(request, addonsProfileId))) return null;
   const rows = await prisma.profileAddon.findMany({
     where: { profileId: addonsProfileId },
@@ -204,8 +203,9 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     "/profiles/:id/setup-shares/candidates",
     { preHandler: [requireSignedIn, resolveProfileParam, requireOwnProfile] },
     async (request) => {
+      const addonsProfileId = await findAddonsProfileId(requireProfileId(request));
       const [addons, settings, collections] = await Promise.all([
-        shareableAddons(request, requireProfileId(request)),
+        shareableAddons(request, requireProfileId(request), addonsProfileId),
         getProfileDocument(requireProfileId(request), "tv-settings"),
         prisma.profileCollections.findUnique({ where: { profileId: requireProfileId(request) }, select: { collections: true } }),
       ]);
@@ -240,7 +240,8 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
       if (profile.isKidsProfile) return reply.code(403).send({ error: "A kids profile's setup can't be shared" });
 
       const chosen = new Set(addonIds);
-      const addons = ((await shareableAddons(request, profileId)) ?? [])
+      const addonsProfileId = await findAddonsProfileId(profileId);
+      const addons = ((await shareableAddons(request, profileId, addonsProfileId)) ?? [])
         .filter((addon) => chosen.has(addon.id))
         .map(({ name, manifestUrl }) => ({ name, manifestUrl }));
       const settingsDoc = body.includeSettings ? await getProfileDocument(profileId, "tv-settings") : null;
@@ -282,6 +283,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
                 code: encryptSecret(SECRET_CONTEXT.setupShareCode, code),
                 accountId,
                 profileId,
+                addonsProfileId,
                 label,
                 snapshot: encryptSecret(SECRET_CONTEXT.setupShareSnapshot, JSON.stringify(snapshot)),
                 addonCount: addons.length,
@@ -313,15 +315,18 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     });
     // Every open link can be turned off, but one for a profile whose PIN
     // hasn't been passed is listed without its code: the code would let
-    // anyone read what that profile shared.
+    // anyone read what that profile shared. The same goes for the profile
+    // its addons came from, when that is another one.
+    const sources = (row: (typeof rows)[number]) => [row.profileId, ...(row.addonsProfileId ? [row.addonsProfileId] : [])];
     const unlocked = new Map<string, boolean>();
-    for (const profileId of new Set(rows.map((row) => row.profileId))) {
+    for (const profileId of new Set(rows.flatMap(sources))) {
       unlocked.set(profileId, await canUnlockProfile(request, profileId));
     }
+    const readable = (row: (typeof rows)[number]) =>
+      // From before the addons' profile was recorded: it could be any.
+      (row.addonCount === 0 || row.addonsProfileId !== null) && sources(row).every((id) => unlocked.get(id));
     return {
-      shares: rows.map((row) =>
-        unlocked.get(row.profileId) ? toShareView(row) : { ...toShareView(row), code: null, link: null }
-      ),
+      shares: rows.map((row) => (readable(row) ? toShareView(row) : { ...toShareView(row), code: null, link: null })),
     };
   });
 
@@ -383,11 +388,11 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
 
       // Wrong codes lock this account out for a while, here as for help codes.
       const lockKey = `setupcodeattempts:${accountId}`;
-      const lockout = await getLockout(lockKey);
-      if (lockout.locked) {
-        return reply.code(429).header("Retry-After", String(lockout.retryAfterSec)).send({
+      const attempt = await beginAttempt(lockKey);
+      if (attempt.locked) {
+        return reply.code(429).header("Retry-After", String(attempt.retryAfterSec)).send({
           error: "Too many wrong links. Wait a few minutes and try again.",
-          retryAfterSec: lockout.retryAfterSec,
+          retryAfterSec: attempt.retryAfterSec,
         });
       }
 
@@ -395,13 +400,12 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
       const opened = here
         ? { share: await findShareByCode(parsed.code) }
         : await openRemoteShare(parsed.apiBase!, parsed.code, accountId);
+      if (!("error" in opened) && !opened.share) return reply.code(404).send({ error: NOT_FOUND });
+      // Not a wrong code: the count is what it was before this one. Not
+      // cleared either, or one's own link would start it over between guesses.
+      await releaseAttempt(lockKey, attempt);
       if ("error" in opened) return reply.code(opened.status).send({ error: opened.error });
-      const { share } = opened;
-      if (!share) {
-        await recordFailure(lockKey);
-        return reply.code(404).send({ error: NOT_FOUND });
-      }
-      await clearAttempts(lockKey);
+      const share = opened.share!;
       return {
         share: {
           label: share.label,

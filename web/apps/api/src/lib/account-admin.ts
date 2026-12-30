@@ -29,17 +29,35 @@ const TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const generateTemporaryPassword = (): string =>
   Array.from({ length: 16 }, () => TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)]).join("");
 
+/** Wrong two-factor codes, counted for the account whatever address they come from. */
+export const totpAttemptKey = (accountId: string) => `totpattempts:${accountId}`;
+
 /**
  * Puts a password someone else chose on an account: the account is signed out
- * everywhere and asked for a new password at its next sign-in. Its TVs stay
- * signed in, because the person who forgot a password still owns those.
+ * everywhere and asked for a new password at its next sign-in. A reset is also
+ * how someone takes an account back, so every other way in that an intruder
+ * could have left behind goes with it: access tokens, a linked single sign-on
+ * identity (which could otherwise sign in and choose the new password), a TV
+ * confirmed but not yet signed in, and a half-finished two-factor setup. Its
+ * TVs stay signed in, because the person who forgot a password still owns
+ * those.
  */
 export const setTemporaryPassword = async (accountId: string, password: string): Promise<void> => {
   const passwordHash = await hashPin(password);
   await prisma.$transaction([
-    prisma.account.update({ where: { id: accountId }, data: { passwordHash, mustChangePassword: true } }),
+    // First: it locks the account row, which making a session or an access
+    // token waits on, so none made meanwhile outlives the deletes below.
+    prisma.account.update({
+      where: { id: accountId },
+      data: { passwordHash, mustChangePassword: true, totpPendingSecret: null },
+    }),
     prisma.session.deleteMany({ where: { accountId } }),
+    prisma.accessToken.deleteMany({ where: { accountId } }),
+    prisma.oidcIdentity.deleteMany({ where: { accountId } }),
+    prisma.devicePairing.deleteMany({ where: { accountId } }),
   ]);
+  // Whoever knew the old password could have locked the code step with it.
+  await clearAttempts(totpAttemptKey(accountId));
 };
 
 /**

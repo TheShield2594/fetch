@@ -68,6 +68,8 @@ export function ssoErrorMessage(code: string, provider: string | null): string {
       return `${name} didn't sign you in.`;
     case "expired":
       return "That sign-in took too long, or was started in another browser. Try again.";
+    case "password_reset":
+      return "This account has a temporary password. Sign in with it and choose your own first.";
     case "account_gone":
       return "The account that started this no longer exists.";
     default:

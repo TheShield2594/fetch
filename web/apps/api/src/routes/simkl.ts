@@ -30,7 +30,12 @@ const syncBodySchema = {
 const simklRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.get("/simkl/status", async (request) => getSimklStatus(requireProfileId(request)));
+  app.get("/simkl/status", async (request) => {
+    const status = await getSimklStatus(requireProfileId(request));
+    // The code of a sign-in under way connects whichever Simkl account it is
+    // typed into: more than a read-only access token is for.
+    return request.auth?.kind === "pat" && request.auth.readOnly ? { ...status, pending: null } : status;
+  });
 
   app.post("/simkl/pin", SIGN_IN_RATE_LIMIT, async (request, reply) => {
     if (!isSimklConfigured()) {

@@ -22,6 +22,11 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 ### Security
 
 - **One signed-in account can no longer stall or crash the server for everyone** with a crafted cover picture, an oversized answer from its own AI or image provider, or a very long address. Pictures, provider answers and addresses now have limits that hold before the work starts. Anyone who lets others sign in should update.
+- **A password reset now ends every way into the account but its TVs.** Access tokens, a single sign-on link and unfinished TV pairings used to survive it. Changing your own password, or signing out everywhere else, also deletes your access tokens unless you untick it.
+- **Guesses sent all at once no longer get around the limits.** Passwords, PINs, two-factor codes, help codes and setup codes are counted before they are checked, two-factor codes per account as well as per address, and IPv6 addresses by network. Wrong PINs that lock a profile show in Recent activity.
+- **Removing an account asks for the admin's password,** and every action on someone else's account asks for a code too when the admin has two-factor sign-in on.
+- **A profile's PIN holds in more places.** A helper on a profile that shares the main profile's addons is kept out of them when the main profile has a PIN, setup links made from those addons are hidden, and changing the AI provider takes a profile opened with its PIN when one has one. Setting a PIN ends help on that profile.
+- **Saved keys stay on the server.** AI provider keys in other headers or in the address are masked, a notification channel's token isn't sent to a new address, and a read-only access token can no longer connect a Trakt account.
 
 ## [2.0.0-beta.8] - 2026-12-27
 

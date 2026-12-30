@@ -113,6 +113,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
   const load = loaded.reload;
   const [confirmingAll, setConfirmingAll] = useState(false);
   const [includeTvs, setIncludeTvs] = useState(false);
+  const [revokeAccessTokens, setRevokeAccessTokens] = useState(true);
   const [endingAll, setEndingAll] = useState(false);
   const [allError, setAllError] = useState<string | null>(null);
   const { showToast } = useToast();
@@ -129,14 +130,26 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
     setEndingAll(true);
     setAllError(null);
     try {
-      const result = await api.revokeOtherSessions(tvsOnly || includeTvs);
+      const result = await api.revokeOtherSessions({
+        includeTvs: tvsOnly || includeTvs,
+        // "Sign out all TVs" says nothing about tokens, so it leaves them.
+        revokeAccessTokens: !tvsOnly && revokeAccessTokens,
+      });
       const parts = [
         result.browsers > 0 && `${result.browsers} ${result.browsers === 1 ? "browser" : "browsers"}`,
         result.tvs > 0 && `${result.tvs} ${result.tvs === 1 ? "TV" : "TVs"}`,
       ].filter(Boolean);
-      showToast(parts.length ? `Signed out ${parts.join(" and ")}` : "Nothing else was signed in");
+      const done = [
+        parts.length > 0 && `signed out ${parts.join(" and ")}`,
+        result.accessTokens > 0 &&
+          `deleted ${result.accessTokens} access ${result.accessTokens === 1 ? "token" : "tokens"}`,
+      ]
+        .filter(Boolean)
+        .join(", ");
+      showToast(done ? done.charAt(0).toUpperCase() + done.slice(1) : "Nothing else was signed in");
       setConfirmingAll(false);
       setIncludeTvs(false);
+      setRevokeAccessTokens(true);
       load();
       onChanged?.();
     } catch (err) {
@@ -202,6 +215,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
             onCancel={() => {
               setConfirmingAll(false);
               setIncludeTvs(false);
+              setRevokeAccessTokens(true);
             }}
             busy={endingAll}
             error={allError}
@@ -212,6 +226,17 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
                 <span>
                   Sign out {tvs === 1 ? "the TV" : `all ${tvs} TVs`} too. {tvs === 1 ? "It" : "They"} will need pairing again.
                 </span>
+              </label>
+            )}
+            {!tvsOnly && (
+              <label className="flex items-start gap-2 text-sm text-ink-dim">
+                <input
+                  type="checkbox"
+                  checked={revokeAccessTokens}
+                  onChange={(e) => setRevokeAccessTokens(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>Delete my access tokens too. Any script using one stops working.</span>
               </label>
             )}
           </ConfirmReview>

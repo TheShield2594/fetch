@@ -17,6 +17,8 @@ export type AccountEventKind =
   | "pin_changed"
   | "pin_removed"
   | "pin_cleared"
+  // Wrong PINs locked a profile for a while; the detail is its name.
+  | "pin_locked"
   | "tv_paired"
   | "tv_signed_out"
   // Someone typed a TV's Get help code; the detail is the TV's name.

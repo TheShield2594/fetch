@@ -3,6 +3,8 @@ package com.fetch.tv.ui.screens.detail
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.ContinueWatchingCardStyle
@@ -53,6 +56,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = 29) // WindowInspector
 class EpisodeShuffleTvTest {
     @get:Rule val compose = createComposeRule()
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
@@ -76,26 +80,22 @@ class EpisodeShuffleTvTest {
         }
         compose.onNodeWithText("All episodes").assertIsFocused().assertIsDisplayed()
         capture("shuffle-choices")
-        val down = SystemClock.uptimeMillis()
-        instrumentation.sendKeySync(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 2))
-        instrumentation.sendKeySync(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+        holdSelect(repeatCount = 2)
         compose.runOnIdle { assertNull(played); assertFalse(settings.enabled) }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_UP)
         compose.onNodeWithText("Unwatched episodes").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("Play episode").assertIsFocused().assertIsDisplayed()
         val first = previewEpisode()
         compose.runOnIdle { assertNull(played); assertFalse(settings.enabled); assertTrue(first.episode in listOf(2, 4)) }
         capture("shuffle-preview")
-        val repeatDown = SystemClock.uptimeMillis()
-        instrumentation.sendKeySync(KeyEvent(repeatDown, repeatDown, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 1))
-        instrumentation.sendKeySync(KeyEvent(repeatDown, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+        holdSelect(repeatCount = 1)
         compose.runOnIdle { assertNull(played); assertFalse(settings.enabled) }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
         compose.onNodeWithText("Shuffle again").assertIsFocused()
         var previous = first
         repeat(4) {
-            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
             compose.onNodeWithText("Shuffle again").assertIsFocused()
             val next = previewEpisode()
             assertNotEquals(previous.id, next.id)
@@ -103,9 +103,9 @@ class EpisodeShuffleTvTest {
             previous = next
         }
         compose.runOnIdle { assertNull(played); assertFalse(settings.enabled) }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
         compose.onNodeWithText("Play episode").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.runOnIdle {
             assertEquals(EpisodeShuffleSettings(true, false), settings)
             assertEquals(previous, played)
@@ -124,7 +124,7 @@ class EpisodeShuffleTvTest {
         compose.onNodeWithText("Unwatched episodes").assertIsNotEnabled()
         compose.onNodeWithText("All episodes").assertIsFocused().assertIsDisplayed()
         capture("shuffle-caught-up")
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("Play episode").assertIsFocused()
         compose.onNodeWithText(onlyEpisode.title).assertIsDisplayed()
         compose.onNodeWithText("Shuffle again").assertDoesNotExist()
@@ -132,7 +132,7 @@ class EpisodeShuffleTvTest {
         compose.onNodeWithText("Watched").assertIsDisplayed()
         compose.runOnIdle { assertNull(played); assertFalse(settings.enabled) }
         capture("shuffle-single-preview")
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.runOnIdle {
             assertEquals(onlyEpisode, played)
             assertEquals(EpisodeShuffleSettings(true, true), settings)
@@ -156,16 +156,16 @@ class EpisodeShuffleTvTest {
             }, watched, emptyMap(), { dismissals++ }, { played = it })
         }
         compose.onNodeWithText("Unwatched episodes").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("Play episode").assertIsFocused()
         val preview = previewEpisode()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("Starting shuffle…").assertIsDisplayed()
         compose.runOnIdle { watched = videos.map { it.season!! to it.episode!! }.toSet() }
         compose.onNodeWithText(preview.title).assertIsDisplayed()
         capture("shuffle-preview-starting")
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_BACK)
         compose.runOnIdle {
             assertEquals(1, saves)
             assertEquals(0, dismissals)
@@ -189,14 +189,14 @@ class EpisodeShuffleTvTest {
             }, emptySet(), emptyMap(), {}, { played = it })
         }
         compose.onNodeWithText("All episodes").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("Play episode").assertIsFocused()
         val preview = previewEpisode()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.runOnIdle { assertNull(played); assertFalse(settings.enabled); allowSave = true }
         compose.onNodeWithText("Play episode").assertIsFocused()
         assertEquals(preview, previewEpisode())
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.runOnIdle { assertEquals(EpisodeShuffleSettings(true, true), settings); assertEquals(preview, played) }
     }
 
@@ -210,22 +210,22 @@ class EpisodeShuffleTvTest {
                 { dismissals++ }, { plays++ })
         }
         compose.onNodeWithText("Unwatched episodes").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
         compose.onNodeWithText("All episodes").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("Play episode").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_UP)
         compose.onNodeWithText("Back").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("All episodes").assertIsFocused()
         compose.runOnIdle { assertEquals(0, saves); assertEquals(0, dismissals); assertEquals(0, plays) }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_UP)
         compose.onNodeWithText("Unwatched episodes").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("Play episode").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_BACK)
         compose.onNodeWithText("Unwatched episodes").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_BACK)
         compose.runOnIdle { assertEquals(0, saves); assertEquals(1, dismissals); assertEquals(0, plays) }
     }
 
@@ -239,7 +239,7 @@ class EpisodeShuffleTvTest {
                 {}, { plays++ })
         }
         compose.onNodeWithText("Unwatched episodes").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("Play episode").assertIsFocused()
         compose.runOnIdle { watched = videos.map { it.season!! to it.episode!! }.toSet() }
         compose.onNodeWithText("All episodes").assertIsFocused()
@@ -256,7 +256,7 @@ class EpisodeShuffleTvTest {
                 {}, {}, blurUnwatchedEpisodes = true)
         }
         compose.onNodeWithText("Unwatched episodes").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("Play episode").assertIsFocused()
         val preview = previewEpisode()
         compose.onNodeWithText("Artwork hidden to avoid spoilers").assertIsDisplayed()
@@ -285,7 +285,7 @@ class EpisodeShuffleTvTest {
             EpisodeShuffleDialog(meta, settings, { saves++; true }, emptySet(), emptyMap(), { dismissals++ }, {})
         }
         compose.onNodeWithText("All episodes").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_BACK)
         compose.runOnIdle { assertEquals(1, dismissals); assertEquals(0, saves) }
     }
 
@@ -298,7 +298,7 @@ class EpisodeShuffleTvTest {
         }
         compose.onNodeWithText("No episodes are available to shuffle.").assertIsDisplayed()
         compose.onNodeWithText("Close").assertIsFocused()
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.runOnIdle { assertEquals(1, dismissals) }
     }
 
@@ -317,20 +317,20 @@ class EpisodeShuffleTvTest {
         }
         // Shuffle lives in More, beside Play and Watchlist.
         compose.onNodeWithText("More").performSemanticsAction(SemanticsActions.RequestFocus) { it() }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Stop shuffle").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Stop shuffle").assertIsFocused()
         capture("shuffle-detail-controls")
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.runOnIdle { assertEquals(1, stops); assertEquals(0, opens) }
         compose.onNodeWithText("Stop shuffle").assertDoesNotExist()
         // Back on More, which now offers Shuffle again.
         compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("More").assertIsFocused() }.isSuccess }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Shuffle").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Shuffle").assertIsFocused().assertIsDisplayed()
         capture("shuffle-controls-off")
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.runOnIdle { assertEquals(1, stops); assertEquals(1, opens) }
     }
 
@@ -354,7 +354,7 @@ class EpisodeShuffleTvTest {
             .assertCountEquals(ContinueWatchingCardStyle.entries.size)
         compose.onNodeWithTag(ContinueWatchingCardStyle.WIDE.name)
             .performSemanticsAction(SemanticsActions.RequestFocus) { it() }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.runOnIdle { assertEquals(item.info.videoId, played) }
         capture("shuffle-home-cards")
     }
@@ -368,6 +368,34 @@ class EpisodeShuffleTvTest {
                 FetchTheme {
                     Box(Modifier.fillMaxSize().background(FetchTheme.colors.Background)) { content() }
                 }
+            }
+        }
+    }
+
+    private fun press(keyCode: Int) {
+        awaitInputFocus()
+        instrumentation.sendKeyDownUpSync(keyCode)
+    }
+
+    /** OK still held from an earlier press: a repeated key down, then its release. */
+    private fun holdSelect(repeatCount: Int) {
+        awaitInputFocus()
+        val down = SystemClock.uptimeMillis()
+        instrumentation.sendKeySync(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, repeatCount))
+        instrumentation.sendKeySync(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+    }
+
+    // assertIsFocused checks Compose's focus, which a new dialog sets before Android gives its
+    // window the keys. A key sent in between went to the window behind, or nowhere: Back closed
+    // the activity instead of the dialog. So wait until the front window has the keys.
+    private fun awaitInputFocus() {
+        compose.waitForIdle()
+        compose.waitUntil(5_000) {
+            compose.runOnUiThread {
+                WindowInspector.getGlobalWindowViews().lastOrNull {
+                    val flags = (it.layoutParams as? WindowManager.LayoutParams)?.flags ?: 0
+                    flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
+                }?.hasWindowFocus() == true
             }
         }
     }

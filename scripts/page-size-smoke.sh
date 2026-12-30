@@ -32,18 +32,11 @@ timeout --kill-after=1m 20m ./gradlew --no-daemon :app:connectedDebugAndroidTest
   -Pandroid.testInstrumentationRunnerArguments.nativeSmoke=true \
   -Pandroid.testInstrumentationRunnerArguments.expectedPageSize="$expected_page_size"
 
-# Gradle also reports success when the emulator dies before the first test: the results then hold
-# only a "Test run failed to complete" entry. So the results have to show tests that ran and passed.
-summary="$(find "$results_dir" -name 'TEST-*.xml' -exec grep -ho '<testsuites [^>]*>' {} + 2>/dev/null || true)"
-total() { echo "$summary" | sed -n "s/.* $1=\"\([0-9]*\)\".*/\1/p" | awk '{ n += $1 } END { print n + 0 }'; }
-failed=$(($(total failures) + $(total errors)))
-passed=$(($(total tests) - failed - $(total skipped)))
-if [ "$failed" -gt 0 ] || [ "$passed" -le 0 ]; then
-  find "$results_dir" -name 'TEST-*.xml' -exec grep -hA1 -E '<(failure|error)' {} + 2>/dev/null || true
-  echo "::error::Gradle reported success, but the native tests did not all run ($passed passed, $failed failed)"
+# Gradle's exit code is not enough: it also reports success when the emulator dies before a test.
+if ! "$(dirname "$0")/check-android-test-results.sh" "$results_dir"; then
+  echo "::error::The native tests did not all run and pass."
   exit 1
 fi
-echo "Native tests: $passed passed."
 
 adb install -r "$release_apk"
 adb logcat -c

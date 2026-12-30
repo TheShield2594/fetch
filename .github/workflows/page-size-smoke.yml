@@ -14,6 +14,7 @@ on:
       - "app/src/main/jniLibs/**"
       - "ffmpeg-decoder-downmix/**"
       - "gradle/libs.versions.toml"
+      - "scripts/check-android-test-results.sh"
       - "scripts/page-size-smoke.sh"
       - "scripts/rebuild_iamf_natives.sh"
       - "scripts/rebuild_media3_decoders.sh"

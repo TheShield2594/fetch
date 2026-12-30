@@ -72,7 +72,7 @@ class PageSizeSmokeTest(unittest.TestCase):
     def test_passing_tests_go_on_to_the_release_apk(self):
         code, installed, output = self.run_script(results(8, skipped=1))
         self.assertEqual((code, installed), (0, True), output)
-        self.assertIn("Native tests: 7 passed.", output)
+        self.assertIn("Instrumented tests: 7 passed.", output)
 
     def test_an_emulator_that_died_before_the_first_test_fails(self):
         code, installed, output = self.run_script(DEVICE_DIED)

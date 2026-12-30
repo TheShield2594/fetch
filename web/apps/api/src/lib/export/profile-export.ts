@@ -2,12 +2,15 @@
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
+import { openDocument } from "../sealed-document.js";
+import { SECRET_CONTEXT } from "../secret-box.js";
+import { withoutAddressSettings } from "../tv-settings-addresses.js";
 import { PROFILE_VIEW_SELECT } from "../profile-view.js";
 import { toKidsRulesView } from "../kids-rules.js";
 import { isRecord } from "../import-validation.js";
 import { droppedSeriesKey } from "../dropped-shows.js";
 import { readStoredRows } from "../home-layout.js";
-import { EXPORT_VERSION, type ExportPayload, type ExportRating, withoutTvCredentials } from "./format.js";
+import { EXPORT_VERSION, type ExportPayload, type ExportRating, withoutSourceAddresses } from "./format.js";
 
 /**
  * The active profile's backup, as `GET /export` returns it. The account export
@@ -64,7 +67,15 @@ export const buildProfileExport = async (
   }));
 
   const documentOf = (kind: string) => documentRows.find((row) => row.kind === kind)?.document;
-  const tvSettings = documentOf("tv-settings");
+  const storedSettings = documentOf("tv-settings");
+  // Undefined: the encryption key changed since they were saved. The rest of the
+  // backup is still worth having, so the file says what is missing from it.
+  const tvSettings = storedSettings === undefined ? null : openDocument(SECRET_CONTEXT.profileTvSettings, storedSettings);
+  const collections = collectionsRow ? openDocument(SECRET_CONTEXT.profileCollections, collectionsRow.collections) : null;
+  const unreadable = [
+    ...(tvSettings === undefined ? (["tvSettings"] as const) : []),
+    ...(collections === undefined ? (["collections"] as const) : []),
+  ];
   const homeRows = readStoredRows(documentOf("home-layout"));
 
   const payload: ExportPayload = {
@@ -91,7 +102,7 @@ export const buildProfileExport = async (
           }
         : {}),
     },
-    collections: Array.isArray(collectionsRow?.collections) ? collectionsRow.collections : [],
+    collections: Array.isArray(collections) ? withoutSourceAddresses(collections) : [],
     lists: lists.map((list) => ({
       id: list.id,
       name: list.name,
@@ -142,8 +153,10 @@ export const buildProfileExport = async (
       imdbId: row.key.slice(droppedPrefix.length),
       droppedAt: row.updatedAt.toISOString(),
     })),
-    tvSettings: isRecord(tvSettings) ? withoutTvCredentials(tvSettings) : null,
+    // No credentials and no addresses: a backup gets copied around, and an address can hold a login.
+    tvSettings: isRecord(tvSettings) ? withoutAddressSettings(tvSettings as Prisma.JsonObject) : null,
     homeLayout: homeRows.length > 0 ? { rows: homeRows } : null,
+    ...(unreadable.length > 0 ? { unreadable } : {}),
   };
   return payload;
 };

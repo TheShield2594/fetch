@@ -1,3 +1,4 @@
+import { publicArtworkUrl } from "./public-artwork.js";
 import { prisma } from "./prisma.js";
 import { getTmdb } from "./tmdb-client.js";
 import { getOmdbApiKey, fetchOmdbRatings, upsertOmdbRatings } from "./omdb.js";
@@ -128,8 +129,8 @@ export const rememberClientMetadata = async (
   if (isImdbId(imdbId) || tmdbIdOf(imdbId) != null) return;
   const name = sent.name?.trim().slice(0, 300);
   if (!name) return;
-  const poster = sent.poster?.trim() || null;
-  const safePoster = poster && /^https?:\/\//i.test(poster) && poster.length <= 2_048 ? poster : null;
+  // This row is every account's, so not a poster only the sender should have the address of.
+  const safePoster = publicArtworkUrl(sent.poster);
   try {
     await prisma.metadata.upsert({
       where: { imdbId_type: { imdbId, type } },

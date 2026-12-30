@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { publicArtworkUrl } from "./public-artwork.js";
 
 /**
  * A kids profile's rules, carried with the profile so every paired TV applies
@@ -87,7 +88,10 @@ const optionalUrl = (value: unknown, key: string): Parsed<string | null> => {
   if (typeof value !== "string" || value.length > MAX_URL_LENGTH || !/^https?:\/\//i.test(value)) {
     return { ok: false, error: `${key} must be an http(s) URL` };
   }
-  return { ok: true, value };
+  // A picture from anywhere else (a custom poster service, a private server) is
+  // left out rather than refused: its address can hold the profile's key, the
+  // rules go to everyone who sees the profile, and a title works without one.
+  return { ok: true, value: publicArtworkUrl(value) };
 };
 
 const hasControlCharacter = (value: string): boolean =>

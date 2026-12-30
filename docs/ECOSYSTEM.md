@@ -94,9 +94,14 @@ always prefers over a cookie), that can be revoked on its own:
    typed. Confirming that code on any Fetch website (the TV page,
    or the hub's `/link` page that the TV's QR code opens, which goes on to your
    website's `/pair`) makes the website *claim* it at the hub with its own API
-   address. The TV learns the address from the hub and collects its token from
-   the website with a handoff secret whose hash is all the hub ever saw
-   (`FetchPairingHub` in `shared/`). The hub runs on the install with
+   address. The TV learns the address from the hub, **shows it and waits for
+   someone to accept it**, and then collects its token from the website with a
+   handoff secret whose hash is all the hub ever saw (`FetchPairingHub` in
+   `shared/`). The code's last four characters are the TV's own: the hub, its page
+   and the QR code never have them, and the website hands the token only to a TV
+   that brings them, with one try. So the hub is needed, but not trusted. An app
+   or website from before the four works with a newer one; the website asks before
+   it lets a device in without them. The hub runs on the install with
    `FETCH_PAIRING_HUB_SERVE=true`; every install claims through
    `FETCH_PAIRING_HUB_URL` (default `https://watchfetch.tv/api`, `off` to turn
    it off).

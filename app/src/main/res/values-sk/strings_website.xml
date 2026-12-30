@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QR kód vyplní prvých osem znakov. Posledné štyri zadajte sami.</string>
+    <string name="website_hub_confirm_address">Kód bol potvrdený. Prihlásiť sa na tejto adrese?</string>
+    <string name="website_hub_confirm_address_hint">Prihláste sa, len ak je to vaša webová stránka Fetch. Ak adresu nespoznávate, vyberte Zrušiť.</string>
+    <string name="website_hub_sign_in">Prihlásiť sa</string>
+</resources>

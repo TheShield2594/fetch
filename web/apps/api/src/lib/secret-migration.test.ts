@@ -8,7 +8,11 @@ const prismaMock = {
   profileDocument: {
     findMany: vi.fn(async (): Promise<{ profileId: string; document: unknown }[]> => []),
     update: vi.fn<(args: { where: unknown; data: { document: { sealed: string } } }) => Promise<object>>(async () => ({})),
+    findUnique: vi.fn(async () => null),
   },
+  // The TV settings, Home folders and kids rules passes are covered in sealed-storage.int.test.ts.
+  profileCollections: { findMany: vi.fn(async () => []) },
+  profile: { findMany: vi.fn(async () => []) },
   notificationChannel: { findMany: vi.fn(), update: vi.fn() },
   profileAddon: { findMany: vi.fn(), update: vi.fn() },
   account: { findMany: vi.fn(async (): Promise<{ username: string; totpSecret: string | null }[]> => []) },
@@ -171,11 +175,11 @@ describe("encryptStoredSecrets", () => {
       { id: "chan-2", name: "Discord", token: null, url: "https://discord.com/api/webhooks/1/secret" },
     ]);
     const manifestUrl = "https://addon.example/debrid-key/manifest.json";
-    prismaMock.profileAddon.findMany.mockResolvedValue([{ id: "addon-1", name: "Torrents", manifestUrl, manifestUrlKey: null }]);
+    prismaMock.profileAddon.findMany.mockResolvedValue([{ id: "addon-1", name: "Torrents", manifestUrl, manifestUrlKey: null, logo: "https://addon.example/debrid-key/logo.png", manifest: { id: "a", logo: "https://addon.example/debrid-key/logo.png" } }]);
 
     const sweep = await run();
 
-    expect(sweep).toEqual({ encrypted: 2, unreadable: [] });
+    expect(sweep).toEqual({ encrypted: 3, unreadable: [] });
     const channelWrite = first(prismaMock.notificationChannel.update.mock.calls, "channel update")[0];
     expect(decryptSecret(SECRET_CONTEXT.notificationChannelUrl, channelWrite.data.url)).toBe(
       "https://discord.com/api/webhooks/1/secret"
@@ -184,14 +188,18 @@ describe("encryptStoredSecrets", () => {
     expect(addonWrite.where).toEqual({ id: "addon-1" });
     expect(decryptSecret(SECRET_CONTEXT.profileAddonManifestUrl, addonWrite.data.manifestUrl)).toBe(manifestUrl);
     expect(addonWrite.data.manifestUrlKey).toBe(secretLookupKey(SECRET_CONTEXT.profileAddonManifestUrl, manifestUrl));
+    // Its logo can carry the same key: encrypted, and out of the copy in the cached manifest.
+    const logoWrite = prismaMock.profileAddon.update.mock.calls[1]![0];
+    expect(decryptSecret(SECRET_CONTEXT.profileAddonLogo, logoWrite.data.logo)).toBe("https://addon.example/debrid-key/logo.png");
+    expect(logoWrite.data.manifest).toEqual({ id: "a", logo: null });
   });
 
   it("leaves an encrypted addon alone, and names one a rotated API_TOKEN has locked out", async () => {
     const context = SECRET_CONTEXT.profileAddonManifestUrl;
     const url = "https://addon.example/manifest.json";
-    const current = { id: "a", name: "Fine", manifestUrl: encryptSecret(context, url), manifestUrlKey: secretLookupKey(context, url) };
+    const current = { id: "a", name: "Fine", manifestUrl: encryptSecret(context, url), manifestUrlKey: secretLookupKey(context, url), logo: encryptSecret(SECRET_CONTEXT.profileAddonLogo, "https://addon.example/logo.png") };
     process.env.API_TOKEN = "an-older-token";
-    const locked = { id: "b", name: "Locked", manifestUrl: encryptSecret(context, url), manifestUrlKey: "old-key" };
+    const locked = { id: "b", name: "Locked", manifestUrl: encryptSecret(context, url), manifestUrlKey: "old-key", logo: encryptSecret(SECRET_CONTEXT.profileAddonLogo, "https://addon.example/logo.png") };
     process.env.API_TOKEN = "migration-token";
     prismaMock.profileAddon.findMany.mockResolvedValue([current, locked]);
 

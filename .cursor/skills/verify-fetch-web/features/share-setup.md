@@ -14,9 +14,9 @@ API keys are never shared. Pages: `pages/ShareSetupPage.tsx`,
 
 - **Make a link** (`/share-setup`, section "Make a link"): "Share the setup of"
   (shown only with more than one profile; PIN profiles disabled), "Addons to
-  share" checkboxes (an addon carrying your personal key, such as this server's
-  own Fetch addon, shows "Has your personal key. Whoever you send the link to
-  would use your account."; a turned-off one "Turned off on your TVs"), "Home
+  share" checkboxes (an addon carrying your personal key shows "Has your personal
+  key. Whoever you send the link to would use your account."; the profile's own
+  Fetch addon, which is its lists and history, isn't offered; a turned-off one "Turned off on your TVs"), "Home
   folders to share" (`"<row>, N folder(s)"`; folders that fill from your own lists
   are left out), "Include my TV settings", "Shared as" (hint "They see “X shared
   their Fetch setup with you”."), "Make link". Nothing picked: "Pick at least one
@@ -54,7 +54,7 @@ node $F/scripts/web.cjs "$RUN" run $F/journeys/share-setup.cjs
 Preconditions made through the API on Default (which must be the only profile,
 with no addons on its TV and no open links): a stand-in addon "Verify Addon"
 served by the journey on `127.0.0.1` (as in `tv-addons.cjs`), this server's own
-Fetch addon (for the personal-key warning), Skip forward 60 s in TV settings, a
+Fetch addon (which must not be offered), Skip forward 60 s in TV settings, a
 folder row "Studios to share" with one TMDB-network folder, and a profile "Guest".
 The journey: nothing-picked refusal; picks the stand-in addon, the row and the
 TV settings, "Shared as" "Verify household" → link ready, open-links row; opens

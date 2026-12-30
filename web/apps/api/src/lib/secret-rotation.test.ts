@@ -18,6 +18,7 @@ const tx = {
   profileAddon: model(),
   profileConnection: model(),
   profileDocument: model(),
+  profileCollections: model(),
   account: model(),
   setupShare: { ...model(), deleteMany: vi.fn(async () => ({ count: 0 })) },
 };
@@ -42,7 +43,8 @@ beforeEach(() => {
 describe("rotateStoredSecrets (#638)", () => {
   it("moves a profile's synced API keys to the new key, leaving its version alone", async () => {
     const context = SECRET_CONTEXT.profileProviderKeys;
-    tx.profileDocument.findMany.mockResolvedValue([
+    // Asked once for these and once for the TV settings, which this profile has none of.
+    tx.profileDocument.findMany.mockResolvedValueOnce([
       { profileId: "p1", kind: "provider-keys", version: 3, document: { sealed: under(OLD, context, '{"tmdb_api_key":"k"}') } },
     ]);
     expect(await rotateStoredSecrets(OLD, NEW)).toEqual({ reencrypted: 1 });
@@ -66,7 +68,7 @@ describe("rotateStoredSecrets (#638)", () => {
       { id: "c1", name: "ntfy", url: under(OLD, SECRET_CONTEXT.notificationChannelUrl, "https://ntfy.sh/t"), token: null },
     ]);
     tx.profileAddon.findMany.mockResolvedValue([
-      { id: "a1", name: "Torrentio", manifestUrl: under(OLD, SECRET_CONTEXT.profileAddonManifestUrl, "https://t/manifest.json") },
+      { id: "a1", name: "Torrentio", manifestUrl: under(OLD, SECRET_CONTEXT.profileAddonManifestUrl, "https://t/manifest.json"), logo: under(OLD, SECRET_CONTEXT.profileAddonLogo, "https://t/logo.png") },
     ]);
     tx.account.findMany.mockResolvedValue([
       { id: "u1", username: "admin", totpSecret: under(OLD, SECRET_CONTEXT.accountTotpSecret, "TOTP"), totpPendingSecret: null },
@@ -86,7 +88,8 @@ describe("rotateStoredSecrets (#638)", () => {
     expect(decryptSecretUnder(NEW, SECRET_CONTEXT.notificationChannelUrl, channel.url)).toBe("https://ntfy.sh/t");
     expect(channel.token).toBeNull();
 
-    const addon = dataOf<{ manifestUrl: string; manifestUrlKey: string }>(tx.profileAddon);
+    const addon = dataOf<{ manifestUrl: string; manifestUrlKey: string; logo: string }>(tx.profileAddon);
+    expect(decryptSecretUnder(NEW, SECRET_CONTEXT.profileAddonLogo, addon.logo)).toBe("https://t/logo.png");
     expect(decryptSecretUnder(NEW, SECRET_CONTEXT.profileAddonManifestUrl, addon.manifestUrl)).toBe("https://t/manifest.json");
     expect(addon.manifestUrlKey).toBe(
       secretLookupKeyUnder(NEW, SECRET_CONTEXT.profileAddonManifestUrl, "https://t/manifest.json")

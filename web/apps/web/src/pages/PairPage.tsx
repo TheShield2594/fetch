@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { CheckCircle2 } from "lucide-react";
-import { PairingCodeForm } from "../components/settings/DevicesSettings";
+import { AcceptOnDevice, PairingCodeForm } from "../components/settings/DevicesSettings";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 
 /**
@@ -12,6 +12,7 @@ export function PairPage() {
   const [searchParams] = useSearchParams();
   const initialCode = searchParams.get("code") ?? "";
   const [pairedName, setPairedName] = useState<string | null>(null);
+  const [acceptAddress, setAcceptAddress] = useState<string | undefined>();
   // The form that had focus is gone once the TV is signed in, so focus moves
   // to the sentence that says so, which a screen reader then reads out.
   const doneRef = useRef<HTMLParagraphElement>(null);
@@ -23,10 +24,12 @@ export function PairPage() {
       {pairedName ? (
         <div className="space-y-3">
           <p ref={doneRef} tabIndex={-1} role="status" className="flex items-center gap-2 text-base focus:outline-none text-ink">
-            <CheckCircle2 aria-hidden="true" size={20} className="text-success" /> {pairedName} is signed in.
+            <CheckCircle2 aria-hidden="true" size={20} className="text-success" />{" "}
+            {acceptAddress ? "The code is confirmed." : `${pairedName} is signed in.`}
           </p>
+          {acceptAddress && <AcceptOnDevice deviceName={pairedName} address={acceptAddress} />}
           <p className="text-sm text-ink-dim">
-            The TV finishes on its own in a few seconds. You can sign it out at any time from the TV page.
+            {acceptAddress ? null : "The TV finishes on its own in a few seconds. "}You can sign it out at any time from the TV page.
           </p>
           <div className="flex flex-wrap gap-2">
             {/* On to the guided setup, which watches for it to check in (#1045). */}
@@ -40,11 +43,17 @@ export function PairPage() {
             {/* Without a code in the link there is nothing on screen to check
                 yet, so the first words say what to do instead. */}
             {initialCode.trim()
-              ? "Check that the code matches the one on the TV, then confirm."
+              ? "Check that the code matches the one on the TV. If the TV shows four more characters, add them, then confirm."
               : "Type the code your TV shows. It's on the TV under Settings › Account › Fetch website."}{" "}
             The TV gets its own sign-in, which you can sign out at any time without affecting anything else.
           </p>
-          <PairingCodeForm initialCode={initialCode} onPaired={setPairedName} />
+          <PairingCodeForm
+            initialCode={initialCode}
+            onPaired={(name, address) => {
+              setPairedName(name);
+              setAcceptAddress(address);
+            }}
+          />
         </>
       )}
     </PageFrame>

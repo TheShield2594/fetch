@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QR kodu ilk sekiz karakteri doldurur. Son dördünü kendin yaz.</string>
+    <string name="website_hub_confirm_address">Kodun onaylandı. Bu adreste oturum açılsın mı?</string>
+    <string name="website_hub_confirm_address_hint">Yalnızca bu senin Fetch web sitense giriş yap. Adresi tanımıyorsan İptal seçeneğini belirle.</string>
+    <string name="website_hub_sign_in">Giriş Yap</string>
+</resources>

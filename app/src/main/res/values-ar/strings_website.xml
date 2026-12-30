@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">يملأ رمز QR الأحرف الثمانية الأولى. اكتب الأربعة الأخيرة بنفسك.</string>
+    <string name="website_hub_confirm_address">تم تأكيد الرمز. هل تريد تسجيل الدخول إلى هذا العنوان؟</string>
+    <string name="website_hub_confirm_address_hint">سجّل الدخول فقط إذا كان هذا موقع Fetch الخاص بك. إذا لم تتعرّف على العنوان، فاختر إلغاء.</string>
+    <string name="website_hub_sign_in">تسجيل الدخول</string>
+</resources>

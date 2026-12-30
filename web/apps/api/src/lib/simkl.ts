@@ -2,6 +2,8 @@ import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
 import { deleteConnection, getConnection, listConnections, saveConnection } from "./connections.js";
 import { connectionKvKey } from "./profile-connections.js";
+import { decryptSecret, kvSecretContext } from "./secret-box.js";
+import { writeSecretKv } from "./secret-store.js";
 import { SIMKL_LAST_SYNCED_AT_KEY, SIMKL_PIN_KEY } from "./owner-keys.js";
 import { importTrackerItems, type ImportedWatch, type ImportedWatchlistItem, type ImportSummary } from "./tracker-import.js";
 import { loadTrackerImportSkips, withoutDate } from "./tracker-removals.js";
@@ -79,7 +81,8 @@ const readPin = async (profileId: string): Promise<SimklPin | null> => {
   const row = await prisma.kV.findUnique({ where: { key: pinKey(profileId) } });
   if (!row) return null;
   try {
-    return JSON.parse(row.value) as SimklPin;
+    // Null when the encryption key changed meanwhile: as good as no code.
+    return JSON.parse(decryptSecret(kvSecretContext(row.key), row.value) ?? "null") as SimklPin | null;
   } catch {
     return null;
   }
@@ -108,12 +111,8 @@ export const startSimklPin = async (profileId: string): Promise<SimklPin> => {
     expiresAt: new Date(Date.now() + response.expires_in * 1000).toISOString(),
     interval: Math.max(1, response.interval ?? 5),
   };
-  const now = new Date();
-  await prisma.kV.upsert({
-    where: { key: pinKey(profileId) },
-    create: { key: pinKey(profileId), value: JSON.stringify(pin), updatedAt: now },
-    update: { value: JSON.stringify(pin), updatedAt: now },
-  });
+  // Encrypted: until it expires, the code collects the account's token.
+  await writeSecretKv(pinKey(profileId), JSON.stringify(pin));
   return pin;
 };
 

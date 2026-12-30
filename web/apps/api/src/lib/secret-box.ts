@@ -61,6 +61,11 @@ export const SECRET_CONTEXT = {
   profileAddonManifestUrl: "profileAddon.manifestUrl",
   // The API keys a profile's TVs and computers share (lib/provider-keys.ts).
   profileProviderKeys: "profileDocument.providerKeys",
+  // Whole documents with addresses that hold keys among them (lib/sealed-document.ts).
+  profileTvSettings: "profileDocument.tvSettings",
+  profileCollections: "profileCollections.collections",
+  // An addon can serve its logo from under its configured address.
+  profileAddonLogo: "profileAddon.logo",
   // An account's two-factor secret, on and being set up.
   accountTotpSecret: "account.totpSecret",
   accountTotpPendingSecret: "account.totpPendingSecret",

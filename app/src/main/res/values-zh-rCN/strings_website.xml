@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">二维码会填入前八个字符。请自行输入最后四个。</string>
+    <string name="website_hub_confirm_address">代码已确认。要登录此地址吗？</string>
+    <string name="website_hub_confirm_address_hint">仅当这是您的 Fetch 网站时才登录。如果您不认识该地址，请选择“取消”。</string>
+    <string name="website_hub_sign_in">登录</string>
+</resources>

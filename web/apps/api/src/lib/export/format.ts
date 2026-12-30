@@ -2,6 +2,7 @@
 
 import { ItemType, ListItemType, ListKind, Prisma, WatchEventType } from "@prisma/client";
 import { prisma } from "../prisma.js";
+import { getProfileCollections, sealCollections } from "../profile-collections.js";
 import { type ProfileAttributeUpdate } from "../profile-view.js";
 import { type KidsRulesView } from "../kids-rules.js";
 import { type CollectionJson, validateCollections } from "../collections.js";
@@ -44,17 +45,6 @@ export const MAX_TAG_NAME = 50;
 export const MAX_LIST_POSITION = 2_147_483_647;
 /** A tagged title's id is free text on POST /tags/assign; this is only a sanity bound. */
 export const MAX_TAGGED_ID = 300;
-
-/**
- * Credentials the TV keeps out of its settings document
- * (`credentialProfileSettingsKeys` in its ProfileSettingsSyncService). A
- * document written by an older TV could still hold one, and a backup file is
- * no place for a key, so the export drops them whatever the document says.
- */
-const TV_SETTINGS_CREDENTIAL_KEYS: Record<string, readonly string[]> = {
-  mdblist_settings: ["mdblist_api_key"],
-  animeskip_settings: ["animeskip_client_id"],
-};
 
 interface ExportListItem {
   type: ListItemType;
@@ -154,10 +144,12 @@ export interface ExportPayload {
   playback: ExportPlayback[];
   tags?: ExportTag[] | undefined;
   droppedShows?: ExportDroppedShow[] | undefined;
-  /** The TV's settings document as stored, less any credential; null when it has none. */
+  /** The TV's settings document as stored, less any credential or address; null when it has none. */
   tvSettings?: Record<string, unknown> | null | undefined;
   /** The Home rows someone arranged, as stored; null when nobody has. */
   homeLayout?: { rows: StoredRow[] } | null | undefined;
+  /** Parts left out because the server's encryption key changed since they were saved. */
+  unreadable?: ("tvSettings" | "collections")[] | undefined;
 }
 
 export const isString = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
@@ -185,7 +177,7 @@ export const importCollections = async (
   const incoming = validateCollections(remapped);
   if (!incoming.ok) return 0;
 
-  const current = await client.profileCollections.findUnique({ where: { profileId } });
+  const current = await getProfileCollections(profileId, client);
   const existing = Array.isArray(current?.collections) ? (current.collections as unknown as CollectionJson[]) : [];
   const existingIds = new Set(existing.map((collection) => collection.id));
   const added = incoming.value.filter((collection) => !existingIds.has(collection.id));
@@ -194,7 +186,7 @@ export const importCollections = async (
   const merged = [...existing, ...added];
   const checked = validateCollections(merged);
   if (!checked.ok) return 0;
-  const collections = checked.value as unknown as Prisma.InputJsonValue;
+  const collections = sealCollections(checked.value);
   const updatedAt = new Date();
   await client.profileCollections.upsert({
     where: { profileId },
@@ -206,20 +198,34 @@ export const importCollections = async (
   return added.length;
 };
 
-/** `document` without the credentials listed in `TV_SETTINGS_CREDENTIAL_KEYS`. */
-export const withoutTvCredentials = (document: Record<string, unknown>): Record<string, unknown> => {
-  if (!isRecord(document.features)) return document;
-  const features = Object.fromEntries(
-    Object.entries(document.features).map(([feature, preferences]) => {
-      // Own keys only: the TV may store a feature named after an Object
-      // prototype member (`constructor`), which must pass through untouched.
-      const credentials = Object.hasOwn(TV_SETTINGS_CREDENTIAL_KEYS, feature) ? TV_SETTINGS_CREDENTIAL_KEYS[feature] : undefined;
-      if (!credentials || !isRecord(preferences)) return [feature, preferences];
-      return [feature, Object.fromEntries(Object.entries(preferences).filter(([key]) => !credentials.includes(key)))];
-    })
-  );
-  return { ...document, features };
-};
+/**
+ * Folder rows without their sources' addon addresses, for a backup file: one
+ * can hold the addon's key. A TV finds the addon among the installed ones by
+ * the id beside it, so a restored folder works once the addon is back.
+ */
+export const withoutSourceAddresses = (collections: unknown[]): unknown[] =>
+  collections.map((collection) => {
+    if (!isRecord(collection) || !Array.isArray(collection.folders)) return collection;
+    const strip = (sources: unknown) =>
+      Array.isArray(sources)
+        ? (sources as unknown[]).map((source) => {
+            if (!isRecord(source) || !("addonUrl" in source)) return source;
+            return Object.fromEntries(Object.entries(source).filter(([key]) => key !== "addonUrl"));
+          })
+        : sources;
+    return {
+      ...collection,
+      folders: collection.folders.map((folder: unknown) =>
+        isRecord(folder)
+          ? {
+              ...folder,
+              ...("sources" in folder ? { sources: strip(folder.sources) } : {}),
+              ...("catalogSources" in folder ? { catalogSources: strip(folder.catalogSources) } : {}),
+            }
+          : folder
+      ),
+    };
+  });
 
 const remapListSources = (collection: unknown, restoredListIds: Map<string, string>): unknown => {
   if (!isRecord(collection) || !Array.isArray(collection.folders)) return collection;

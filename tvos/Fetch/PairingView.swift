@@ -145,6 +145,8 @@ struct PairingView: View {
             Text("Sign in to your Fetch website").font(.title.bold())
             if byAddress && code == nil {
                 addressForm
+            } else if let code, let address = code.confirmAddress {
+                confirmPanel(address)
             } else if let code {
                 codePanel(code)
             } else if hubStopped {
@@ -169,6 +171,8 @@ struct PairingView: View {
                     }
                 }
                 Button("Cancel") {
+                    // Ends the hub attempt too, before its address was accepted.
+                    store.kit.answerPairing(accept: false)
                     addressTask?.cancel()
                     dismiss()
                 }
@@ -198,6 +202,19 @@ struct PairingView: View {
         }
     }
 
+    /// A website confirmed the code; nothing is sent to its address until someone accepts it here.
+    private func confirmPanel(_ address: String) -> some View {
+        VStack(spacing: 30) {
+            Text("Your code was confirmed. Sign in to this address?").font(.title3)
+            Text(verbatim: address).font(.title2.bold()).multilineTextAlignment(.center)
+            Text("Only sign in if this is your Fetch website. If you don’t recognize the address, choose Cancel.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("Sign in") { store.kit.answerPairing(accept: true) }
+        }
+        .frame(maxWidth: 1200)
+    }
+
     private func codePanel(_ code: PairingCode) -> some View {
         HStack(spacing: 80) {
             if let link = code.link, let image = QRCode.image(for: link) {
@@ -220,8 +237,15 @@ struct PairingView: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: 800, alignment: .leading)
                     Text(code.code)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .font(.system(size: 96, weight: .bold, design: .monospaced))
                         .tracking(12)
+                    if code.viaHub {
+                        Text("The QR code fills in the first eight characters. Type the last four yourself.")
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: 800, alignment: .leading)
+                    }
                     Text(tr("The code works for about %@ minutes.", String(max(1, Int(code.expiresInSeconds) / 60))))
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -279,6 +303,8 @@ struct PairingView: View {
             return
         }
         code = nil
+        // Turned down with Cancel, which closed this already.
+        if result.refused { return }
         if result.hubUnavailable {
             byAddress = true
             message = "watchfetch.tv couldn't be reached. Enter your website's address instead."

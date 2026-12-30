@@ -48,7 +48,7 @@ module.exports = async ({ page, env, tidy, proof, step, expect }) => {
   };
   const tvMe = async (token) => (await j("GET", "/devices/me", null, { authorization: `Bearer ${token}` })).status;
   // A pairing code shows only on the TV: blank it in a textbox before a proof.
-  const mask = () => page.evaluate(() => document.querySelectorAll("input").forEach((el) => { if (/^[A-Z0-9]{4}-?[A-Z0-9]{0,4}$/i.test(el.value.trim()) && el.value.trim().length >= 4) el.value = "[masked]"; }));
+  const mask = () => page.evaluate(() => document.querySelectorAll("input").forEach((el) => { if (/^[A-Z0-9]{4}(-?[A-Z0-9]{1,4}){0,2}$/i.test(el.value.trim()) && el.value.trim().length >= 4) el.value = "[masked]"; }));
   const shot = async (name) => { await mask(); await proof(name); };
 
   if ((await devices()).length) throw new Error(`precondition: a device is already signed in (${(await devices()).map((d) => d.name).join(", ")}); this journey needs none`);
@@ -67,9 +67,9 @@ module.exports = async ({ page, env, tidy, proof, step, expect }) => {
     await codeBox.fill("ZZZZ");
     await proof("pair-short-code");
     await page.getByRole("button", { name: "Sign in device" }).click();
-    await expect(page.getByRole("alert")).toHaveText(/The code has 8 characters; this has 4\./);
+    await expect(page.getByRole("alert")).toHaveText(/The code has 12 characters \(8 on some devices\); this has 4\./);
     await proof("pair-short-code-refused");
-    step(`/pair: a 4-character code → "The code has 8 characters; this has 4."`);
+    step(`/pair: a 4-character code → "The code has 12 characters (8 on some devices); this has 4."`);
     await codeBox.fill("ZZZZZZZZ");
     await expect(codeBox).toHaveValue("ZZZZ-ZZZZ");
     await page.getByRole("button", { name: "Sign in device" }).click();

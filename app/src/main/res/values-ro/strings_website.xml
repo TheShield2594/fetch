@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">Codul QR completează primele opt caractere. Scrie tu ultimele patru.</string>
+    <string name="website_hub_confirm_address">Codul a fost confirmat. Te conectezi la această adresă?</string>
+    <string name="website_hub_confirm_address_hint">Conectează-te doar dacă acesta este site-ul tău Fetch. Dacă nu recunoști adresa, alege Anulează.</string>
+    <string name="website_hub_sign_in">Conectează-te</string>
+</resources>

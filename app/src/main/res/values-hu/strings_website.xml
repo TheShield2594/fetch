@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">A QR-kód kitölti az első nyolc karaktert. Az utolsó négyet írd be te.</string>
+    <string name="website_hub_confirm_address">A kód megerősítve. Bejelentkezel erre a címre?</string>
+    <string name="website_hub_confirm_address_hint">Csak akkor jelentkezz be, ha ez a te Fetch webhelyed. Ha nem ismered fel a címet, válaszd ezt: Mégse.</string>
+    <string name="website_hub_sign_in">Bejelentkezés</string>
+</resources>

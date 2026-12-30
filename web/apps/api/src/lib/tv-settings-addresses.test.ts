@@ -90,3 +90,38 @@ describe("keepAddressSettings", () => {
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 });
+
+describe("imported badge packs", () => {
+  const rules = (...sources: string[]) => text(JSON.stringify({ imports: sources.map((sourceUrl) => ({ sourceUrl, badges: [{ icon: "https://badges.example/hd.png" }] })) }));
+  const stored = {
+    features: {
+      stream_badges: { stream_badge_rules: rules("https://me:hunter2@badges.example/a.json", "https://badges.example/b.json?key=KEY789", "https://badges.example/c.json") },
+    },
+  };
+
+  it("are shown with their pictures, and without the login or key in where they came from", () => {
+    const shown = withoutAddressSettings(stored) as typeof stored;
+    expect(JSON.stringify(shown)).not.toMatch(/hunter2|KEY789/);
+    expect(shown.features.stream_badges.stream_badge_rules).toEqual(
+      rules("https://badges.example/a.json#hidden-1", "https://badges.example/b.json#hidden-2", "https://badges.example/c.json")
+    );
+  });
+
+  it("get their addresses back when a helper saves, reordered or with one removed", () => {
+    expect(keepAddressSettings(withoutAddressSettings(stored), stored)).toEqual(stored);
+    const edited = { features: { stream_badges: { stream_badge_rules: rules("https://new.example/d.json", "https://badges.example/b.json#hidden-2") } } };
+    expect(keepAddressSettings(edited, stored)).toEqual({
+      features: { stream_badges: { stream_badge_rules: rules("https://new.example/d.json", "https://badges.example/b.json?key=KEY789") } },
+    });
+  });
+});
+
+describe("a credential an older TV synced", () => {
+  const stored = { features: { mdblist_settings: { mdblist_api_key: text("KEY1"), mdblist_enabled: text("yes") }, animeskip_settings: { animeskip_client_id: text("KEY2") } } };
+
+  it("is kept back, and is still there after a helper saves", () => {
+    const shown = withoutAddressSettings(stored);
+    expect(shown).toEqual({ features: { mdblist_settings: { mdblist_enabled: text("yes") }, animeskip_settings: {} } });
+    expect(keepAddressSettings(shown, stored)).toEqual(stored);
+  });
+});

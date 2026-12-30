@@ -1,6 +1,7 @@
 # TV pairing (signing a TV or computer in)
 
-A TV (or the desktop app) shows an eight-character code. Typed on the website,
+A TV (or the desktop app) shows a code: twelve characters for one from the pairing
+hub (the last four are the TV's own), eight for one this website made. Typed on the website,
 it signs that device in with a token of its own. The device then appears in
 TV › "Your TVs", where it can be renamed or signed out, alone or with every
 other one. Pages: `/pair` (`pages/PairPage.tsx`, where a TV's QR code lands) and
@@ -15,14 +16,18 @@ minutes). API: `routes/devices.ts` (`/devices/pair/start|confirm|poll`,
 
 - **/pair** (heading "Sign in a TV"): textbox "Code on the device" (upper-cases
   and puts the dash back as you type), "Name (optional)", button "Sign in
-  device". Too short gives "The code has 8 characters; this has N.". Signed in
-  gives the status "<name> is signed in." and links "Set it up step by step"
+  device". Too short gives "The code has 12 characters (8 on some devices); this
+  has N.". Signed in gives the status "<name> is signed in." and links "Set it up step by step"
   (`/tv/setup`) and "Go to TV".
 - **A code this server doesn't know** is tried through the pairing hub. From a
   page opened at a loopback address that is refused before the hub is asked:
   "This website was opened at localhost, which the TV can't reach. …". Elsewhere:
   "That code is wrong or has expired. Check the TV or computer for the current
   one."
+- **Eight characters of a hub code**: "The code on the device has four more
+  characters. Add them to the end." with a button "It shows only these eight" for
+  an older app. All twelve confirm the code and show "One more step on <name>" with
+  the address the TV should show.
 - **Your TVs** (TV page, region "Your TVs"): list "Signed-in devices". Each row
   shows the name, "Last seen … · paired …", the sync line ("Hasn't synced yet",
   "Synced …", "Last sync failed …"), the build ("v9.9.9 · sideload") and

@@ -44,7 +44,13 @@ sealed interface WebsitePairingState {
         val viaHub: Boolean = false
     ) : WebsitePairingState
 
-    /** A hub code was confirmed by the website at [serverUrl]; collecting this TV's sign-in from it. */
+    /**
+     * A hub code was confirmed, by a website the hub says is at [serverUrl]. Shown for someone to
+     * accept ([FetchWebsitePairing.accept]): nothing is sent to it before that.
+     */
+    data class ConfirmAddress(val serverUrl: String) : WebsitePairingState
+
+    /** The address was accepted; collecting this TV's sign-in from the website at [serverUrl]. */
     data class Connecting(val serverUrl: String) : WebsitePairingState
 
     data object Expired : WebsitePairingState
@@ -72,7 +78,8 @@ sealed interface WebsitePairingState {
  *
  * The usual way needs no address at all: [startHub] gets a code from the pairing hub
  * (watchfetch.tv, see [FetchPairingHub]), any Fetch website signed in on a phone or computer
- * confirms it, and the hub tells this TV where that website is. Websites found on the LAN and
+ * confirms it, and the hub tells this TV where that website is, which someone at the TV then
+ * accepts. Websites found on the LAN and
  * a typed address ([start]) remain for a website that has the hub turned off, or when the hub
  * can't be reached.
  *
@@ -112,6 +119,14 @@ class FetchWebsitePairing @Inject constructor(
         lastWasHub = true
         _state.value = WebsitePairingState.Starting
         job = scope.launch(start = CoroutineStart.LAZY) { runHub() }.also { it.start() }
+    }
+
+    /** Someone at the TV accepted [serverUrl], as shown by [WebsitePairingState.ConfirmAddress]. */
+    @Synchronized
+    fun accept(serverUrl: String) {
+        if (_state.value == WebsitePairingState.ConfirmAddress(serverUrl)) {
+            _state.value = WebsitePairingState.Connecting(serverUrl)
+        }
     }
 
     /** "Get a new code": the same way as last time. */
@@ -206,6 +221,7 @@ class FetchWebsitePairing @Inject constructor(
     private suspend fun runHub() {
         try {
             val handoffSecret = FetchPairingHub.newHandoffSecret()
+            val check = FetchPairingHub.newCheck()
             val start = try {
                 client.startHubPairing(deviceName(), FetchPairingHub.hash(handoffSecret))
             } catch (error: CancellationException) {
@@ -217,7 +233,7 @@ class FetchWebsitePairing @Inject constructor(
             val expiresAt = runSuspendCatching { Instant.parse(start.expiresAt).toEpochMilli() }
                 .getOrDefault(System.currentTimeMillis() + 10 * 60_000L)
             publish(WebsitePairingState.ShowingCode(
-                code = start.code,
+                code = FetchPairingHub.shownCode(start.code, check),
                 confirmUrl = start.linkUrl ?: FetchPairingHub.linkUrl(start.code),
                 serverUrl = null,
                 expiresAtEpochMs = expiresAt,
@@ -244,8 +260,13 @@ class FetchWebsitePairing @Inject constructor(
                         return
                     }
                     is HubPairingPoll.Linked -> {
-                        publish(WebsitePairingState.Connecting(poll.apiUrl))
-                        collectFromWebsite(poll.apiUrl, handoffSecret)
+                        publish(WebsitePairingState.ConfirmAddress(poll.apiUrl))
+                        // Turned down is [reset], which ends this job.
+                        val accepted = withTimeoutOrNull(ACCEPT_WAIT_MS) {
+                            state.first { it == WebsitePairingState.Connecting(poll.apiUrl) }
+                        }
+                        if (accepted == null) publish(WebsitePairingState.Expired)
+                        else collectFromWebsite(poll.apiUrl, handoffSecret, check)
                         return
                     }
                 }
@@ -259,15 +280,15 @@ class FetchWebsitePairing @Inject constructor(
 
     /**
      * The website at [serverUrl] confirmed the hub code and holds a pairing whose poll secret
-     * is [handoffSecret]: collect this TV's token from it. The website claims the code at the
+     * is [handoffSecret]: collect this TV's token from it, with the [check] typed there. The website claims the code at the
      * hub a moment before it stores that pairing, so not finding it yet is waited out.
      */
-    private suspend fun collectFromWebsite(serverUrl: String, handoffSecret: String) {
+    private suspend fun collectFromWebsite(serverUrl: String, handoffSecret: String, check: String) {
         val deadline = System.currentTimeMillis() + HANDOFF_WAIT_MS
         var lastError: Exception? = null
         while (System.currentTimeMillis() < deadline) {
             try {
-                when (val poll = client.pollPairing(serverUrl, handoffSecret)) {
+                when (val poll = client.pollPairing(serverUrl, handoffSecret, check)) {
                     is WebsitePairingPoll.Approved -> {
                         approve(serverUrl, poll)
                         return
@@ -319,6 +340,9 @@ class FetchWebsitePairing @Inject constructor(
     private companion object {
         /** Hub polls in a row that may fail before the code is given up on. */
         const val MAX_HUB_POLL_FAILURES = 10
+
+        /** How long the website keeps a confirmed code for this TV, so how long to ask. */
+        const val ACCEPT_WAIT_MS = 5 * 60_000L
 
         /** How long the website gets to hand over this TV's sign-in once it confirmed the code. */
         const val HANDOFF_WAIT_MS = 30_000L

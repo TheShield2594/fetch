@@ -44,6 +44,10 @@
     <string name="website_hub_code_instruction">On your phone or computer, open your Fetch website and enter this code. You don’t need to type anything on the TV.</string>
     <string name="website_hub_scan">Or scan the QR code with your phone.</string>
     <string name="website_hub_qr">QR code that opens watchfetch.tv on your phone, which takes you to your Fetch website to confirm this TV</string>
+    <string name="website_hub_scan_rest">The QR code fills in the first eight characters. Type the last four yourself.</string>
+    <string name="website_hub_confirm_address">Your code was confirmed. Sign in to this address?</string>
+    <string name="website_hub_confirm_address_hint">Only sign in if this is your Fetch website. If you don’t recognize the address, choose Cancel.</string>
+    <string name="website_hub_sign_in">Sign in</string>
     <string name="website_hub_connecting">Code confirmed. Signing in to %1$s…</string>
     <string name="website_hub_handoff_failed">The code was confirmed, but this TV couldn’t reach %1$s to finish signing in. Check the TV can reach that address, or pick or enter another one.</string>
     <string name="website_hub_unavailable">Couldn’t reach watchfetch.tv to get a code. Pick your Fetch website below, or enter its address.</string>

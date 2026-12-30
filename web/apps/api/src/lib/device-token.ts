@@ -31,6 +31,16 @@ export const PAIRING_CODE_LENGTH = 8;
 export const generatePairingCode = (): string =>
   Array.from({ length: PAIRING_CODE_LENGTH }, () => PAIRING_CODE_ALPHABET[randomInt(PAIRING_CODE_ALPHABET.length)]).join("");
 
+/**
+ * The characters a TV adds to a pairing hub's code itself, from the same
+ * alphabet: `ABCD-EFGH-JKMN` is the hub's `ABCD-EFGH` and the TV's `JKMN`.
+ * About 1 in 810,000 to guess, and a pairing allows one try.
+ */
+export const PAIRING_CHECK_LENGTH = 4;
+
+/** What a pairing keeps of the check, bound to the poll secret it goes with. */
+export const hashPairingCheck = (pollSecretHash: string, check: string): string => hashSecret(`${pollSecretHash}:${check}`);
+
 /** Uppercases and drops the dash, spaces and anything else a person adds while typing. */
 export const normalizePairingCode = (raw: string): string => raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
 

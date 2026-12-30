@@ -77,7 +77,9 @@ Fetch also connects to services you add or turn on yourself:
   Android TV"; in the desktop app "Fetch Desktop" and the computer's network name, which can
   identify you or your organization) and hands out the code. When you confirm the code, your
   website tells the hub its address, and the hub passes that address to the TV. The hub never
-  receives your sign-in: the TV collects that from your website directly. Codes are kept in
+  receives your sign-in: the TV collects that from your website directly, after showing you the
+  address. Nor does it receive the last four characters of the code, which the TV adds itself and
+  your website checks, so the hub couldn't sign itself in instead. Codes are kept in
   memory only and deleted within about twelve minutes: ten for the code, up to a minute more
   for the TV to collect the address when it was confirmed at the last moment, and up to a
   minute until the next clean-up. Choosing "Enter the address instead" on the TV skips the hub.

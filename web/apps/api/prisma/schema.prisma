@@ -815,6 +815,9 @@ model DevicePairing {
   // The address that asked for the code, so one host can't hold every
   // pending slot. Only kept for the code's five minutes.
   requesterIp    String?
+  // Hash of the four characters a TV adds to a pairing hub's code itself, which
+  // the hub never sees. Null for a code this website made, and for an older TV.
+  checkHash      String?
 
   // Who confirmed the code, so the device it becomes belongs to them.
   accountId String?  @db.Uuid

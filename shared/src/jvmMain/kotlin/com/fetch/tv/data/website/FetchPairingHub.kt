@@ -33,6 +33,10 @@ class FetchPairingHub(
 
         fun newHandoffSecret(): String = PairingHubClient.newHandoffSecret()
 
+        fun newCheck(): String = PairingHubClient.newCheck()
+
+        fun shownCode(code: String, check: String): String = PairingHubClient.shownCode(code, check)
+
         fun hash(secret: String): String = PairingHubClient.hash(secret)
 
         fun linkUrl(code: String): String = PairingHubClient.linkUrl(code)

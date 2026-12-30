@@ -98,6 +98,15 @@ docker compose up -d
 It re-encrypts everything in one transaction, or changes nothing and lists the
 credentials it couldn't open. README.md, "Secrets at rest", has the details.
 
+A TV or the website saying **"can't be read since the server's encryption key
+changed"** (`document_unreadable`) is the same thing for a profile's TV settings
+or Home folders. If the old key is gone for good, delete the ones that can't be
+read, and a TV or computer that still has its own copy saves it again:
+
+```bash
+docker compose exec api fetch forget-unreadable
+```
+
 ### Compose refuses to start at all
 
 `API_TOKEN` and `POSTGRES_PASSWORD` are required and have no defaults. Compose
@@ -409,6 +418,10 @@ hides it without deleting history, and `DELETE` on the same path undoes it.
   formats cap at 10,000 rows because each unique title costs a TMDB search; the
   id-carrying formats (`imdb-ratings`, `simkl`, native JSON) cap at 200,000 per
   collection. Split the file.
+- **Live TV guides, custom posters or a Home folder's addon are missing after an
+  import** — an exported file leaves out addresses, since they can hold a login
+  or a key. Set the guide and poster links again, and install the addon; a Home
+  folder finds it by itself. A database backup (`backup.sh`) keeps everything.
 - **Letterboxd rows are skipped** — those exports carry no IMDb ids, so titles
   are resolved against TMDB by name and year. Ambiguous or obscure titles won't
   match. Rows that do match are still imported; the response summary counts both.

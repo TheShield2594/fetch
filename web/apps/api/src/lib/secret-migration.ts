@@ -1,5 +1,9 @@
+import { Prisma } from "@prisma/client";
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
+import { isSealedDocument, openDocument, sealDocument } from "./sealed-document.js";
+import { sealCollections } from "./profile-collections.js";
+import { publicArtworkUrl } from "./public-artwork.js";
 import { openProviderKeys, sealProviderKeys, sealedProviderKeys } from "./provider-keys.js";
 import {
   SECRET_CONTEXT,
@@ -137,6 +141,20 @@ export const encryptStoredSecrets = async (logger: FastifyBaseLogger): Promise<S
     sweep.encrypted += 1;
   }
 
+  // Logos came after addresses, so they have their own pass. The copy in the cached manifest goes.
+  for (const addon of await prisma.profileAddon.findMany({ where: { logo: { not: null } }, select: { id: true, name: true, logo: true, manifest: true } })) {
+    if (isEncryptedSecret(addon.logo!)) continue;
+    const manifest = addon.manifest;
+    await prisma.profileAddon.update({
+      where: { id: addon.id },
+      data: {
+        logo: encryptIfPlaintext(SECRET_CONTEXT.profileAddonLogo, addon.logo!)!,
+        ...(manifest !== null && typeof manifest === "object" && !Array.isArray(manifest) ? { manifest: { ...manifest, logo: null } } : {}),
+      },
+    });
+    sweep.encrypted += 1;
+  }
+
   for (const connection of await prisma.profileConnection.findMany()) {
     await visit(
       SECRET_CONTEXT.profileConnectionCredentials,
@@ -165,6 +183,64 @@ export const encryptStoredSecrets = async (logger: FastifyBaseLogger): Promise<S
     }
   }
 
+  // TV settings and Home folders, read one at a time since each can be large.
+  // Written only over the version read, and without moving it: a save made
+  // meanwhile is already sealed, and nothing a device would merge has changed.
+  for (const { profileId } of await prisma.profileDocument.findMany({ where: { kind: "tv-settings" }, select: { profileId: true } })) {
+    const row = await prisma.profileDocument.findUnique({ where: { profileId_kind: { profileId, kind: "tv-settings" } } });
+    if (!row) continue;
+    if (isSealedDocument(row.document)) {
+      if (openDocument(SECRET_CONTEXT.profileTvSettings, row.document) === undefined) sweep.unreadable.push("A profile's TV settings");
+      continue;
+    }
+    const { count } = await prisma.profileDocument.updateMany({
+      where: { profileId, kind: "tv-settings", version: row.version },
+      data: { document: sealDocument(SECRET_CONTEXT.profileTvSettings, row.document) },
+    });
+    sweep.encrypted += count;
+  }
+  for (const { profileId } of await prisma.profileCollections.findMany({ select: { profileId: true } })) {
+    const row = await prisma.profileCollections.findUnique({ where: { profileId } });
+    if (!row) continue;
+    if (isSealedDocument(row.collections)) {
+      if (openDocument(SECRET_CONTEXT.profileCollections, row.collections) === undefined) sweep.unreadable.push("A profile's Home folders");
+      continue;
+    }
+    const { count } = await prisma.profileCollections.updateMany({
+      where: { profileId, version: row.version },
+      data: { collections: sealCollections(row.collections) },
+    });
+    sweep.encrypted += count;
+  }
+
+  // Approved titles' pictures from anywhere but public artwork hosts are no
+  // longer kept (lib/kids-rules.ts), and reading leaves them out; this takes
+  // them out of the stored rules too.
+  for (const profile of await prisma.profile.findMany({
+    where: { kidsRules: { not: Prisma.DbNull } },
+    select: { id: true, kidsRules: true, kidsRulesUpdatedAt: true },
+  })) {
+    const stored = profile.kidsRules;
+    if (!stored || typeof stored !== "object" || Array.isArray(stored) || !Array.isArray(stored.approvedTitles)) continue;
+    let dropped = false;
+    const approvedTitles = stored.approvedTitles.map((title) => {
+      if (!title || typeof title !== "object" || Array.isArray(title)) return title;
+      const cleaned = { ...title };
+      for (const key of ["poster", "background"]) {
+        const address = cleaned[key];
+        if (typeof address !== "string" || publicArtworkUrl(address) !== null) continue;
+        cleaned[key] = null;
+        dropped = true;
+      }
+      return cleaned;
+    });
+    if (!dropped) continue;
+    await prisma.profile.updateMany({
+      where: { id: profile.id, kidsRulesUpdatedAt: profile.kidsRulesUpdatedAt },
+      data: { kidsRules: { ...stored, approvedTitles } },
+    });
+  }
+
   // Two-factor secrets are only ever written encrypted, so there is nothing to
   // encrypt here — but one the current key can't open locks its account out of
   // codes (recovery codes still work), and that belongs in the same report.
@@ -190,9 +266,31 @@ export const encryptStoredSecrets = async (logger: FastifyBaseLogger): Promise<S
       { credentials: sweep.unreadable },
       `${sweep.unreadable.length} stored credential(s) cannot be decrypted, which means ${secretKeyRootName()} has changed since they were saved. ` +
         `Restore the previous ${secretKeyRootName()}, or re-enter these from Settings — they are unusable until you do. ` +
+        "TV settings and Home folders can't be re-entered over: `fetch forget-unreadable` clears them, and a TV or computer that has them saves them again. " +
         "To change the key without losing them, use `fetch rotate-key` (README, \"Secrets at rest\")."
     );
   }
 
   return sweep;
+};
+
+/**
+ * `fetch forget-unreadable`: deletes the TV settings and Home folders the
+ * current key can't open, for a server whose old key is gone for good. Each
+ * profile then has none, as before its first save, which is where a TV or
+ * computer that still has its own copy sends it.
+ */
+export const forgetUnreadableDocuments = async (): Promise<{ settings: number; collections: number }> => {
+  const forgotten = { settings: 0, collections: 0 };
+  for (const { profileId } of await prisma.profileDocument.findMany({ where: { kind: "tv-settings" }, select: { profileId: true } })) {
+    const row = await prisma.profileDocument.findUnique({ where: { profileId_kind: { profileId, kind: "tv-settings" } } });
+    if (!row || openDocument(SECRET_CONTEXT.profileTvSettings, row.document) !== undefined) continue;
+    forgotten.settings += (await prisma.profileDocument.deleteMany({ where: { profileId, kind: "tv-settings", version: row.version } })).count;
+  }
+  for (const { profileId } of await prisma.profileCollections.findMany({ select: { profileId: true } })) {
+    const row = await prisma.profileCollections.findUnique({ where: { profileId } });
+    if (!row || openDocument(SECRET_CONTEXT.profileCollections, row.collections) !== undefined) continue;
+    forgotten.collections += (await prisma.profileCollections.deleteMany({ where: { profileId, version: row.version } })).count;
+  }
+  return forgotten;
 };

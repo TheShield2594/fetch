@@ -30,6 +30,25 @@ describe("PairPage", () => {
     expect(screen.getByRole("link", { name: "Set it up step by step" })).toHaveAttribute("href", "/tv/setup?step=pair");
   });
 
+  it("says what is left to do on the TV when it asks before signing in", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.confirmPairing).mockResolvedValue({ deviceName: "Den TV", acceptAddress: "https://fetch.example/api" });
+    render(
+      <MemoryRouter initialEntries={["/pair?code=wxyz-2345"]}>
+        <PairPage />
+      </MemoryRouter>
+    );
+
+    // The link brings the hub's eight; the TV's own four are typed.
+    await user.type(screen.getByLabelText("Code on the device"), "jkmn");
+    await user.click(screen.getByRole("button", { name: "Sign in device" }));
+
+    await waitFor(() => expect(api.confirmPairing).toHaveBeenCalledWith("WXYZ-2345-JKMN", undefined));
+    expect(await screen.findByText("The code is confirmed.")).toBeInTheDocument();
+    expect(screen.getByText("https://fetch.example/api")).toBeInTheDocument();
+    expect(screen.queryByText("Den TV is signed in.")).not.toBeInTheDocument();
+  });
+
   it("asks for the code when the link brought none, and says to check it when it did", () => {
     const { unmount } = render(
       <MemoryRouter initialEntries={["/pair"]}>

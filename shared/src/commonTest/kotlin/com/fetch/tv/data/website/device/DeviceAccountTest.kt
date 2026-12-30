@@ -131,20 +131,60 @@ class DeviceAccountTest {
         }
         val account = account(website)
         val steps = mutableListOf<PairingStep>()
-        assertEquals(PairingOutcome.Paired("Den"), account.pairViaHub(steps::add))
+        assertEquals(PairingOutcome.Paired("Den"), account.pairViaHub(steps::add) { address ->
+            // Asked before anything goes to the website.
+            assertEquals(API, address)
+            assertTrue(website.sent("GET", "/devices/pair/poll").isEmpty())
+            true
+        })
         assertEquals("https://watchfetch.tv/link?code=WXYZ", assertIs<PairingStep.ShowCode>(steps[0]).link)
-        assertEquals(PairingStep.Connecting(API), steps[1])
+        assertEquals(PairingStep.ConfirmAddress(API), steps[1])
+        assertEquals(PairingStep.Connecting(API), steps[2])
         assertEquals("dt2", account.session?.deviceToken)
         // The website was asked with the handoff secret, whose hash went to the hub.
         val secret = website.sent("GET", "/devices/pair/poll").single().header("x-pairing-secret")
         assertNotNull(secret)
         assertTrue(website.sent.first().body!!.contains(com.fetch.tv.data.website.PairingHubClient.hash(secret)))
+        // The check on the screen goes to the website, and never to the hub or into the QR code.
+        val shown = assertIs<PairingStep.ShowCode>(steps[0]).code
+        val check = website.sent("GET", "/devices/pair/poll").single().header("x-pairing-check")
+        assertNotNull(check)
+        assertEquals("WXYZ-$check", shown)
+        website.sent.filter { it.url.startsWith(HUB) }.forEach { assertFalse("$it ${it.headers} ${it.body}".contains(check), it.url) }
+    }
+
+    @Test
+    fun anAddressTurnedDownIsSentNothing() = runTest {
+        val website = Website { _, _, request ->
+            when (request.url) {
+                "$HUB/hub/pair/start" -> HttpResponse(200, """{"code":"WXYZ","pollSecret":"hs","expiresAt":"2030-01-01T00:00:00Z","intervalSec":1}""")
+                "$HUB/hub/pair/poll" -> HttpResponse(200, """{"status":"linked","api":"https://other.example/api"}""")
+                else -> null
+            }
+        }
+        val account = account(website)
+        assertEquals(PairingOutcome.Refused, account.pairViaHub({}) { false })
+        assertTrue(website.sent.all { it.url.startsWith(HUB) })
+        assertFalse(account.isPaired)
+    }
+
+    @Test
+    fun anAddressNobodyAnswersAboutExpires() = runTest {
+        val website = Website { _, _, request ->
+            when (request.url) {
+                "$HUB/hub/pair/start" -> HttpResponse(200, """{"code":"WXYZ","pollSecret":"hs","expiresAt":"2030-01-01T00:00:00Z","intervalSec":1}""")
+                "$HUB/hub/pair/poll" -> HttpResponse(200, """{"status":"linked","api":"$API"}""")
+                else -> null
+            }
+        }
+        assertEquals(PairingOutcome.Expired, account(website).pairViaHub({}) { kotlinx.coroutines.awaitCancellation() })
+        assertTrue(website.sent.all { it.url.startsWith(HUB) })
     }
 
     @Test
     fun anUnreachableHubSaysSoSoTheAddressCanBeUsed() = runTest {
         val account = account(Website { _, _, _ -> throw IllegalStateException("offline") })
-        val outcome = assertIs<PairingOutcome.Failed>(account.pairViaHub {})
+        val outcome = assertIs<PairingOutcome.Failed>(account.pairViaHub({}) { true })
         assertTrue(outcome.hubUnavailable)
         assertFalse(account.isPaired)
     }

@@ -28,6 +28,7 @@ import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,6 +37,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -123,7 +125,13 @@ sealed interface WebsitePairing {
         val viaHub: Boolean = false
     ) : WebsitePairing
 
-    /** A hub code was confirmed by the website at [serverUrl]; collecting this computer's sign-in from it. */
+    /**
+     * A hub code was confirmed, by a website the hub says is at [serverUrl]. Shown for someone to
+     * accept ([FetchWebsiteState.acceptWebsite]): nothing is sent to it before that.
+     */
+    data class ConfirmAddress(val serverUrl: String) : WebsitePairing
+
+    /** The address was accepted; collecting this computer's sign-in from the website at [serverUrl]. */
     data class Connecting(val serverUrl: String) : WebsitePairing
     data object Expired : WebsitePairing
     data class Paired(val deviceName: String) : WebsitePairing
@@ -298,16 +306,27 @@ class FetchWebsiteState(
 
     private val hub = FetchPairingHub(http)
 
+    /** The address being asked about, and what its acceptance completes. */
+    @Volatile
+    private var accepting: Pair<String, CompletableDeferred<Unit>>? = null
+
+    /** The address shown by [WebsitePairing.ConfirmAddress] is the right one: sign in there. */
+    fun acceptWebsite(serverUrl: String) {
+        accepting?.takeIf { it.first == serverUrl }?.second?.complete(Unit)
+    }
+
     /**
      * Pairs through the pairing hub: shows the hub's code, waits for a website to confirm it,
      * then collects this computer's sign-in from that website with the handoff secret only this
      * computer knows. The website stores the pairing a moment after it tells the hub, so not
-     * finding it straight away is waited out.
+     * finding it straight away is waited out. Nothing is sent to that website until its address
+     * is accepted here ([acceptWebsite]).
      */
     suspend fun pairViaHub(deviceName: String = defaultDeviceName()) {
         pairing = WebsitePairing.Starting
         try {
             val secret = FetchPairingHub.newHandoffSecret()
+            val check = FetchPairingHub.newCheck()
             val start = try {
                 withContext(Dispatchers.IO) { hub.start(deviceName, FetchPairingHub.hash(secret)) }
             } catch (e: CancellationException) {
@@ -317,7 +336,7 @@ class FetchWebsiteState(
                 return
             }
             val expiresAt = runCatching { Instant.parse(start.expiresAt).toEpochMilli() }.getOrDefault(now() + 10 * 60_000L)
-            pairing = WebsitePairing.ShowingCode(start.code, start.linkUrl ?: FetchPairingHub.linkUrl(start.code), null, expiresAt, viaHub = true)
+            pairing = WebsitePairing.ShowingCode(FetchPairingHub.shownCode(start.code, check), start.linkUrl ?: FetchPairingHub.linkUrl(start.code), null, expiresAt, viaHub = true)
             val interval = start.intervalSec.coerceIn(1, 30) * 1000L
             var failures = 0
             while (true) {
@@ -338,12 +357,20 @@ class FetchWebsiteState(
                         return
                     }
                     is HubPairingPoll.Linked -> {
+                        val answer = CompletableDeferred<Unit>()
+                        accepting = poll.apiUrl to answer
+                        pairing = WebsitePairing.ConfirmAddress(poll.apiUrl)
+                        // Turned down is [cancelPairing], which ends this job.
+                        if (withTimeoutOrNull(ACCEPT_WAIT_MS) { answer.await() } == null) {
+                            pairing = WebsitePairing.Expired
+                            return
+                        }
                         pairing = WebsitePairing.Connecting(poll.apiUrl)
                         val deadline = now() + 30_000L
                         while (now() < deadline) {
-                            val answer = runCatching { client.pollPairing(poll.apiUrl, secret) }.getOrNull()
-                            if (answer is WebsitePairingPoll.Approved) {
-                                approve(poll.apiUrl, answer, deviceName)
+                            val handedOver = runCatching { client.pollPairing(poll.apiUrl, secret, check) }.getOrNull()
+                            if (handedOver is WebsitePairingPoll.Approved) {
+                                approve(poll.apiUrl, handedOver, deviceName)
                                 return
                             }
                             delay(1_500L)
@@ -621,6 +648,9 @@ class FetchWebsiteState(
     companion object {
         /** The [markPending] key of a profile's addon list, Home layout or collections, or of the profile list ([slot] null). */
         fun pendingKey(kind: String, slot: Int? = null): String = if (slot == null) kind else "$kind:$slot"
+
+        /** How long the website keeps a confirmed code for this computer, so how long to ask. */
+        private const val ACCEPT_WAIT_MS = 5 * 60_000L
 
         const val PENDING_PROFILES = "profiles"
         const val PENDING_ADDONS = "addons"

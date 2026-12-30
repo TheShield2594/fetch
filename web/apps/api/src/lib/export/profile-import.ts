@@ -28,6 +28,8 @@ import {
 } from "../import-validation.js";
 import { droppedSeriesKey } from "../dropped-shows.js";
 import { MAX_TV_SETTINGS_BYTES, opaqueDocumentProblem } from "../profile-document.js";
+import { sealDocument } from "../sealed-document.js";
+import { SECRET_CONTEXT } from "../secret-box.js";
 import { MAX_HOME_ROWS, listRowKey, parseRowKey, pruneRows, readStoredRows, type StoredRow } from "../home-layout.js";
 import {
   EXPORT_VERSION,
@@ -543,7 +545,7 @@ export const writeProfileImport = async (
   const updatedAt = new Date();
   if (tvSettings) {
     const written = await tx.profileDocument.createMany({
-      data: [{ profileId, kind: "tv-settings", document: tvSettings, version: 1, updatedAt }],
+      data: [{ profileId, kind: "tv-settings", document: sealDocument(SECRET_CONTEXT.profileTvSettings, tvSettings), version: 1, updatedAt }],
       skipDuplicates: true,
     });
     summary.tvSettings = written.count > 0;

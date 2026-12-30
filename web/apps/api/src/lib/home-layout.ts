@@ -1,5 +1,6 @@
 import { prisma } from "./prisma.js";
 import { readCachedManifest } from "./addon-manifest.js";
+import { peekProfileCollections } from "./profile-collections.js";
 import { getProfileDocument, writeProfileDocument } from "./profile-document.js";
 
 /**
@@ -176,7 +177,7 @@ export const loadHomeRowContext = async (profileId: string): Promise<HomeRowCont
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, kind: true },
     }),
-    prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } }),
+    peekProfileCollections(profileId),
   ]);
 
   const sources: SourceRow[] = BUILTIN_ROWS.map((row) => ({

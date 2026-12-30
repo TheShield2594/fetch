@@ -335,8 +335,13 @@ class FetchWebsiteClient(
         return json.decodeFromString(WebsitePairingStart.serializer(), response.body)
     }
 
-    suspend fun pollPairing(serverUrl: String, pollSecret: String): WebsitePairingPoll {
-        val response = http.execute(HttpRequest.get(endpoint(serverUrl, "devices/pair/poll"), mapOf("x-pairing-secret" to pollSecret)))
+    /** [check]: the characters this device added to a hub code itself ([PairingHubClient.newCheck]). */
+    suspend fun pollPairing(serverUrl: String, pollSecret: String, check: String? = null): WebsitePairingPoll {
+        val headers = buildMap {
+            put("x-pairing-secret", pollSecret)
+            if (check != null) put("x-pairing-check", check)
+        }
+        val response = http.execute(HttpRequest.get(endpoint(serverUrl, "devices/pair/poll"), headers))
         return when (response.code) {
             202 -> WebsitePairingPoll.Pending
             404 -> WebsitePairingPoll.Expired

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QR kôd popunjava prvih osam znakova. Poslednja četiri unesi ručno.</string>
+    <string name="website_hub_confirm_address">Kôd je potvrđen. Prijaviti se na ovu adresu?</string>
+    <string name="website_hub_confirm_address_hint">Prijavi se samo ako je ovo tvoj Fetch veb-sajt. Ako ne prepoznaješ adresu, izaberi Otkaži.</string>
+    <string name="website_hub_sign_in">Prijavi se</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">קוד ה-QR ממלא את שמונת התווים הראשונים. את ארבעת האחרונים יש להקליד ידנית.</string>
+    <string name="website_hub_confirm_address">הקוד אושר. להתחבר לכתובת הזו?</string>
+    <string name="website_hub_confirm_address_hint">יש להתחבר רק אם זה אתר ה-Fetch שלך. אם הכתובת לא מוכרת לך, יש לבחור ביטול.</string>
+    <string name="website_hub_sign_in">התחברות</string>
+</resources>

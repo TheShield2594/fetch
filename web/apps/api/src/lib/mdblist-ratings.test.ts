@@ -9,7 +9,7 @@ const connections = {
 vi.mock("./connections.js", () => connections);
 
 const getProfileDocument = vi.fn();
-vi.mock("./profile-document.js", () => ({ getProfileDocument }));
+vi.mock("./profile-document.js", () => ({ peekProfileDocument: getProfileDocument }));
 
 const accessTokenFor = vi.fn();
 vi.mock("./mdblist.js", async (importOriginal) => ({

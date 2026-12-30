@@ -30,12 +30,18 @@ class PairingCode(
     val expiresInSeconds: Int,
     /** Confirmed on any Fetch website through watchfetch.tv, rather than on one address. */
     val viaHub: Boolean,
-    /** Set once a website confirmed the code and the sign-in is being collected from it. */
-    val connectingTo: String?
+    /** Set once the website's address was accepted and the sign-in is being collected from it. */
+    val connectingTo: String?,
+    /**
+     * Set once a website confirmed the code: the address watchfetch.tv gave for it, to show and
+     * have answered with [FetchKit.answerPairing]. Nothing is sent to it before that.
+     */
+    val confirmAddress: String? = null
 )
 
 internal fun PairingStep.toCode(nowMs: Long, previous: PairingCode?): PairingCode = when (this) {
     is PairingStep.ShowCode -> PairingCode(code, link, ((expiresAtMs - nowMs) / 1000).coerceAtLeast(0).toInt(), viaHub, null)
+    is PairingStep.ConfirmAddress -> PairingCode(previous?.code.orEmpty(), previous?.link, 0, previous?.viaHub ?: true, null, apiUrl)
     is PairingStep.Connecting -> PairingCode(previous?.code.orEmpty(), previous?.link, 0, previous?.viaHub ?: true, apiUrl)
 }
 
@@ -46,7 +52,9 @@ class PairingResult(
     val expired: Boolean,
     /** watchfetch.tv couldn't be reached: offer pairing by the website's address. */
     val hubUnavailable: Boolean,
-    val message: String?
+    val message: String?,
+    /** The website's address was turned down here ([FetchKit.answerPairing]). */
+    val refused: Boolean = false
 )
 
 /** How a PIN went. */

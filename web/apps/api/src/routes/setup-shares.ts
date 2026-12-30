@@ -1,8 +1,10 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { isFetchProfileAddonUrl } from "@fetch/shared/home-folders";
 import { prisma } from "../lib/prisma.js";
 import { canUnlockProfile, findOwnedProfile, resolveProfileParam } from "../lib/profile.js";
 import { findAddonsProfileId } from "../lib/help-session.js";
-import { getProfileDocument } from "../lib/profile-document.js";
+import { getProfileCollections, peekProfileCollections } from "../lib/profile-collections.js";
+import { getProfileDocument, getProfileDocumentVersion } from "../lib/profile-document.js";
 import { decryptSecret, encryptSecret, SECRET_CONTEXT } from "../lib/secret-box.js";
 import { normalizeManifestUrl } from "../lib/addon-manifest.js";
 import { outboundScopeForOwner } from "../lib/integration-owner.js";
@@ -14,7 +16,6 @@ import {
   formatSetupCode,
   generateSetupCode,
   hashSetupCode,
-  isFetchProfileAddon,
   isSetupCode,
   MAX_OPEN_SETUP_SHARES,
   normalizeSetupCode,
@@ -85,7 +86,7 @@ const shareableAddons = async (request: FastifyRequest, profileId: string, addon
   });
   return rows.flatMap((row) => {
     const manifestUrl = decryptSecret(SECRET_CONTEXT.profileAddonManifestUrl, row.manifestUrl);
-    if (!manifestUrl || isFetchProfileAddon(manifestUrl)) return [];
+    if (!manifestUrl || isFetchProfileAddonUrl(manifestUrl)) return [];
     return [{ id: row.id, name: row.name, manifestUrl, enabled: row.enabled }];
   });
 };
@@ -204,10 +205,10 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [requireSignedIn, resolveProfileParam, requireOwnProfile] },
     async (request) => {
       const addonsProfileId = await findAddonsProfileId(requireProfileId(request));
-      const [addons, settings, collections] = await Promise.all([
+      const [addons, settingsVersion, collections] = await Promise.all([
         shareableAddons(request, requireProfileId(request), addonsProfileId),
-        getProfileDocument(requireProfileId(request), "tv-settings"),
-        prisma.profileCollections.findUnique({ where: { profileId: requireProfileId(request) }, select: { collections: true } }),
+        getProfileDocumentVersion(requireProfileId(request), "tv-settings"),
+        peekProfileCollections(requireProfileId(request)),
       ]);
       // The rows that would still hold something once the sharer's own lists are left out.
       const homeFolders = (shareableHomeFolders(collections?.collections, true) ?? []).map((row) => ({
@@ -215,7 +216,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
         title: row.title,
         folderCount: row.folders.length,
       }));
-      return { addons: addons ?? [], addonsLocked: addons === null, hasSettings: settings !== null, homeFolders };
+      return { addons: addons ?? [], addonsLocked: addons === null, hasSettings: settingsVersion > 0, homeFolders };
     }
   );
 
@@ -252,7 +253,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
           : null;
       let homeFolders: SetupSnapshot["homeFolders"];
       if (homeFolderIds.size > 0) {
-        const stored = await prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } });
+        const stored = await getProfileCollections(profileId);
         const chosenRows = Array.isArray(stored?.collections)
           ? (stored.collections as unknown[]).filter(
               (row) => !!row && typeof row === "object" && homeFolderIds.has((row as { id?: unknown }).id as string)

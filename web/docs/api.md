@@ -591,11 +591,29 @@ its own token that can be revoked on its own.
    `null` when that isn't set.
 2. Someone signed in to the website confirms it: `POST /devices/pair/confirm`
    with `{ code, name? }`. Case, spaces and the dash don't matter. A wrong or
-   expired code is `404`, one already confirmed `409`.
+   expired code is `404`, one already confirmed `409`. A code that isn't this
+   website's own is tried at the pairing hub, as below.
 3. Meanwhile the TV polls `GET /devices/pair/poll` with `x-pairing-secret:
    <pollSecret>` every `intervalSec`: `202 { status: "pending" }` until then,
    `200 { status: "approved", token, device }` once, and `404 { status:
    "expired" }` after. The token is shown that one time and stored only as a hash.
+
+**A code from the pairing hub** works on any website. The TV gets it from the hub
+(`POST /hub/pair/start` with `{ name, handoffHash }`, the SHA-256 of a secret it
+keeps) and shows it with four characters of its own after it: `ABCD-EFGH-JKMN`.
+The hub, its page and the QR code only ever have the first eight. That way a hub
+that lies can't collect the TV's sign-in for itself:
+
+- `POST /devices/pair/confirm` takes all twelve, claims the first eight at the hub
+  and keeps a hash of the last four with the pairing. It answers `{ deviceName,
+  acceptAddress }`, the API address the TV will show. Eight characters that have to
+  go to the hub are `422 pairing_check_needed`; `shortCode: true` says the device
+  shows no more than those, as an app from before this does.
+- The TV shows the address the hub gave it and sends nothing there until someone
+  at the TV accepts it.
+- It then polls `GET /devices/pair/poll` with its secret as `x-pairing-secret` and
+  its four characters as `x-pairing-check`. Wrong or missing ones use the pairing
+  up: `404`, and the code has to be started again.
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -622,6 +640,11 @@ per-profile route.
 | `GET` | `/collections/tmdb-search?kind=&q=` | `{ results: [{ id, name, image, detail }] }`, up to 12 TMDB people (`kind=person`), companies (`company`), film collections (`collection`) or keywords (`keyword`, no `image`) by name, for picking a TMDB source without its numeric id. Needs a TMDB key (`409 tmdb_not_configured`). |
 | `GET` | `/collections/watch-providers?type=movie\|tv` | `{ region, providers: [{ id, name, logo }] }`, every streaming service TMDB lists for the account's region, in TMDB's display order for it, for a Discover source's `withWatchProviders`/`withoutWatchProviders` (saved with `watchRegion` set to `region`). Kept for 24 hours per type and region. Needs a TMDB key (`503 tmdb_not_configured`); `502` when TMDB doesn't answer. |
 | `POST` | `/collections/preview` | `{ source }` → `{ metas }`, the first 20 titles a source yields. TMDB needs a key (`409 tmdb_not_configured`), Trakt a connection (`409 trakt_not_connected`). Addon catalogs are `422 preview_in_browser`: the website fetches those from the addon directly, at the source's `addonUrl`. |
+
+Collections and the TV settings are stored encrypted. If the server's encryption
+key has changed since, reading or saving over them is `503 document_unreadable`
+rather than an empty answer, which a TV would take for "all removed"; see
+[troubleshooting](troubleshooting.md#stored-credentials-cant-be-decrypted).
 
 Each collection is `{ id, title, backdropImageUrl?, pinToTop?, viewMode?, showAllTab?, folders }`,
 `viewMode` one of `TABBED_GRID`, `ROWS`, `FOLLOW_LAYOUT`. Each folder is `{ id,
@@ -963,7 +986,7 @@ the web UI lives.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/export` | The profile's data as JSON (`version: 2`): lists with their description and items (each with its `position` in the list's manual order, `null` when never arranged), watch events, series progress, ratings, resume points (`playback`), collections, tags (`tags`), dropped shows (`droppedShows`), the TV settings document (`tvSettings`, less any credential key) and the arranged Home rows (`homeLayout`), and the profile's appearance and parental settings (`profile.settings`). The profile's addons are not included, because a manifest URL often carries an account key; nor are paired devices: they belong to the install, not a profile, and a restored server pairs its TVs again. |
+| `GET` | `/export` | The profile's data as JSON (`version: 2`): lists with their description and items (each with its `position` in the list's manual order, `null` when never arranged), watch events, series progress, ratings, resume points (`playback`), collections (without their sources' `addonUrl`), tags (`tags`), dropped shows (`droppedShows`), the TV settings document (`tvSettings`, less any credential key and any setting that holds an address) and the arranged Home rows (`homeLayout`), and the profile's appearance and parental settings (`profile.settings`). The profile's addons are not included, because a manifest URL often carries an account key; nor are paired devices: they belong to the install, not a profile, and a restored server pairs its TVs again. `unreadable` (`["tvSettings", "collections"]`) names what was left out because the encryption key changed since it was saved. |
 | `POST` | `/import` | Restores an `/export` payload. The body's `version` must be `1` or `2`; anything else is a `400` rather than a partial restore. Every write runs in one transaction: an import that fails partway writes nothing and answers `500` with `code: "import_failed"`. A new list gets the file's description and order; an existing list gains a description only if it has none, and keeps its own order when it has been arranged (the file's titles then join it unarranged). Tags merge by name, dropped shows are added, and the TV settings and Home layout are restored only onto a profile that has none yet (the summary's `tvSettings` and `homeLayout` say whether they were); a Home row for a list follows the list to its restored id. Resume points only move forward: one is skipped when the profile already has a newer pause for that title, or a watch of it at or after the pause, so restoring an old backup can't bring back something finished since. The summary's `playback` count is the points actually written. A file from before resume points were exported has no `playback` and imports fine. Profile settings are restored as exported, except that a request without parental authority (see `PATCH /profiles/:id`) cannot use them to lift the profile's parental limits: those fields are left out, a tightening still applies, and the summary's `parentalLimitsSkipped` names what was skipped. Collections are added when the profile doesn't already have one with the same id, and a website-list source is pointed at the list it was restored into. |
 | `POST` | `/data/clear` | `{ history?, ratings? }`, at least one `true` → `{ cleared: { watchEvents, seriesProgress, playbackProgress, ratings } }`. Clears the profile's watch history (with its series progress, resume points and check-in) and/or its ratings. Lists and settings stay. A connected tracker may bring history back on its next sync. |
 | `GET` | `/export/account` | Every profile of the caller's account this request can open, one `/export` payload each: `{ kind: "account", version: 2, exportedAt, profiles: [...], skipped: [{ name }] }`. A PIN profile whose PIN wasn't entered here (no profile token for it) is not exported and is named under `skipped`; each profile's PIN is checked in the same repeatable-read snapshot its backup is read from. Each entry's `profile.settings` also carries the profile's `kidsRules` (as `GET /profiles` shows them) when it has any, which `/export` leaves out. `API_TOKEN` exports the admin's account. |

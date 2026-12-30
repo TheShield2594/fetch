@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyPluginAsync } from "fastify"
 import { prisma } from "../prisma.js";
 import { isSchemaValidationError, registerRequestSchemas, requestSchemaOptions } from "../request-schema.js";
 import { sendUnhandledError } from "../server-error.js";
+import { DocumentUnreadableError } from "../sealed-document.js";
 import { isTmdbNotConfiguredError } from "../tmdb-errors.js";
 
 // Shared fixtures for the integration suite. Importing this file is what
@@ -64,6 +65,7 @@ export const buildIntApp = async (routes: FastifyPluginAsync): Promise<FastifyIn
   app.setErrorHandler((error, request, reply) => {
     if (isSchemaValidationError(error)) return reply.code(400).send({ error: error.message });
     if (isTmdbNotConfiguredError(error)) return reply.code(503).send({ error: error.message, code: error.code });
+    if (error instanceof DocumentUnreadableError) return reply.code(error.statusCode).send({ error: error.message, code: error.code });
     return sendUnhandledError(error, request, reply);
   });
   await app.register(routes);

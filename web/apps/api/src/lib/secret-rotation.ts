@@ -1,5 +1,6 @@
 import { prisma } from "./prisma.js";
 import { sealedProviderKeys } from "./provider-keys.js";
+import { resealDocument } from "./sealed-document.js";
 import {
   SECRET_CONTEXT,
   decryptSecretUnder,
@@ -94,12 +95,14 @@ export const rotateStoredSecrets = async (oldRoot: string, newRoot: string): Pro
           unreadable.push(`Add-on URL (${addon.name})`);
           continue;
         }
+        const logo = addon.logo === null ? null : reencrypt(SECRET_CONTEXT.profileAddonLogo, `Add-on logo (${addon.name})`, addon.logo);
         writes.push(() =>
           tx.profileAddon.update({
             where: { id: addon.id },
             data: {
               manifestUrl: encryptSecretUnder(newRoot, context, plain),
               manifestUrlKey: secretLookupKeyUnder(newRoot, context, plain),
+              logo,
             },
           })
         );
@@ -129,6 +132,18 @@ export const rotateStoredSecrets = async (oldRoot: string, newRoot: string): Pro
             })
           );
         }
+      }
+
+      // The version stays for these too.
+      for (const { profileId, document } of await tx.profileDocument.findMany({ where: { kind: "tv-settings" } })) {
+        const resealed = resealDocument(oldRoot, newRoot, SECRET_CONTEXT.profileTvSettings, document);
+        if (resealed === undefined) unreadable.push("A profile's TV settings");
+        else writes.push(() => tx.profileDocument.update({ where: { profileId_kind: { profileId, kind: "tv-settings" } }, data: { document: resealed } }));
+      }
+      for (const { profileId, collections } of await tx.profileCollections.findMany()) {
+        const resealed = resealDocument(oldRoot, newRoot, SECRET_CONTEXT.profileCollections, collections);
+        if (resealed === undefined) unreadable.push("A profile's Home folders");
+        else writes.push(() => tx.profileCollections.update({ where: { profileId }, data: { collections: resealed } }));
       }
 
       // Shared setups: the code and what it shares. The code's hash, which a
@@ -178,7 +193,7 @@ export const rotateStoredSecrets = async (oldRoot: string, newRoot: string): Pro
             ? "None of the stored credentials could be decrypted with --old. It is not the key they were saved under: " +
                 "that is FETCH_SECRET_KEY if it is set, otherwise API_TOKEN. Nothing was changed."
             : `${unreadable.length} stored credential(s) cannot be decrypted with --old, so nothing was changed. ` +
-                "If --old is right, these were already unreadable: re-enter or remove them in Settings, then run this again.",
+                "If --old is right, these were already unreadable: re-enter or remove them in Settings (`fetch forget-unreadable` for TV settings and Home folders), then run this again.",
           unreadable
         );
       }

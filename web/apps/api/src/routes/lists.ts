@@ -33,6 +33,7 @@ import { getAddonConfig } from "../lib/addon.js";
 import { listIdsOnHome } from "../lib/collections.js";
 import { listRowKey, readStoredRows } from "../lib/home-layout.js";
 import { foldersUsingList, removeListSources } from "../lib/list-sources.js";
+import { peekProfileCollections } from "../lib/profile-collections.js";
 import { getProfileDocument } from "../lib/profile-document.js";
 import { copyName } from "./shared-lists.js";
 import { toListView, type ListViewRow } from "../lib/list-view.js";
@@ -399,7 +400,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       `),
       // Where each list shows on the TV, for the index's badges: two single-row
       // reads here rather than two more requests from the page.
-      withCovers ? prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } }) : null,
+      withCovers ? peekProfileCollections(profileId) : null,
       withCovers ? getAddonConfig(profileId) : null,
       // Every watchlist add and remove is pushed to Trakt while it is connected
       // (pushTraktWatchlistChange), which the watchlist's page says (#1280).
@@ -603,7 +604,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     const { list } = found;
 
     const [collections, layout, addonConfig] = await Promise.all([
-      prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } }),
+      peekProfileCollections(profileId),
       getProfileDocument(profileId, "home-layout"),
       getAddonConfig(profileId),
     ]);

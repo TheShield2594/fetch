@@ -57,8 +57,8 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
     const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Make link" }) });
     const addonBox = (name) => form.getByRole("checkbox", { name: new RegExp(`^${name}`) });
     await expect(addonBox(ADDON)).toBeVisible({ timeout: 15000 });
-    await expect(form).toContainText("Has your personal key. Whoever you send the link to would use your account.");
-    step('"Fetch" carries the warning "Has your personal key. Whoever you send the link to would use your account."');
+    await expect(addonBox("Fetch")).toHaveCount(0);
+    step(`"${ADDON}" is offered; "Fetch", this server's own addon for the profile (its lists and history), isn't`);
 
     step('untick everything → "Make link" refused');
     for (const box of await form.getByRole("checkbox").all()) if (await box.isChecked()) await box.uncheck();

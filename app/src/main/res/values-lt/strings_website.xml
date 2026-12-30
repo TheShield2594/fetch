@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QR kodas užpildo pirmuosius aštuonis simbolius. Paskutinius keturis įveskite patys.</string>
+    <string name="website_hub_confirm_address">Kodas patvirtintas. Prisijungti prie šio adreso?</string>
+    <string name="website_hub_confirm_address_hint">Prisijunkite tik jei tai jūsų „Fetch“ svetainė. Jei adreso neatpažįstate, pasirinkite Atšaukti.</string>
+    <string name="website_hub_sign_in">Prisijungti</string>
+</resources>

@@ -629,7 +629,7 @@ describe("one profile's Home folders, named in the path", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ collections: [], version: 2, lists: [{ id: LIST_ID, name: "Cartoons", kind: "custom", itemCount: 4 }] });
-    expect(prismaMock.profileCollections.findUnique).toHaveBeenCalledWith({ where: { profileId: KIDS_ID } });
+    expect(prismaMock.profileCollections.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { profileId: KIDS_ID } }));
     expect(prismaMock.list.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ profileId: KIDS_ID }) }));
   });
 

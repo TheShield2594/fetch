@@ -4,6 +4,7 @@ import { resolveKidsRulesWrite } from "../lib/kids-rules.js";
 import { accountScope } from "../lib/request-auth.js";
 import { createProfileForRequest } from "../lib/profile-create.js";
 import { prisma } from "../lib/prisma.js";
+import { peekProfileCollections } from "../lib/profile-collections.js";
 import { writeProfileGuarded } from "../lib/parental-write.js";
 import { beginAttempt, clearAttempts } from "../lib/attempt-lockout.js";
 import { mintProfileToken, PROFILE_TOKEN_TTL_MS } from "../lib/profile-token.js";
@@ -491,7 +492,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
       prisma.listItem.count({ where: { list: { profileId } } }),
       prisma.playbackProgress.count({ where: { profileId } }),
       prisma.rating.count({ where: { profileId } }),
-      prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } }),
+      peekProfileCollections(profileId),
     ]);
 
     return {

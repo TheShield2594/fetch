@@ -272,6 +272,30 @@ internal fun FetchWebsitePairingContent(
                     }
                 }
             }
+            is WebsitePairingState.ConfirmAddress -> {
+                val signIn = firstFocus ?: remember { FocusRequester() }
+                // It comes up while the code was on screen, taking the place of what had focus.
+                LaunchedEffect(current) { signIn.requestFocusAfterFrames() }
+                Message(stringResource(R.string.website_hub_confirm_address))
+                Text(
+                    text = current.serverUrl,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = FetchTheme.colors.TextPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Message(stringResource(R.string.website_hub_confirm_address_hint))
+                SettingsDialogActionRow {
+                    // Not signed in: on to the ways of choosing the website here.
+                    SettingsDialogActionButton(text = stringResource(R.string.action_cancel), onClick = typeAddress)
+                    SettingsDialogActionButton(
+                        text = stringResource(R.string.website_hub_sign_in),
+                        primary = true,
+                        onClick = { viewModel.acceptWebsite(current.serverUrl) },
+                        modifier = Modifier.focusRequester(signIn)
+                    )
+                }
+            }
             is WebsitePairingState.Connecting -> Progress(
                 stringResource(R.string.website_hub_connecting, hostOf(current.serverUrl))
             )
@@ -445,7 +469,8 @@ private fun PhoneEntry(viewModel: FetchWebsiteViewModel) {
 
 /**
  * A code from the pairing hub: the QR code opens watchfetch.tv on a phone, which goes on to
- * the person's own website with the code filled in; or they type the code on their website.
+ * the person's own website with the first eight characters filled in; or they type the code on
+ * their website. The last four are this TV's own and never in the QR code ([PairingHubClient]).
  */
 @Composable
 private fun HubCodeContent(state: WebsitePairingState.ShowingCode) {
@@ -481,6 +506,11 @@ private fun HubCodeContent(state: WebsitePairingState.ShowingCode) {
             )
             Text(
                 text = stringResource(R.string.website_hub_scan),
+                style = MaterialTheme.typography.bodySmall,
+                color = FetchTheme.colors.TextSecondary
+            )
+            Text(
+                text = stringResource(R.string.website_hub_scan_rest),
                 style = MaterialTheme.typography.bodySmall,
                 color = FetchTheme.colors.TextSecondary
             )

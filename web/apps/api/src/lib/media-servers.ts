@@ -14,6 +14,8 @@ import {
   updateConnectionState,
 } from "./connections.js";
 import { connectionKvKey } from "./profile-connections.js";
+import { decryptSecret, kvSecretContext } from "./secret-box.js";
+import { writeSecretKv } from "./secret-store.js";
 import { PLEX_PIN_KEY } from "./owner-keys.js";
 import { outboundScopeForProfile } from "./integration-owner.js";
 import { BlockedAddressError, type OutboundScope, guardedFetch, readBodyText } from "./ssrf.js";
@@ -204,7 +206,8 @@ const readPlexPin = async (profileId: string): Promise<StoredPlexPin | null> => 
   const row = await prisma.kV.findUnique({ where: { key: plexPinKey(profileId) } });
   if (!row) return null;
   try {
-    return JSON.parse(row.value) as StoredPlexPin;
+    // Null when the encryption key changed meanwhile: as good as no code.
+    return JSON.parse(decryptSecret(kvSecretContext(row.key), row.value) ?? "null") as StoredPlexPin | null;
   } catch {
     return null;
   }
@@ -235,12 +238,8 @@ export const startPlexLink = async (profileId: string): Promise<PlexLink> => {
     code: pin.code,
     expiresAt: new Date(Date.now() + (pin.expiresIn ?? 900) * 1000).toISOString(),
   };
-  const now = new Date();
-  await prisma.kV.upsert({
-    where: { key: plexPinKey(profileId) },
-    create: { key: plexPinKey(profileId), value: JSON.stringify(stored), updatedAt: now },
-    update: { value: JSON.stringify(stored), updatedAt: now },
-  });
+  // Encrypted: until it expires, the code collects the account's token.
+  await writeSecretKv(plexPinKey(profileId), JSON.stringify(stored));
   return publicPlexLink(stored);
 };
 

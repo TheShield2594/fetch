@@ -237,6 +237,25 @@ export function addonUrlLooksPersonal(url: string): boolean {
     .some((segment) => segment.includes("=") || segment.includes("%") || /[A-Za-z0-9_-]{24,}/.test(segment));
 }
 
+const UUID = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
+
+/**
+ * The address of Fetch's own addon for one profile: that profile's lists and
+ * watch history, on whichever install, so never something to share. In each of
+ * its forms: the API's `/addon/stremio/<key>`, and the addon service's
+ * `/u/<profile>/<key>` and `/p/<profile>`; as the manifest's address or the
+ * base a TV keeps.
+ */
+const FETCH_PROFILE_ADDON = new RegExp(`/(?:addon/stremio/[^/]+|u/${UUID}/[^/]+|p/${UUID})(?:/manifest\\.json)?/*$`, "i");
+
+export function isFetchProfileAddonUrl(url: string): boolean {
+  try {
+    return FETCH_PROFILE_ADDON.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
+
 export type HomeFoldersShareNotes = {
   /** Sources from the sharer's own lists, which nobody else can read. */
   removedListSources: number;
@@ -249,7 +268,8 @@ export type HomeFoldersShareNotes = {
 /**
  * Folder rows ready for someone else: without the sharer's own website and TV
  * lists, which would only be empty for them, and without addon addresses unless
- * `keepAddonUrls` (they often carry a key). A folder only those lists filled,
+ * `keepAddonUrls` (they often carry a key; the sharer's own Fetch addon's is left
+ * out even then). A folder only those lists filled,
  * and a row left with no folders, are left out too.
  */
 export function prepareHomeFoldersForSharing(
@@ -269,7 +289,7 @@ export function prepareHomeFoldersForSharing(
           notes.removedListSources += 1;
           continue;
         }
-        if (source.provider === "addon" && typeof source.addonUrl === "string" && !keepAddonUrls) {
+        if (source.provider === "addon" && typeof source.addonUrl === "string" && (!keepAddonUrls || isFetchProfileAddonUrl(source.addonUrl))) {
           const rest: Json = { ...source };
           delete rest.addonUrl;
           notes.removedAddonUrls += 1;

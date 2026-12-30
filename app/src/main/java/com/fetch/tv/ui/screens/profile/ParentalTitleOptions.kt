@@ -33,12 +33,16 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** The title a poster's long-press menu was opened on, as the parental lists store it. */
+/**
+ * The title a poster's long-press menu was opened on, as the parental lists store it. With its own
+ * poster rather than a custom one: the lists go to the website, and the address made from this
+ * profile's poster pattern can hold a key (the website keeps only public ones).
+ */
 fun parentalTitleOf(item: MetaPreview, originalId: String? = null): ParentalTitle = ParentalTitle(
     ids = listOfNotNull(item.id, item.imdbId, originalId).filter { it.isNotBlank() }.distinct(),
     type = item.apiType,
     name = item.name,
-    poster = item.poster,
+    poster = item.rawPosterUrl ?: item.poster,
     background = item.background
 )
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">Kodi QR plotëson tetë karakteret e para. Shkruaji vetë katër të fundit.</string>
+    <string name="website_hub_confirm_address">Kodi u konfirmua. Të hyhet në këtë adresë?</string>
+    <string name="website_hub_confirm_address_hint">Hyr vetëm nëse kjo është faqja jote Fetch. Nëse nuk e njeh adresën, zgjidh Anulo.</string>
+    <string name="website_hub_sign_in">Hyr</string>
+</resources>

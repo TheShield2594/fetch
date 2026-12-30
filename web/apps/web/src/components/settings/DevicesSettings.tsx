@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { SectionError } from "../SectionError";
 import { AlertCircle, AlertTriangle, Check, LogOut, Monitor, Pencil, Tv, X } from "lucide-react";
@@ -12,16 +12,37 @@ import { CheckInStatus } from "./CheckInStatus";
 import { timeAgo } from "../../utils/timeAgo";
 import { deviceKind, deviceNoun, flavorLabel } from "../../utils/deviceKind";
 
+/** A code from the pairing hub: its eight characters and four the device adds. */
+const FULL_CODE_LENGTH = 12;
+/** A code this website made for a device given its address, or an older device's. */
+const SHORT_CODE_LENGTH = 8;
+
 /**
- * What a person types: letters and digits, uppercased, with the dash put back
- * after the fourth character so it reads the way the TV shows it.
+ * What a person types: letters and digits, uppercased, with a dash put back
+ * after every fourth character so it reads the way the TV shows it.
  */
 export function formatPairingCodeInput(raw: string): string {
-  const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
-  return clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
+  const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, FULL_CODE_LENGTH);
+  return (clean.match(/.{1,4}/g) ?? []).join("-");
 }
 
-const isCompleteCode = (code: string) => code.replace("-", "").length === 8;
+const codeLength = (code: string) => code.replaceAll("-", "").length;
+
+/**
+ * What is left to do on the device once its code is confirmed: it shows the
+ * address it was given and signs in only when someone there says it's right.
+ */
+export function AcceptOnDevice({ deviceName, address }: { deviceName: string; address: string }) {
+  return (
+    <div role="status" className="space-y-1 rounded-xl border px-3 py-2.5 text-sm border-line-strong bg-page-1">
+      <p className="font-medium text-ink">One more step on {deviceName}</p>
+      <p className="leading-relaxed text-ink-dim">
+        It shows an address. If it is <strong className="break-all font-mono text-ink">{address}</strong>, choose{" "}
+        <strong>Sign in</strong> there. If it is any other address, choose <strong>Cancel</strong>.
+      </p>
+    </div>
+  );
+}
 
 const INPUT =
   "h-9 w-full min-w-0 rounded-lg border px-2.5 text-sm field-control";
@@ -38,31 +59,43 @@ export function PairingCodeForm({
   onPaired,
 }: {
   initialCode?: string;
-  onPaired: (deviceName: string) => void;
+  /** `acceptAddress`: the device still asks for this address to be accepted (`AcceptOnDevice`). */
+  onPaired: (deviceName: string, acceptAddress?: string) => void;
 }) {
   const [code, setCode] = useState(() => formatPairingCodeInput(initialCode));
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Eight characters were typed of a code that has more on any current device.
+  const [needsRest, setNeedsRest] = useState(false);
+  const codeRef = useRef<HTMLInputElement>(null);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!isCompleteCode(code)) {
+  const confirm = async (shortCode: boolean) => {
+    const typed = codeLength(code);
+    if (typed !== SHORT_CODE_LENGTH && typed !== FULL_CODE_LENGTH) {
       // Said, rather than a button that silently does nothing.
-      const typed = code.replace("-", "").length;
-      setError(typed === 0 ? "Type the code the TV or computer shows." : `The code has 8 characters; this has ${typed}.`);
+      setError(typed === 0 ? "Type the code the TV or computer shows." : `The code has 12 characters (8 on some devices); this has ${typed}.`);
       return;
     }
     setSaving(true);
     setError(null);
+    setNeedsRest(false);
     try {
-      const { deviceName } = await api.confirmPairing(code, name.trim() || undefined);
+      const { deviceName, acceptAddress } = await (shortCode
+        ? api.confirmPairing(code, name.trim() || undefined, true)
+        : api.confirmPairing(code, name.trim() || undefined));
       setCode("");
       setName("");
       // An answer with no name still signed a device in: say so rather than
       // clearing the form in silence.
-      onPaired(deviceName?.trim() || name.trim() || "Your device");
+      onPaired(deviceName?.trim() || name.trim() || "Your device", acceptAddress);
     } catch (err) {
+      if (err instanceof ApiError && err.code === "pairing_check_needed") {
+        setNeedsRest(true);
+        setError("The code on the device has four more characters. Add them to the end.");
+        codeRef.current?.focus();
+        return;
+      }
       setError(
         err instanceof ApiError && err.status === 404
           ? "That code is wrong or has expired. Check the TV or computer for the current one."
@@ -71,6 +104,11 @@ export function PairingCodeForm({
     } finally {
       setSaving(false);
     }
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void confirm(false);
   };
 
   return (
@@ -84,13 +122,14 @@ export function PairingCodeForm({
       <div data-testid="pairing-controls" className="contents sm:order-1 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
         {/* Labels that stay once typing starts: a placeholder alone was the
             only thing saying what each field was for. */}
-        <label className="order-1 flex flex-col gap-1 sm:w-44 sm:flex-none">
+        <label className="order-1 flex flex-col gap-1 sm:w-56 sm:flex-none">
           <span className="text-xs font-semibold text-ink-dim">Code on the device</span>
           <input
+            ref={codeRef}
             type="text"
             value={code}
             onChange={(e) => setCode(formatPairingCodeInput(e.target.value))}
-            placeholder="ABCD-EFGH"
+            placeholder="ABCD-EFGH-JKMN"
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
@@ -122,11 +161,21 @@ export function PairingCodeForm({
         </button>
       </div>
       <p id="pairing-code-hint" className="order-2 text-xs text-ink-mute">
-        Eight letters and numbers, as the TV or computer shows them. The dash fills itself in.
+        The letters and numbers the TV or computer shows, all of them. The dashes fill themselves in.
       </p>
       {error && (
         <p id="pairing-code-error" role="alert" className="order-3 flex items-center gap-1.5 text-xs text-danger">
           <AlertCircle size={13} /> {error}
+        </p>
+      )}
+      {needsRest && codeLength(code) === SHORT_CODE_LENGTH && (
+        // An app from before the last four can still sign in, but only on the
+        // person's word: the website can't tell, and the hub's isn't enough.
+        <p className="order-3 text-xs text-ink-dim">
+          An older Fetch app shows only eight.{" "}
+          <button type="button" disabled={saving} onClick={() => void confirm(true)} className={`underline underline-offset-2 text-accent-text ${COARSE_TARGET}`}>
+            It shows only these eight
+          </button>
         </p>
       )}
     </form>
@@ -479,10 +528,13 @@ export function DevicesSettings() {
     if (state === "synced" || state === "failed") setWatching({ ...watching, settled: true });
   }, [watching, watchedDevice]);
 
+  const [accept, setAccept] = useState<{ deviceName: string; address: string } | null>(null);
+
   const pairForm = (
     <PairingCodeForm
-      onPaired={(deviceName) => {
-        showToast(`${deviceName} is signed in`);
+      onPaired={(deviceName, acceptAddress) => {
+        setAccept(acceptAddress ? { deviceName, address: acceptAddress } : null);
+        showToast(acceptAddress ? `Code confirmed. Finish on ${deviceName}` : `${deviceName} is signed in`);
         setWatching({
           pairedName: deviceName,
           knownIds: new Set(devices.map((d) => d.id)),
@@ -493,8 +545,14 @@ export function DevicesSettings() {
     />
   );
 
+  // Kept until the new device has checked in, which it can only do once accepted.
+  const acceptNote = accept && !(watchedDevice && watching?.knownIds.has(watchedDevice.id) === false) && (
+    <AcceptOnDevice {...accept} />
+  );
+
   return (
     <div className="space-y-4">
+      {acceptNote}
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-ink-dim">
           <DotSpinner size={16} /> Loading devices…

@@ -227,17 +227,33 @@ struct HeroText: View {
 }
 
 /// The Spotlight row: wide cards first on Home while Continue Watching is empty. While focus
-/// rests on it untouched, it moves on to the next card every ten seconds, as on the Android TV.
+/// rests on it untouched, it moves on to the next card every ten seconds, as on the Android TV:
+/// not with Reduce Motion on, nor with VoiceOver or Switch Control, where focus would be pulled
+/// to another title mid-sentence or as it is being selected, nor once the viewer has moved along it.
 struct SpotlightRow: View {
     let titles: [MetaSummary]
     /// How long a card keeps focus before the row moves on.
     let advanceMs: Int64
+    /// Set once the viewer moves along the row; Home clears it at the next visit.
+    @Binding var moved: Bool
     let focus: (MetaSummary) -> Void
     /// Called when focus leaves the row's card: Home's hero trailer stops.
     var unfocus: ((MetaSummary) -> Void)? = nil
     let open: (MetaSummary) -> Void
+    /// The card the row itself moved focus to, to tell its moves from the viewer's.
+    @State private var advancedTo: Int?
     @FocusState private var focused: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+
+    private var mayAdvance: Bool { !reduceMotion && !voiceOver && !switchControl && !moved }
+
+    /// Restarts the wait: focus moved, or whether the row may move changed.
+    private struct Wait: Equatable {
+        let card: Int?
+        let mayAdvance: Bool
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -252,7 +268,10 @@ struct SpotlightRow: View {
                     }
                     .padding(.vertical, 24)
                 }
-                .onChange(of: focused) { _, index in
+                .onChange(of: focused) { old, index in
+                    // From one card to another, and not by the row: the viewer is choosing.
+                    if old != nil, let index, index != advancedTo { moved = true }
+                    advancedTo = nil
                     guard let index, titles.indices.contains(index) else { return }
                     withAnimation { proxy.scrollTo(index) }
                 }
@@ -267,11 +286,13 @@ struct SpotlightRow: View {
             }
         }
         // Each move, by the remote or by itself, starts the wait again.
-        .task(id: focused) {
-            guard let index = focused, !reduceMotion, titles.count > 1 else { return }
+        .task(id: Wait(card: focused, mayAdvance: mayAdvance)) {
+            guard let index = focused, mayAdvance, titles.count > 1 else { return }
             try? await Task.sleep(nanoseconds: UInt64(advanceMs) * 1_000_000)
             guard !Task.isCancelled, focused == index else { return }
-            focused = (index + 1) % titles.count
+            let next = (index + 1) % titles.count
+            advancedTo = next
+            focused = next
         }
     }
 

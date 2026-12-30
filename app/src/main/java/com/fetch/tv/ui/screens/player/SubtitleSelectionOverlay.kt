@@ -3,7 +3,9 @@
 package com.fetch.tv.ui.screens.player
 
 import androidx.compose.runtime.mutableIntStateOf
+import com.fetch.tv.ui.components.FetchFocusSpec
 import com.fetch.tv.ui.theme.FetchTheme
+import com.fetch.tv.ui.theme.contrastRatio
 import com.fetch.tv.ui.theme.FetchMotion
 
 import androidx.compose.animation.AnimatedVisibility
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -51,6 +54,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
@@ -1322,7 +1326,7 @@ private fun SubtitleLanguageCard(
             },
         colors = playerChoiceRowColors(selected = isSelected),
         shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
-        border = playerChoiceRowBorder(),
+        border = playerChoiceRowBorder(selected = isSelected),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Row(
@@ -1412,7 +1416,7 @@ private fun SubtitleOptionCard(
             },
         colors = playerChoiceRowColors(selected = item.isSelected),
         shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
-        border = playerChoiceRowBorder(),
+        border = playerChoiceRowBorder(selected = item.isSelected),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Row(
@@ -1802,6 +1806,7 @@ private fun ToggleChip(
         }),
         colors = playerChoiceRowColors(selected = isEnabled),
         shape = CardDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),
+        border = playerChoiceRowBorder(selected = isEnabled),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Text(
@@ -1824,7 +1829,10 @@ private fun ColorChipRow(
     onFocused: ((String) -> Unit)? = null,
     onColorSelected: (Int) -> Unit
 ) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = FetchFocusSpec.ringOutset)
+    ) {
         itemsIndexed(colors) { index, color ->
             val focusKey = "$focusKeyPrefix:${color.toArgb()}"
             ColorChip(
@@ -1843,7 +1851,7 @@ private fun ColorChipRow(
 }
 
 @Composable
-private fun ColorChip(
+internal fun ColorChip(
     color: Color,
     /** What TalkBack calls the chip, which has no text of its own ("Color 2 of 8"). */
     description: String,
@@ -1855,9 +1863,10 @@ private fun ColorChip(
     onFocused: ((String) -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    var isFocused by remember { mutableStateOf(false) }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val moveLeftKey = if (isRtl) android.view.KeyEvent.KEYCODE_DPAD_RIGHT else android.view.KeyEvent.KEYCODE_DPAD_LEFT
+    // What is seen: a see-through colour over the panel.
+    val shownColor = color.compositeOver(FetchTheme.colors.BackgroundElevated)
 
     Card(
         onClick = { if (enabled) onClick() },
@@ -1888,23 +1897,33 @@ private fun ColorChip(
                     else -> false
                 }
             }
-            .then(
-                when {
-                    isSelected -> Modifier.border(FetchTheme.spacing.xxs, FetchTheme.colors.Player.Focus, CircleShape)
-                    isFocused -> Modifier.border(FetchTheme.focusRing.border(), CircleShape)
-                    else -> Modifier
-                }
-            )
             .onFocusChanged {
-                isFocused = it.isFocused
                 if (it.isFocused && focusKey != null) {
                     onFocused?.invoke(focusKey)
                 }
             },
-        shape = CardDefaults.shape(CircleShape)
-        ,
+        shape = CardDefaults.shape(CircleShape),
+        // The ring means focus and the check means selected, so a chip can show both (#1742).
+        border = CardDefaults.border(
+            // Keeps a colour close to the panel's own visible at rest.
+            border = FetchFocusSpec.restingBorder(CircleShape),
+            focusedBorder = FetchFocusSpec.border(CircleShape, focusedFill = shownColor)
+        ),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
-    ) {}
+    ) {
+        if (isSelected) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    // The chip itself already says it is selected.
+                    contentDescription = null,
+                    tint = listOf(FetchTheme.colors.OnHighlight, FetchTheme.colors.Highlight)
+                        .maxBy { contrastRatio(it, shownColor) },
+                    modifier = Modifier.size(FetchTheme.spacing.lg)
+                )
+            }
+        }
+    }
 }
 
 private object StyleFocusKey {

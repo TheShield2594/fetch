@@ -47,6 +47,8 @@ final class YouTubeExtrasModel: ObservableObject {
     private(set) var playlistTitle: String?
     private var captionTask: Task<Void, Never>?
     private var noteTask: Task<Void, Never>?
+    /// The player has gone: a rating or subscription still on its way has nowhere to show its note.
+    private var closed = false
 
     /// [kidsFeed] is the YouTube Kids tab the video came from: its next videos play after it, in order.
     init(video: YouTubeVideoSummary, kids: Bool, kidsFeed: [YouTubeVideoSummary], kit: FetchKit) {
@@ -191,9 +193,15 @@ final class YouTubeExtrasModel: ObservableObject {
         count.formatted(.number.notation(.compactName))
     }
 
+    func close() {
+        closed = true
+    }
+
     func show(note text: String) {
+        guard !closed else { return }
         noteTask?.cancel()
         note = tr(text)
+        PlayerSpeech.announce(tr(text))
         noteTask = Task {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             guard !Task.isCancelled else { return }
@@ -269,7 +277,9 @@ struct YouTubeSaveView: View {
     @State private var holding: Set<String> = []
     /// A change YouTube hasn't answered yet; the rows wait for it.
     @State private var busy = false
-    @State private var message: String?
+    @State private var message: String? { didSet { messages += 1 } }
+    /// Times [message] was set: the same one is said again for each.
+    @State private var messages = 0
     @State private var newTitle = ""
     @State private var privacy = YouTubePrivacies.shared.PRIVATE
 
@@ -317,6 +327,7 @@ struct YouTubeSaveView: View {
         }
         .background(Color.black.opacity(0.92).ignoresSafeArea())
         .onExitCommand(perform: onClose)
+        .announced(message.map { tr($0) } ?? (playlists == nil ? tr("Loading your playlists…") : nil), count: messages)
         .task { await load() }
     }
 
@@ -539,6 +550,7 @@ struct YouTubeAboutView: View {
                     if loadingMore { ProgressView() }
                 } else if failed {
                     Text(tr("Couldn't load the description")).font(.title3)
+                        .announced(tr("Couldn't load the description"))
                     Button(tr("Retry")) { Task { await load() } }
                 } else {
                     Text(tr("Loading…")).font(.title3)

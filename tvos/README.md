@@ -106,7 +106,8 @@ Once signed in, as on the Android TV app:
 - **Spotlight:** while Continue Watching is empty, Home opens on a row of six wide cards from
   its first three catalog rows (titles with a backdrop and logo first, none you've watched). The
   pick changes once a day, and while focus rests on the row it moves to the next card every ten
-  seconds (not with Reduce Motion on).
+  seconds (not with Reduce Motion, VoiceOver or Switch Control on, nor once you've moved along
+  the row yourself).
 - **Ready tonight:** a green dot marks a Continue Watching card whose best source is a cached
   debrid copy found in the last day, so Play starts it at once. Watchlist movies (Trakt's, else
   MDBList's, else the website's) that are ready get a **Ready tonight** row under Continue
@@ -592,6 +593,10 @@ In mpv:
     `TickRow`, `PanelRow`, `ChoiceButton` or `MenuChoice` (`Choices.swift`), not a bare checkmark.
     Text that takes focus only to be scrolled to uses `focusableText()` (`Components.swift`), which
     draws a ring: a plain `focusable()` shows nothing.
+    A message that focus isn't on (an error, "Finding stream source", a wrong PIN) uses
+    `announced(_:)` (`PlayerVoiceOver.swift`), which says it when it appears or changes;
+    `MessageView` already does. Undo after removing from Continue Watching stays 18 seconds with
+    VoiceOver, instead of 6.
   - **Parental guide:** as the video starts, IMDb's parents guide for the title (nudity,
     violence, profanity, alcohol and drugs, frightening scenes, each with how much) shows at the
     top left for five seconds. Off unless the profile turns it on.

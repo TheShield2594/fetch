@@ -399,7 +399,7 @@ struct PosterRow<Item, Card: View>: View {
     }
 }
 
-/// A message in place of content, with an optional retry.
+/// A message in place of content, with an optional retry. VoiceOver announces it.
 struct MessageView: View {
     let message: String
     var retry: (() -> Void)? = nil
@@ -413,5 +413,6 @@ struct MessageView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(60)
+        .announced(tr(message))
     }
 }

@@ -40,6 +40,13 @@ object FetchFocusSpec {
         return Border(border = stroke(), inset = gap, shape = shape)
     }
 
+    /**
+     * How far a ring drawn with a gap reaches past its control. A list that starts or ends with
+     * such a control pads its content by this much, or the list's edge cuts the ring off.
+     */
+    val ringOutset: Dp
+        @Composable @ReadOnlyComposable get() = FetchTheme.focusRing.let { it.innerGap + it.width }
+
     /** The resting hairline that keeps a control's edge visible on a matching surface. */
     @Composable
     @ReadOnlyComposable

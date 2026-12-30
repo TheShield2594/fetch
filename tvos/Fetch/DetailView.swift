@@ -342,6 +342,7 @@ struct DetailView: View {
                 }
                 if let traktError {
                     Text(traktError).font(.caption).foregroundStyle(.red)
+                        .announced(traktError)
                 }
                 if meta.isSeries {
                     seasons(meta)
@@ -1148,6 +1149,7 @@ private struct SimklSheet: View {
                     Text(error).foregroundStyle(.red)
                 }
             }
+            .announced(error)
             .navigationTitle(Text(verbatim: "Simkl"))
             .alert(tr("Remove from %@?", "Simkl"), isPresented: $confirmingRemoval) {
                 Button(tr("Remove"), role: .destructive) { Task { await apply("") } }
@@ -1199,6 +1201,7 @@ private struct ListsSheet: View {
                     Text(error).foregroundStyle(.red)
                 }
             }
+            .announced(error)
             .navigationTitle(title)
         }
     }
@@ -1308,6 +1311,7 @@ private struct ShuffleSheet: View {
                     Text(error).foregroundStyle(.red)
                 }
             }
+            .announced(error)
             .navigationTitle(Text("Shuffle"))
         }
         .task { await load(again: false) }

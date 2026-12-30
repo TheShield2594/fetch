@@ -13,6 +13,7 @@ import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.ui.components.SpecStrip
 import com.fetch.tv.ui.theme.FetchMotion
 
+import com.fetch.tv.ui.components.FetchFocusSpec
 import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.ui.theme.accentBrush
 
@@ -27,7 +28,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -4590,7 +4590,7 @@ private fun PlayerChoiceListDialog(
                 LazyColumn(
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
-                    contentPadding = PaddingValues(top = FetchTheme.spacing.xs)
+                    contentPadding = PaddingValues(vertical = FetchFocusSpec.ringOutset)
                 ) {
                     itemsIndexed(labels) { index, label ->
                         ChoiceItem(
@@ -4625,13 +4625,9 @@ internal fun DialogButton(
             focusedContentColor = if (isPrimary) FetchTheme.colors.OnSecondaryVariant else FetchTheme.colors.Primary
         ),
         border = ButtonDefaults.border(
-            focusedBorder = Border(
-                border = if (isPrimary) {
-                    BorderStroke(FetchTheme.spacing.xxs, FetchTheme.colors.SecondaryVariant)
-                } else {
-                    FetchTheme.focusRing.border()
-                },
-                shape = RoundedCornerShape(FetchTheme.radii.md)
+            focusedBorder = FetchFocusSpec.border(
+                shape = RoundedCornerShape(FetchTheme.radii.md),
+                focusedFill = if (isPrimary) FetchTheme.colors.SecondaryVariant else null
             )
         ),
         shape = ButtonDefaults.shape(RoundedCornerShape(FetchTheme.radii.md)),

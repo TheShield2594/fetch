@@ -47,6 +47,8 @@ struct SourcesView: View {
     @State private var badges: BadgeDisplay?
     /// What a rule from a source's menu changed, or that it couldn't be saved.
     @State private var ruleNotice: String?
+    /// Rules saved or not: the same notice is said again for each.
+    @State private var ruleNotices = 0
     @AppStorage(SourcePlayerChoice.key) private var preferred = SourcePlayerChoice.ask.rawValue
 
     /// A Simple profile's Play has started what it found.
@@ -72,6 +74,8 @@ struct SourcesView: View {
             }
         }
         .navigationTitle(meta.name)
+        .announced(playing == nil ? searchStatus : nil)
+        .announced(ruleNotice, count: ruleNotices)
         .confirmationDialog(
             "Play this source in",
             isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
@@ -176,12 +180,25 @@ struct SourcesView: View {
 
     private var isLive: Bool { store.kit.isLiveChannel(type: meta.type, id: meta.id, videoId: videoId) }
 
+    /// How the search is going, for VoiceOver: not each addon's answer, only looking and how it ended.
+    private var searchStatus: String? {
+        if !finished { return store.isSimple ? tr("Getting it ready…") : tr("Finding stream source") }
+        if store.isSimple {
+            return bestPick == nil && !simpleStarted ? noneFound : nil
+        }
+        let found = answers.reduce(0) { $0 + $1.streams.count }
+        return found == 0 ? noneFound : trCount("%ld sources", found)
+    }
+
+    private var noneFound: String {
+        answers.isEmpty ? tr("None of your addons offer sources for this.") : tr("No addon found a source.")
+    }
+
     /// A Simple profile's Play while the addons answer, or why nothing can play.
     private var simpleView: some View {
         VStack(spacing: 30) {
             if finished && bestPick == nil && !simpleStarted {
-                Text(answers.isEmpty ? tr("None of your addons offer sources for this.") : tr("No addon found a source."))
-                    .font(.title3)
+                Text(noneFound).font(.title3)
                 Button("Back") { dismiss() }
             } else {
                 ProgressView()
@@ -274,8 +291,7 @@ struct SourcesView: View {
                 }
             }
             if finished && answers.allSatisfy({ $0.streams.isEmpty }) {
-                Text(answers.isEmpty ? tr("None of your addons offer sources for this.") : tr("No addon found a source."))
-                    .foregroundStyle(.secondary)
+                Text(noneFound).foregroundStyle(.secondary)
             }
         }
     }
@@ -441,6 +457,7 @@ extension SourcesView {
 
     /// Saves [rule] in the profile's Stream Selection rules on the website and ranks again with it.
     private func add(_ rule: SourceRuleSummary) async {
+        defer { ruleNotices += 1 }
         do {
             if try await store.kit.saveSourceRule(rule) {
                 rank()

@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -54,6 +53,7 @@ import com.fetch.tv.core.streams.BestMatchPreview
 import com.fetch.tv.ui.components.SourceChipItem
 import com.fetch.tv.ui.components.SourceChipStatus
 import com.fetch.tv.ui.components.sourceChipLabel
+import com.fetch.tv.ui.components.FetchFocusSpec
 import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.ui.components.FetchingDots
 import com.fetch.tv.ui.theme.FetchMotion
@@ -335,9 +335,9 @@ private fun PanelButton(
         ),
         shape = ButtonDefaults.shape(shape = shape),
         border = ButtonDefaults.border(
-            focusedBorder = Border(
-                border = FetchTheme.focusRing.border(),
-                shape = shape
+            focusedBorder = FetchFocusSpec.border(
+                shape = shape,
+                focusedFill = if (primary) FetchTheme.colors.Secondary else null
             )
         ),
         scale = ButtonDefaults.scale(focusedScale = 1f)

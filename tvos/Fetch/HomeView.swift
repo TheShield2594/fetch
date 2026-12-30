@@ -28,6 +28,8 @@ struct HomeView: View {
     @StateObject private var heroTrailer = HeroTrailerPlayer()
     /// Home's tab is on screen (and, with [path] empty, Home itself): a hero trailer never plays behind another page.
     @State private var onScreen = false
+    /// The viewer moved along the Spotlight since coming to Home: it no longer moves by itself.
+    @State private var spotlightMoved = false
     /// The card that has focus now, by its hero key; the hero keeps its title after focus leaves
     /// the cards, but its trailer stops.
     @State private var focusedKey: String?
@@ -58,8 +60,8 @@ struct HomeView: View {
     @State private var pinFailed = false
     @State private var removalTimer: Task<Void, Never>?
 
-    /// How long Remove can be undone (the Android TV's `CW_REMOVAL_UNDO_WINDOW_MS`).
-    private static let undoWindowNs: UInt64 = 6_000_000_000
+    /// How long Remove can be undone (the Android TV's `CW_REMOVAL_UNDO_WINDOW_MS`); longer with VoiceOver.
+    private static let undoWindowSeconds = 6
 
     /// The Android TV's `SIMPLE_HOME_CARD_SCALE` (1.4) on the usual 220-point card.
     private static let simpleCardWidth: CGFloat = 308
@@ -162,6 +164,7 @@ struct HomeView: View {
         .onChange(of: store.homeRequests) { _, _ in path = NavigationPath() }
         .onAppear {
             onScreen = true
+            spotlightMoved = false
             // A new visit: a shuffling show's card picks another episode, as on the Android TV.
             store.kit.beginShuffleHomeVisit()
             store.refreshProgress()
@@ -202,8 +205,14 @@ struct HomeView: View {
     private func remove(_ item: ProgressSummary) {
         commitRemoval()
         pendingRemoval = item
+        let seconds = PlayerSpeech.linger(Self.undoWindowSeconds)
         removalTimer = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: Self.undoWindowNs)
+            // Said from here, not the banner: it may be scrolled out of sight. A moment later, or
+            // focus coming back from the closed menu would cut it off.
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            PlayerSpeech.announce(removedText(item) + ". " + tr("Undo"))
+            try? await Task.sleep(nanoseconds: UInt64(seconds - 1) * 1_000_000_000)
             guard !Task.isCancelled else { return }
             commitRemoval()
         }
@@ -225,12 +234,16 @@ struct HomeView: View {
         pendingRemoval = nil
     }
 
+    private func removedText(_ item: ProgressSummary) -> String {
+        item.name.isEmpty ? tr("Removed from Continue Watching") : tr("Removed %@", item.name)
+    }
+
     /// "Removed Title" with Undo, while a removal can be undone.
     @ViewBuilder
     private var undoBanner: some View {
         if let pending = pendingRemoval {
             HStack(spacing: 30) {
-                Text(pending.name.isEmpty ? tr("Removed from Continue Watching") : tr("Removed %@", pending.name))
+                Text(removedText(pending))
                     .font(.headline)
                 Button(tr("Undo"), action: undoRemoval)
             }
@@ -452,7 +465,7 @@ struct HomeView: View {
         let watchingAny: Bool = watching.contains { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
         let titles: [MetaSummary] = watchingAny ? [] : store.kit.spotlight(rows: shownRows(shown))
         if !titles.isEmpty {
-            SpotlightRow(titles: titles, advanceMs: store.kit.spotlightAdvanceMs, focus: { show(HeroTitle($0)) }, unfocus: { unfocus(HeroTitle($0)) }) { meta in
+            SpotlightRow(titles: titles, advanceMs: store.kit.spotlightAdvanceMs, moved: $spotlightMoved, focus: { show(HeroTitle($0)) }, unfocus: { unfocus(HeroTitle($0)) }) { meta in
                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
             }
         }

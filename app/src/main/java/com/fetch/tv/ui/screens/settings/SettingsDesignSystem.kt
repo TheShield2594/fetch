@@ -998,11 +998,9 @@ internal fun SettingsChoiceChip(
             focusedContainerColor = if (selected) FetchTheme.colors.FocusRing.copy(alpha = 0.2f) else FetchTheme.colors.FocusBackground
         ),
         border = CardDefaults.border(
-            border = if (selected) Border(
-                border = FetchTheme.focusRing.border(),
-                shape = RoundedCornerShape(SettingsPillRadius)
-            ) else Border.None,
-            // Thicker than the selection hairline, so focus shows on a selected chip too.
+            // The ring means focus and nothing else: the check marks the picked chip, so both
+            // states show at once (#1742).
+            border = Border.None,
             focusedBorder = Border(
                 border = FetchTheme.focusRing.border(),
                 shape = RoundedCornerShape(SettingsPillRadius)
@@ -1011,14 +1009,28 @@ internal fun SettingsChoiceChip(
         shape = CardDefaults.shape(RoundedCornerShape(SettingsPillRadius)),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(
-                textDirection = label.contentTextDirection()
-            ),
-            color = if (selected || isFocused) FetchTheme.colors.TextPrimary else FetchTheme.colors.TextSecondary,
-            modifier = Modifier.padding(horizontal = FetchTheme.spacing.lg, vertical = FetchTheme.spacing.sm)
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = FetchTheme.spacing.lg, vertical = FetchTheme.spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    // The chip itself already says it is selected.
+                    contentDescription = null,
+                    tint = FetchTheme.colors.TextPrimary,
+                    modifier = Modifier.size(FetchTheme.spacing.lg)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    textDirection = label.contentTextDirection()
+                ),
+                color = if (selected || isFocused) FetchTheme.colors.TextPrimary else FetchTheme.colors.TextSecondary
+            )
+        }
     }
 }
 

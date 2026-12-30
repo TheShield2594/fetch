@@ -116,6 +116,8 @@ struct RatingSheet: View {
     @State private var current: TitleRatingSummary?
     @State private var busy = false
     @State private var message: String?
+    /// Goes up with each failure, so VoiceOver says the same words again.
+    @State private var failures = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 32) {
@@ -141,6 +143,7 @@ struct RatingSheet: View {
             }
             if let message {
                 Text(message).foregroundStyle(.secondary)
+                    .announced(message, count: failures)
             } else if current == nil {
                 ProgressView()
             }
@@ -166,6 +169,7 @@ struct RatingSheet: View {
             // Not read: rating still works, from nothing.
             current = TitleRatingSummary(rating: 0, providers: store.kit.ratingProviders)
             message = tr(error.localizedDescription)
+            failures += 1
         }
     }
 
@@ -176,12 +180,14 @@ struct RatingSheet: View {
             current = try await store.kit.rate(type: type, id: id, name: name, rating: score)
             changed(score)
             message = score > 0 ? tr("Rated %@/10", "\(score)") : tr("Rating removed")
-            try? await Task.sleep(nanoseconds: 800_000_000)
+            // Longer with VoiceOver, so the result is heard before the sheet goes.
+            try? await Task.sleep(nanoseconds: UIAccessibility.isVoiceOverRunning ? 4_000_000_000 : 800_000_000)
             dismiss()
         } catch is CancellationError {
             return
         } catch {
             message = tr(error.localizedDescription)
+            failures += 1
         }
     }
 }
@@ -220,6 +226,7 @@ struct TitleListsSheet: View {
                     Text(error).foregroundStyle(.red)
                 }
             }
+            .announced(error)
             .navigationTitle(Text(verbatim: name))
         }
         .task { await load() }

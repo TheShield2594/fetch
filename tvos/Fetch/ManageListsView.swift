@@ -34,6 +34,7 @@ struct ManageListsView: View {
                     Text(error).foregroundStyle(.red)
                 }
             }
+            .announced(error)
             .navigationTitle(Text("Manage lists"))
         }
         .task { await load() }
@@ -155,6 +156,7 @@ private struct ListEditorView: View {
                     Text(error).foregroundStyle(.red)
                 }
             }
+            .announced(error)
             .navigationTitle(tr(list == nil ? "Create list" : "Edit list"))
         }
     }

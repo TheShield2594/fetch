@@ -16,6 +16,21 @@ internal const val SPOTLIGHT_ITEMS_PER_SOURCE_ROW = 15
 /** While focus rests on the Spotlight untouched, the hero moves to its next card this often. */
 internal const val SPOTLIGHT_ADVANCE_MS = 10_000L
 
+/**
+ * Whether the Spotlight may move focus to its next card by itself (#1745). Never while a screen
+ * reader is on: it would be pulled to another title mid-sentence. And not again on this visit to
+ * Home once the viewer has moved along the row, as they are choosing for themselves.
+ */
+internal fun spotlightMayRotate(fullMotion: Boolean, screenReaderOn: Boolean, viewerMoved: Boolean): Boolean =
+    fullMotion && !screenReaderOn && !viewerMoved
+
+/**
+ * Whether Left or Right takes the viewer to another Spotlight card. Not at either end of the row,
+ * where the key leaves it (for the sidebar) or does nothing.
+ */
+internal fun spotlightKeyChangesCard(index: Int, itemCount: Int, towardsEnd: Boolean): Boolean =
+    if (towardsEnd) index < itemCount - 1 else index > 0
+
 /** A Spotlight pick and the row it came from, which its card opens through. */
 internal data class SpotlightPick(val row: CatalogRow, val item: MetaPreview)
 

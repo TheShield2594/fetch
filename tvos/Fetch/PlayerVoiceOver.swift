@@ -1,9 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// What VoiceOver says about the mpv player. The video is one focusable surface and what's drawn
-/// over it never takes focus, so the surface says it all: the title, where the video is, and what
-/// the remote does. A card that appears by itself (Skip, Up Next) is announced.
+/// What VoiceOver says that nothing on screen has focus to say. In the mpv player the video is one
+/// focusable surface and what's drawn over it never takes focus, so the surface says it all: the
+/// title, where the video is, and what the remote does. A card that appears by itself (Skip, Up
+/// Next) is announced.
 enum PlayerSpeech {
     /// The card Select, Menu or Up answers, as it's heard.
     struct Prompt: Equatable {
@@ -35,6 +36,36 @@ enum PlayerSpeech {
     /// least 15 seconds, as the Android TV's controls with a screen reader (`controlsAutoHideDelayMs`).
     static func linger(_ seconds: Int) -> Int {
         UIAccessibility.isVoiceOverRunning ? max(seconds * 3, 15) : seconds
+    }
+}
+
+/// Says a message that focus isn't on (an error, a search's progress) once it has been up a moment,
+/// and again when it changes. The wait lets the move of focus that often comes with it go first, or
+/// that would cut it off; a message gone by then is never said.
+private struct Announced: ViewModifier {
+    struct Message: Equatable {
+        let text: String?
+        let count: Int
+    }
+
+    let message: Message
+
+    func body(content: Content) -> some View {
+        content.task(id: message) {
+            guard let text = message.text else { return }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            PlayerSpeech.announce(text)
+        }
+    }
+}
+
+extension View {
+    /// Announces [text], already in the Apple TV's language, when it appears or changes (nil:
+    /// nothing). Raise [count] to say the same words again, as for a second wrong PIN. In a long
+    /// list put this on the list, not the row: a row scrolled out of sight says nothing.
+    func announced(_ text: String?, count: Int = 0) -> some View {
+        modifier(Announced(message: Announced.Message(text: text, count: count)))
     }
 }
 

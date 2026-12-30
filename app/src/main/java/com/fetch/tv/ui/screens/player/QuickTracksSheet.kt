@@ -28,6 +28,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
 import com.fetch.tv.domain.model.Subtitle
+import com.fetch.tv.ui.components.FetchFocusSpec
 import com.fetch.tv.ui.theme.FetchTheme
 
 /** A row of the quick audio and subtitles sheet (#772). */
@@ -139,7 +140,7 @@ internal fun QuickTracksSheet(
             LazyColumn(
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm),
-                contentPadding = PaddingValues(bottom = FetchTheme.spacing.sm),
+                contentPadding = PaddingValues(top = FetchFocusSpec.ringOutset, bottom = FetchTheme.spacing.sm),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(items = rows, key = { it.key }) { row ->

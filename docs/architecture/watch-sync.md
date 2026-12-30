@@ -302,7 +302,8 @@ plays, so the rules above are unchanged. A Continue Watching card's Select plays
 resume point, as the TV's card does; **Start from beginning** (on the card, an episode row and the
 title page) starts that one playback at 0 and changes nothing else (the next report sends the new
 position as any playback does). **Remove** on a card waits six seconds for Undo before it calls the
-same `hideFromContinueWatching`; leaving Home in that time removes it at once.
+same `hideFromContinueWatching` (18 with VoiceOver on, as six is too short to hear that it was
+removed and reach Undo, #1755); leaving Home in that time removes it at once.
 Home's New episodes row (`FetchKit.newEpisodes`, shared `NewEpisodes`) only reads Continue Watching's
 Next Up cards that aired in the last week; it holds nothing of its own and plays as the card does.
 A Continue Watching entry also keeps its episode's still (`episodeThumbnail`, from the episode

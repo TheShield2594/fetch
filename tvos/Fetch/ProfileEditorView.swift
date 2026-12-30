@@ -198,6 +198,7 @@ struct ProfileEditorView: View {
                 }
             }
         }
+        .announced(message)
         .navigationTitle(draft.isNew ? tr("Create profile") : tr("Edit profile"))
         .alert("Delete profile?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) {
@@ -469,6 +470,8 @@ struct ProfilePinForm: View {
     @State private var pin = ""
     @State private var confirm = ""
     @State private var message: String?
+    /// Goes up with each OK, so VoiceOver says the same words again.
+    @State private var attempts = 0
     @State private var working = false
     @Environment(\.dismiss) private var dismiss
 
@@ -487,6 +490,7 @@ struct ProfilePinForm: View {
             }
             if let message {
                 Text(message).foregroundStyle(.red).multilineTextAlignment(.center)
+                    .announced(message, count: attempts)
             }
             HStack(spacing: 40) {
                 Button("OK") { Task { await submit() } }.disabled(working)
@@ -510,6 +514,7 @@ struct ProfilePinForm: View {
     }
 
     private func submit() async {
+        attempts += 1
         message = nil
         if mode == .set || mode == .change {
             guard Self.valid(pin) else {

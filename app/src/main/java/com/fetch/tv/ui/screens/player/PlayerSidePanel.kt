@@ -42,6 +42,7 @@ import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
+import com.fetch.tv.ui.components.FetchFocusSpec
 import com.fetch.tv.ui.theme.FetchTheme
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -218,16 +219,19 @@ internal fun playerChoiceRowColors(selected: Boolean) = CardDefaults.colors(
 internal fun playerChoiceRowContentColor(selected: Boolean): Color =
     if (selected) FetchTheme.colors.OnSelectedRow else FetchTheme.colors.Player.TextPrimary
 
-/** The focus ring for a choice row; at rest the row has no outline. */
+/**
+ * The focus ring for a choice row; at rest the row has no outline. Pass whether the row is
+ * [selected]: where the ring would blend into the selected fill, it is drawn a gap outside it.
+ */
 @Composable
-internal fun playerChoiceRowBorder() = CardDefaults.border(
+internal fun playerChoiceRowBorder(selected: Boolean) = CardDefaults.border(
     border = Border(
         border = BorderStroke(FetchTheme.strokes.focus, Color.Transparent),
         shape = RoundedCornerShape(FetchTheme.radii.md)
     ),
-    focusedBorder = Border(
-        border = FetchTheme.focusRing.border(),
-        shape = RoundedCornerShape(FetchTheme.radii.md)
+    focusedBorder = FetchFocusSpec.border(
+        shape = RoundedCornerShape(FetchTheme.radii.md),
+        focusedFill = if (selected) FetchTheme.colors.SelectedRow else null
     )
 )
 
@@ -256,7 +260,7 @@ internal fun PlayerChoiceRow(
             .fillMaxWidth(),
         colors = playerChoiceRowColors(selected = selected),
         shape = CardDefaults.shape(shape = RoundedCornerShape(FetchTheme.radii.md)),
-        border = playerChoiceRowBorder(),
+        border = playerChoiceRowBorder(selected = selected),
         scale = androidx.tv.material3.CardScale.None
     ) {
         Row(

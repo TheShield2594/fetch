@@ -3,7 +3,7 @@ import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 
 const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 
-const prismaMock = { profile: { findUnique: vi.fn(), update: vi.fn() } };
+const prismaMock = { profile: { findUnique: vi.fn(), updateMany: vi.fn() } };
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 vi.mock("../lib/profile.js", () => ({
   resolveProfile: async (request: { profileId?: string }) => {
@@ -26,7 +26,8 @@ describe("calendar feed", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.API_TOKEN = "a-test-token";
-    prismaMock.profile.update.mockResolvedValue({});
+    prismaMock.profile.findUnique.mockReset();
+    prismaMock.profile.updateMany.mockReset().mockResolvedValue({ count: 1 });
     getCalendar.mockResolvedValue([]);
     getSpoilerProtection.mockResolvedValue(true);
   });
@@ -49,7 +50,10 @@ describe("calendar feed", () => {
 
     const response = await (await buildApp()).inject({ method: "POST", url: "/calendar/feed" });
 
-    expect(prismaMock.profile.update).toHaveBeenCalledWith({ where: { id: PROFILE_ID }, data: { calendarFeedGeneration: 1 } });
+    expect(prismaMock.profile.updateMany).toHaveBeenCalledWith({
+      where: { id: PROFILE_ID, calendarFeedGeneration: null },
+      data: { calendarFeedGeneration: 1 },
+    });
     expect(response.json()).toEqual({ enabled: true, path: await feedUrl(1) });
   });
 
@@ -59,7 +63,23 @@ describe("calendar feed", () => {
     const response = await (await buildApp()).inject({ method: "DELETE", url: "/calendar/feed" });
 
     expect(response.statusCode).toBe(204);
-    expect(prismaMock.profile.update).toHaveBeenCalledWith({ where: { id: PROFILE_ID }, data: { calendarFeedGeneration: -2 } });
+    expect(prismaMock.profile.updateMany).toHaveBeenCalledWith({
+      where: { id: PROFILE_ID, calendarFeedGeneration: 2 },
+      data: { calendarFeedGeneration: -2 },
+    });
+  });
+
+  it("retires the address another request has just made, not the one it read first", async () => {
+    prismaMock.profile.findUnique
+      .mockResolvedValueOnce({ calendarFeedGeneration: 2 })
+      .mockResolvedValueOnce({ calendarFeedGeneration: 3 });
+    prismaMock.profile.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    expect((await (await buildApp()).inject({ method: "DELETE", url: "/calendar/feed" })).statusCode).toBe(204);
+    expect(prismaMock.profile.updateMany).toHaveBeenLastCalledWith({
+      where: { id: PROFILE_ID, calendarFeedGeneration: 3 },
+      data: { calendarFeedGeneration: -3 },
+    });
   });
 
   it("serves the profile's calendar as text/calendar, under its account's spoiler setting", async () => {

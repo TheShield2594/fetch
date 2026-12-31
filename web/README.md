@@ -527,7 +527,7 @@ Behind a reverse proxy, everything lives on one address: the website at `/`, the
 
 ```bash
 FETCH_PUBLIC_URL=https://fetch.example.com
-TRUST_PROXY=172.16.0.0/12          # the proxy's address as the api container sees it; see below
+TRUST_PROXY=web,npm                 # the web service, and your proxy's container; see below
 ADDON_REQUIRE_SIGNED_URLS=true     # before the add-on faces the internet
 ```
 
@@ -560,7 +560,7 @@ With one address for everything, the TV only needs that one URL too: type `fetch
 
 There is nothing to set on the `web` service for the domain itself. The web container's server (`apps/web/scripts/server.mjs`) answers whatever `Host` it is given and has no allowlist to configure — so restricting which hostnames reach Fetch is the proxy's job, and Nginx Proxy Manager already does it: it forwards only the domains you have configured as Proxy Hosts. If you want everything else refused rather than falling through to whichever host happens to be first, add a default/catch-all Proxy Host that returns a 404.
 
-Also set `TRUST_PROXY` to the address the `api` container sees Nginx Proxy Manager connect from — its address on the Docker network, not its LAN address. `TRUST_PROXY=172.16.0.0/12` covers the default Docker bridge range and is the usual working answer. Unset, only the `web` container is trusted (`TRUST_PROXY=web`), so a list of your own that doesn't cover it should include it: `TRUST_PROXY=web,10.0.5.2`. Without your proxy in it the api and addon ignore the `X-Forwarded-For` header the proxy sends, so every request looks like it came from the proxy itself: one shared per-address rate-limit budget and one count of wrong passwords for the whole household, and `WEBHOOK_ALLOWED_IPS` can never match. The add-on service reads the same variable: its keyless URLs share one 300/min budget per client address (a signed `/u/` install URL gets its own budget whatever the address), so behind a proxy without `TRUST_PROXY` every Stremio client on an older URL shares one.
+Also set `TRUST_PROXY` to the address the `api` container sees Nginx Proxy Manager connect from — its address on the Docker network, not its LAN address. The simplest is its container name, when it is on the same Docker network: `TRUST_PROXY=web,npm`. A range such as `172.16.0.0/12` works too, but it also covers the gateway Docker passes direct connections on from, so anyone who can reach ports 7000–7002 directly could then choose their own address and get round the limits on wrong passwords. With a range, publish those ports on `127.0.0.1` only, or block them in the firewall. Unset, only the `web` container is trusted (`TRUST_PROXY=web`), so a list of your own that doesn't cover it should include it: `TRUST_PROXY=web,10.0.5.2`. Without your proxy in it the api and addon ignore the `X-Forwarded-For` header the proxy sends, so every request looks like it came from the proxy itself: one shared per-address rate-limit budget and one count of wrong passwords for the whole household, and `WEBHOOK_ALLOWED_IPS` can never match. The add-on service reads the same variable: its keyless URLs share one 300/min budget per client address (a signed `/u/` install URL gets its own budget whatever the address), so behind a proxy without `TRUST_PROXY` every Stremio client on an older URL shares one.
 
 Name the proxy rather than setting `TRUST_PROXY=true`. `true` trusts the whole forwarded chain, and Nginx's `$proxy_add_x_forwarded_for` *appends* to the `X-Forwarded-For` a client sent rather than replacing it — so a client that sends its own header picks its own `request.ip`, which is enough to sidestep the rate limit and to satisfy `WEBHOOK_ALLOWED_IPS` with a Plex server's address it doesn't have. Naming the proxy bounds the trust to the hop you control, which is also why only the `web` container is trusted by default.
 
@@ -594,7 +594,7 @@ fetch.example.com {
 }
 ```
 
-`handle` passes the path on unchanged; `handle_path` would strip the prefix, which also works, since the services answer with or without it. `TRUST_PROXY` is Caddy's address on the Docker network (`172.16.0.0/12` covers the default range).
+`handle` passes the path on unchanged; `handle_path` would strip the prefix, which also works, since the services answer with or without it. `TRUST_PROXY` is Caddy's address on the Docker network (its container name, `TRUST_PROXY=web,caddy`, or a range with the ports published on `127.0.0.1` only).
 
 ### Traefik
 
@@ -637,7 +637,7 @@ tailscale serve --bg --set-path /addon http://127.0.0.1:7001
 tailscale serve --bg http://127.0.0.1:7002
 ```
 
-The api and add-on answer with or without their prefix, so it doesn't matter that `--set-path` strips it. Then set `FETCH_PUBLIC_URL=https://nas.your-tailnet.ts.net`, and `TRUST_PROXY=172.16.0.0/12`: Tailscale connects from the host itself, but Docker hands a connection to a published port on to the container from its bridge gateway (an address such as `172.18.0.1`), not from `127.0.0.1`.
+The api and add-on answer with or without their prefix, so it doesn't matter that `--set-path` strips it. Then set `FETCH_PUBLIC_URL=https://nas.your-tailnet.ts.net`, and `TRUST_PROXY=172.16.0.0/12`: Tailscale connects from the host itself, but Docker hands a connection to a published port on to the container from its bridge gateway (an address such as `172.18.0.1`), not from `127.0.0.1`. That gateway also passes on everyone who connects to ports 7000–7002 directly, and with it trusted they can choose the address Fetch counts their wrong passwords under, so publish the ports on loopback as below unless you trust everyone who can reach them.
 
 Serve only adds the tailnet address: compose still publishes ports 7000–7002 on every interface of the host, which your LAN (and your TVs) use. On a host reachable from the internet, block those ports in its firewall, or publish them on loopback only (`127.0.0.1:7000:7000`, and the same for 7001 and 7002) so that only Tailscale reaches Fetch — a TV then has to be on the tailnet too. Use [Funnel](https://tailscale.com/kb/1223/funnel) instead of Serve only if something outside it needs to, and set `ADDON_REQUIRE_SIGNED_URLS=true` first.
 
@@ -664,7 +664,7 @@ services:
       - fetch
 ```
 
-Then set `FETCH_PUBLIC_URL=https://fetch.example.com`, `TRUST_PROXY=172.16.0.0/12` (cloudflared's address on the Docker network), and `ADDON_REQUIRE_SIGNED_URLS=true`, since the add-on now faces the internet. Pin the `cloudflared` image to a version once it works, as with the Fetch images.
+Then set `FETCH_PUBLIC_URL=https://fetch.example.com`, `TRUST_PROXY=web,cloudflared` (cloudflared's name on the Docker network), and `ADDON_REQUIRE_SIGNED_URLS=true`, since the add-on now faces the internet. Pin the `cloudflared` image to a version once it works, as with the Fetch images.
 
 ## Backup & Restore
 

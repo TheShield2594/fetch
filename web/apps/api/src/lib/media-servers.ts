@@ -297,6 +297,7 @@ type PlexResource = {
   provides?: string;
   clientIdentifier?: string;
   accessToken?: string;
+  owned?: boolean;
   productVersion?: string;
   connections?: { uri?: string; local?: boolean; relay?: boolean }[];
 };
@@ -308,7 +309,7 @@ const plexVersionSupported = (version: string | undefined) => {
 };
 
 /** The first of a server's addresses that answers as that server: local, then remote, then relayed. */
-const reachablePlexAddress = async (profileId: string, scope: OutboundScope, server: PlexResource, token: string) => {
+const reachablePlexAddress = async (profileId: string, scope: OutboundScope, server: PlexResource) => {
   const ordered = [...(server.connections ?? [])].sort(
     (a, b) => Number(!a.local) - Number(!b.local) || Number(!!a.relay) - Number(!!b.relay)
   );
@@ -316,10 +317,11 @@ const reachablePlexAddress = async (profileId: string, scope: OutboundScope, ser
     const address = stripTrailingSlashes(connection.uri ?? "");
     if (!address) continue;
     try {
-      const response = await serverFetch(scope, `${address}/identity`, { headers: plexHeaders(profileId, token) });
+      // Without the token, which goes only to an address that says it is this server.
+      const response = await serverFetch(scope, `${address}/identity`, { headers: plexHeaders(profileId) });
       const identity = (await readJson(response)) as { MediaContainer?: { machineIdentifier?: string } } | null;
       const id = identity?.MediaContainer?.machineIdentifier;
-      if (!id || id === server.clientIdentifier) return address;
+      if (id && id === server.clientIdentifier) return address;
     } catch {
       // Try the next address.
     }
@@ -380,8 +382,10 @@ export const pollPlexLink = async (profileId: string): Promise<PlexLinkPoll> => 
   const userName = account?.username ?? account?.title ?? account?.email ?? "";
   let saved = 0;
   for (const server of supported) {
-    const token = server.accessToken?.trim() || accountToken;
-    const address = await reachablePlexAddress(profileId, scope, server, token);
+    // The account's own token would open everything it has: not for a server someone shared with it.
+    const token = server.accessToken?.trim() || (server.owned ? accountToken : "");
+    if (!token) continue;
+    const address = await reachablePlexAddress(profileId, scope, server);
     if (!address) continue;
     // Listed now so they can be chosen before the first sync; a server that
     // won't list them yet still signs in, and the sync lists them.
@@ -451,6 +455,14 @@ const versionAtLeast = (version: string | undefined, major: number, minor: numbe
   return a > major || (a === major && b >= minor);
 };
 
+/**
+ * One answer for every address that isn't a media server's, whether nothing
+ * is there or something else is: telling them apart would let anyone who can
+ * sign in map the network. What happened is in the log, as the cause.
+ */
+const notAMediaServer = (cause?: unknown) =>
+  Object.assign(new MediaServerError("No media server answered at that address. Check it and try again.", "unreachable"), { cause });
+
 /** Signs a profile in to a Jellyfin or Emby server with a user name and password. */
 export const signInMediaBrowser = async (
   profileId: string,
@@ -462,12 +474,15 @@ export const signInMediaBrowser = async (
   const scope = await outboundScopeForProfile(profileId);
   const root = mediaBrowserApiRoot(provider, address);
 
-  const info = (await readJson(await serverFetch(scope, `${root}/System/Info/Public`))) as {
-    ServerName?: string;
-    Version?: string;
-    Id?: string;
-    ProductName?: string;
-  } | null;
+  type ServerInfo = { ServerName?: string; Version?: string; Id?: string; ProductName?: string };
+  let info: ServerInfo | null;
+  try {
+    info = (await readJson(await serverFetch(scope, `${root}/System/Info/Public`))) as ServerInfo | null;
+  } catch (error) {
+    if (error instanceof MediaServerError && error.kind === "blocked") throw error;
+    throw notAMediaServer(error);
+  }
+  if (!info?.Version) throw notAMediaServer();
   const isJellyfin = info?.ProductName?.toLowerCase().includes("jellyfin") ?? false;
   if (provider === "jellyfin" ? !versionAtLeast(info?.Version, 10, 9) : isJellyfin || !versionAtLeast(info?.Version, 4, 7)) {
     throw new MediaServerError(

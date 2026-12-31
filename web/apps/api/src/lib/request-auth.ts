@@ -45,6 +45,13 @@ declare module "fastify" {
 }
 
 /**
+ * Whether the request came with a read-only access token. The code of a tracker
+ * or media server sign-in under way isn't shown to one: it connects whichever
+ * account it is typed into.
+ */
+export const isReadOnlyToken = (request: FastifyRequest): boolean => request.auth?.kind === "pat" && request.auth.readOnly;
+
+/**
  * Session tokens carry a prefix so `verifyToken` can tell one from a wrong
  * `API_TOKEN` without a database lookup, and so one is recognisable if it
  * ever turns up in a log.

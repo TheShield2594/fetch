@@ -16,6 +16,7 @@ import {
   formatSetupCode,
   generateSetupCode,
   hashSetupCode,
+  oldHashSetupCode,
   isSetupCode,
   MAX_OPEN_SETUP_SHARES,
   normalizeSetupCode,
@@ -123,7 +124,8 @@ const openShareWhere = (now: Date) => ({ revokedAt: null, expiresAt: { gt: now }
 
 /** An open share's contents by its code, or null. */
 const findShareByCode = async (code: string, now = new Date()) => {
-  const row = await prisma.setupShare.findUnique({ where: { codeHash: hashSetupCode(code) } });
+  const byHash = (codeHash: string) => prisma.setupShare.findUnique({ where: { codeHash } });
+  const row = (await byHash(hashSetupCode(code))) ?? (await byHash(oldHashSetupCode(code)));
   if (!row || row.revokedAt || row.expiresAt <= now) return null;
   const json = decryptSecret(SECRET_CONTEXT.setupShareSnapshot, row.snapshot);
   if (!json) return null;

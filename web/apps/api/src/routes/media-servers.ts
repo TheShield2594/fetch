@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { resolveProfile } from "../lib/profile.js";
+import { isReadOnlyToken } from "../lib/request-auth.js";
 import { changeConnectionDetails } from "../lib/connections.js";
 import {
   getPlexLinkPending,
@@ -86,7 +87,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
       listProfileMediaServers(requireProfileId(request)),
       getPlexLinkPending(requireProfileId(request)),
     ]);
-    return { providers: MEDIA_SERVER_PROVIDERS, servers: servers.map(publicServer), plexLink };
+    return { providers: MEDIA_SERVER_PROVIDERS, servers: servers.map(publicServer), plexLink: isReadOnlyToken(request) ? null : plexLink };
   });
 
   app.post("/media-servers/plex/link", SIGN_IN_RATE_LIMIT, async (request, reply) => {

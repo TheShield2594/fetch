@@ -40,6 +40,8 @@ beforeEach(() => {
   for (const m of Object.values(tx)) m.findMany.mockResolvedValue([]);
 });
 
+const { hashSetupCodeUnder } = await import("./setup-share.js");
+
 describe("rotateStoredSecrets (#638)", () => {
   it("moves a profile's synced API keys to the new key, leaving its version alone", async () => {
     const context = SECRET_CONTEXT.profileProviderKeys;
@@ -110,10 +112,11 @@ describe("rotateStoredSecrets (#638)", () => {
       },
     ]);
     await rotateStoredSecrets(OLD, NEW);
-    const data = dataOf<{ code: string; snapshot: string }>(tx.setupShare);
+    const data = dataOf<{ code: string; codeHash: string; snapshot: string }>(tx.setupShare);
     expect(decryptSecretUnder(NEW, SECRET_CONTEXT.setupShareCode, data.code)).toBe("ABCDEFGHJKMN");
     expect(decryptSecretUnder(NEW, SECRET_CONTEXT.setupShareSnapshot, data.snapshot)).toBe("{\"addons\":[]}");
-    expect(data).not.toHaveProperty("codeHash");
+    // What the link is found by moves too, or it would stop opening.
+    expect(data.codeHash).toBe(hashSetupCodeUnder(NEW, "ABCD-EFGH-JKMN"));
   });
 
   it("moves only open shared setups and deletes the rest, so a removed unreadable one can't block it", async () => {

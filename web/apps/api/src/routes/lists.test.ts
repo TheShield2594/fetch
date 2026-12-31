@@ -82,6 +82,7 @@ vi.mock("../lib/list-links.js", async () => {
     isListLinkProvider: actual.isListLinkProvider,
     summarizeListLink: actual.summarizeListLink,
     ListLinkError: actual.ListLinkError,
+    listLinkErrorMessage: actual.listLinkErrorMessage,
     linkList: (...args: unknown[]) => listLinks.linkList(...args),
     unlinkList: (...args: unknown[]) => listLinks.unlinkList(...args),
     listLinkTargets: (...args: unknown[]) => listLinks.listLinkTargets(...args),

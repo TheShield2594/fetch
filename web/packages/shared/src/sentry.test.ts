@@ -39,6 +39,9 @@ describe("scrubSentryEvent (#636)", () => {
     const event = scrubSentryEvent({
       request: {
         headers: {
+          "x-profile-token": "t",
+          "X-Target-Profile-Token": "t",
+          "x-pairing-secret": "s",
           Authorization: "Bearer t",
           cookie: "s=1",
           "x-webhook-secret": "w",

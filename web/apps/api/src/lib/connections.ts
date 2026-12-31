@@ -118,6 +118,25 @@ export const changeConnectionDetails = async <D>(id: string, change: (current: D
     return next;
   });
 
+/**
+ * Replaces a connection's credentials, or with null deletes it, if they are
+ * still the ones `isCurrent` recognises: with the row locked, so an answer that
+ * took a while can't undo a disconnect or a new sign-in made meanwhile.
+ */
+export const replaceCredentials = async <C>(id: string, isCurrent: (stored: C) => boolean, next: C | null): Promise<boolean> =>
+  prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT id FROM "ProfileConnection" WHERE id = ${id}::uuid FOR UPDATE`;
+    const row = await tx.profileConnection.findUnique({ where: { id } });
+    const stored = row && fromRow<C, unknown>(row).credentials;
+    if (!stored || !isCurrent(stored)) return false;
+    if (next === null) await tx.profileConnection.delete({ where: { id } });
+    else {
+      const credentials = encryptSecret(SECRET_CONTEXT.profileConnectionCredentials, JSON.stringify(next));
+      await tx.profileConnection.update({ where: { id }, data: { credentials } });
+    }
+    return true;
+  });
+
 export const deleteConnection = async (
   profileId: string,
   provider: ConnectionProvider,

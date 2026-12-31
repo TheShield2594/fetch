@@ -2,9 +2,8 @@ import { randomInt } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import type { FastifyRequest } from "fastify";
 import { prisma } from "./prisma.js";
-import { hashSecret } from "./device-token.js";
 import { normalizeManifestUrl } from "./addon-manifest.js";
-import { decryptSecret, SECRET_CONTEXT } from "./secret-box.js";
+import { decryptSecret, SECRET_CONTEXT, secretLookupKey } from "./secret-box.js";
 
 /**
  * Ask a helper. The person at a TV presses Get help and reads out a short code;
@@ -42,7 +41,8 @@ export const normalizeHelpCode = (raw: string): string => raw.toUpperCase().repl
 /** `ABC-DEF`, the way the TV and the website show it. */
 export const formatHelpCode = (code: string): string => `${code.slice(0, 3)}-${code.slice(3)}`;
 
-export const hashHelpCode = (code: string): string => hashSecret(`help:${normalizeHelpCode(code)}`);
+/** What a session is found by: under the server's key, as six characters are quickly searched without one. */
+export const hashHelpCode = (code: string): string => secretLookupKey("HelpSession.codeHash", normalizeHelpCode(code));
 
 /** Open: not stopped and not past its hour. */
 export const isOpen = (session: { endedAt: Date | null; expiresAt: Date }, now: Date = new Date()): boolean =>

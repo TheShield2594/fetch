@@ -22,6 +22,7 @@
  */
 import { pathToFileURL } from "node:url";
 import { deriveAddonKey } from "@fetch/shared";
+import { printable } from "./lib/printable.js";
 import { prisma } from "./lib/prisma.js";
 import {
   clearProfilePin,
@@ -122,7 +123,7 @@ const listAccounts = async (out: (line: string) => void) => {
   for (const account of accounts) {
     out(`${account.username}${account.isAdmin ? " (admin)" : ""}${account.totpSecret ? " [2FA]" : ""}`);
     for (const profile of account.profiles) {
-      out(`  ${profile.name}${profile.pinHash ? " [PIN]" : ""}  ${profile.id}`);
+      out(`  ${printable(profile.name)}${profile.pinHash ? " [PIN]" : ""}  ${profile.id}`);
     }
   }
 };
@@ -185,17 +186,17 @@ const clearPin = async (target: string | undefined, accountName: string | undefi
   });
   if (matches.length === 0) throw new UsageError(`No profile matches "${target}". Run "fetch accounts" to list them.`);
   if (matches.length > 1) {
-    const where = matches.map((profile) => `  ${profile.name} (${profile.account?.username ?? "no account"})  ${profile.id}`);
+    const where = matches.map((profile) => `  ${printable(profile.name)} (${profile.account?.username ?? "no account"})  ${profile.id}`);
     throw new UsageError(`More than one profile matches "${target}". Use its id, or add --account:\n${where.join("\n")}`);
   }
   const profile = matches[0]!;
   if (!profile.pinHash) {
-    out(`${profile.name} has no PIN. Nothing to do.`);
+    out(`${printable(profile.name)} has no PIN. Nothing to do.`);
     return;
   }
   await clearProfilePin(profile.id);
   if (profile.accountId) await recordAccountEvent(profile.accountId, "pin_cleared", { detail: `${profile.name}, from the server` });
-  out(`Removed the PIN from ${profile.name}. Set a new one in Settings → Profile.`);
+  out(`Removed the PIN from ${printable(profile.name)}. Set a new one in Settings → Profile.`);
 };
 
 const rotateKey = async (oldKey: string | undefined, newKey: string | undefined, out: (line: string) => void) => {
@@ -218,7 +219,7 @@ const rotateKey = async (oldKey: string | undefined, newKey: string | undefined,
     report = await rotateStoredSecrets(oldKey, newKey);
   } catch (error) {
     if (error instanceof RotationError) {
-      const list = error.unreadable.map((label) => `  ${label}`).join("\n");
+      const list = error.unreadable.map((label) => `  ${printable(label)}`).join("\n");
       throw new UsageError(list ? `${error.message}\n${list}` : error.message);
     }
     throw error;

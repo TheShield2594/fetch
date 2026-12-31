@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { resolveProfile } from "../lib/profile.js";
+import { isReadOnlyToken } from "../lib/request-auth.js";
 import {
   disconnectMdbList,
   getMdbListStatus,
@@ -40,7 +41,10 @@ const keyBodySchema = {
 const mdbListRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.get("/mdblist/status", async (request) => getMdbListStatus(requireProfileId(request)));
+  app.get("/mdblist/status", async (request) => {
+    const status = await getMdbListStatus(requireProfileId(request));
+    return isReadOnlyToken(request) ? { ...status, pending: null } : status;
+  });
 
   app.post("/mdblist/device", SIGN_IN_RATE_LIMIT, async (request, reply) => {
     if (!isMdbListConfigured()) {

@@ -224,6 +224,7 @@ body:
         Required if the app crashes or force closes. Crash reports without logs will be closed.
         For other bug reports, logs are optional but still helpful.
         Include a short snippet from around the time the bug happens.
+        **Issues are public.** Before pasting, remove addon, stream and server addresses, API keys, tokens and passwords: a log can hold them, and an addon's address often contains a key.
       render: shell
       placeholder: |
         adb logcat -d | tail -n 300

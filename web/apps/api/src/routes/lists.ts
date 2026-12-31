@@ -5,8 +5,7 @@ import { prisma } from "../lib/prisma.js";
 import { COPY_TOO_LONG_RESPONSE, hasMostLists, MAX_COPIED_ITEMS, TOO_MANY_LISTS_RESPONSE } from "../lib/list-limits.js";
 import { backfillMissingMetadata, rememberClientMetadata, syncMetadata, upsertMetadata } from "../lib/metadata.js";
 import { getTmdb } from "../lib/tmdb-client.js";
-import { MdbListError } from "../lib/mdblist.js";
-import { isTmdbNotConfiguredError, rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
+import { rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
 import { mapWithConcurrency } from "../lib/concurrency.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { markDeprecated } from "../lib/deprecation.js";
@@ -23,6 +22,7 @@ import {
   pushListLinkChange,
   pushListLinkRename,
   summarizeListLink,
+  listLinkErrorMessage,
   syncListLink,
   unlinkList,
 } from "../lib/list-links.js";
@@ -488,8 +488,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   const sendLinkError = (request: FastifyRequest, reply: FastifyReply, error: unknown) => {
     if (error instanceof ListLinkError) return reply.code(error.status).send({ error: error.message });
     request.log.warn({ err: error }, "list link request failed");
-    const written = error instanceof MdbListError || isTmdbNotConfiguredError(error);
-    return reply.code(502).send({ error: written ? error.message : "The service didn't answer. Try again in a moment." });
+    return reply.code(502).send({ error: listLinkErrorMessage(error) });
   };
 
   const linkTargetOptions = { schema: { params: providerParamsSchema } };

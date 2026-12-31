@@ -44,6 +44,12 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **RPDB posters stay out of Stremio addon addresses that have no key.** The poster address holds your RPDB key, and anyone could open those addresses.
 - **More limits on what one account can ask of the server.** Searches, title pages, AI picks, list copies and tracker syncs have a rate limit, a profile can have 500 lists, and requests that never finish arriving are dropped.
 - **A setup link you turn off is deleted,** with the copy of your setup it held. Expired ones go too.
+- **A leaked database copy no longer gives away help and setup codes,** which are now stored under the server's key. Help codes made before the update stop working; make a new one.
+- **Fetch checks more before it sends a key anywhere.** A Plex token goes only to an address that says it is that server, a generated picture's link can't lead to your home network, and more cloud and private addresses are refused.
+- **An address with a user name and password in it is refused** for AI providers, notifications, addons and badge packs. It never worked, and the failure put it in the server's log.
+- **A Stremio catalog you turn off stops being served,** instead of only leaving the list. An AI one could still cost money.
+- **Turning a shared link off always sticks,** even when it is replaced at the same moment, and disconnecting MDBList can't be undone by a refresh that was under way.
+- **A failed list sync, or a media server address that doesn't work, no longer repeats what the other server said.** The details are in the log. Read-only access tokens don't see sign-in codes, and error reports leave out profile and pairing keys.
 - **Saved keys stay on the server.** AI provider keys in other headers or in the address are masked, a notification channel's token isn't sent to a new address, and a read-only access token can no longer connect a Trakt account.
 
 ## [2.0.0-beta.8] - 2026-12-27

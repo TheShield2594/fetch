@@ -997,21 +997,23 @@ describe("the index.html preload", () => {
   it("is what the Shelf claims, even with the Shelf's abort signal", async () => {
     window.localStorage.setItem("fetch_session_id", "session-1");
     window.localStorage.setItem("fetch_profile_id", "p1");
+    // In the order asked: what Up next leads with, then the shell's two, then the rest (#1735).
     const bodies: [string, unknown][] = [
-      ["/lists?fields=summary", { lists: [] }],
-      ["/lists/items", { items: [] }],
+      ["/playback", { playback: [] }],
       ["/series/progress", { progress: [] }],
       ["/checkin", { checkin: null }],
-      ["/watch/history?limit=1&offset=0", { history: [], hasMore: false }],
-      ["/playback", { playback: [] }],
+      ...SHELL.map((path): [string, unknown] => [path, {}]),
+      ["/lists/items", { items: [] }],
+      ["/lists?fields=summary", { lists: [] }],
       ["/watch/titles", { movies: [], series: [] }],
+      ["/watch/history?limit=1&offset=0", { history: [], hasMore: false }],
     ];
     fetchMock.mockImplementation(async (url: string) =>
       json(bodies.find(([path]) => url.endsWith(path))?.[1] ?? {}),
     );
 
     new Function(preloadScript())();
-    expect(fetchMock).toHaveBeenCalledTimes(SHELL.length + bodies.length);
+    expect(fetchMock).toHaveBeenCalledTimes(bodies.length);
 
     // What ShelfPage's `load` asks for.
     const signal = new AbortController().signal;
@@ -1029,7 +1031,7 @@ describe("the index.html preload", () => {
 
     // All answered by the preload: no second request for any.
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(
-      [...SHELL, ...bodies.map(([path]) => path)].map((path) => `${runtimeConfig.getApiBase()}${path}`),
+      bodies.map(([path]) => `${runtimeConfig.getApiBase()}${path}`),
     );
   });
 

@@ -839,6 +839,71 @@ describe("ShelfPage", () => {
       expect(within(section).getByText("Understudy")).toBeInTheDocument();
     });
 
+    // #1735: the lead is the page's largest picture, and the library its slowest answer.
+    it("is drawn before the library answers on a first visit, which is said to be loading", async () => {
+      let answer!: (value: { items: ListItemWithMeta[] }) => void;
+      getAllListItems.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      getPlayback.mockResolvedValue({ playback: [paused()] });
+      renderShelf();
+
+      expect(await screen.findByText("Understudy")).toBeInTheDocument();
+      expect(screen.getByText("Loading your library…")).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: /^Library/ })).toBeNull();
+
+      answer({ items: [item("tt2", "Nightjar")] });
+      expect(await screen.findByText("Nightjar")).toBeInTheDocument();
+      expect(screen.queryByText("Loading your library…")).toBeNull();
+      expect(screen.getByText("Understudy")).toBeInTheDocument();
+    });
+
+    it("waits for the library when one of its own questions failed", async () => {
+      let answer!: (value: { items: ListItemWithMeta[] }) => void;
+      getAllListItems.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      getPlayback.mockResolvedValue({ playback: [paused()] });
+      getSeriesProgress.mockRejectedValue(new Error("nope"));
+      renderShelf();
+
+      await waitFor(() => expect(getSeriesProgress).toHaveBeenCalled());
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(screen.queryByText("Understudy")).toBeNull();
+
+      answer({ items: [] });
+      expect(await screen.findByText("Understudy")).toBeInTheDocument();
+    });
+
+    it("stays, with the error, when the library then fails, and says nothing about an empty one", async () => {
+      let fail!: (error: Error) => void;
+      getAllListItems.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+      getPlayback.mockResolvedValue({ playback: [paused()] });
+      renderShelf();
+      expect(await screen.findByText("Understudy")).toBeInTheDocument();
+
+      fail(new Error("API down"));
+      expect(await screen.findByText("Couldn't load your shelf. Try again in a moment.")).toBeInTheDocument();
+      expect(screen.getByText("Understudy")).toBeInTheDocument();
+      expect(screen.queryByText("Loading your library…")).toBeNull();
+      expect(screen.queryByRole("region", { name: /^Library/ })).toBeNull();
+      expect(screen.queryByText("Nothing on the shelf yet")).toBeNull();
+    });
+
+    it("doesn't bring back a title marked watched before the library answered", async () => {
+      const user = userEvent.setup();
+      let answer!: (value: { items: ListItemWithMeta[] }) => void;
+      getAllListItems.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      getPlayback.mockResolvedValueOnce({ playback: [paused()] });
+      renderShelf();
+      await user.click(await screen.findByRole("button", { name: "Mark watched: Understudy" }));
+      await user.click(await screen.findByRole("button", { name: "Just now" }));
+      await waitFor(() => expect(logWatch).toHaveBeenCalled());
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Up next" })).toBeNull());
+
+      answer({ items: [item("tt2", "Nightjar")] });
+      expect(await screen.findByText("Nightjar")).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
+    });
+
     it("keeps the shelf up when resume points fail to load", async () => {
       getListItems.mockResolvedValue({ items: [item("tt2", "Nightjar")] });
       getPlayback.mockRejectedValue(new Error("nope"));

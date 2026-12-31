@@ -26,15 +26,17 @@ export type AddonHandler<R extends RouteGenericInterface> = RouteHandlerMethod<
  * that exists at only some of the addresses.
  */
 export type AddonRouter = {
-  get: <R extends RouteGenericInterface>(path: string, handler: AddonHandler<R>) => void;
+  /** `maxPerMinute` gives a route a tighter limit than the global one, for a request that makes many of the API. */
+  get: <R extends RouteGenericInterface>(path: string, handler: AddonHandler<R>, maxPerMinute?: number) => void;
   post: <R extends RouteGenericInterface>(path: string, handler: AddonHandler<R>) => void;
 };
 
 export const addonRouter = (app: FastifyInstance): AddonRouter => ({
-  get: (path, handler) => {
-    app.get(path, handler);
-    app.get(`${PROFILE_ROUTE_PREFIX}${path}`, handler);
-    app.get(`${SIGNED_PROFILE_ROUTE_PREFIX}${path}`, handler);
+  get: (path, handler, maxPerMinute) => {
+    const options = maxPerMinute ? { config: { rateLimit: { max: maxPerMinute, timeWindow: "1 minute" } } } : {};
+    app.get(path, options, handler);
+    app.get(`${PROFILE_ROUTE_PREFIX}${path}`, options, handler);
+    app.get(`${SIGNED_PROFILE_ROUTE_PREFIX}${path}`, options, handler);
   },
   post: (path, handler) => {
     app.post(path, handler);

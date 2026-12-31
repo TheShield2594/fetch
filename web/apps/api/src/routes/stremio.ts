@@ -232,7 +232,8 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
     });
     const validListIds = new Set(userLists.map((l) => l.id));
 
-    const enabled = (body.enabledCatalogs as unknown[]).filter((c): c is string => {
+    // Each once, so what is stored is at most the known catalogs and the profile's own lists.
+    const enabled = [...new Set(body.enabledCatalogs as unknown[])].filter((c): c is string => {
       if (typeof c !== "string") return false;
       if (ALL_ADDON_CATALOGS.includes(c)) return true;
       const listId = parseListCatalogId(c);

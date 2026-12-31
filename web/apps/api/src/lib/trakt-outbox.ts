@@ -184,6 +184,40 @@ export const isQueuedPlay = (play: QueuedPlay, entry: HistoryEntry): boolean => 
   return Math.abs(Date.parse(entry.watched_at) - play.watchedAt.getTime()) <= PLAY_MATCH_MS;
 };
 
+const playKey = (kind: string, idSource: string, id: unknown, season: unknown, episode: unknown, slot: number) =>
+  kind === "movie" ? `movie|${idSource}|${String(id)}|${slot}` : `episode|${idSource}|${String(id)}|${String(season)}|${String(episode)}|${slot}`;
+
+/**
+ * Finds the queued plays a history entry could be, by title, episode and time,
+ * for `isQueuedPlay` to decide on. A profile can hold thousands of cancelled
+ * adds and tens of thousands of history entries; comparing each with each would
+ * hold up the whole server.
+ */
+const indexPlays = <T extends QueuedPlay>(plays: T[]): ((entry: HistoryEntry, kind: "movie" | "episode") => T[]) => {
+  const byKey = new Map<string, T[]>();
+  for (const play of plays) {
+    const ids = play.imdbId && play.itemType && play.watchedAt ? externalIdsFor(play.imdbId, TRAKT_ID_SOURCES) : null;
+    if (!ids) continue;
+    const slot = Math.floor(play.watchedAt!.getTime() / PLAY_MATCH_MS);
+    for (const [source, id] of Object.entries(ids)) {
+      const key = playKey(play.itemType!, source, id, play.season, play.episode, slot);
+      const list = byKey.get(key);
+      if (list) list.push(play);
+      else byKey.set(key, [play]);
+    }
+  }
+  return (entry, kind) => {
+    if (byKey.size === 0 || !entry.watched_at) return [];
+    const item = kind === "movie" ? (entry as TraktMovieHistoryPayload).movie : (entry as TraktEpisodeHistoryPayload).show;
+    const episode = kind === "episode" ? (entry as TraktEpisodeHistoryPayload).episode : undefined;
+    const slot = Math.floor(Date.parse(entry.watched_at) / PLAY_MATCH_MS);
+    // A slot is as long as the match window, so a match is in this one or beside it.
+    return Object.entries(item?.ids ?? {}).flatMap(([source, id]) =>
+      [slot - 1, slot, slot + 1].flatMap((at) => byKey.get(playKey(kind, source, id, episode?.season, episode?.number, at)) ?? [])
+    );
+  };
+};
+
 /**
  * What a history import of this sign-in must leave alone while queued changes
  * are on their way: plays waiting to come off Trakt, plays taken off it lately
@@ -204,13 +238,12 @@ export const loadTraktImportSkips = async (
   });
   if (!rows?.length) return { skips: () => false };
   const removing = new Set(rows.flatMap((row) => (row.action === "remove" ? row.historyIds.map(String) : [])));
-  const cancelled = rows.filter((row) => row.action === "add");
+  const cancelled = indexPlays(rows.filter((row) => row.action === "add"));
   return {
     skips: (entry, kind) =>
       (entry.id != null && removing.has(String(entry.id))) ||
-      cancelled.some(
+      cancelled(entry, kind).some(
         (row) =>
-          row.itemType === kind &&
           isQueuedPlay(row, entry) &&
           // A play Trakt held before the add was sent is someone else's.
           !(entry.id != null && row.historyIds.some((id) => String(id) === String(entry.id)))

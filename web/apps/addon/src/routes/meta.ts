@@ -9,6 +9,9 @@ import { resolveProfileScope } from "../lib/profile.js";
 import { loadSeriesVideos } from "../lib/series-videos.js";
 import type { AddonRouter } from "../lib/router.js";
 
+/** One of these asks the API four or five things, out of a budget every addon user shares. */
+const META_MAX_PER_MINUTE = 120;
+
 /**
  * A title's detail page: the API's own metadata, with the RPDB poster swapped
  * in and the description withheld when spoiler protection says so.
@@ -114,5 +117,5 @@ export const registerMetaRoute = (routes: AddonRouter): void => {
     if (type === "series") meta.videos = videos;
 
     return reply.send({ meta });
-  });
+  }, META_MAX_PER_MINUTE);
 };

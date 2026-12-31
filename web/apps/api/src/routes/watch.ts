@@ -6,6 +6,7 @@ import { resolveProfile } from "../lib/profile.js";
 import { recordWatchEvent } from "../lib/watch-event.js";
 import { SAME_FINISH_WINDOW_MS, findWatchBetween } from "../lib/playback.js";
 import { getDroppedSeriesIds } from "../lib/dropped-shows.js";
+import { MAX_NOTE_LENGTH } from "../lib/import-validation.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { stringParams, stringQuery, uuidSchema, parsedFields, optionalBody } from "../lib/request-schema.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
@@ -31,7 +32,6 @@ import { requireProfileId } from "../lib/request-profile.js";
  * that write one used to disagree about this: `POST /watch` trimmed it and
  * `PATCH /watch/:eventId` took whatever arrived.
  */
-const MAX_NOTE_LENGTH = 2_000;
 const noteTooLongMessage = `note must be at most ${MAX_NOTE_LENGTH.toLocaleString("en-US")} characters`;
 
 /**

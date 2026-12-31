@@ -32,6 +32,19 @@ beforeEach(() => {
 });
 
 describe("encodeCover (#1647)", () => {
+  it("takes the picture formats a browser makes, and never draws an SVG or anything else", async () => {
+    const source = sharp(await png(60, 60));
+    for (const format of ["jpeg", "png", "webp", "gif", "avif"] as const) {
+      expect((await encodeCover(await source.clone().toFormat(format).toBuffer(), "SQUARE", "upload")).width).toBe(512);
+    }
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="60" height="60"/></svg>');
+    // sharp itself reads both of these.
+    expect((await sharp(svg).metadata()).format).toBe("svg");
+    for (const other of [svg, await source.clone().tiff().toBuffer(), Buffer.from("ftyp"), Buffer.alloc(3)]) {
+      await expect(encodeCover(other, "SQUARE", "upload")).rejects.toThrow("isn't an image the website can use");
+    }
+  });
+
   it("crops any image to its tile's size as a JPEG", async () => {
     for (const shape of ["POSTER", "LANDSCAPE", "SQUARE"] as const) {
       const cover = await encodeCover(await png(1200, 700, true), shape, "upload");

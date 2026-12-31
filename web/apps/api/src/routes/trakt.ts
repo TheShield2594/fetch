@@ -1,6 +1,6 @@
 import { READ_ONLY_TOKEN_RESPONSE } from "../lib/auth.js";
 import { ItemType, ListItemType, MetadataType } from "@prisma/client";
-import type { FastifyPluginAsync, RouteHandlerMethod } from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest, RouteHandlerMethod } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { getTmdb } from "../lib/tmdb-client.js";
@@ -74,23 +74,36 @@ const readCookie = (header: string | undefined, name: string): string | undefine
 // profile's import doesn't hold up another's.
 const importsInProgress = new Set<string>();
 
+/** The same for "Sync now": a second one would only repeat the first's work, and wait for it to do so. */
+const pollsInProgress = new Set<string>();
+
 /**
- * Refuses a second import while one is running, and releases the flag however
- * the first ends — a failed import must not lock the route until restart.
+ * Refuses a second run while the profile has one going, and releases the flag
+ * however the first ends — a failed import must not lock the route until restart.
  */
+const runAlone = async <T>(
+  running: Set<string>,
+  busyMessage: string,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  work: () => Promise<T>
+): Promise<T | FastifyReply> => {
+  const owner = requireProfileId(request);
+  if (running.has(owner)) return reply.code(409).send({ error: busyMessage });
+  running.add(owner);
+  try {
+    return await work();
+  } finally {
+    running.delete(owner);
+  }
+};
+
 const withImportLock =
   (handler: RouteHandlerMethod): RouteHandlerMethod =>
-  async function (request, reply) {
-    const owner = requireProfileId(request);
-    if (importsInProgress.has(owner)) {
-      return reply.code(409).send({ error: "A Trakt import is already running. Wait for it to finish." });
-    }
-    importsInProgress.add(owner);
-    try {
-      return await handler.call(this, request, reply);
-    } finally {
-      importsInProgress.delete(owner);
-    }
+  function (request, reply) {
+    return runAlone(importsInProgress, "A Trakt import is already running. Wait for it to finish.", request, reply, async () =>
+      handler.call(this, request, reply)
+    );
   };
 
 // Each profile connects its own Trakt account, as in the TV app, so every
@@ -552,24 +565,26 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
   // from the last poll — the way to recover history an earlier windowed sync
   // never imported, without disconnecting and reconnecting the account.
   const pollOptions = { ...optionalBody(pollBodySchema), preHandler: resolveProfile };
-  app.post<{ Body: { full?: boolean } }>("/trakt/poll", pollOptions, async (request, reply) => {
-    try {
-      const { full } = request.body;
-      const profileId = requireProfileId(request);
-      const history = await pollTraktHistory(request.log, profileId, { full: full === true });
-      const watchlist = await syncTraktWatchlist(request.log, profileId);
-      // History and watchlist are committed by now; resume points failing to come in is
-      // reported beside them rather than turning the whole poll into a 500.
-      const playback = await syncTraktPlayback(request.log, profileId).catch((error: unknown) => {
-        request.log.error(error, "Trakt playback sync failed");
-        return { fetched: 0, resumePoints: 0, removedFromTrakt: 0, error: "Trakt playback sync failed" };
-      });
-      return reply.code(200).send({ ...history, watchlist, playback });
-    } catch (error) {
-      request.log.error(error, "Trakt poll failed");
-      return reply.code(500).send({ error: "Trakt poll failed" });
-    }
-  });
+  app.post<{ Body: { full?: boolean } }>("/trakt/poll", pollOptions, async (request, reply) =>
+    runAlone(pollsInProgress, "A Trakt sync is already running. Wait for it to finish.", request, reply, async () => {
+      try {
+        const { full } = request.body;
+        const profileId = requireProfileId(request);
+        const history = await pollTraktHistory(request.log, profileId, { full: full === true });
+        const watchlist = await syncTraktWatchlist(request.log, profileId);
+        // History and watchlist are committed by now; resume points failing to come in is
+        // reported beside them rather than turning the whole poll into a 500.
+        const playback = await syncTraktPlayback(request.log, profileId).catch((error: unknown) => {
+          request.log.error(error, "Trakt playback sync failed");
+          return { fetched: 0, resumePoints: 0, removedFromTrakt: 0, error: "Trakt playback sync failed" };
+        });
+        return reply.code(200).send({ ...history, watchlist, playback });
+      } catch (error) {
+        request.log.error(error, "Trakt poll failed");
+        return reply.code(500).send({ error: "Trakt poll failed" });
+      }
+    })
+  );
 };
 
 export default traktRoutes;

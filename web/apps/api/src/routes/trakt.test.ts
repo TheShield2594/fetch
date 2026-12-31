@@ -320,6 +320,22 @@ describe("POST /trakt/poll", () => {
     traktClientMock.syncTraktWatchlist.mockResolvedValue({ added: 0 });
   });
 
+  it("refuses a second sync while the profile's first is running", async () => {
+    let finish = () => {};
+    traktClientMock.syncTraktPlayback.mockResolvedValue({ fetched: 0, resumePoints: 0, removedFromTrakt: 0 });
+    traktClientMock.pollTraktHistory.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve({}))));
+    const app = await buildApp();
+    const poll = () => app.inject({ method: "POST", url: "/trakt/poll", payload: { full: true } });
+
+    const running = poll();
+    await vi.waitFor(() => expect(traktClientMock.pollTraktHistory).toHaveBeenCalledTimes(1));
+    void running.then(() => undefined);
+    expect((await poll()).statusCode).toBe(409);
+    finish();
+    expect((await running).statusCode).toBe(200);
+    expect((await poll()).statusCode).toBe(200);
+  });
+
   it("reports resume points beside the history and watchlist", async () => {
     traktClientMock.syncTraktPlayback.mockResolvedValue({ fetched: 3, resumePoints: 2, removedFromTrakt: 1 });
     const app = await buildApp();

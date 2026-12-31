@@ -19,8 +19,12 @@ export type WatchEventInput = {
   plays?: number;
 };
 
-const dedupKey =(type: WatchEventType, matchId: string, season: number | null, episode: number | null) =>
-  `${type}:${matchId}:${season ?? "null"}:${episode ?? "null"}`;
+/**
+ * A title (and episode) on one UTC day. The day is in the key, not looked for
+ * among the title's plays: a file can hold 200,000 plays of one title.
+ */
+const dedupKey = (type: WatchEventType, matchId: string, season: number | null, episode: number | null, watchedAt: Date) =>
+  `${type}:${matchId}:${season ?? "null"}:${episode ?? "null"}:${watchEventDayWindow(watchedAt).gte.getTime()}`;
 
 /**
  * Bulk dedup-then-create for CSV/export imports that can carry thousands of rows.
@@ -77,14 +81,14 @@ export async function batchUpsertWatchEvents(
   });
   const storedPlays = new Map(existing.map((row) => [row.id, row.plays]));
 
-  type Candidate = { id: string; watchedAt: Date };
-  const bucket = new Map<string, Candidate[]>();
+  /** The ids of the rows on each title and day: stored ones, or the one this batch creates (`new:<index>`). */
+  const bucket = new Map<string, string[]>();
   for (const row of existing) {
     const matchId = row.type === WatchEventType.episode ? (row.seriesImdbId ?? row.imdbId) : row.imdbId;
-    const key = dedupKey(row.type, matchId, row.season, row.episode);
+    const key = dedupKey(row.type, matchId, row.season, row.episode, row.watchedAt);
     const list = bucket.get(key);
-    if (list) list.push({ id: row.id, watchedAt: row.watchedAt });
-    else bucket.set(key, [{ id: row.id, watchedAt: row.watchedAt }]);
+    if (list) list.push(row.id);
+    else bucket.set(key, [row.id]);
   }
 
   const creates: {
@@ -108,25 +112,22 @@ export async function batchUpsertWatchEvents(
   for (const input of inputs) {
     const weight = input.plays ?? 1;
     const matchId = input.type === WatchEventType.episode ? (input.seriesImdbId ?? input.imdbId) : input.imdbId;
-    const key = dedupKey(input.type, matchId, input.season, input.episode);
-    const { gte: start, lte: end } = watchEventDayWindow(input.watchedAt);
+    const key = dedupKey(input.type, matchId, input.season, input.episode, input.watchedAt);
 
     const candidates = bucket.get(key) ?? [];
-    const match = candidates.find((c) => c.watchedAt >= start && c.watchedAt <= end);
+    const match = candidates[0];
 
-    const pending = match?.id.startsWith("new:") ? creates[Number(match.id.slice(4))] : undefined;
+    const pending = match?.startsWith("new:") ? creates[Number(match.slice(4))] : undefined;
     if (pending) {
       pending.plays += weight;
     } else if (match) {
       // Summed across the batch, then compared with what is stored, not added to it.
-      const current = updates.get(match.id);
+      const current = updates.get(match);
       if (current) {
         current.batch += weight;
       } else {
-        const storedDay = candidates
-          .filter((c) => !c.id.startsWith("new:") && c.watchedAt >= start && c.watchedAt <= end)
-          .reduce((total, c) => total + (storedPlays.get(c.id) ?? 0), 0);
-        updates.set(match.id, { batch: weight, storedDay });
+        const storedDay = candidates.reduce((total, id) => total + (storedPlays.get(id) ?? 0), 0);
+        updates.set(match, { batch: weight, storedDay });
       }
     } else {
       const newId = `new:${creates.length}`;
@@ -141,8 +142,7 @@ export async function batchUpsertWatchEvents(
         note: input.note ?? null,
         profileId,
       });
-      candidates.push({ id: newId, watchedAt: input.watchedAt });
-      bucket.set(key, candidates);
+      bucket.set(key, [newId]);
     }
     imported += 1;
   }

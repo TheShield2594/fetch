@@ -644,3 +644,51 @@ describe("marking plays on the servers", () => {
     expect(urlOf(0).searchParams.get("key")).toBe("4242");
   });
 });
+
+describe("what a sync may read", () => {
+  const server = (id: string) => ({
+    id,
+    provider: "jellyfin",
+    profileId: "p1",
+    credentials: { token: "t" },
+    details: { address: PUBLIC, userId: "u1", userName: "Ada", importWatchState: true },
+  });
+
+  it("takes no more of a page than it asked for, and nothing of the wrong type or size", async () => {
+    const film = (n: number) => ({ Id: `m${n}`, Name: "x".repeat(1_000), ProviderIds: { Imdb: `tt${n}` }, UserData: { Played: true, PlayCount: "9" } });
+    fetchMock.mockImplementation(async (input: string) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/UserViews")) return Response.json({ Items: [] });
+      const films = url.searchParams.get("includeItemTypes") === "Movie" && url.searchParams.get("startIndex") === "0";
+      const Items = films ? [{ ...film(0), Id: "x".repeat(501) }, ...Array.from({ length: 2_000 }, (_, i) => film(i + 1))] : [];
+      return Response.json({ Items, TotalRecordCount: Items.length ? 500 : 0 });
+    });
+    await sync(server("limits"));
+    const [, watches] = importTrackerItems.mock.calls[0] as unknown as [string, { title?: string }[]];
+    expect(watches).toHaveLength(499);
+    expect(watches[0]!.title).toBeUndefined();
+  });
+
+  it("shares one sync between those who ask for it at once", async () => {
+    fetchMock.mockImplementation(async () => Response.json({ Items: [] }));
+    const connection = server("shared") as never;
+    storedDetails.set("shared", {});
+    const first = servers.syncMediaServer(connection, logger);
+    expect(servers.syncMediaServer(connection, logger)).toBe(first);
+    await first;
+    const again = servers.syncMediaServer(connection, logger);
+    expect(again).not.toBe(first);
+    await again;
+  });
+
+  it("ends when its items, bytes or time are used up", () => {
+    const budget = new servers.SyncBudget({ items: 3, bytes: 10 });
+    expect(budget.takePage([1, 2])).toEqual([1, 2]);
+    expect(budget.itemsSpent).toBe(false);
+    expect(budget.takePage([3, 4])).toEqual([3]);
+    expect(budget.itemsSpent).toBe(true);
+    budget.countBytes(10);
+    expect(() => budget.countBytes(1)).toThrow("too large");
+    expect(() => new servers.SyncBudget({ timeoutMs: -1 }).checkTime()).toThrow("too long");
+  });
+});

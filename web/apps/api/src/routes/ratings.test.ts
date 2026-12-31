@@ -209,7 +209,7 @@ describe("ratings routes", () => {
   });
 
   describe("GET /ratings", () => {
-    it("returns every rating for one title, unlimited, when filtering by imdbId", async () => {
+    it("returns every rating for one title when filtering by imdbId", async () => {
       prismaMock.rating.findMany.mockResolvedValue([
         row({ type: "series", imdbId: "tt2" }),
         row({ type: "season", imdbId: "tt2", season: 1 }),
@@ -220,12 +220,12 @@ describe("ratings routes", () => {
       const res = await app.inject({ method: "GET", url: "/ratings?imdbId=tt2" });
 
       expect(res.statusCode).toBe(200);
-      // No `take`: a long-running show's oldest-rated episodes must not fall
-      // off the end of the seasons panel.
+      // A long-running show's oldest-rated episodes must not fall off the end
+      // of the seasons panel; only a made-up title has more than this.
       expect(prismaMock.rating.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { profileId: PROFILE_ID, imdbId: "tt2" } })
       );
-      expect(first(prismaMock.rating.findMany.mock.calls, "prismaMock.rating.findMany call")[0]).not.toHaveProperty("take");
+      expect(first(prismaMock.rating.findMany.mock.calls, "prismaMock.rating.findMany call")[0]).toHaveProperty("take", 20_000);
       expect(res.json().ratings).toHaveLength(3);
     });
 
@@ -287,6 +287,11 @@ describe("ratings routes", () => {
         "a rating out of range",
         { method: "POST", url: "/ratings", payload: { imdbId: "tt1", type: "movie", rating: 11 } },
         "rating must be a number between 1 and 10",
+      ],
+      [
+        "a note past the limit",
+        { method: "POST", url: "/ratings", payload: { imdbId: "tt1", type: "movie", rating: 8, note: "x".repeat(2_001) } },
+        "note must be at most 2000 characters",
       ],
       ["a note that isn't a string", { method: "POST", url: "/ratings", payload: { imdbId: "tt1", type: "movie", rating: 8, note: 3 } }, "note must be a string"],
       ["an unknown type in the path", { method: "GET", url: "/ratings/book/tt1" }, "type must be one of: movie, series, season, episode"],

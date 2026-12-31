@@ -17,6 +17,7 @@ import {
   syncMediaServer,
 } from "../lib/media-servers.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { withMediaSyncSlot } from "../lib/work-slots.js";
 import { MAX_URL_LENGTH, optionalBody, stringParams, uuidSchema } from "../lib/request-schema.js";
 
 // A profile's Plex, Jellyfin and Emby sign-ins, as the TV app keeps them. Every
@@ -28,6 +29,9 @@ import { MAX_URL_LENGTH, optionalBody, stringParams, uuidSchema } from "../lib/r
 // credential routes.
 const SIGN_IN_RATE_LIMIT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
 const POLL_RATE_LIMIT = { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } };
+
+// These ask the server for its whole contents, so how much work one is is up to it.
+const READ_RATE_LIMIT = { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } };
 
 const idParamsSchema = {
   type: "object",
@@ -165,7 +169,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Asks the server for its libraries again (one added since sign-in), keeping what was chosen.
-  app.post<{ Params: { id: string } }>("/media-servers/:id/libraries/refresh", BY_ID, async (request, reply) => {
+  app.post<{ Params: { id: string } }>("/media-servers/:id/libraries/refresh", { ...BY_ID, ...READ_RATE_LIMIT }, async (request, reply) => {
     const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
     try {
@@ -177,15 +181,17 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
     }
   });
 
-  app.post<{ Params: { id: string } }>("/media-servers/:id/sync", BY_ID, async (request, reply) => {
+  app.post<{ Params: { id: string } }>("/media-servers/:id/sync", { ...BY_ID, ...READ_RATE_LIMIT }, async (request, reply) => {
     const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
-    try {
-      return await syncMediaServer(connection, request.log);
-    } catch (error) {
-      request.log.error({ err: error, provider: connection.provider }, "Media server sync failed");
-      return sendFailure(reply, error, "Media server sync failed");
-    }
+    return withMediaSyncSlot(request, reply, async () => {
+      try {
+        return await syncMediaServer(connection, request.log);
+      } catch (error) {
+        request.log.error({ err: error, provider: connection.provider }, "Media server sync failed");
+        return sendFailure(reply, error, "Media server sync failed");
+      }
+    });
   });
 
   app.delete<{ Params: { id: string } }>("/media-servers/:id", BY_ID, async (request, reply) => {

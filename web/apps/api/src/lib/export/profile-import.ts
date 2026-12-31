@@ -20,6 +20,7 @@ import {
   isRecord,
   MAX_EPISODE,
   MAX_IMPORT_ROWS,
+  MAX_NOTE_LENGTH,
   MAX_PLAYS,
   MAX_RATING,
   MAX_SEASON,
@@ -212,7 +213,7 @@ export const prepareProfileImport = (payload: unknown): ImportRefusal | { ok: tr
       episode,
       watchedAt,
       plays: boundedInt(event.plays, 1, MAX_PLAYS) ?? 1,
-      note: isString(event.note) ? event.note : null,
+      note: isString(event.note) ? event.note.slice(0, MAX_NOTE_LENGTH) : null,
     });
     summary.watchEvents += 1;
   }
@@ -267,7 +268,7 @@ export const prepareProfileImport = (payload: unknown): ImportRefusal | { ok: tr
       episode,
       rating: value,
       ratedAt: parseDate(rating.ratedAt) ?? new Date(),
-      note: isString(rating.note) ? rating.note : null,
+      note: isString(rating.note) ? rating.note.slice(0, MAX_NOTE_LENGTH) : null,
     });
     summary.ratings += 1;
   }

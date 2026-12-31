@@ -22,6 +22,9 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 ### Security
 
 - **One signed-in account can no longer stall or crash the server for everyone** with a crafted cover picture, an oversized answer from its own AI or image provider, or a very long address. Pictures, provider answers and addresses now have limits that hold before the work starts. Anyone who lets others sign in should update.
+- **Large imports, exports and syncs no longer hold up everyone else.** An account runs two imports or exports at a time and the server four; Trakt and media server syncs no longer pile up; and a long season, a long history or a file full of blank lines is handled in small steps or refused early. Notes on ratings are limited to 2,000 characters, and longer ones in a backup are cut to that.
+- **One Stremio user opening long shows can't shut the others out.** The addon keeps each show's episode list for half an hour and limits how fast it asks for more.
+- **Home folder covers take JPEG, PNG, WebP, AVIF and GIF only.** An SVG used to be drawn on the server, which had no limit on how long that took.
 - **A password reset now ends every way into the account but its TVs.** Access tokens, a single sign-on link and unfinished TV pairings used to survive it. Changing your own password, or signing out everywhere else, also deletes your access tokens unless you untick it.
 - **Guesses sent all at once no longer get around the limits.** Passwords, PINs, two-factor codes, help codes and setup codes are counted before they are checked, two-factor codes per account as well as per address, and IPv6 addresses by network. Wrong PINs that lock a profile show in Recent activity.
 - **Removing an account asks for the admin's password,** and every action on someone else's account asks for a code too when the admin has two-factor sign-in on.

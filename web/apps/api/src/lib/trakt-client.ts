@@ -756,7 +756,9 @@ const getTraktPollStartAt = async (owner: string): Promise<Date | null> => {
   return parsed;
 };
 
-const pollsInFlight = new Map<string, Promise<unknown>>();
+type HistoryPoll = ReturnType<typeof pollTraktHistoryOnce>;
+/** Each profile's running poll, and the one waiting for it (with whether it will read everything). */
+const pollsInFlight = new Map<string, { settled: Promise<unknown>; waiting: { full: boolean; run: HistoryPoll } | null }>();
 
 /**
  * Imports Trakt play history into watch events: pollTraktHistoryOnce, below.
@@ -765,20 +767,44 @@ const pollsInFlight = new Map<string, Promise<unknown>>();
  * scheduled poll waits for it. Each reads and writes the watermark and the
  * backlog, and two at once could have the one that finished last overwrite
  * a stretch the other left for later with its own older view.
+ *
+ * At most one waits: it starts after every request that joins it, so it answers
+ * them all, and it reads everything if any of them asked for that. Without the
+ * limit one profile could queue hours of full backfills, and the scheduled poll
+ * of every other profile waits its turn behind them.
  */
 export const pollTraktHistory = (
   logger: FastifyRequest["log"],
   profileId: string,
   options: { full?: boolean } = {}
-): ReturnType<typeof pollTraktHistoryOnce> => {
-  const previous = pollsInFlight.get(profileId) ?? Promise.resolve();
-  const run = previous.catch(() => undefined).then(() => pollTraktHistoryOnce(logger, profileId, options));
-  const settled = run.catch(() => undefined);
-  pollsInFlight.set(profileId, settled);
-  void settled.then(() => {
-    if (pollsInFlight.get(profileId) === settled) pollsInFlight.delete(profileId);
-  });
-  return run;
+): HistoryPoll => {
+  const start = (full: boolean): HistoryPoll => {
+    const run = pollTraktHistoryOnce(logger, profileId, { full });
+    const current = {
+      settled: run.then(
+        () => undefined,
+        () => undefined
+      ),
+      waiting: null,
+    };
+    pollsInFlight.set(profileId, current);
+    void current.settled.then(() => {
+      // Kept while one waits, which replaces it as it starts.
+      if (pollsInFlight.get(profileId) === current && !current.waiting) pollsInFlight.delete(profileId);
+    });
+    return run;
+  };
+
+  const running = pollsInFlight.get(profileId);
+  if (!running) return start(options.full === true);
+  if (running.waiting) {
+    running.waiting.full ||= options.full === true;
+    return running.waiting.run;
+  }
+  const waiting = { full: options.full === true, run: null as unknown as HistoryPoll };
+  waiting.run = running.settled.then(() => start(waiting.full));
+  running.waiting = waiting;
+  return waiting.run;
 };
 
 /**

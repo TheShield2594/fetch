@@ -30,6 +30,30 @@ const row = (overrides: Partial<Omit<DuplicateCandidate, "watchedAt">> & { watch
 const ids = (groups: DuplicateCandidate[][]) => groups.map((group) => group.map((r) => r.id).sort());
 
 describe("findDuplicateGroups", () => {
+  // Each undated play used to be held against every dated one of its title.
+  it("scans a long history of one title with thousands of undated Trakt plays", () => {
+    const start = Date.parse("1990-01-01T00:00:00Z");
+    const dated = Array.from({ length: 100_000 }, (_, i) =>
+      row({ watchedAt: new Date(start + i * 2 * 86_400_000).toISOString(), traktHistoryId: i === 0 ? 1n : null })
+    );
+    const undated = Array.from({ length: 5_000 }, (_, i) =>
+      row({ watchedAt: "2026-01-01T00:00:00Z", dateUnknown: true, traktHistoryId: BigInt(2 + (i % 2_500)) })
+    );
+    expect(findDuplicateGroups([...dated, ...undated])).toHaveLength(2_500);
+  });
+
+  it("groups undated rows by Trakt id, those without one joining the first group", () => {
+    const undated = (traktHistoryId: bigint | null) => row({ watchedAt: "2026-01-01T00:00:00Z", dateUnknown: true, traktHistoryId });
+    const dated = row({ watchedAt: "2026-01-01T00:00:00Z", traktHistoryId: 9n });
+    const [five, six, fiveToo, sixToo] = [undated(5n), undated(6n), undated(5n), undated(6n)];
+    expect(ids(findDuplicateGroups([dated, five, six, fiveToo, sixToo])).sort()).toEqual([[five.id, fiveToo.id].sort(), [six.id, sixToo.id].sort()].sort());
+
+    // Nothing dated: a row without an id opens the group the first id then takes.
+    const [bare, bareToo] = [undated(null), undated(null)];
+    const groups = ids(findDuplicateGroups([bare, five, six, bareToo, fiveToo, sixToo]));
+    expect(groups.sort()).toEqual([[bare.id, bareToo.id, five.id, fiveToo.id].sort(), [six.id, sixToo.id].sort()].sort());
+  });
+
   it("groups the same evening recorded on two UTC days", () => {
     // Letterboxd's date-only diary entry against a webhook's real timestamp.
     const diary = row({ watchedAt: "2026-02-28T00:00:00Z" });

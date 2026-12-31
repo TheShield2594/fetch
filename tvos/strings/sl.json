@@ -547,5 +547,18 @@
   "Show its tab at the top of the screen.": "Pokaži njegov zavihek na vrhu zaslona.",
   "Live now": "V živo",
   "Emerald": "Smaragdna",
-  "Amber": "Jantarna"
+  "Amber": "Jantarna",
+  "Badge packs": "Paketi značk",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Paketi značk vašim virom dodajo značke s sliko, na primer Dolby Vision ali Remux. Hkrati se uporablja en paket.",
+  "Use this pack": "Uporabi ta paket",
+  "Update this pack": "Posodobi ta paket",
+  "Custom badges": "Značke po meri",
+  "Pasted pack %@": "Prilepljeni paket %@",
+  "This badge pack is too large to sync.": "Ta paket značk je prevelik za sinhronizacijo.",
+  "Couldn’t read a badge pack at that address.": "Na tem naslovu ni bilo mogoče prebrati paketa značk.",
+  "No badge packs yet.": "Paketov značk še ni.",
+  "Badge pack address": "Naslov paketa značk",
+  "You can add up to 3 badge packs.": "Dodate lahko do 3 pakete značk.",
+  "The address must start with http:// or https://.": "Naslov se mora začeti s http:// ali https://.",
+  "This pack has no pictures.": "Ta paket nima slik."
 }

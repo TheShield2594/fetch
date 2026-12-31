@@ -77,6 +77,38 @@ class SyncedStreamBadgesTest {
     }
 
     @Test
+    fun `changed packs are written back and everything else stays`() {
+        val doc = document(
+            SyncedStreamBadges.RULES_KEY to string(pack),
+            SyncedStreamBadges.FILE_SIZE_KEY to boolean(false),
+            "from_a_newer_app" to string("kept")
+        )
+        val second = StreamBadgeImport("https://example.com/two.json", listOf(StreamBadgeFilter(name = "HDR", pattern = "HDR", isEnabled = false)))
+        val written = SyncedStreamBadges.with(doc, SyncedStreamBadges.from(doc).rules.upsert(second))
+        val read = SyncedStreamBadges.from(written)
+        assertEquals(listOf("https://example.com/badges.json" to false, "https://example.com/two.json" to true), read.rules.imports.map { it.sourceUrl to it.isActive })
+        assertEquals(false, read.rules.activeImport!!.filters.single().isEnabled)
+        assertEquals(false, read.showFileSizeBadges)
+        val feature = written["features"]!!.jsonObject[SyncedStreamBadges.FEATURE]!!.jsonObject
+        assertEquals(string("kept"), feature["from_a_newer_app"])
+        assertEquals(JsonPrimitive("string"), feature[SyncedStreamBadges.RULES_KEY]!!.jsonObject["type"])
+        assertEquals(JsonPrimitive(1), written["version"])
+    }
+
+    @Test
+    fun `removing the last pack leaves no entry as on the Android TV app`() {
+        val doc = document(SyncedStreamBadges.RULES_KEY to string(pack), SyncedStreamBadges.FILE_SIZE_KEY to boolean(false))
+        val written = SyncedStreamBadges.with(doc, SyncedStreamBadges.from(doc).rules.removeSource("https://example.com/badges.json"))
+        assertEquals(document(SyncedStreamBadges.FILE_SIZE_KEY to boolean(false)), written)
+    }
+
+    @Test
+    fun `a pack is written into settings that hold none`() {
+        val import = StreamBadgeImport("https://example.com/a.json", listOf(StreamBadgeFilter(name = "HDR", pattern = "HDR")))
+        assertEquals(listOf(import), SyncedStreamBadges.from(SyncedStreamBadges.with(JsonObject(emptyMap()), StreamBadgeRules(listOf(import)))).rules.imports)
+    }
+
+    @Test
     fun `the size chip reads as on the Android TV app`() {
         assertNull(streamSizeBadgeLabel(null))
         assertNull(streamSizeBadgeLabel(0))

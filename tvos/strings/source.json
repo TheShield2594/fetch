@@ -512,5 +512,18 @@
   "Show its tab at the top of the screen.": "Settings › Layout, under Discover and Library: whether the app's tab for it shows",
   "Live now": "Live TV: a game or programme that is on right now, as a row title and as VoiceOver's word on a card",
   "Emerald": "A colour: a theme and app icon name, and a profile colour VoiceOver reads",
-  "Amber": "A colour: a theme name, and a profile colour VoiceOver reads"
+  "Amber": "A colour: a theme name, and a profile colour VoiceOver reads",
+  "Badge packs": "Settings › Playback: the page of badge packs, sets of small picture badges shown on a stream's row",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Settings › Playback › Badge packs, under the list. A source is a stream; Dolby Vision and Remux are names of badges",
+  "Use this pack": "Button: makes this badge pack the one in use",
+  "Update this pack": "Button: reads the badge pack from its address again",
+  "Custom badges": "The name of the badge pack put together on the Fetch website",
+  "Pasted pack %@": "The name of a badge pack pasted in on the Fetch website; %@ is a number",
+  "This badge pack is too large to sync.": "Error when adding a badge pack",
+  "Couldn’t read a badge pack at that address.": "Error when adding or updating a badge pack: nothing at the address, or not a badge pack",
+  "No badge packs yet.": "Settings › Playback › Badge packs, with none added",
+  "Badge pack address": "Text field placeholder: the web address (URL) of a badge pack",
+  "You can add up to 3 badge packs.": "Settings › Playback › Badge packs, under the address field, and the error past that many",
+  "The address must start with http:// or https://.": "Error when adding a badge pack; keep http:// and https:// as they are",
+  "This pack has no pictures.": "A badge pack's page, when none of its badges has a picture"
 }

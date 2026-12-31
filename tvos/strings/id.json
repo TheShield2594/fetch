@@ -526,5 +526,18 @@
   "Show its tab at the top of the screen.": "Tampilkan tabnya di bagian atas layar.",
   "Live now": "Sedang tayang langsung",
   "Emerald": "Zamrud",
-  "Amber": "Amber"
+  "Amber": "Amber",
+  "Badge packs": "Paket lencana",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Paket lencana menambahkan lencana bergambar ke sumber Anda, seperti Dolby Vision atau Remux. Hanya satu paket yang digunakan pada satu waktu.",
+  "Use this pack": "Gunakan paket ini",
+  "Update this pack": "Perbarui paket ini",
+  "Custom badges": "Lencana khusus",
+  "Pasted pack %@": "Paket tempelan %@",
+  "This badge pack is too large to sync.": "Paket lencana ini terlalu besar untuk disinkronkan.",
+  "Couldn’t read a badge pack at that address.": "Tidak dapat membaca paket lencana di alamat itu.",
+  "No badge packs yet.": "Belum ada paket lencana.",
+  "Badge pack address": "Alamat paket lencana",
+  "You can add up to 3 badge packs.": "Anda dapat menambahkan hingga 3 paket lencana.",
+  "The address must start with http:// or https://.": "Alamat harus diawali dengan http:// atau https://.",
+  "This pack has no pictures.": "Paket ini tidak memiliki gambar."
 }

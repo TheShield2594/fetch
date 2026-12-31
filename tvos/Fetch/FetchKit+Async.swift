@@ -125,6 +125,32 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    // MARK: Badge packs
+
+    /// Adds the badge pack at [url] and uses it; throws why it couldn't, false when it wasn't saved.
+    func addPack(_ url: String) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.addBadgePack(url: url, completion: completion) }
+        return saved.boolValue
+    }
+
+    /// Makes the pack at [url] the one in use.
+    func usePack(_ url: String) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.useBadgePack(url: url, completion: completion) }
+        return saved.boolValue
+    }
+
+    /// Reads the pack at [url] again.
+    func updatePack(_ url: String) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.updateBadgePack(url: url, completion: completion) }
+        return saved.boolValue
+    }
+
+    /// Removes the pack at [url].
+    func removePack(_ url: String) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.removeBadgePack(url: url, completion: completion) }
+        return saved.boolValue
+    }
+
     // MARK: Collections editor
 
     func loadEditableCollections() async throws -> [EditableCollection] {

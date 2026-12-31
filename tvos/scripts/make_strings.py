@@ -186,7 +186,8 @@ def literals_in(directory, extension, unescape):
             source = f.read()
         # Multi-line and raw literals and comments aren't UI text here.
         source = re.sub(r'"""[\s\S]*?"""', "", source)
-        source = re.sub(r"(?m)//.*$", "", source)
+        # "//" after a colon is an address in a literal ("http://"), not a comment.
+        source = re.sub(r"(?m)(?<!:)//.*$", "", source)
         for match in SWIFT_LITERAL.finditer(source):
             text = unescape(match.group(1))
             if text and re.search(r"[A-Za-z]{2}", text):

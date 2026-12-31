@@ -185,6 +185,7 @@ struct PlaybackSettingsView: View {
             NavigationLink("Subtitles") { SyncedSettingsView(page: "subtitles", title: "Subtitles") }
             NavigationLink("Streams") { SyncedSettingsView(page: "streams", title: "Streams") }
             NavigationLink("Stream ranking") { RankingRulesView() }
+            NavigationLink("Badge packs") { BadgePacksView() }
         }
         autoSyncSection
         audioSection

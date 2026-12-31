@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Εμφάνιση της καρτέλας του στο πάνω μέρος της οθόνης.",
   "Live now": "Ζωντανά τώρα",
   "Emerald": "Σμαραγδί",
-  "Amber": "Κεχριμπάρι"
+  "Amber": "Κεχριμπάρι",
+  "Badge packs": "Πακέτα διακριτικών",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Τα πακέτα προσθέτουν διακριτικά με εικόνα στις πηγές σας, όπως Dolby Vision ή Remux. Χρησιμοποιείται ένα πακέτο τη φορά.",
+  "Use this pack": "Χρήση αυτού του πακέτου",
+  "Update this pack": "Ενημέρωση αυτού του πακέτου",
+  "Custom badges": "Προσαρμοσμένα διακριτικά",
+  "Pasted pack %@": "Επικολλημένο πακέτο %@",
+  "This badge pack is too large to sync.": "Αυτό το πακέτο διακριτικών είναι πολύ μεγάλο για συγχρονισμό.",
+  "Couldn’t read a badge pack at that address.": "Δεν ήταν δυνατή η ανάγνωση πακέτου διακριτικών σε αυτή τη διεύθυνση.",
+  "No badge packs yet.": "Δεν υπάρχουν ακόμη πακέτα διακριτικών.",
+  "Badge pack address": "Διεύθυνση πακέτου διακριτικών",
+  "You can add up to 3 badge packs.": "Μπορείτε να προσθέσετε έως 3 πακέτα διακριτικών.",
+  "The address must start with http:// or https://.": "Η διεύθυνση πρέπει να ξεκινά με http:// ή https://.",
+  "This pack has no pictures.": "Αυτό το πακέτο δεν έχει εικόνες."
 }

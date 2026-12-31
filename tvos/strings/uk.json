@@ -547,5 +547,18 @@
   "Show its tab at the top of the screen.": "Показувати вкладку вгорі екрана.",
   "Live now": "Зараз наживо",
   "Emerald": "Смарагдовий",
-  "Amber": "Бурштиновий"
+  "Amber": "Бурштиновий",
+  "Badge packs": "Набори значків",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Набори додають до джерел значки з картинками, наприклад Dolby Vision або Remux. Одночасно використовується один набір.",
+  "Use this pack": "Використовувати цей набір",
+  "Update this pack": "Оновити цей набір",
+  "Custom badges": "Власні значки",
+  "Pasted pack %@": "Вставлений набір %@",
+  "This badge pack is too large to sync.": "Цей набір значків завеликий для синхронізації.",
+  "Couldn’t read a badge pack at that address.": "Не вдалося прочитати набір значків за цією адресою.",
+  "No badge packs yet.": "Наборів значків ще немає.",
+  "Badge pack address": "Адреса набору значків",
+  "You can add up to 3 badge packs.": "Можна додати до 3 наборів значків.",
+  "The address must start with http:// or https://.": "Адреса має починатися з http:// або https://.",
+  "This pack has no pictures.": "У цьому наборі немає картинок."
 }

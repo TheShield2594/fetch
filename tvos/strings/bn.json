@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "স্ক্রিনের উপরে এর ট্যাব দেখান।",
   "Live now": "এখন লাইভ",
   "Emerald": "এমরাল্ড",
-  "Amber": "অম্বর"
+  "Amber": "অম্বর",
+  "Badge packs": "ব্যাজ প্যাক",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "ব্যাজ প্যাক আপনার সোর্সে ছবিযুক্ত ব্যাজ যোগ করে, যেমন Dolby Vision বা Remux। একবারে একটি প্যাক ব্যবহৃত হয়।",
+  "Use this pack": "এই প্যাক ব্যবহার করুন",
+  "Update this pack": "এই প্যাক আপডেট করুন",
+  "Custom badges": "কাস্টম ব্যাজ",
+  "Pasted pack %@": "পেস্ট করা প্যাক %@",
+  "This badge pack is too large to sync.": "এই ব্যাজ প্যাকটি সিঙ্ক করার জন্য খুব বড়।",
+  "Couldn’t read a badge pack at that address.": "ওই ঠিকানায় কোনো ব্যাজ প্যাক পড়া যায়নি।",
+  "No badge packs yet.": "এখনও কোনো ব্যাজ প্যাক নেই।",
+  "Badge pack address": "ব্যাজ প্যাকের ঠিকানা",
+  "You can add up to 3 badge packs.": "আপনি সর্বোচ্চ ৩টি ব্যাজ প্যাক যোগ করতে পারেন।",
+  "The address must start with http:// or https://.": "ঠিকানাটি http:// বা https:// দিয়ে শুরু হতে হবে।",
+  "This pack has no pictures.": "এই প্যাকে কোনো ছবি নেই।"
 }

@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Muestra su pestaña en la parte superior de la pantalla.",
   "Live now": "En directo ahora",
   "Emerald": "Esmeralda",
-  "Amber": "Ámbar"
+  "Amber": "Ámbar",
+  "Badge packs": "Paquetes de insignias",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Los paquetes de insignias añaden insignias con imagen a tus fuentes, como Dolby Vision o Remux. Se usa un paquete cada vez.",
+  "Use this pack": "Usar este paquete",
+  "Update this pack": "Actualizar este paquete",
+  "Custom badges": "Insignias personalizadas",
+  "Pasted pack %@": "Paquete pegado %@",
+  "This badge pack is too large to sync.": "Este paquete de insignias es demasiado grande para sincronizarlo.",
+  "Couldn’t read a badge pack at that address.": "No se ha podido leer un paquete de insignias en esa dirección.",
+  "No badge packs yet.": "Todavía no hay paquetes de insignias.",
+  "Badge pack address": "Dirección del paquete de insignias",
+  "You can add up to 3 badge packs.": "Puedes añadir hasta 3 paquetes de insignias.",
+  "The address must start with http:// or https://.": "La dirección debe empezar por http:// o https://.",
+  "This pack has no pictures.": "Este paquete no tiene imágenes."
 }

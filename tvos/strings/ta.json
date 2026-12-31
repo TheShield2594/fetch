@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "இதன் தாவலைத் திரையின் மேலே காட்டு.",
   "Live now": "இப்போது நேரலை",
   "Emerald": "மரகதம்",
-  "Amber": "செம்மஞ்சள்"
+  "Amber": "செம்மஞ்சள்",
+  "Badge packs": "பேட்ஜ் தொகுப்புகள்",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "பேட்ஜ் தொகுப்புகள் உங்கள் மூலங்களில் Dolby Vision, Remux போன்ற படப் பேட்ஜ்களைச் சேர்க்கும். ஒரு நேரத்தில் ஒரு தொகுப்பு மட்டுமே பயன்படுத்தப்படும்.",
+  "Use this pack": "இந்தத் தொகுப்பைப் பயன்படுத்து",
+  "Update this pack": "இந்தத் தொகுப்பைப் புதுப்பி",
+  "Custom badges": "தனிப்பயன் பேட்ஜ்கள்",
+  "Pasted pack %@": "ஒட்டப்பட்ட தொகுப்பு %@",
+  "This badge pack is too large to sync.": "இந்தப் பேட்ஜ் தொகுப்பு ஒத்திசைக்க முடியாத அளவு பெரியது.",
+  "Couldn’t read a badge pack at that address.": "அந்த முகவரியில் பேட்ஜ் தொகுப்பைப் படிக்க முடியவில்லை.",
+  "No badge packs yet.": "இன்னும் பேட்ஜ் தொகுப்புகள் இல்லை.",
+  "Badge pack address": "பேட்ஜ் தொகுப்பின் முகவரி",
+  "You can add up to 3 badge packs.": "3 பேட்ஜ் தொகுப்புகள் வரை சேர்க்கலாம்.",
+  "The address must start with http:// or https://.": "முகவரி http:// அல்லது https:// என்று தொடங்க வேண்டும்.",
+  "This pack has no pictures.": "இந்தத் தொகுப்பில் படங்கள் இல்லை."
 }

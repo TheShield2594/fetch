@@ -5,7 +5,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 
 /**
  * The [StreamBadgeSettings] in a profile's synced settings document (`{ version, features: {
@@ -36,6 +38,26 @@ object SyncedStreamBadges {
             badgePlacement = StreamBadgePlacement.entries.firstOrNull { it.name.equals(placement, ignoreCase = true) }
                 ?: StreamBadgePlacement.BOTTOM
         )
+    }
+
+    /**
+     * [settings] with [rules] as its badge packs, everything else as it was: the entry the
+     * website and the Android TV write, `{ type: "string", value: "<json>" }`, or none without
+     * a pack, as the Android TV leaves it out.
+     */
+    fun with(settings: JsonObject, rules: StreamBadgeRules): JsonObject {
+        val features = settings["features"] as? JsonObject ?: JsonObject(emptyMap())
+        val feature = features[FEATURE] as? JsonObject ?: JsonObject(emptyMap())
+        val normalized = rules.normalized()
+        val edited = if (normalized.hasImport) {
+            feature + (RULES_KEY to buildJsonObject {
+                put("type", "string")
+                put("value", json.encodeToString(StreamBadgeRules.serializer(), normalized))
+            })
+        } else {
+            feature - RULES_KEY
+        }
+        return JsonObject(settings + ("features" to JsonObject(features + (FEATURE to JsonObject(edited)))))
     }
 
     /** As `StreamBadgeSettingsDataStore.parseStreamBadgeRules` on the Android TV app. */

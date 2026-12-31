@@ -24,6 +24,11 @@ import com.fetch.tv.core.streams.CompiledStreamBadgeFilter
 import com.fetch.tv.core.streams.PlainSpecWords
 import com.fetch.tv.core.streams.SpecLine
 import com.fetch.tv.core.streams.inPlainWords
+import com.fetch.tv.core.streams.RegexGuard
+import com.fetch.tv.core.streams.STREAM_BADGE_IMPORT_LIMIT
+import com.fetch.tv.core.streams.StreamBadgeImport
+import com.fetch.tv.core.streams.StreamBadgeRules
+import com.fetch.tv.core.streams.StreamBadgeRulesParser
 import com.fetch.tv.core.streams.StreamBadgeSettings
 import com.fetch.tv.core.streams.SyncedStreamBadges
 import com.fetch.tv.core.streams.streamSizeBadgeLabel
@@ -4649,6 +4654,86 @@ class FetchKit internal constructor(
     /** How the profile shows badges on the source list: synced from the website, the defaults while unpaired. */
     fun badgeDisplay(): BadgeDisplay = badgeSettings().toDisplay()
 
+    /** The profile's badge packs, in the order they were added. */
+    fun badgePacks(): List<BadgePackSummary> = badgeSettings().rules.toPackSummaries()
+
+    /**
+     * Reads the badge pack at [url] and makes it the one in use, where [setSyncedToggle] saves; one
+     * already there is updated. Fails with the reason in English to translate. False when it wasn't saved.
+     */
+    fun addBadgePack(url: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val address = url.trim()
+        require(address.isNotEmpty()) { BADGE_PACK_UNREADABLE }
+        require(isWebAddress(address)) { "The address must start with http:// or https://." }
+        fun full(rules: StreamBadgeRules) = rules.imports.size >= STREAM_BADGE_IMPORT_LIMIT && !rules.hasPack(address)
+        require(!full(badgeSettings().rules)) { BADGE_PACKS_FULL }
+        val import = readBadgePack(address)
+        // Again on the settings as they are now: another device may have added one meanwhile.
+        editBadgePacks { rules -> require(!full(rules)) { BADGE_PACKS_FULL }; rules.upsert(import) }
+    }
+
+    /** Reads the pack at [url] again, keeping the old badges when that fails. One removed meanwhile stays removed. */
+    fun updateBadgePack(url: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        require(isWebAddress(url)) { BADGE_PACK_UNREADABLE }
+        val import = readBadgePack(url)
+        editBadgePacks { rules ->
+            val kept = rules.imports.firstOrNull { it.sourceUrl.equals(url, ignoreCase = true) }
+            if (kept == null) rules else rules.upsert(import, activate = kept.isActive)
+        }
+    }
+
+    /** Makes the pack at [url] the one the source list uses. */
+    fun useBadgePack(url: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editBadgePacks { it.setActiveSource(url) }
+    }
+
+    /** Removes the pack at [url]; when it was the one in use, the first one left is used. */
+    fun removeBadgePack(url: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editBadgePacks { it.removeSource(url) }
+    }
+
+    private fun StreamBadgeRules.hasPack(url: String) = imports.any { it.sourceUrl.equals(url, ignoreCase = true) }
+
+    private suspend fun editBadgePacks(edit: (StreamBadgeRules) -> StreamBadgeRules): Boolean =
+        editSynced { settings -> SyncedStreamBadges.with(settings, edit(SyncedStreamBadges.from(settings).rules)) }
+
+    /** The pack at [url]; anything that goes wrong is one of the page's messages. */
+    private suspend fun readBadgePack(url: String): StreamBadgeImport {
+        val payload = try {
+            withTimeoutOrNull(BADGE_IMPORT_TIMEOUT_MS) { readText(url, RegexGuard.MAX_BADGE_IMPORT_BYTES) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: error(BADGE_PACK_UNREADABLE)
+        return withContext(guideDispatcher) {
+            try {
+                StreamBadgeRulesParser.parse(url, payload)
+            } catch (e: IllegalArgumentException) {
+                error(if (e.message.orEmpty().startsWith("This badge pack is too large")) BADGE_PACK_TOO_LARGE else BADGE_PACK_UNREADABLE)
+            }
+        }
+    }
+
+    /** The text at [url], given up on past [maxBytes] rather than held whole. */
+    private suspend fun readText(url: String, maxBytes: Int): String {
+        val transport = guideHttp
+        if (transport !is ByteTransport) {
+            val response = transport.execute(HttpRequest.get(url))
+            check(response.isSuccessful && response.body.length <= maxBytes) { "HTTP ${response.code}" }
+            return response.body
+        }
+        val pieces = ArrayList<ByteArray>()
+        transport.stream(url, maxBytes.toLong()) { bytes, length -> pieces += bytes.copyOf(length) }
+        val whole = ByteArray(pieces.sumOf { it.size })
+        var at = 0
+        pieces.forEach { piece ->
+            piece.copyInto(whole, at)
+            at += piece.size
+        }
+        return whole.decodeToString()
+    }
+
     private fun badgeSettings(): StreamBadgeSettings = syncedJson()?.let { SyncedStreamBadges.from(it) } ?: StreamBadgeSettings()
 
     // --- Player extras: skip segments, Up Next, next-episode autoplay ---
@@ -9250,6 +9335,12 @@ class FetchKit internal constructor(
 
     internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
+
+        /** How long a badge pack may take to arrive, and why one wasn't added. */
+        const val BADGE_IMPORT_TIMEOUT_MS = 20_000L
+        const val BADGE_PACKS_FULL = "You can add up to 3 badge packs."
+        const val BADGE_PACK_TOO_LARGE = "This badge pack is too large to sync."
+        const val BADGE_PACK_UNREADABLE = "Couldn’t read a badge pack at that address."
 
         /** How long after a pick from the list "Prefer this next time?" still makes sense, as on the Android TV. */
         const val PREFER_NEXT_TIME_MAX_AGE_MS = 3 * 60_000L

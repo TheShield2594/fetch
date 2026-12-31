@@ -540,5 +540,18 @@
   "Show its tab at the top of the screen.": "Afișează fila sa în partea de sus a ecranului.",
   "Live now": "În direct acum",
   "Emerald": "Smarald",
-  "Amber": "Chihlimbar"
+  "Amber": "Chihlimbar",
+  "Badge packs": "Pachete de insigne",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Pachetele de insigne adaugă insigne cu imagine la sursele tale, cum ar fi Dolby Vision sau Remux. Se folosește un singur pachet odată.",
+  "Use this pack": "Folosește acest pachet",
+  "Update this pack": "Actualizează acest pachet",
+  "Custom badges": "Insigne personalizate",
+  "Pasted pack %@": "Pachet lipit %@",
+  "This badge pack is too large to sync.": "Acest pachet de insigne este prea mare pentru sincronizare.",
+  "Couldn’t read a badge pack at that address.": "Nu s-a putut citi un pachet de insigne la acea adresă.",
+  "No badge packs yet.": "Încă nu există pachete de insigne.",
+  "Badge pack address": "Adresa pachetului de insigne",
+  "You can add up to 3 badge packs.": "Poți adăuga până la 3 pachete de insigne.",
+  "The address must start with http:// or https://.": "Adresa trebuie să înceapă cu http:// sau https://.",
+  "This pack has no pictures.": "Acest pachet nu are imagini."
 }

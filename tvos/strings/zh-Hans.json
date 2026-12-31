@@ -526,5 +526,18 @@
   "Show its tab at the top of the screen.": "在屏幕顶部显示其标签。",
   "Live now": "正在直播",
   "Emerald": "翡翠绿",
-  "Amber": "琥珀"
+  "Amber": "琥珀",
+  "Badge packs": "徽章包",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "徽章包会为来源添加图片徽章，例如 Dolby Vision 或 Remux。每次只使用一个徽章包。",
+  "Use this pack": "使用此徽章包",
+  "Update this pack": "更新此徽章包",
+  "Custom badges": "自定义徽章",
+  "Pasted pack %@": "粘贴的徽章包 %@",
+  "This badge pack is too large to sync.": "此徽章包太大，无法同步。",
+  "Couldn’t read a badge pack at that address.": "无法从该地址读取徽章包。",
+  "No badge packs yet.": "还没有徽章包。",
+  "Badge pack address": "徽章包地址",
+  "You can add up to 3 badge packs.": "最多可以添加 3 个徽章包。",
+  "The address must start with http:// or https://.": "地址必须以 http:// 或 https:// 开头。",
+  "This pack has no pictures.": "此徽章包没有图片。"
 }

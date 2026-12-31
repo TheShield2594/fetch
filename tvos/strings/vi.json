@@ -526,5 +526,18 @@
   "Show its tab at the top of the screen.": "Hiển thị thẻ của mục này ở đầu màn hình.",
   "Live now": "Đang phát trực tiếp",
   "Emerald": "Ngọc lục bảo",
-  "Amber": "Cam"
+  "Amber": "Cam",
+  "Badge packs": "Gói nhãn",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Gói nhãn thêm nhãn hình ảnh vào các nguồn của bạn, như Dolby Vision hoặc Remux. Mỗi lần chỉ dùng một gói.",
+  "Use this pack": "Dùng gói này",
+  "Update this pack": "Cập nhật gói này",
+  "Custom badges": "Nhãn tùy chỉnh",
+  "Pasted pack %@": "Gói đã dán %@",
+  "This badge pack is too large to sync.": "Gói nhãn này quá lớn để đồng bộ.",
+  "Couldn’t read a badge pack at that address.": "Không đọc được gói nhãn nào ở địa chỉ đó.",
+  "No badge packs yet.": "Chưa có gói nhãn nào.",
+  "Badge pack address": "Địa chỉ gói nhãn",
+  "You can add up to 3 badge packs.": "Bạn có thể thêm tối đa 3 gói nhãn.",
+  "The address must start with http:// or https://.": "Địa chỉ phải bắt đầu bằng http:// hoặc https://.",
+  "This pack has no pictures.": "Gói này không có hình ảnh."
 }

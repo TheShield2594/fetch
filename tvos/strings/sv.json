@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Visa dess flik högst upp på skärmen.",
   "Live now": "Live nu",
   "Emerald": "Smaragd",
-  "Amber": "Bärnsten"
+  "Amber": "Bärnsten",
+  "Badge packs": "Märkespaket",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Märkespaket lägger till bildmärken på dina källor, till exempel Dolby Vision eller Remux. Ett paket används åt gången.",
+  "Use this pack": "Använd det här paketet",
+  "Update this pack": "Uppdatera det här paketet",
+  "Custom badges": "Egna märken",
+  "Pasted pack %@": "Inklistrat paket %@",
+  "This badge pack is too large to sync.": "Det här märkespaketet är för stort för att synkroniseras.",
+  "Couldn’t read a badge pack at that address.": "Det gick inte att läsa något märkespaket på den adressen.",
+  "No badge packs yet.": "Inga märkespaket ännu.",
+  "Badge pack address": "Märkespaketets adress",
+  "You can add up to 3 badge packs.": "Du kan lägga till upp till 3 märkespaket.",
+  "The address must start with http:// or https://.": "Adressen måste börja med http:// eller https://.",
+  "This pack has no pictures.": "Det här paketet har inga bilder."
 }

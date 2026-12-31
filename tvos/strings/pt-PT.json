@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Mostrar o separador na parte superior do ecrã.",
   "Live now": "Em direto agora",
   "Emerald": "Esmeralda",
-  "Amber": "Âmbar"
+  "Amber": "Âmbar",
+  "Badge packs": "Pacotes de emblemas",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Os pacotes de emblemas adicionam emblemas com imagem às tuas fontes, como Dolby Vision ou Remux. É usado um pacote de cada vez.",
+  "Use this pack": "Usar este pacote",
+  "Update this pack": "Atualizar este pacote",
+  "Custom badges": "Emblemas personalizados",
+  "Pasted pack %@": "Pacote colado %@",
+  "This badge pack is too large to sync.": "Este pacote de emblemas é demasiado grande para sincronizar.",
+  "Couldn’t read a badge pack at that address.": "Não foi possível ler um pacote de emblemas nesse endereço.",
+  "No badge packs yet.": "Ainda não há pacotes de emblemas.",
+  "Badge pack address": "Endereço do pacote de emblemas",
+  "You can add up to 3 badge packs.": "Podes adicionar até 3 pacotes de emblemas.",
+  "The address must start with http:// or https://.": "O endereço tem de começar por http:// ou https://.",
+  "This pack has no pictures.": "Este pacote não tem imagens."
 }

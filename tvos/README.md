@@ -267,8 +267,6 @@ Simple profile keeps its big cards). **Layout › Tab bar** shows or hides the D
 tabs, the Android TV's sidebar switches. Its switch to start with the sidebar collapsed has no
 counterpart: tvOS hides the tab bar by itself.
 
-Not yet on Apple TV: the Android TV's settings with no Apple TV page (badge packs).
-
 ## Trakt
 
 **Settings › Trakt › Connect Trakt** shows a code: enter it at
@@ -437,8 +435,9 @@ its addon, or **Never play** its release group. They are saved in the profile's 
 rules on the website, where the phone hub and the Android TV see them, and the list is ranked
 again at once.
 
-Your stream badges are the profile's too, as on the Android TV app: the badge packs you imported
-(on the website), and the size badge, the addon's logo and name, and whether badges sit above or
+Your stream badges are the profile's too, as on the Android TV app: the badge packs you added
+(on the website, or by address in **Settings › Playback › Badge packs**, where you also pick the one
+in use, update and remove them), and the size badge, the addon's logo and name, and whether badges sit above or
 below each source (**Settings › Playback › Streams**).
 
 ## Media servers
@@ -648,8 +647,8 @@ In both players:
   movie recommendation timing, the Play button's pick and the ready check, Auto stream
   selection, the skip steps and control timings, and the preferred and secondary audio
   language. Its **Player interface**, **Subtitles**, **Streams** (Reuse last link, the next stream
-  after a failure, binge groups, preloading the next episode's sources, badges) and **Stream
-  ranking** pages have the rest. They are saved in the profile's settings on the website, so the Android TV and the
+  after a failure, binge groups, preloading the next episode's sources, badges) **Stream
+  ranking** and **Badge packs** pages have the rest. They are saved in the profile's settings on the website, so the Android TV and the
   phone hub see the change (without a website, on this Apple TV). Night mode and Number of channels are kept on this Apple TV, as each
   Android TV keeps its own. Anime-Skip is still set on another device.
 - **Play picks a source itself**, as on the Android TV, unless Auto stream selection is Manual:

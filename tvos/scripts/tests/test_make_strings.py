@@ -52,6 +52,12 @@ class LiteralsTest(unittest.TestCase):
                         'let s = """\nMulti\n"""\nButton("Say \\"hi\\"") {}\nText("\\u{2026}ok")\nText("42")\n')
             self.assertEqual({"Play", 'Say "hi"', "\u2026ok"}, m.swift_literals(d))
 
+    def test_an_address_in_a_literal_is_not_a_comment(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "View.swift"), "w") as f:
+                f.write('Text("Starts with http:// or https://.")\nText("Play") // Text("Commented")\n')
+            self.assertEqual({"Starts with http:// or https://.", "Play"}, m.swift_literals(d))
+
     def test_kotlin_templates_are_skipped(self):
         self.assertIsNone(m.unescape_kotlin("Season $number"))
         self.assertIsNone(m.unescape_kotlin("Hi ${name}"))

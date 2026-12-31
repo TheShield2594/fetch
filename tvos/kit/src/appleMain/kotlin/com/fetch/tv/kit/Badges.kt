@@ -31,6 +31,44 @@ class BadgeDisplay(
     val badgesOnTop: Boolean
 )
 
+/** One of the profile's badge packs, for Settings › Playback › Badge packs. */
+class BadgePackSummary(
+    /** The address it came from, and what the kit's calls know it by. */
+    val url: String,
+    /** A short name: the address's host and file, or [url] itself where it isn't an address. */
+    val name: String,
+    /** The one pack the source list uses. */
+    val isActive: Boolean,
+    /** Whether it can be read again: a pack pasted or put together on the website has no address. */
+    val canUpdate: Boolean,
+    /** Its badges with a picture, each once. */
+    val badges: List<BadgeSummary>
+)
+
+internal fun StreamBadgeRules.toPackSummaries(): List<BadgePackSummary> = normalized().imports.map { import ->
+    BadgePackSummary(
+        url = import.sourceUrl,
+        name = badgePackName(import.sourceUrl),
+        isActive = import.isActive,
+        canUpdate = isWebAddress(import.sourceUrl),
+        badges = import.filters.filter { it.isEnabled && it.imageURL.isNotBlank() }.distinctBy { it.imageURL }.map {
+            StreamBadge(it.name, it.imageURL, it.tagColor, it.tagStyle, it.textColor, it.borderColor).toSummary()
+        }
+    )
+}
+
+internal fun isWebAddress(url: String): Boolean =
+    url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
+
+/** "example.com · badges" for https://example.com/packs/badges.json, as the desktop names them. */
+internal fun badgePackName(url: String): String {
+    if (!isWebAddress(url)) return url
+    val address = url.substringAfter("://").substringBefore('#').substringBefore('?')
+    val host = address.substringBefore('/').substringAfterLast('@').substringBefore(':')
+    val file = address.substringAfter('/', "").split('/').lastOrNull { it.isNotBlank() }?.removeSuffix(".json")
+    return if (file.isNullOrBlank() || file.length > 48) host else "$host · $file"
+}
+
 internal fun StreamBadgeSettings.toDisplay() =
     BadgeDisplay(showFileSizeBadges, showAddonLogo, badgePlacement == StreamBadgePlacement.TOP)
 
@@ -59,15 +97,15 @@ internal fun badgesFor(stream: Stream, filters: List<CompiledStreamBadgeFilter>)
         val key = badge.dedupeKey()
         if (key !in merged) merged[key] = badge
     }
-    return merged.values.filter { it.imageURL.isNotBlank() }.map { badge ->
-        BadgeSummary(
-            name = badge.name,
-            imageURL = badge.imageURL,
-            fillColor = badgeColor(badge.tagColor)?.takeIf { badge.tagStyle.equals("filled", ignoreCase = true) },
-            borderColor = badgeColor(badge.borderColor)
-        )
-    }
+    return merged.values.filter { it.imageURL.isNotBlank() }.map { it.toSummary() }
 }
+
+private fun StreamBadge.toSummary() = BadgeSummary(
+    name = name,
+    imageURL = imageURL,
+    fillColor = badgeColor(tagColor)?.takeIf { tagStyle.equals("filled", ignoreCase = true) },
+    borderColor = badgeColor(borderColor)
+)
 
 /** "#RRGGBB" or "#AARRGGBB" as upper-case `AARRGGBB`; null for anything else, as on the Android TV app. */
 internal fun badgeColor(value: String): String? {

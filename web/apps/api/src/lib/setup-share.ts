@@ -2,8 +2,9 @@ import { MAX_TV_SETTINGS_BYTES } from "./profile-document.js";
 import { randomInt } from "node:crypto";
 import { hashSecret } from "./device-token.js";
 import { normalizeManifestUrl } from "./addon-manifest.js";
-import { prepareHomeFoldersForSharing, type HomeFolderRowJson } from "@fetch/shared/home-folders";
+import { isFetchProfileAddonUrl, prepareHomeFoldersForSharing, type HomeFolderRowJson } from "@fetch/shared/home-folders";
 import { validateCollections } from "./collections.js";
+import { stripTrailingSlashes } from "./strip-trailing-slashes.js";
 
 /*
  * Share my setup: a profile's addons, TV settings and Home folders as a link a
@@ -78,17 +79,6 @@ export const shareableHomeFolders = (raw: unknown, keepAddonUrls: boolean): Home
   return rows;
 };
 
-/**
- * Fetch's own addon for a profile (`/addon/stremio/<secret>/manifest.json`):
- * the profile's lists and watch history, on whichever install. Never shared.
- */
-export const isFetchProfileAddon = (manifestUrl: string): boolean => {
-  try {
-    return /\/addon\/stremio\/[^/]+\/manifest\.json$/i.test(new URL(manifestUrl).pathname);
-  } catch {
-    return false;
-  }
-};
 
 /** A link (or a bare code) as typed into the friend's website. */
 export type ParsedSetupLink = { code: string; apiBase: string | null };
@@ -122,7 +112,7 @@ export const parseSetupLink = (raw: string): ParsedSetupLink | null => {
     try {
       const parsed = new URL(api);
       if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-      apiBase = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+      apiBase = `${parsed.origin}${stripTrailingSlashes(parsed.pathname)}`;
     } catch {
       return null;
     }
@@ -150,7 +140,7 @@ export const parseRemoteSnapshot = (raw: unknown): (SetupSnapshot & { label: str
     const { name, manifestUrl } = entry as Record<string, unknown>;
     if (typeof name !== "string" || typeof manifestUrl !== "string") return null;
     const normalized = normalizeManifestUrl(manifestUrl);
-    if (!normalized || isFetchProfileAddon(normalized)) continue;
+    if (!normalized || isFetchProfileAddonUrl(normalized)) continue;
     addons.push({ name: name.slice(0, MAX_ADDON_NAME), manifestUrl: normalized });
   }
   let settings: Record<string, unknown> | null = null;

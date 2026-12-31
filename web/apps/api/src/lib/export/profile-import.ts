@@ -20,6 +20,7 @@ import {
   isRecord,
   MAX_EPISODE,
   MAX_IMPORT_ROWS,
+  MAX_NOTE_LENGTH,
   MAX_PLAYS,
   MAX_RATING,
   MAX_SEASON,
@@ -28,6 +29,8 @@ import {
 } from "../import-validation.js";
 import { droppedSeriesKey } from "../dropped-shows.js";
 import { MAX_TV_SETTINGS_BYTES, opaqueDocumentProblem } from "../profile-document.js";
+import { sealDocument } from "../sealed-document.js";
+import { SECRET_CONTEXT } from "../secret-box.js";
 import { MAX_HOME_ROWS, listRowKey, parseRowKey, pruneRows, readStoredRows, type StoredRow } from "../home-layout.js";
 import {
   EXPORT_VERSION,
@@ -210,7 +213,7 @@ export const prepareProfileImport = (payload: unknown): ImportRefusal | { ok: tr
       episode,
       watchedAt,
       plays: boundedInt(event.plays, 1, MAX_PLAYS) ?? 1,
-      note: isString(event.note) ? event.note : null,
+      note: isString(event.note) ? event.note.slice(0, MAX_NOTE_LENGTH) : null,
     });
     summary.watchEvents += 1;
   }
@@ -265,7 +268,7 @@ export const prepareProfileImport = (payload: unknown): ImportRefusal | { ok: tr
       episode,
       rating: value,
       ratedAt: parseDate(rating.ratedAt) ?? new Date(),
-      note: isString(rating.note) ? rating.note : null,
+      note: isString(rating.note) ? rating.note.slice(0, MAX_NOTE_LENGTH) : null,
     });
     summary.ratings += 1;
   }
@@ -543,7 +546,7 @@ export const writeProfileImport = async (
   const updatedAt = new Date();
   if (tvSettings) {
     const written = await tx.profileDocument.createMany({
-      data: [{ profileId, kind: "tv-settings", document: tvSettings, version: 1, updatedAt }],
+      data: [{ profileId, kind: "tv-settings", document: sealDocument(SECRET_CONTEXT.profileTvSettings, tvSettings), version: 1, updatedAt }],
       skipDuplicates: true,
     });
     summary.tvSettings = written.count > 0;

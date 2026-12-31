@@ -416,6 +416,12 @@ function PinSection({
               errorId={error ? errorId : undefined}
             />
           )}
+          {mode === "set" && (
+            <p className="text-xs text-ink-mute">
+              This stops {profile.name}&apos;s Stremio addon URL and calendar address, which open without the PIN. If you
+              use them, get new ones in Settings.
+            </p>
+          )}
           {error && <p id={errorId} role="alert" className="flex items-start gap-1.5 text-xs text-danger"><AlertCircle size={13} className="mt-px flex-none" /> {error}</p>}
           {profile.hasPin && (
             canClearPin ? (

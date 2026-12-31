@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QR-код заполняет первые восемь символов. Последние четыре введите сами.</string>
+    <string name="website_hub_confirm_address">Код подтверждён. Войти по этому адресу?</string>
+    <string name="website_hub_confirm_address_hint">Входите, только если это ваш сайт Fetch. Если адрес вам незнаком, выберите «Отмена».</string>
+    <string name="website_hub_sign_in">Войти</string>
+</resources>

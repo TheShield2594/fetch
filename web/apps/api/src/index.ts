@@ -30,6 +30,7 @@ import { adoptLegacyAiConfig } from "./lib/integration-owner.js";
 import { ensureDefaultWatchlist } from "./lib/watchlist.js";
 import { ensureDefaultCollection } from "./lib/collection.js";
 import { encryptStoredSecrets } from "./lib/secret-migration.js";
+import { DocumentUnreadableError } from "./lib/sealed-document.js";
 import { credentialsUnreadableAlert, sendAdminAlert } from "./lib/admin-alerts.js";
 import { checkUpcomingEpisodesAndNotify } from "./lib/notify-episodes.js";
 import { cleanupStaleSessions, SCROBBLE_CLEANUP_INTERVAL_MS } from "./routes/scrobble.js";
@@ -314,6 +315,11 @@ app.setErrorHandler((error, request, reply) => {
   // out of the error log and Sentry.
   if (isTmdbNotConfiguredError(error)) {
     return reply.code(503).send({ error: error.message, code: error.code });
+  }
+  // The operator has to act (put the old key back, or start over), and the
+  // message says how; the startup log already names every such row.
+  if (error instanceof DocumentUnreadableError) {
+    return reply.code(error.statusCode).send({ error: error.message, code: error.code });
   }
   if (isBodyTooLargeError(error)) {
     // The webhook routes set their own, smaller limit that `MAX_BODY_SIZE_MB`

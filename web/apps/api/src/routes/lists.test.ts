@@ -26,7 +26,7 @@ const prismaMock = {
     updateMany: vi.fn(),
     count: vi.fn(),
   },
-  item: { upsert: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
+  item: { createMany: vi.fn(), findMany: vi.fn() },
   metadata: { findMany: vi.fn() },
   listLink: { findFirst: vi.fn(), findUnique: vi.fn() },
   listMember: { findUnique: vi.fn() },
@@ -1893,7 +1893,6 @@ describe("lists routes", () => {
   describe("POST /lists/:listId/items — titles without an IMDb id", () => {
     it("adds a kitsu: series under its canonical id and keeps the name the TV sent", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "watchlist" }));
-      prismaMock.item.upsert.mockResolvedValue({});
       prismaMock.listItem.create.mockResolvedValue({ listId: LIST_ID, type: "series", imdbId: "kitsu:1376" });
       const app = await buildApp();
 
@@ -1933,7 +1932,6 @@ describe("lists routes", () => {
   describe("POST /lists/:listId/items", () => {
     it("adds an item and mirrors the add to Trakt for a watchlist", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "watchlist" }));
-      prismaMock.item.upsert.mockResolvedValue({});
       prismaMock.listItem.create.mockResolvedValue({ listId: LIST_ID, type: "movie", imdbId: "tt0111161" });
       const app = await buildApp();
 
@@ -1944,11 +1942,10 @@ describe("lists routes", () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(prismaMock.item.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { type_imdbId: { type: "movie", imdbId: "tt0111161" } },
-        })
-      );
+      expect(prismaMock.item.createMany).toHaveBeenCalledWith({
+        data: [{ type: "movie", imdbId: "tt0111161", title: "The Shawshank Redemption" }],
+        skipDuplicates: true,
+      });
       expect(pushTraktWatchlistChange).toHaveBeenCalledWith(
         "add",
         { type: "movie", imdbId: "tt0111161" },
@@ -1960,7 +1957,6 @@ describe("lists routes", () => {
     it("does not push to Trakt for a custom list", async () => {
       // Only the watchlist mirrors to Trakt; a custom list is local-only.
       prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
-      prismaMock.item.upsert.mockResolvedValue({});
       prismaMock.listItem.create.mockResolvedValue({ listId: LIST_ID, type: "series", imdbId: "tt0903747" });
       const app = await buildApp();
 
@@ -2025,7 +2021,6 @@ describe("lists routes", () => {
     // none and keeps the default.
     it("restores the addedAt a title had, and refuses one from the future", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
-      prismaMock.item.upsert.mockResolvedValue({});
       prismaMock.listItem.create.mockResolvedValue({ listId: LIST_ID, type: "movie", imdbId: "tt1" });
       const app = await buildApp();
       const addedAt = new Date(Date.now() - 86_400_000).toISOString();
@@ -2657,7 +2652,6 @@ describe("lists routes", () => {
 
     it("passes an editor's add on to the owner's linked list", async () => {
       sharedAs("edit");
-      prismaMock.item.upsert.mockResolvedValue({});
       prismaMock.listItem.create.mockResolvedValue({ listId: LIST_ID, type: "movie", imdbId: "tt1" });
       const app = await buildApp();
 

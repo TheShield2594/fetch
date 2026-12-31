@@ -53,6 +53,7 @@ describe("media server routes: request checks", () => {
   it.each([
     ["no body", undefined, "address and username are required"],
     ["a blank user name", { address: "http://jf.local", username: " " }, "address and username are required"],
+    ["an address past the length limit", { address: `http://jf.local/${"/".repeat(2_048)}x`, username: "me" }, "address must be at most 2048 characters"],
     ["a numeric address", { address: 5, username: "me" }, "address must be a string"],
   ])("refuses a sign-in with %s", async (_label, payload, error) => {
     const app = await buildApp();

@@ -43,6 +43,11 @@ export type HelperSession = {
    * profile's when it is set to use those. The helper may change them there.
    */
   addonsProfileId: string;
+  /**
+   * Those addons are the main profile's and it has a PIN: a helper on this
+   * profile isn't let into them. Absent on a server from before that.
+   */
+  addonsLocked?: boolean;
   expiresAt: string;
   /** False once the TV pressed Stop, the helper left, or the hour ran out. */
   open: boolean;

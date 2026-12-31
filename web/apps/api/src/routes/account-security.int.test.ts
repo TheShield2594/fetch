@@ -62,9 +62,13 @@ const inviteFriend = async (adminToken: string) => {
   return registered.json() as { token: string; account: { id: string } };
 };
 
+/** The password `bootstrapAdmin` or `inviteFriend` gave the account signed in with this token. */
+const passwordFor = async (token: string) =>
+  `${(await call(token, { method: "GET", url: "/auth/me" })).json().account.username}-password`;
+
 const pairTv = async (token: string, name = "Living room") => {
   const started = (await call(null, { method: "POST", url: "/devices/pair/start", payload: { name } })).json();
-  await call(token, { method: "POST", url: "/devices/pair/confirm", payload: { code: started.code } });
+  await call(token, { method: "POST", url: "/devices/pair/confirm", payload: { code: started.code, currentPassword: await passwordFor(token) } });
   const polled = await call(null, {
     method: "GET",
     url: "/devices/pair/poll",
@@ -112,7 +116,7 @@ describe("where you're signed in", () => {
     const tv = await pairTv(token);
 
     const browsersOnly = await call(token, { method: "POST", url: "/auth/sessions/revoke-others", payload: {} });
-    expect(browsersOnly.json()).toEqual({ browsers: 1, tvs: 0 });
+    expect(browsersOnly.json()).toEqual({ browsers: 1, tvs: 0, accessTokens: 0 });
     expect((await call(other, { method: "GET", url: "/auth/me" })).statusCode).toBe(401);
     expect((await call(tv.token, { method: "GET", url: "/devices/me" })).statusCode).toBe(200);
 
@@ -121,7 +125,7 @@ describe("where you're signed in", () => {
       url: "/auth/sessions/revoke-others",
       payload: { includeTvs: true },
     });
-    expect(everything.json()).toEqual({ browsers: 0, tvs: 1 });
+    expect(everything.json()).toEqual({ browsers: 0, tvs: 1, accessTokens: 0 });
     expect((await call(tv.token, { method: "GET", url: "/devices/me" })).statusCode).toBe(401);
     expect((await call(token, { method: "GET", url: "/auth/me" })).statusCode).toBe(200);
   });

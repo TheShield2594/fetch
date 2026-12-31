@@ -7,7 +7,7 @@ const ROW_ID = "22222222-2222-4222-8222-222222222222";
 
 const prismaMock = {
   playbackProgress: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
-  metadata: { findMany: vi.fn(), upsert: vi.fn() },
+  metadata: { findMany: vi.fn(), createMany: vi.fn() },
   watchEvent: { findMany: vi.fn(), findFirst: vi.fn() },
 };
 
@@ -427,7 +427,7 @@ describe("playback routes", () => {
         })
       );
       // TMDB can be asked about a tmdb: id, so the name sent is not kept in its place.
-      expect(prismaMock.metadata.upsert).not.toHaveBeenCalled();
+      expect(prismaMock.metadata.createMany).not.toHaveBeenCalled();
       expect(response.json().playback.imdbId).toBe("tmdb:603");
     });
 
@@ -456,15 +456,16 @@ describe("playback routes", () => {
           create: expect.objectContaining({ imdbId: "kitsu:1376", season: 1, episode: 5 }),
         })
       );
-      expect(prismaMock.metadata.upsert).toHaveBeenCalledWith({
-        where: { imdbId_type: { imdbId: "kitsu:1376", type: "series" } },
-        create: {
-          imdbId: "kitsu:1376",
-          type: "series",
-          name: "Cowboy Bebop",
-          poster: "https://media.kitsu.app/anime/1376/poster.jpg",
-        },
-        update: { name: "Cowboy Bebop", poster: "https://media.kitsu.app/anime/1376/poster.jpg" },
+      expect(prismaMock.metadata.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            imdbId: "kitsu:1376",
+            type: "series",
+            name: "Cowboy Bebop",
+            poster: "https://media.kitsu.app/anime/1376/poster.jpg",
+          },
+        ],
+        skipDuplicates: true,
       });
 
       prismaMock.playbackProgress.findMany.mockResolvedValue([

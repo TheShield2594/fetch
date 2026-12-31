@@ -501,10 +501,11 @@ describe("SetupWizard, first run", () => {
     await user.click(await screen.findByRole("button", { name: /continue/i }));
 
     await user.type(await screen.findByLabelText("Code on the device"), "abcdefgh");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.click(screen.getByRole("button", { name: /sign in device/i }));
 
     expect(await screen.findByText("Living room is signed in.")).toBeInTheDocument();
-    expect(confirmPairing).toHaveBeenCalledWith("ABCD-EFGH", undefined);
+    expect(confirmPairing).toHaveBeenCalledWith({ code: "ABCD-EFGH", name: undefined, currentPassword: "my-password" });
   });
 
   it("lists two TVs with the same name as two (#1162)", async () => {
@@ -517,6 +518,7 @@ describe("SetupWizard, first run", () => {
 
     for (const code of ["abcdefgh", "hgfedcba"]) {
       await user.type(await screen.findByLabelText("Code on the device"), code);
+      await user.type(screen.getByLabelText("Your password"), "my-password");
       await user.click(screen.getByRole("button", { name: /sign in device/i }));
       await waitFor(() => expect(screen.getByLabelText("Code on the device")).toHaveValue(""));
     }
@@ -536,6 +538,7 @@ describe("SetupWizard, first run", () => {
 
     expect(screen.queryByRole("button", { name: /set up its sources and look/i })).toBeNull();
     await user.type(await screen.findByLabelText("Code on the device"), "abcdefgh");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.click(screen.getByRole("button", { name: /sign in device/i }));
     await user.click(await screen.findByRole("button", { name: /set up its sources and look/i }));
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">Le QR code remplit les huit premiers caractères. Saisissez vous-même les quatre derniers.</string>
+    <string name="website_hub_confirm_address">Votre code a été confirmé. Se connecter à cette adresse ?</string>
+    <string name="website_hub_confirm_address_hint">Connectez-vous uniquement s’il s’agit de votre site Fetch. Si vous ne reconnaissez pas l’adresse, choisissez Annuler.</string>
+    <string name="website_hub_sign_in">Se connecter</string>
+</resources>

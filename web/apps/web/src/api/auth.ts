@@ -34,6 +34,9 @@ export type TotpStatus = { enabled: boolean; enabledAt: string | null; recoveryC
 /** The second factor as typed: a code from the app, or one of the recovery codes. */
 export type SecondFactor = { code: string } | { recoveryCode: string };
 
+/** What the admin types again to act on someone else's account: their own password, and a code when they have two-factor on. */
+export type AdminProof = { adminPassword: string } & Partial<Record<"code" | "recoveryCode", string>>;
+
 /** One place the account is signed in: a browser session or a paired TV. */
 export type SignIn =
   | {
@@ -320,11 +323,19 @@ export const authApi = {
     runtimeConfig.noteAccount(me.account?.id ?? null);
     return me;
   },
-  /** Signs every other browser out; with `signOutTvs`, every TV too. */
-  changePassword(currentPassword: string, newPassword: string, options: { signOutTvs?: boolean } = {}) {
+  /**
+   * Signs every other browser out; with `signOutTvs`, every TV too. Deletes
+   * the account's access tokens unless `revokeAccessTokens` is false, and with
+   * `replaceLinks` stops every address that works without signing in.
+   */
+  changePassword(
+    currentPassword: string,
+    newPassword: string,
+    options: { signOutTvs?: boolean; revokeAccessTokens?: boolean; replaceLinks?: boolean } = {}
+  ) {
     return request<void>("/auth/password", {
       method: "POST",
-      body: JSON.stringify({ currentPassword, newPassword, ...(options.signOutTvs ? { signOutTvs: true } : {}) }),
+      body: JSON.stringify({ currentPassword, newPassword, ...options }),
     });
   },
   changeUsername(username: string, currentPassword: string) {
@@ -346,11 +357,11 @@ export const authApi = {
   revokeSession(id: string) {
     return request<void>(`/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
   },
-  /** Ends every other browser's sign-in, and with `includeTvs` every TV's. */
-  revokeOtherSessions(includeTvs: boolean) {
-    return request<{ browsers: number; tvs: number }>("/auth/sessions/revoke-others", {
+  /** Ends every other browser's sign-in, and if asked every TV's and every access token. */
+  revokeOtherSessions(also: { includeTvs: boolean; revokeAccessTokens: boolean; replaceLinks: boolean }) {
+    return request<{ browsers: number; tvs: number; accessTokens: number }>("/auth/sessions/revoke-others", {
       method: "POST",
-      body: JSON.stringify({ includeTvs }),
+      body: JSON.stringify(also),
     });
   },
   getActivity() {
@@ -373,7 +384,7 @@ export const authApi = {
     return request<{ tokens: AccessToken[] }>("/auth/tokens");
   },
   /** Makes an access token. `token` is shown this once. */
-  createAccessToken(input: { name: string; readOnly: boolean; expiresInDays: number | null }) {
+  createAccessToken(input: { currentPassword: string; name: string; readOnly: boolean; expiresInDays: number | null }) {
     return request<{ token: string; accessToken: AccessToken }>("/auth/tokens", {
       method: "POST",
       body: JSON.stringify(input),
@@ -396,28 +407,28 @@ export const authApi = {
   getAccounts() {
     return request<{ accounts: AccountSummary[] }>("/auth/accounts");
   },
-  deleteAccount(id: string) {
-    return request<void>(`/auth/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
+  deleteAccount(id: string, proof: AdminProof) {
+    return request<void>(`/auth/accounts/${encodeURIComponent(id)}`, { method: "DELETE", body: JSON.stringify(proof) });
   },
   /** A temporary password for a member; they choose their own at their next sign-in. */
-  setMemberPassword(id: string, newPassword: string, adminPassword: string) {
+  setMemberPassword(id: string, newPassword: string, proof: AdminProof) {
     return request<void>(`/auth/accounts/${encodeURIComponent(id)}/password`, {
       method: "POST",
-      body: JSON.stringify({ newPassword, adminPassword }),
+      body: JSON.stringify({ newPassword, ...proof }),
     });
   },
   /** Turns off a member's two-factor sign-in, for a lost authenticator. */
-  removeMemberTotp(id: string, adminPassword: string) {
+  removeMemberTotp(id: string, proof: AdminProof) {
     return request<void>(`/auth/accounts/${encodeURIComponent(id)}/totp/remove`, {
       method: "POST",
-      body: JSON.stringify({ adminPassword }),
+      body: JSON.stringify(proof),
     });
   },
   /** Hands the admin role to another account. The caller stops being the admin. */
-  makeAdmin(id: string, adminPassword: string) {
+  makeAdmin(id: string, proof: AdminProof) {
     return request<void>(`/auth/accounts/${encodeURIComponent(id)}/make-admin`, {
       method: "POST",
-      body: JSON.stringify({ adminPassword }),
+      body: JSON.stringify(proof),
     });
   },
 };

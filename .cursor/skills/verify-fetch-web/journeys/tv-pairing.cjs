@@ -48,7 +48,7 @@ module.exports = async ({ page, env, tidy, proof, step, expect }) => {
   };
   const tvMe = async (token) => (await j("GET", "/devices/me", null, { authorization: `Bearer ${token}` })).status;
   // A pairing code shows only on the TV: blank it in a textbox before a proof.
-  const mask = () => page.evaluate(() => document.querySelectorAll("input").forEach((el) => { if (/^[A-Z0-9]{4}-?[A-Z0-9]{0,4}$/i.test(el.value.trim()) && el.value.trim().length >= 4) el.value = "[masked]"; }));
+  const mask = () => page.evaluate(() => document.querySelectorAll("input").forEach((el) => { if (/^[A-Z0-9]{4}(-?[A-Z0-9]{1,4}){0,2}$/i.test(el.value.trim()) && el.value.trim().length >= 4) el.value = "[masked]"; }));
   const shot = async (name) => { await mask(); await proof(name); };
 
   if ((await devices()).length) throw new Error(`precondition: a device is already signed in (${(await devices()).map((d) => d.name).join(", ")}); this journey needs none`);
@@ -67,10 +67,14 @@ module.exports = async ({ page, env, tidy, proof, step, expect }) => {
     await codeBox.fill("ZZZZ");
     await proof("pair-short-code");
     await page.getByRole("button", { name: "Sign in device" }).click();
-    await expect(page.getByRole("alert")).toHaveText(/The code has 8 characters; this has 4\./);
+    await expect(page.getByRole("alert")).toHaveText(/The code has 12 characters \(8 on some devices\); this has 4\./);
     await proof("pair-short-code-refused");
-    step(`/pair: a 4-character code → "The code has 8 characters; this has 4."`);
+    step(`/pair: a 4-character code → "The code has 12 characters (8 on some devices); this has 4."`);
     await codeBox.fill("ZZZZZZZZ");
+    await page.getByRole("button", { name: "Sign in device" }).click();
+    await expect(page.getByRole("alert")).toHaveText("Type your password.");
+    step('/pair: without the password → "Type your password."');
+    await page.getByLabel("Your password", { exact: true }).fill(env.ADMIN_PASS);
     await expect(codeBox).toHaveValue("ZZZZ-ZZZZ");
     await page.getByRole("button", { name: "Sign in device" }).click();
     const wrong = page.getByRole("alert");
@@ -87,6 +91,12 @@ module.exports = async ({ page, env, tidy, proof, step, expect }) => {
     await codeBox.fill(t1.code.replace("-", "").toLowerCase());
     if ((await codeBox.inputValue()) !== t1.code) throw new Error("the code box didn't upper-case the code and put the dash back");
     await page.getByRole("textbox", { name: "Name (optional)" }).fill(TV1);
+    await page.getByLabel("Your password", { exact: true }).fill("not-the-password");
+    await page.getByRole("button", { name: "Sign in device" }).click();
+    await expect(page.getByRole("alert")).toHaveText("That password is incorrect.");
+    if ((await tvPoll(t1.pollSecret)).body.status !== "pending") throw new Error("a wrong password changed the TV's pairing");
+    step('/pair: the TV\'s code with a wrong password → "That password is incorrect."; the TV still waits');
+    await page.getByLabel("Your password", { exact: true }).fill(env.ADMIN_PASS);
     await shot("pair-filled");
     await page.getByRole("button", { name: "Sign in device" }).click();
     await expect(page.getByRole("status").filter({ hasText: `${TV1} is signed in.` })).toBeVisible();
@@ -147,6 +157,7 @@ module.exports = async ({ page, env, tidy, proof, step, expect }) => {
     const t2 = await tvStart("Kitchen box");
     await yours.getByRole("textbox", { name: "Code on the device" }).fill(t2.code);
     await yours.getByRole("textbox", { name: "Name (optional)" }).fill(TV2);
+    await yours.getByLabel("Your password", { exact: true }).fill(env.ADMIN_PASS);
     await yours.getByRole("button", { name: "Sign in device" }).click();
     const ok2 = await tvPollApproved(t2.pollSecret);
     if (ok2.body.status !== "approved") throw new Error(`second TV poll: ${ok2.body.status}`);

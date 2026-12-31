@@ -1,8 +1,10 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 
 // Escalating lockout after repeated wrong guesses, kept in a KV row per key.
-// Used for profile PINs ("pinattempts:<profileId>") and account passwords
-// ("loginattempts:<username>:<ip>"). The comments below were written for PINs; the
+// Used for profile PINs ("pinattempts:<profileId>"), account passwords
+// ("loginattempts:<username>:<address>"), two-factor codes
+// ("totpattempts:<accountId>"), and help and setup codes. The comments below were written for PINs; the
 // reasoning is the same for a password.
 
 const MAX_ATTEMPTS = 5;
@@ -16,72 +18,84 @@ const MAX_LOCKOUT_MS = 60 * 60 * 1000;
  */
 const LOCKOUT_DECAY_MS = 24 * 60 * 60 * 1000;
 
-// `lockouts` is absent on rows written before it existed, and undefined is how
-// they read back — the same thing, so the type says both.
-type AttemptData = { count: number; lockedUntil: string; lockouts?: number | undefined };
+type AttemptData = { count: number; lockedUntil: string; lockouts: number };
 
-export const getLockout = async (key: string): Promise<{ locked: boolean; retryAfterSec: number }> => {
-  const row = await prisma.kV.findUnique({ where: { key } });
-  if (!row) return { locked: false, retryAfterSec: 0 };
+/** An attempt that may go ahead, already counted as a wrong one until it is cleared or released. */
+export type StartedAttempt = {
+  locked: false;
+  /** The attempts counted before this one. */
+  countBefore: number;
+  /** When the lockout this attempt earned ends, if it was the one too many. */
+  startedLock: string | null;
+};
+export type Attempt = { locked: true; retryAfterSec: number } | StartedAttempt;
 
+const parseAttempts = (value: string): AttemptData => {
   try {
-    const data = JSON.parse(row.value) as AttemptData;
-    if (data.lockedUntil && new Date(data.lockedUntil).getTime() > Date.now()) {
-      const retryAfterSec = Math.ceil((new Date(data.lockedUntil).getTime() - Date.now()) / 1000);
-      return { locked: true, retryAfterSec };
-    }
-  } catch { /* invalid data — treat as not locked */ }
-
-  return { locked: false, retryAfterSec: 0 };
+    const parsed = JSON.parse(value) as Partial<AttemptData>;
+    const whole = (raw: unknown) => (typeof raw === "number" && Number.isInteger(raw) ? raw : 0);
+    return {
+      count: whole(parsed.count),
+      lockedUntil: typeof parsed.lockedUntil === "string" ? parsed.lockedUntil : "",
+      // Absent on rows written before it existed.
+      lockouts: whole(parsed.lockouts),
+    };
+  } catch {
+    // Unreadable value: start the record over.
+    return { count: 0, lockedUntil: "", lockouts: 0 };
+  }
 };
 
-export const recordFailure = async (key: string): Promise<void> => {
-  const now = new Date();
+/**
+ * One request at a time per key. Taken on the key rather than the row, which
+ * the first attempts don't have yet: a row lock let them all start from none.
+ */
+const lockKey = (tx: Pick<Prisma.TransactionClient, "$executeRaw">, key: string) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`attempts:${key}`}))`;
 
-  await prisma.$transaction(async (tx) => {
-    // Lock the row for the duration of this transaction so concurrent
-    // attempts can't read the same stale count. If the row doesn't exist
-    // yet, we create it first and then lock it via the upsert below — the
-    // unique constraint on KV.key ensures only one row wins the race.
-    await tx.$executeRaw`SELECT value FROM "KV" WHERE key = ${key} FOR UPDATE`;
-
+/**
+ * Asks to check one guess, and counts it before it is checked. Guesses sent
+ * all at once used to each find the count as it stood before any of them, so
+ * the limit held only for those sent one after another.
+ *
+ * The caller then checks the secret, and:
+ * - wrong: does nothing more, as the guess is already counted;
+ * - right: `clearAttempts`, or `releaseAttempt` when this right answer mustn't
+ *   wipe out the wrong ones before it.
+ */
+export const beginAttempt = async (key: string, maxAttempts: number = MAX_ATTEMPTS): Promise<Attempt> =>
+  prisma.$transaction(async (tx) => {
+    await lockKey(tx, key);
+    const now = new Date();
     const row = await tx.kV.findUnique({ where: { key } });
-    let data: AttemptData = { count: 0, lockedUntil: "", lockouts: 0 };
+    let data: AttemptData = row ? parseAttempts(row.value) : { count: 0, lockedUntil: "", lockouts: 0 };
 
-    if (row) {
-      try {
-        const parsed = JSON.parse(row.value) as AttemptData;
-        data = {
-          count: Number.isInteger(parsed.count) ? parsed.count : 0,
-          lockedUntil: typeof parsed.lockedUntil === "string" ? parsed.lockedUntil : "",
-          lockouts: Number.isInteger(parsed.lockouts) ? (parsed.lockouts) : 0,
-        };
-      } catch { /* unreadable value — start the record over */ }
+    const lockedForMs = data.lockedUntil ? new Date(data.lockedUntil).getTime() - now.getTime() : 0;
+    if (lockedForMs > 0) return { locked: true, retryAfterSec: Math.ceil(lockedForMs / 1000) };
 
-      // A quiet day wipes the slate, escalation tier included; otherwise an
-      // expired lockout restarts the attempt count but keeps the tier, so a
-      // griefer can't reset the backoff by waiting each lockout out.
-      const sinceLastFailure = now.getTime() - row.updatedAt.getTime();
-      if (sinceLastFailure > LOCKOUT_DECAY_MS) {
-        data = { count: 0, lockedUntil: "", lockouts: 0 };
-      } else if (data.lockedUntil && new Date(data.lockedUntil).getTime() <= Date.now()) {
-        data = { count: 0, lockedUntil: "", lockouts: data.lockouts };
-      }
+    // A quiet day wipes the slate, escalation tier included; otherwise an
+    // expired lockout restarts the attempt count but keeps the tier, so a
+    // griefer can't reset the backoff by waiting each lockout out.
+    if (row && now.getTime() - row.updatedAt.getTime() > LOCKOUT_DECAY_MS) {
+      data = { count: 0, lockedUntil: "", lockouts: 0 };
+    } else if (data.lockedUntil) {
+      data = { count: 0, lockedUntil: "", lockouts: data.lockouts };
     }
 
+    const countBefore = data.count;
+    let startedLock: string | null = null;
     data.count += 1;
-    if (data.count >= MAX_ATTEMPTS) {
+    if (data.count >= maxAttempts) {
       // Each successive lockout lasts twice as long, up to an hour. A flat
       // 5 minutes let anyone holding the shared API_TOKEN re-lock a profile
       // every five minutes forever for the cost of five wrong guesses;
       // doubling makes sustaining that cost the griefer real time, while the
       // first mistake still only costs the owner five minutes. Verifying the
       // PIN clears the record entirely.
-      const lockouts = (data.lockouts ?? 0) + 1;
+      const lockouts = data.lockouts + 1;
       const lockoutMs = Math.min(LOCKOUT_MS * 2 ** (lockouts - 1), MAX_LOCKOUT_MS);
-      data.lockedUntil = new Date(Date.now() + lockoutMs).toISOString();
-      data.count = 0;
-      data.lockouts = lockouts;
+      startedLock = new Date(now.getTime() + lockoutMs).toISOString();
+      data = { count: 0, lockedUntil: startedLock, lockouts };
     }
 
     await tx.kV.upsert({
@@ -89,6 +103,27 @@ export const recordFailure = async (key: string): Promise<void> => {
       create: { key, value: JSON.stringify(data), updatedAt: now },
       update: { value: JSON.stringify(data), updatedAt: now },
     });
+    return { locked: false, countBefore, startedLock };
+  });
+
+/**
+ * Takes back the one attempt `beginAttempt` counted, and the lockout if it was
+ * the attempt that started it, leaving the wrong guesses before it counted.
+ */
+export const releaseAttempt = async (key: string, attempt: StartedAttempt): Promise<void> => {
+  await prisma.$transaction(async (tx) => {
+    await lockKey(tx, key);
+    const row = await tx.kV.findUnique({ where: { key } });
+    if (!row) return;
+    const data = parseAttempts(row.value);
+    if (attempt.startedLock !== null && data.lockedUntil === attempt.startedLock) {
+      data.count = attempt.countBefore;
+      data.lockedUntil = "";
+      data.lockouts = Math.max(0, data.lockouts - 1);
+    } else {
+      data.count = Math.max(0, data.count - 1);
+    }
+    await tx.kV.update({ where: { key }, data: { value: JSON.stringify(data) } });
   });
 };
 
@@ -97,11 +132,17 @@ export const clearAttempts = async (key: string): Promise<void> => {
 };
 
 /** Every key this module writes starts with one of these. */
-const ATTEMPT_KEY_PREFIXES = ["loginattempts:", "pinattempts:"] as const;
+const ATTEMPT_KEY_PREFIXES = [
+  "loginattempts:",
+  "pinattempts:",
+  "totpattempts:",
+  "helpcodeattempts:",
+  "setupcodeattempts:",
+] as const;
 
 /**
  * Deletes attempt records nobody has added to for the decay window. Such a
- * record no longer changes anything: `recordFailure` starts it over, and a
+ * record no longer changes anything: `beginAttempt` starts it over, and a
  * lockout lasts an hour at most, so none can still be running. Left alone they
  * are kept forever, usernames and client addresses included, for names that
  * never existed as much as for real ones.

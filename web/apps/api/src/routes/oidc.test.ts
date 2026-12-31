@@ -142,7 +142,7 @@ describe("single sign-on routes", () => {
 
       expect(response.statusCode).toBe(200);
       expect(verifyOwnPassword).toHaveBeenCalledWith(expect.anything(), ACCOUNT, "correct-horse");
-      expect(oidc.startOidcFlow).toHaveBeenCalledWith(SETTINGS, "link", ACCOUNT_ID);
+      expect(oidc.startOidcFlow).toHaveBeenCalledWith(SETTINGS, "link", { accountId: ACCOUNT_ID, sessionId: "s1" });
     });
 
     it("starts nothing on a wrong password", async () => {
@@ -203,13 +203,23 @@ describe("single sign-on routes", () => {
         oidc.finishOidcFlow.mockResolvedValue(IDENTITY);
       });
 
+      it("doesn't sign in an account waiting on a new password: that is for whoever has the temporary one", async () => {
+        oidc.accountForIdentity.mockResolvedValue(ACCOUNT_ID);
+        prismaMock.account.findUnique.mockResolvedValue({ ...ACCOUNT, mustChangePassword: true });
+
+        const response = await callback();
+
+        expect(response.headers.location).toBe("https://fetch.example/#sso-error=password_reset");
+        expect(createSession).not.toHaveBeenCalled();
+      });
+
       it("signs the linked account in with a session cookie", async () => {
         oidc.accountForIdentity.mockResolvedValue(ACCOUNT_ID);
 
         const response = await callback();
 
         expect(oidc.finishOidcFlow).toHaveBeenCalledWith(SETTINGS, expect.objectContaining({ purpose: "login" }), STATE, `code=c&state=${STATE}`);
-        expect(createSession).toHaveBeenCalledWith(ACCOUNT_ID, expect.anything());
+        expect(createSession).toHaveBeenCalledWith(ACCOUNT, expect.anything());
         expect(recordAccountEvent).toHaveBeenCalledWith(ACCOUNT_ID, "sign_in", expect.objectContaining({ detail: "Single sign-on" }));
         const cookies = setCookies(response);
         expect(cookies.some((c) => c.startsWith("fetch_session=fs1_new;"))).toBe(true);
@@ -252,7 +262,7 @@ describe("single sign-on routes", () => {
 
     describe("linking", () => {
       beforeEach(() => {
-        oidc.consumeOidcFlow.mockResolvedValue({ purpose: "link", accountId: ACCOUNT_ID, codeVerifier: "v", nonce: "n" });
+        oidc.consumeOidcFlow.mockResolvedValue({ purpose: "link", accountId: ACCOUNT_ID, sessionId: "s1", codeVerifier: "v", nonce: "n" });
         oidc.finishOidcFlow.mockResolvedValue(IDENTITY);
       });
 
@@ -261,10 +271,19 @@ describe("single sign-on routes", () => {
 
         const response = await callback();
 
-        expect(oidc.linkIdentity).toHaveBeenCalledWith(ACCOUNT_ID, IDENTITY);
+        expect(oidc.linkIdentity).toHaveBeenCalledWith({ accountId: ACCOUNT_ID, sessionId: "s1" }, IDENTITY);
         expect(recordAccountEvent).toHaveBeenCalledWith(ACCOUNT_ID, "sso_linked", expect.objectContaining({ detail: "alex" }));
         expect(createSession).not.toHaveBeenCalled();
         expect(response.headers.location).toBe("https://fetch.example/settings?section=single-sign-on#sso=linked");
+      });
+
+      it("doesn't link for a sign-in that ended while the provider was open", async () => {
+        oidc.linkIdentity.mockResolvedValue({ ok: false, reason: "signed_out" });
+
+        const response = await callback();
+
+        expect(response.headers.location).toContain("#sso-error=expired");
+        expect(recordAccountEvent).not.toHaveBeenCalled();
       });
 
       it("won't link an identity that is another account's", async () => {

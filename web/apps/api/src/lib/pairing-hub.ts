@@ -6,7 +6,9 @@ import {
   normalizePairingCode,
   PAIRING_CODE_LENGTH,
 } from "./device-token.js";
+import { addressKey } from "./address-key.js";
 import { fetchWithPolicy } from "./http.js";
+import { readBodyText } from "./ssrf.js";
 
 /**
  * The pairing hub: how a TV finds a Fetch website nobody told it the address of.
@@ -26,6 +28,17 @@ import { fetchWithPolicy } from "./http.js";
  * `/devices/pair/poll` with the secret itself. All the hub can learn is that a
  * TV of some name was paired with a website at some address.
  *
+ * Nor does it have to be trusted, only reachable. A hub that lied could name
+ * another handoff hash and collect the token itself, or send the TV somewhere
+ * else to have it hand over the secret. So:
+ * - The TV adds four characters of its own to the code it shows (the check).
+ *   The person types all twelve on their website, which claims the first eight
+ *   and keeps a hash of the rest; the poll has to bring them, and gets one try
+ *   (`routes/devices.ts`). The QR code carries only the hub's eight, since it
+ *   opens the hub's own page.
+ * - The TV shows the address the hub gave it and sends nothing there until
+ *   someone at the TV accepts it.
+ *
  * Any install can serve as the hub (`FETCH_PAIRING_HUB_SERVE=true`); the store
  * is in memory because codes live for minutes and one process serves the API.
  * Every install claims codes through the hub at `FETCH_PAIRING_HUB_URL`.
@@ -40,6 +53,8 @@ const MAX_HUB_ENTRIES = 20_000;
 const MAX_HUB_ENTRIES_PER_IP = 6;
 const MAX_NAME_LENGTH = 80;
 const MAX_ADDRESS_LENGTH = 500;
+/** A claim's answer is a hash and a name. */
+const MAX_CLAIM_ANSWER_BYTES = 16 * 1024;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
 export const DEFAULT_PAIRING_HUB_URL = "https://watchfetch.tv/api";
@@ -153,7 +168,9 @@ export const startHubPairing = (input: { name: unknown; handoffHash: unknown; ip
   const now = Date.now();
   sweep(now);
   let fromIp = 0;
-  for (const entry of entries.values()) if (entry.ip === input.ip && !entry.link) fromIp += 1;
+  // Claimed ones too: they take up as much of the store until they expire.
+  const ip = addressKey(input.ip);
+  for (const entry of entries.values()) if (entry.ip === ip) fromIp += 1;
   if (fromIp >= MAX_HUB_ENTRIES_PER_IP) return { ok: false, reason: "busy_ip" };
   if (entries.size >= MAX_HUB_ENTRIES) return { ok: false, reason: "busy" };
 
@@ -167,7 +184,7 @@ export const startHubPairing = (input: { name: unknown; handoffHash: unknown; ip
     pollSecretHash: hashSecret(pollSecret),
     handoffHash,
     name,
-    ip: input.ip,
+    ip,
     expiresAt: now + HUB_CODE_TTL_MS,
     link: null,
   };
@@ -249,7 +266,13 @@ export const claimThroughHub = async (code: string, link: HubLink): Promise<HubC
   if (response.status === 404) return { status: "not_found" };
   if (response.status === 409) return { status: "taken" };
   if (!response.ok) throw new PairingHubUnavailableError(`The pairing hub answered ${response.status}`);
-  const body = (await response.json().catch(() => null)) as { handoffHash?: unknown; name?: unknown } | null;
+  let body: { handoffHash?: unknown; name?: unknown } | null;
+  try {
+    body = JSON.parse(await readBodyText(response, MAX_CLAIM_ANSWER_BYTES)) as typeof body;
+  } catch {
+    // Not JSON, cut off, or more than an answer could be.
+    throw new PairingHubUnavailableError("The pairing hub's answer was not understood");
+  }
   const handoffHash = typeof body?.handoffHash === "string" ? body.handoffHash.toLowerCase() : "";
   if (!SHA256_HEX.test(handoffHash)) throw new PairingHubUnavailableError("The pairing hub's answer was not understood");
   return { status: "claimed", handoffHash, name: typeof body?.name === "string" ? body.name : "TV" };

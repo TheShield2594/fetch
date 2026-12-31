@@ -39,8 +39,9 @@ const hostLabel = (site: string): string => {
  *
  * The TV got its code from the pairing hub because it doesn't know where your
  * Fetch website is. This page sends the phone on to that website's `/pair`
- * page with the code filled in; the website then tells the hub where it is,
- * and the TV finishes on its own. The address is asked for once and
+ * page with the code filled in; there the person adds the four characters the
+ * TV shows besides, which this page is never given. The website then tells the
+ * hub where it is, and the TV asks to sign in there. The address is asked for once and
  * remembered in this browser. Someone signed in here is on their own website
  * already, so they go straight to its `/pair`.
  */
@@ -126,7 +127,7 @@ export function LinkPage() {
 
         <p className="text-sm leading-relaxed text-ink-dim">
           Or open your Fetch website on any phone or computer, go to <strong>TV</strong> and
-          type the code there. The TV finishes on its own.
+          type the whole code there.
         </p>
       </div>
     </main>

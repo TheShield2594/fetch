@@ -3,7 +3,7 @@
 import type { WatchEventType } from "@prisma/client";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { batchUpsertWatchEvents, type WatchEventInput } from "../batch-watch-events.js";
-import { boundedInt, MAX_EPISODE, MAX_IMPORT_ROWS, MAX_SEASON, tooManyRowsMessage } from "../import-validation.js";
+import { boundedInt, MAX_EPISODE, MAX_SEASON, tooManyRowsMessage } from "../import-validation.js";
 import { requireProfileId } from "../request-profile.js";
 import { parseCsv } from "./csv.js";
 import { normalizeImdbId, parseDate } from "./format.js";
@@ -15,11 +15,12 @@ export async function importCsv(request: FastifyRequest<{ Body: { csv?: unknown 
     return reply.code(400).send({ error: "csv is required" });
   }
 
-  const [headerRow, ...rest] = parseCsv(body.csv);
+  const rows = parseCsv(body.csv);
+  if (!rows) return reply.code(413).send({ error: tooManyRowsMessage("CSV rows"), code: "too_many_rows" });
+  const headerRow = rows[0];
   if (!headerRow) {
     return reply.code(400).send({ error: "No rows found in CSV" });
   }
-  const rows = [headerRow, ...rest];
 
   const header = headerRow.map((h) => h.trim().toLowerCase());
   const col = (name: string) => header.indexOf(name);
@@ -36,9 +37,6 @@ export async function importCsv(request: FastifyRequest<{ Body: { csv?: unknown 
   }
 
   const dataRows = rows.slice(1);
-  if (dataRows.length > MAX_IMPORT_ROWS) {
-    return reply.code(413).send({ error: tooManyRowsMessage("CSV rows"), code: "too_many_rows" });
-  }
 
   let imported = 0;
   let skipped = 0;

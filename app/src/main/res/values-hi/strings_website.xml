@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QR कोड पहले आठ अक्षर भर देता है। आखिरी चार खुद लिखें।</string>
+    <string name="website_hub_confirm_address">आपका कोड पुष्ट हो गया है। इस पते पर साइन इन करें?</string>
+    <string name="website_hub_confirm_address_hint">तभी साइन इन करें जब यह आपकी Fetch वेबसाइट हो। अगर आप पता नहीं पहचानते, तो रद्द करें चुनें।</string>
+    <string name="website_hub_sign_in">साइन इन करें</string>
+</resources>

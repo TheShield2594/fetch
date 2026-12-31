@@ -94,9 +94,14 @@ always prefers over a cookie), that can be revoked on its own:
    typed. Confirming that code on any Fetch website (the TV page,
    or the hub's `/link` page that the TV's QR code opens, which goes on to your
    website's `/pair`) makes the website *claim* it at the hub with its own API
-   address. The TV learns the address from the hub and collects its token from
-   the website with a handoff secret whose hash is all the hub ever saw
-   (`FetchPairingHub` in `shared/`). The hub runs on the install with
+   address. The TV learns the address from the hub, **shows it and waits for
+   someone to accept it**, and then collects its token from the website with a
+   handoff secret whose hash is all the hub ever saw (`FetchPairingHub` in
+   `shared/`). The code's last four characters are the TV's own: the hub, its page
+   and the QR code never have them, and the website hands the token only to a TV
+   that brings them, with one try. So the hub is needed, but not trusted. An app
+   or website from before the four works with a newer one; the website asks before
+   it lets a device in without them. The hub runs on the install with
    `FETCH_PAIRING_HUB_SERVE=true`; every install claims through
    `FETCH_PAIRING_HUB_URL` (default `https://watchfetch.tv/api`, `off` to turn
    it off).
@@ -115,7 +120,7 @@ always prefers over a cookie), that can be revoked on its own:
 2. The TV shows a short code, plus a QR code for the website's `/pair` page. The
    QR code is built from the website address that worked, falling back to the
    API's `FETCH_WEB_PUBLIC`. Signed in on the website, you scan it, or type the
-   code on the TV page.
+   code on the TV page, with your password.
 3. The API issues that TV its own token, listed and revocable on the website. A
    revoked TV gets a bearer 401 on its next request and says it was signed out.
 
@@ -153,7 +158,9 @@ at once, so the helper sees it take effect.
   it skips the profile's PIN, as the TV owner asked for help, but never reaches
   the account itself. A profile set to use the main profile's addons runs that
   list on the TV, so the helper may change the main profile's addons (and only
-  those) while the session is open. Codes are stored hashed, wrong codes count toward a lockout,
+  those) while the session is open, unless the main profile has a PIN: the helped
+  profile's owner can't give away what that PIN protects. Setting a PIN on a
+  profile ends help on it. Codes are stored hashed, wrong codes count toward a lockout,
   and a join shows in Recent activity ("A helper joined a TV").
 - API: `POST|GET|DELETE /devices/me/help` and `PUT /devices/me/help/report`
   (the TV), `POST /help/join` and `GET|DELETE /help/sessions/:id` (the helper),

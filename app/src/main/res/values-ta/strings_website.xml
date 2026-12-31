@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QR குறியீடு முதல் எட்டு எழுத்துகளை நிரப்பும். கடைசி நான்கை நீங்களே உள்ளிடவும்.</string>
+    <string name="website_hub_confirm_address">உங்கள் குறியீடு உறுதிப்படுத்தப்பட்டது. இந்த முகவரியில் உள்நுழையவா?</string>
+    <string name="website_hub_confirm_address_hint">இது உங்கள் Fetch இணையதளமாக இருந்தால் மட்டும் உள்நுழையவும். முகவரி உங்களுக்குத் தெரியாவிட்டால், ரத்து செய் என்பதைத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="website_hub_sign_in">உள்நுழை</string>
+</resources>

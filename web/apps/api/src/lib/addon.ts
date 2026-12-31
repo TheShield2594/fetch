@@ -36,7 +36,8 @@ export const getAddonConfig = async (profileId: string): Promise<AddonConfig> =>
     if (!Array.isArray(parsed.enabledCatalogs)) return defaults();
     if (parsed.enabledCatalogs.length === 0) return { enabledCatalogs: [] };
 
-    const migrated = migrateLegacyCatalogs(parsed.enabledCatalogs);
+    // A row saved before the write dropped repeats may still hold them.
+    const migrated = [...new Set(migrateLegacyCatalogs([...new Set(parsed.enabledCatalogs)]))];
     const listEntries = migrated.filter((c) => parseListCatalogId(c) !== null);
     let validListIds = new Set<string>();
     if (listEntries.length > 0) {

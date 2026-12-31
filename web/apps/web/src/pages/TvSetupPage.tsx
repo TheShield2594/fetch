@@ -4,7 +4,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronLeft, Monitor, Tv } f
 import { DotSpinner } from "../components/DotSpinner";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { CheckInStatus } from "../components/settings/CheckInStatus";
-import { PAIR_HOW_TO, PairingCodeForm } from "../components/settings/DevicesSettings";
+import { AcceptOnDevice, PAIR_HOW_TO, PairingCodeForm } from "../components/settings/DevicesSettings";
 import { MediaServersSettings } from "../components/settings/MediaServersSettings";
 import { HomeRowsPreview } from "../components/tv/HomeRowsPreview";
 import { ProviderKeysSettings } from "../components/tv/ProviderKeysSettings";
@@ -37,6 +37,9 @@ export function setupStepFrom(param: string | null): TvSetupStepId {
 function PairStep({ active }: { active: boolean }) {
   const { devices, error, reload } = usePolledDevices(active);
   const [justPaired, setJustPaired] = useState<string | null>(null);
+  const [acceptAddress, setAcceptAddress] = useState<string | undefined>();
+  // Named here only once it has been accepted there.
+  const accepted = devices?.some((device) => device.name === justPaired) ?? false;
 
   return (
     <div className="space-y-5">
@@ -44,11 +47,13 @@ function PairStep({ active }: { active: boolean }) {
         {PAIR_HOW_TO}
       </p>
       <PairingCodeForm
-        onPaired={(name) => {
+        onPaired={(name, address) => {
           setJustPaired(name);
+          setAcceptAddress(address);
           void reload();
         }}
       />
+      {justPaired && acceptAddress && !accepted && <AcceptOnDevice deviceName={justPaired} address={acceptAddress} />}
 
       <div className="space-y-2">
         <h3 className={`${KICKER} text-ink`}>Your devices</h3>

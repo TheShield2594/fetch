@@ -6,11 +6,11 @@ const {
   formatSetupCode,
   generateSetupCode,
   hashSetupCode,
-  isFetchProfileAddon,
   normalizeSetupCode,
   parseRemoteSnapshot,
   parseSetupLink,
 } = await import("./setup-share.js");
+const { isFetchProfileAddonUrl } = await import("@fetch/shared/home-folders");
 const { isShareLinkPath } = await import("./share-keys.js");
 
 describe("setup codes", () => {
@@ -48,6 +48,12 @@ describe("parseSetupLink", () => {
     });
   });
 
+  it("reads an API address with a long run of slashes without holding the event loop", () => {
+    const started = performance.now();
+    parseSetupLink(`https://fetch.example/shared/setup/ABCD-EFGH-JKMN?api=https://a.example/${"/".repeat(300_000)}x`);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it("refuses anything else", () => {
     for (const raw of [
       "",
@@ -62,10 +68,18 @@ describe("parseSetupLink", () => {
   });
 });
 
-describe("isFetchProfileAddon", () => {
-  it("knows Fetch's own per-profile addon, on any install", () => {
-    expect(isFetchProfileAddon("https://other.example/api/addon/stremio/abc123/manifest.json")).toBe(true);
-    expect(isFetchProfileAddon("https://torrentio.strem.fun/manifest.json")).toBe(false);
+describe("isFetchProfileAddonUrl", () => {
+  it.each([
+    "https://other.example/api/addon/stremio/abc123/manifest.json",
+    "https://other.example/api/addon/stremio/abc123",
+    "https://other.example/u/11111111-1111-4111-8111-111111111111/abc123/manifest.json",
+    "https://other.example/p/11111111-1111-4111-8111-111111111111/manifest.json",
+  ])("knows Fetch's own per-profile addon, on any install: %s", (url) => {
+    expect(isFetchProfileAddonUrl(url)).toBe(true);
+  });
+
+  it("leaves other addons alone", () => {
+    expect(isFetchProfileAddonUrl("https://torrentio.strem.fun/manifest.json")).toBe(false);
   });
 });
 

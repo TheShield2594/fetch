@@ -26,6 +26,7 @@ const {
   PUBLIC_ONLY,
   ResponseTooLargeError,
   guardedFetch,
+  readBodyBytes,
   readBodyText,
 } = await import("./ssrf.js");
 
@@ -105,6 +106,14 @@ describe("guardedFetch", () => {
     preCheckLookup.mockResolvedValue([{ address: "127.0.0.1", family: 4 }]);
     const response = await guardedFetch(`http://${HOST}:${port}/bomb`, PRIVATE_NETWORK_ALLOWED);
     await expect(readBodyText(response!)).rejects.toBeInstanceOf(ResponseTooLargeError);
+    const again = await guardedFetch(`http://${HOST}:${port}/bomb`, PRIVATE_NETWORK_ALLOWED);
+    await expect(readBodyBytes(again!)).rejects.toBeInstanceOf(ResponseTooLargeError);
+  });
+
+  it("reads bytes that aren't text unchanged", async () => {
+    const bytes = Buffer.from([0xff, 0xd8, 0x00, 0xc3]);
+    expect(await readBodyBytes(new Response(bytes), 4)).toEqual(bytes);
+    await expect(readBodyBytes(new Response(bytes), 3)).rejects.toBeInstanceOf(ResponseTooLargeError);
   });
 
   it("reads a body within the limit in full", async () => {

@@ -3,13 +3,14 @@ import { type FormEvent, useCallback, useState } from "react";
 import { useResource } from "../../hooks/useResource";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, Dices, KeyRound, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
-import { type AccountSummary, api, ApiError, type Invite } from "../../api";
+import { type AccountSummary, type AdminProof, api, ApiError, type Invite } from "../../api";
 import { useAccount } from "../../hooks/useAccount";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { ConfirmReview } from "../ConfirmReview";
 import { newPasswordProblem, PasswordField } from "../PasswordField";
 import { SelectField } from "../SelectField";
 import { SectionError } from "../SectionError";
+import { SecondFactorField } from "./TwoFactorSettings";
 import { copyText } from "../../utils/copyText";
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
@@ -33,13 +34,65 @@ const describeInvite = (invite: Invite, now: number): ListedInvite => {
   return { ...invite, open: !invite.usedAt && !expired, state };
 };
 
-/** "Incorrect password" for the admin's re-entered password, the server's words otherwise. */
+/** "Incorrect password" for the admin's re-entered password (or the code), the server's words otherwise. */
 const describeError = (err: unknown, fallback: string) =>
   err instanceof ApiError && err.status === 401
-    ? "Your password is incorrect."
+    ? err.code === "totp_required"
+      ? "Enter a code from your authenticator app as well."
+      : err.code === "totp_incorrect"
+        ? "That code isn't right."
+        : "Your password is incorrect."
     : err instanceof Error
       ? err.message
       : fallback;
+
+/**
+ * What the admin types again before acting on someone else's account: their
+ * own password, and a code when they have two-factor sign-in on.
+ */
+function useAdminProof() {
+  const { account: me } = useAccount();
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [recovery, setRecovery] = useState(false);
+  // Also turned on by the server's answer, should two-factor have been turned
+  // on from another browser since this page read the account.
+  const [codeAsked, setCodeAsked] = useState(false);
+  const needsCode = codeAsked || me?.totpEnabled === true;
+
+  return {
+    ready: password !== "" && (!needsCode || code.trim() !== ""),
+    proof: (): AdminProof => ({
+      adminPassword: password,
+      ...(needsCode ? (recovery ? { recoveryCode: code } : { code }) : {}),
+    }),
+    /** A code works once, so a refused one is typed afresh. */
+    refused: (err: unknown) => {
+      if (err instanceof ApiError && err.code === "totp_required") setCodeAsked(true);
+      setCode("");
+    },
+    reset: () => {
+      setPassword("");
+      setCode("");
+      setRecovery(false);
+    },
+    fields: (autoFocus = false) => (
+      <>
+        <PasswordField
+          label="Your password"
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- the review these fields sit in was just opened by its button
+          autoFocus={autoFocus}
+        />
+        {needsCode && (
+          <SecondFactorField value={code} onChange={setCode} recovery={recovery} onRecoveryChange={setRecovery} />
+        )}
+      </>
+    ),
+  };
+}
 
 /** A link made just now. Its code is never shown again, so this is the only chance to copy it. */
 function NewInvite({ url }: { url: string }) {
@@ -103,7 +156,7 @@ function TemporaryPasswordForm({
   onCancel: () => void;
 }) {
   const [password, setPassword] = useState("");
-  const [adminPassword, setAdminPassword] = useState("");
+  const admin = useAdminProof();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | undefined>();
@@ -123,13 +176,14 @@ function TemporaryPasswordForm({
     e.preventDefault();
     const problem = newPasswordProblem(password);
     setFieldError(problem ?? undefined);
-    if (problem || !adminPassword) return;
+    if (problem || !admin.ready) return;
     setSaving(true);
     setError(null);
     try {
-      await api.setMemberPassword(account.id, password, adminPassword);
+      await api.setMemberPassword(account.id, password, admin.proof());
       onDone();
     } catch (err) {
+      admin.refused(err);
       setError(describeError(err, "Could not set the password."));
       setSaving(false);
     }
@@ -144,7 +198,8 @@ function TemporaryPasswordForm({
     >
       <p className="text-sm text-ink">
         Give <strong>{account.username}</strong> a temporary password. They&apos;re signed out of every browser and asked
-        to choose their own when they next sign in. Their TVs stay signed in. Pass the password on to them yourself.
+        to choose their own when they next sign in. Their access tokens are deleted and single sign-on is unlinked. Their
+        Stremio addon and calendar addresses, shared links and webhook key stop working. Their TVs stay signed in. Pass the password on to them yourself.
       </p>
       <PasswordField
         label="Temporary password"
@@ -165,10 +220,10 @@ function TemporaryPasswordForm({
         </button>
         {copyError && <p role="alert" className="text-xs text-danger">Couldn't copy. Select the field and copy it by hand.</p>}
       </div>
-      <PasswordField label="Your password" value={adminPassword} onChange={setAdminPassword} autoComplete="current-password" />
+      {admin.fields()}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={saving || !password || !adminPassword} className="btn-primary btn-sm">
+        <button type="submit" disabled={saving || !password || !admin.ready} className="btn-primary btn-sm">
           {saving ? <DotSpinner size={14} /> : <KeyRound size={14} />} Set temporary password
         </button>
         <button type="button" onClick={onCancel} disabled={saving} className="btn-secondary btn-sm">Cancel</button>
@@ -193,7 +248,7 @@ function AccountRow({
   const [action, setAction] = useState<AccountAction | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [adminPassword, setAdminPassword] = useState("");
+  const admin = useAdminProof();
   const [notice, setNotice] = useState<string | null>(null);
   const member = !account.isAdmin && !isMe;
 
@@ -201,15 +256,16 @@ function AccountRow({
     setAction(next);
     setError(null);
     setNotice(null);
-    setAdminPassword("");
+    admin.reset();
   };
 
   const remove = async () => {
     setBusy(true);
     setError(null);
     try {
-      await api.deleteAccount(account.id);
+      await api.deleteAccount(account.id, admin.proof());
     } catch (err) {
+      admin.refused(err);
       setError(describeError(err, "Could not remove the account."));
       setBusy(false);
       return;
@@ -225,9 +281,10 @@ function AccountRow({
     setBusy(true);
     setError(null);
     try {
-      await api.makeAdmin(account.id, adminPassword);
+      await api.makeAdmin(account.id, admin.proof());
       onMadeAdmin();
     } catch (err) {
+      admin.refused(err);
       setError(describeError(err, "Could not make this account the admin."));
       setBusy(false);
     }
@@ -237,8 +294,9 @@ function AccountRow({
     setBusy(true);
     setError(null);
     try {
-      await api.removeMemberTotp(account.id, adminPassword);
+      await api.removeMemberTotp(account.id, admin.proof());
     } catch (err) {
+      admin.refused(err);
       setError(describeError(err, "Could not turn off two-factor sign-in."));
       setBusy(false);
       return;
@@ -301,8 +359,11 @@ function AccountRow({
           onConfirm={() => void remove()}
           onCancel={() => setAction(null)}
           busy={busy}
+          disabled={!admin.ready}
           error={error}
-        />
+        >
+          {admin.fields(true)}
+        </ConfirmReview>
       )}
       {action === "password" && (
         <TemporaryPasswordForm
@@ -328,17 +389,10 @@ function AccountRow({
           onConfirm={() => void removeTotp()}
           onCancel={() => setAction(null)}
           busy={busy}
-          disabled={!adminPassword}
+          disabled={!admin.ready}
           error={error}
         >
-          <PasswordField
-            label="Your password"
-            value={adminPassword}
-            onChange={setAdminPassword}
-            autoComplete="current-password"
-            // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by the Turn off two-factor button, so focus belongs here
-            autoFocus
-          />
+          {admin.fields(true)}
         </ConfirmReview>
       )}
       {action === "admin" && (
@@ -356,17 +410,10 @@ function AccountRow({
           onConfirm={() => void makeAdmin()}
           onCancel={() => setAction(null)}
           busy={busy}
-          disabled={!adminPassword}
+          disabled={!admin.ready}
           error={error}
         >
-          <PasswordField
-            label="Your password"
-            value={adminPassword}
-            onChange={setAdminPassword}
-            autoComplete="current-password"
-            // eslint-disable-next-line jsx-a11y/no-autofocus -- opened by the Make admin button, so focus belongs here
-            autoFocus
-          />
+          {admin.fields(true)}
         </ConfirmReview>
       )}
     </li>

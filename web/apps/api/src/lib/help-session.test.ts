@@ -165,9 +165,19 @@ describe("findHelpGrant", () => {
       usesPrimaryAddons: true,
     });
     prismaMock.profile.findFirst.mockResolvedValue({ id: MAIN_ID });
+    prismaMock.profile.findUnique.mockResolvedValue({ accountId: "relative", usesPrimaryAddons: true, pinHash: null });
 
     expect(await findHelpGrant(onRoute("/profiles/:id/addons/:addonId"), MAIN_ID)).toEqual({ id: "s" });
     expect(await findHelpGrant(onRoute("/profiles/:id/addons"), MAIN_ID)).toEqual({ id: "s" });
+  });
+
+  it("doesn't let the helper past the main profile's own PIN", async () => {
+    prismaMock.helpSession.findFirst.mockResolvedValue(null);
+    prismaMock.helpSession.findMany.mockResolvedValue([{ id: "s", profileId: PROFILE_ID }]);
+    prismaMock.profile.findFirst.mockResolvedValue({ id: MAIN_ID });
+    prismaMock.profile.findUnique.mockResolvedValue({ accountId: "relative", usesPrimaryAddons: true, pinHash: "scrypt$x" });
+
+    expect(await findHelpGrant(onRoute("/profiles/:id/addons"), MAIN_ID)).toBeNull();
   });
 
   it("gives nothing else of the main profile", async () => {

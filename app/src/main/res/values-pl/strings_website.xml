@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">Kod QR wypełnia pierwsze osiem znaków. Ostatnie cztery wpisz samodzielnie.</string>
+    <string name="website_hub_confirm_address">Kod został potwierdzony. Zalogować się pod tym adresem?</string>
+    <string name="website_hub_confirm_address_hint">Zaloguj się tylko wtedy, gdy to Twoja witryna Fetch. Jeśli nie rozpoznajesz adresu, wybierz Anuluj.</string>
+    <string name="website_hub_sign_in">Zaloguj się</string>
+</resources>

@@ -76,11 +76,18 @@ export const pickSurvivor = <T extends DuplicateCandidate>(rows: T[]): T => {
 const traktIds = (rows: DuplicateCandidate[]) =>
   new Set(rows.flatMap((row) => (row.traktHistoryId != null ? [row.traktHistoryId.toString()] : [])));
 
+/** Rows taken for one watch so far, and the one Trakt play they may hold, kept so it needn't be looked for in the rows. */
+type Cluster<T> = { rows: T[]; traktId: bigint | null };
+
 /** Whether `row` can join `cluster` without the group holding two different Trakt plays. */
-const fitsTrakt = (cluster: DuplicateCandidate[], row: DuplicateCandidate): boolean => {
-  if (row.traktHistoryId == null) return true;
-  const ids = traktIds(cluster);
-  return ids.size === 0 || ids.has(row.traktHistoryId.toString());
+const fitsTrakt = (cluster: Cluster<unknown>, row: DuplicateCandidate): boolean =>
+  row.traktHistoryId == null || cluster.traktId == null || cluster.traktId === row.traktHistoryId;
+
+const newCluster = <T extends DuplicateCandidate>(row: T): Cluster<T> => ({ rows: [row], traktId: row.traktHistoryId });
+
+const join = <T extends DuplicateCandidate>(cluster: Cluster<T>, row: T): void => {
+  cluster.rows.push(row);
+  cluster.traktId ??= row.traktHistoryId;
 };
 
 /**
@@ -114,34 +121,45 @@ export const scanDuplicates = <T extends DuplicateCandidate>(rows: T[]): { group
     const dated = titleRows.filter((row) => !row.dateUnknown).sort((a, b) => a.watchedAt.getTime() - b.watchedAt.getTime());
     const undated = titleRows.filter((row) => row.dateUnknown);
 
-    const clusters: T[][] = [];
-    let current: T[] = [];
+    const clusters: Cluster<T>[] = [];
+    let current: Cluster<T> | null = null;
     for (const row of dated) {
-      const first = current[0];
-      if (first && row.watchedAt.getTime() - first.watchedAt.getTime() <= DUPLICATE_WINDOW_MS && fitsTrakt(current, row)) {
-        current.push(row);
+      const first: T | undefined = current?.rows[0];
+      if (current && first && row.watchedAt.getTime() - first.watchedAt.getTime() <= DUPLICATE_WINDOW_MS && fitsTrakt(current, row)) {
+        join(current, row);
       } else {
-        if (current.length > 0) clusters.push(current);
-        current = [row];
+        current = newCluster(row);
+        clusters.push(current);
       }
     }
-    if (current.length > 0) clusters.push(current);
 
     // Undated rows join the title's first group where their Trakt ids allow;
     // the rest group among themselves under the same rule.
     const leftover: T[] = [];
     for (const row of undated) {
       const target = clusters[0];
-      if (target && fitsTrakt(target, row)) target.push(row);
+      if (target && fitsTrakt(target, row)) join(target, row);
       else leftover.push(row);
     }
+    // Only the first of their groups can be without a Trakt id: a row without
+    // one always joins it, and any other row fits it while it has none. So the
+    // group a row belongs in is that one or its own Trakt id's, never a search.
+    let firstUndated: Cluster<T> | null = null;
+    const undatedByTraktId = new Map<bigint, Cluster<T>>();
     for (const row of leftover) {
-      const home = clusters.find((cluster) => cluster.every((member) => member.dateUnknown) && fitsTrakt(cluster, row));
-      if (home) home.push(row);
-      else clusters.push([row]);
+      let home: Cluster<T> | null | undefined =
+        firstUndated && fitsTrakt(firstUndated, row) ? firstUndated : undatedByTraktId.get(row.traktHistoryId!);
+      if (home) {
+        join(home, row);
+      } else {
+        home = newCluster(row);
+        clusters.push(home);
+        firstUndated ??= home;
+      }
+      if (home.traktId != null) undatedByTraktId.set(home.traktId, home);
     }
 
-    for (const cluster of clusters) {
+    for (const { rows: cluster } of clusters) {
       if (cluster.length < 2) continue;
       // The survivor first, so a capped group still holds the row a merge keeps.
       const survivor = pickSurvivor(cluster);

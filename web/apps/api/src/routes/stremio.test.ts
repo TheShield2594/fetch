@@ -87,6 +87,20 @@ describe("stremio routes — addon config is per profile", () => {
     resetMocks();
   });
 
+  it("keeps each catalog once, and drops repeats a saved row still holds", async () => {
+    prismaMock.list.findMany.mockResolvedValue([{ id: OWN_LIST_ID, name: "Weekend" }]);
+    const app = await buildApp();
+    const list = `list:${OWN_LIST_ID}`;
+    const repeated = Array.from({ length: 500 }, () => ["fetch-trending-movie", list]).flat();
+
+    const saved = await app.inject({ method: "POST", url: "/addon/config", payload: { enabledCatalogs: repeated } });
+    expect(saved.json().config.enabledCatalogs).toEqual(["fetch-trending-movie", list]);
+
+    prismaMock.kV.findUnique.mockResolvedValueOnce({ value: JSON.stringify({ enabledCatalogs: repeated }) });
+    const read = await app.inject({ method: "GET", url: "/addon/config" });
+    expect(read.json().config.enabledCatalogs).toEqual(["fetch-trending-movie", list]);
+  });
+
   describe("GET /addon/config", () => {
     it("only offers the requesting profile's custom lists", async () => {
       prismaMock.list.findMany.mockResolvedValue([{ id: OWN_LIST_ID, name: "Weekend" }]);

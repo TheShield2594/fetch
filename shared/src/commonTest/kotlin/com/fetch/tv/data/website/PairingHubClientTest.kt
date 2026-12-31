@@ -56,5 +56,28 @@ class PairingHubClientTest {
         assertEquals("https://watchfetch.tv/link?code=AB+12", PairingHubClient.linkUrl("AB 12"))
     }
 
+    @Test
+    fun theCheckIsFourReadableCharactersAfterTheHubsCode() {
+        val checks = List(200) { PairingHubClient.newCheck() }
+        assertTrue(checks.all { Regex("[A-HJKMNP-TV-Z2-9]{4}").matches(it) }, checks.toString())
+        assertTrue(checks.toSet().size > 190)
+        assertEquals("ABCD-EFGH-JKMN", PairingHubClient.shownCode("ABCD-EFGH", "JKMN"))
+    }
+
+    @Test
+    fun anAddressThatCouldPassForAnotherIsRefused() {
+        assertEquals("http://192.168.1.25:7000", PairingHubClient.httpUrlOrNull("http://192.168.1.25:7000/"))
+        listOf(
+            "https://yours.example@other.example/api",
+            "https://other.example/?https://yours.example",
+            "https://other.example/#yours.example",
+            "https://other.example\\yours.example",
+            "https://other.example/\u202Eelpmaxe.sruoy",
+            "https://y\u043Eurs.example/api",
+            "https://other.example/\nhttps://yours.example",
+            "https://other.example/" + "a".repeat(300)
+        ).forEach { assertEquals(null, PairingHubClient.httpUrlOrNull(it), it) }
+    }
+
     private fun HttpRequest.header(name: String) = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 }

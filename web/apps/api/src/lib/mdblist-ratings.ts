@@ -8,7 +8,7 @@ import {
 } from "@fetch/shared/tv-settings";
 import { deleteConnection, getConnection, saveConnection } from "./connections.js";
 import { accessTokenFor, isMdbListConfigured, mdbRequest, MdbListError } from "./mdblist.js";
-import { getProfileDocument } from "./profile-document.js";
+import { peekProfileDocument } from "./profile-document.js";
 
 // MDBList ratings on detail pages, as the TV shows them (data/mdblist/
 // MdbListRatingsClient.kt, MdbListRatingsLoader.kt): IMDb, Trakt, TMDB, Rotten
@@ -204,7 +204,7 @@ export const getMdbListRatings = async (
   imdbId: string,
   logger: FastifyBaseLogger
 ): Promise<MdbListRating[]> => {
-  const stored = await getProfileDocument(profileId, "tv-settings");
+  const stored = await peekProfileDocument(profileId, "tv-settings");
   const settings = readMdbListRatingSettings((stored?.document ?? {}) as TvSettingsDocument);
   const visible = visibleMdbListSources(settings);
   if (!settings.enabled || visible.length === 0) return [];

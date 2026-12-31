@@ -424,6 +424,34 @@ describe("manual marks carry when the watch happened", () => {
     expect(watchEventLibMock.recordWatchEvent).toHaveBeenCalledTimes(2);
   });
 
+  it("writes a long season a few episodes at a time, and refuses one no season has", async () => {
+    prismaMock.watchEvent.findMany.mockResolvedValue([]);
+    let running = 0;
+    let most = 0;
+    watchEventLibMock.recordWatchEvent.mockImplementation(async () => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setImmediate(resolve));
+      running -= 1;
+    });
+    const app = await buildApp();
+    const mark = (season: number, episodeNumbers: number[]) =>
+      app.inject({ method: "POST", url: `/series/tt-office/season/${season}/watch-all`, payload: { episodeNumbers } });
+    const upTo = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+
+    const long = await mark(1, upTo(1_200));
+    expect(long.json()).toMatchObject({ marked: 1_200, total: 1_200 });
+    expect(watchEventLibMock.recordWatchEvent).toHaveBeenCalledTimes(1_200);
+    expect(most).toBe(4);
+
+    watchEventLibMock.recordWatchEvent.mockClear();
+    expect((await mark(1, upTo(5_001))).statusCode).toBe(400);
+    expect((await mark(1, [100_001])).statusCode).toBe(400);
+    expect((await mark(10_001, [1])).statusCode).toBe(400);
+    expect(watchEventLibMock.recordWatchEvent).not.toHaveBeenCalled();
+    watchEventLibMock.recordWatchEvent.mockReset();
+  });
+
   it("marks a season with an unknown date", async () => {
     prismaMock.watchEvent.findMany.mockResolvedValue([]);
     const app = await buildApp();

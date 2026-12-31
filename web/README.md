@@ -294,13 +294,15 @@ The Stremio app is the way to use Fetch on a TV. The web app is built for touch 
 
 ### Signing in a TV: a code, no address
 
-On the TV (setup wizard, or **Settings → Account → Fetch website**) Fetch shows a code and a QR code straight away. Open your Fetch website on any phone or computer, go to **TV** (in the sidebar, or under More on a phone) and type the code, or scan the QR code with your phone. The TV signs in on its own a few seconds later. It doesn't matter where the website runs (your LAN, a VPS, behind a domain): nobody types its address on the TV.
+On the TV (setup wizard, or **Settings → Account → Fetch website**) Fetch shows a code and a QR code straight away. Open your Fetch website on any phone or computer, go to **TV** (in the sidebar, or under More on a phone) and type the code and your password, or scan the QR code with your phone and type the password there. The TV signs in on its own a few seconds later. It doesn't matter where the website runs (your LAN, a VPS, behind a domain): nobody types its address on the TV.
 
 That works through the **pairing hub at `watchfetch.tv`**, the way a TV signs in to a hosted service:
 
-1. The TV asks the hub for a code. It makes up a secret and sends the hub only its hash.
-2. Your website, when you confirm the code, tells the hub where its API is (the address your browser used to reach it) and stores an already-confirmed pairing for that hash.
-3. The hub passes the address to the TV. The TV then collects its own sign-in from your website with the secret. The hub never has it.
+1. The TV asks the hub for a code. It makes up a secret and sends the hub only its hash. It shows the code with four characters of its own at the end, which the hub never sees.
+2. Your website, when you confirm the code, tells the hub where its API is (the address your browser used to reach it) and stores an already-confirmed pairing for that hash, with a hash of the last four characters.
+3. The hub passes the address to the TV, which shows it and asks before going on. The TV then collects its own sign-in from your website with the secret and the four characters. The hub never has either, so it couldn't sign itself in instead of the TV.
+
+A TV or desktop app from before the four characters shows eight. The website asks you to say so before it lets it in; update the app to have the check.
 
 The QR code opens `watchfetch.tv/link`, which asks once for your website's address (remembered in that browser) and opens your website's confirm page with the code filled in.
 
@@ -507,7 +509,7 @@ Fetch is invite-only. There is no public sign-up page: the first account (create
 - **Signing out, passwords:** **Settings → Account**. Changing your password signs out your other devices. A sign-in lasts 30 days from when it was last used. Five wrong passwords lock the account for a few minutes, longer each time.
 - **Removing someone:** **Settings → Invites & Accounts** deletes their account and everything in it.
 - **Locked out of the admin account:** `API_TOKEN` still works against the API directly (see [docs/api.md](docs/api.md)), for example to make an invite for a new account.
-- **Scripts and integrations:** **Settings → Access tokens** makes a named token for something like Home Assistant, so it needs neither your password nor `API_TOKEN`. It can be read-only and given an expiry, and is revoked on its own (see [docs/api.md](docs/api.md#authentication)).
+- **Scripts and integrations:** **Settings → Access tokens** makes a named token for something like Home Assistant, so it needs neither your password nor `API_TOKEN`. It can be read-only and given an expiry, and is revoked on its own. Making one takes your password (see [docs/api.md](docs/api.md#authentication)).
 
 ### Single sign-on
 
@@ -760,6 +762,10 @@ Every credential Fetch stores on your behalf is encrypted in the database with A
 | ntfy / Gotify / webhook tokens | `NotificationChannel.token` |
 | Notification channel URLs (a Discord or generic webhook URL is its own secret, as is an ntfy topic) | `NotificationChannel.url` |
 | Stremio add-on manifest URLs, which often carry a debrid or account key in the path | `ProfileAddon.manifestUrl` |
+| Those add-ons' logo addresses, which can carry the same key | `ProfileAddon.logo` |
+| A profile's synced TV settings, which can hold live TV guide logins and poster service keys | `ProfileDocument` (`tv-settings`) |
+| A profile's Home folders, which can hold add-on addresses | `ProfileCollections` |
+| A Simkl or Plex sign-in code while it is waiting to be confirmed | `KV` |
 | The API keys a profile's paired devices share (a TMDB, MDBList, Anime-Skip or IntroDB key typed into the desktop app) | `ProfileDocument` (`provider-keys`) |
 | A profile's own connections: Simkl, MDBList, Plex, Jellyfin and Emby sign-ins | `ProfileConnection.credentials` |
 | TMDB, OMDB and RPDB API keys | `KV` |
@@ -779,7 +785,7 @@ The key is derived with HKDF-SHA256 from `FETCH_SECRET_KEY`, or from `API_TOKEN`
 
 **What it does not protect against:** anyone who can already run code as the API container or read its environment. The process needs the key to serve a single request, so it necessarily holds it. Encryption at rest raises the cost of a stolen file, not of a compromised host.
 
-Rows written before this shipped are read back unchanged and encrypted in place on the next start, so upgrading needs nothing from you. A deployment running without `API_TOKEN` or `FETCH_SECRET_KEY` at all (development only — production refuses to start without one) keeps writing plaintext, and logs a warning saying so.
+Rows written before this shipped are read back unchanged and encrypted in place on the next start, so upgrading needs nothing from you. Going back is different: a version from before a row in this table was encrypted can't read it, so take a [database backup](#backup--restore) before upgrading if you might return to the older version. A deployment running without `API_TOKEN` or `FETCH_SECRET_KEY` at all (development only — production refuses to start without one) keeps writing plaintext, and logs a warning saying so.
 
 #### Rotating the encryption key
 
@@ -800,7 +806,8 @@ The keys are passed on the command line, so they land in your shell history; cle
 
 1. On the next start the API logs an error naming each credential it can no longer decrypt.
 2. Reconnect Trakt, and re-enter the API keys and notification tokens, from Settings.
-3. Web push is the exception worth planning around: the VAPID keypair identifies this server to every browser that ever subscribed, so it cannot be regenerated without silently unsubscribing all of them. Rather than do that quietly, the API refuses to send push at all and says why. Restore the old key if you have it; otherwise delete the `push:vapidKeys` row and have each browser re-subscribe.
+3. TV settings and Home folders answer an error instead of loading, so that no TV takes them for deleted. Put the old key back, or run `docker compose exec api fetch forget-unreadable` to delete the ones that can't be read; a TV or computer that still has its own copy saves it again on its next sync.
+4. Web push is the exception worth planning around: the VAPID keypair identifies this server to every browser that ever subscribed, so it cannot be regenerated without silently unsubscribing all of them. Rather than do that quietly, the API refuses to send push at all and says why. Restore the old key if you have it; otherwise delete the `push:vapidKeys` row and have each browser re-subscribe.
 
 #### Rotating `API_TOKEN`
 

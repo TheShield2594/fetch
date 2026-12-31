@@ -70,6 +70,40 @@ export function CodeField({
   );
 }
 
+/** A code from the app, with a way to type a recovery code instead. */
+export function SecondFactorField({
+  value,
+  onChange,
+  recovery,
+  onRecoveryChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  recovery: boolean;
+  onRecoveryChange: (recovery: boolean) => void;
+}) {
+  return (
+    <>
+      <CodeField
+        label={recovery ? "Recovery code" : "Code from your authenticator app"}
+        value={value}
+        onChange={onChange}
+        recovery={recovery}
+      />
+      <button
+        type="button"
+        className="text-xs font-medium text-accent-text underline"
+        onClick={() => {
+          onRecoveryChange(!recovery);
+          onChange("");
+        }}
+      >
+        {recovery ? "Use a code from the app instead" : "Use a recovery code instead"}
+      </button>
+    </>
+  );
+}
+
 const LEAVE_CODES_COPY: LeaveCopy = {
   title: "Leave without your recovery codes?",
   message: "They won't be shown again. Without them, losing your phone locks you out of the website.",

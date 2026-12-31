@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">De QR-code vult de eerste acht tekens in. Typ de laatste vier zelf.</string>
+    <string name="website_hub_confirm_address">Je code is bevestigd. Inloggen op dit adres?</string>
+    <string name="website_hub_confirm_address_hint">Log alleen in als dit jouw Fetch-website is. Herken je het adres niet, kies dan Annuleren.</string>
+    <string name="website_hub_sign_in">Inloggen</string>
+</resources>

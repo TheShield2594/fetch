@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QR 碼會填入前八個字元。請自行輸入最後四個。</string>
+    <string name="website_hub_confirm_address">代碼已確認。要登入此位址嗎？</string>
+    <string name="website_hub_confirm_address_hint">僅當這是您的 Fetch 網站時才登入。如果您不認得該位址，請選擇「取消」。</string>
+    <string name="website_hub_sign_in">登入</string>
+</resources>

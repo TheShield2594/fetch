@@ -307,13 +307,20 @@ export function HelpSessionPage() {
       {open && (
         <>
           <HelpSection id="help-addons" title="Addons">
-            <HelpAddonsSection
-              profile={profile}
-              addonsProfileId={session.addonsProfileId}
-              report={session.report}
-              disabled={!open}
-              reloadKey={copiedAt}
-            />
+            {session.addonsLocked ? (
+              <p className="max-w-prose text-sm leading-relaxed text-ink-dim">
+                {profile.name} uses the main profile&apos;s addons, and the main profile has a PIN, so they can&apos;t be
+                seen or changed from here. Someone at the TV can start Ask a helper from the main profile instead.
+              </p>
+            ) : (
+              <HelpAddonsSection
+                profile={profile}
+                addonsProfileId={session.addonsProfileId}
+                report={session.report}
+                disabled={!open}
+                reloadKey={copiedAt}
+              />
+            )}
           </HelpSection>
 
           <HelpSection id="help-settings" title="Settings">
@@ -346,13 +353,19 @@ export function HelpSessionPage() {
           </HelpSection>
 
           <HelpSection id="help-copy" title="Copy my setup">
-            <CopySetupSection
-              profile={profile}
-              addonsProfileId={session.addonsProfileId}
-              deviceName={deviceName}
-              disabled={!open}
-              onCopied={() => setCopiedAt((n) => n + 1)}
-            />
+            {session.addonsLocked ? (
+              <p className="max-w-prose text-sm leading-relaxed text-ink-dim">
+                This replaces the addons too, so it isn&apos;t available while the main profile&apos;s PIN protects them.
+              </p>
+            ) : (
+              <CopySetupSection
+                profile={profile}
+                addonsProfileId={session.addonsProfileId}
+                deviceName={deviceName}
+                disabled={!open}
+                onCopied={() => setCopiedAt((n) => n + 1)}
+              />
+            )}
           </HelpSection>
         </>
       )}

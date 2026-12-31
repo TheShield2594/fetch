@@ -32,6 +32,19 @@ beforeEach(() => {
 });
 
 describe("encodeCover (#1647)", () => {
+  it("takes the picture formats a browser makes, and never draws an SVG or anything else", async () => {
+    const source = sharp(await png(60, 60));
+    for (const format of ["jpeg", "png", "webp", "gif", "avif"] as const) {
+      expect((await encodeCover(await source.clone().toFormat(format).toBuffer(), "SQUARE", "upload")).width).toBe(512);
+    }
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="60" height="60"/></svg>');
+    // sharp itself reads both of these.
+    expect((await sharp(svg).metadata()).format).toBe("svg");
+    for (const other of [svg, await source.clone().tiff().toBuffer(), Buffer.from("ftyp"), Buffer.alloc(3)]) {
+      await expect(encodeCover(other, "SQUARE", "upload")).rejects.toThrow("isn't an image the website can use");
+    }
+  });
+
   it("crops any image to its tile's size as a JPEG", async () => {
     for (const shape of ["POSTER", "LANDSCAPE", "SQUARE"] as const) {
       const cover = await encodeCover(await png(1200, 700, true), shape, "upload");
@@ -39,6 +52,21 @@ describe("encodeCover (#1647)", () => {
       expect(meta.format).toBe("jpeg");
       expect([meta.width, meta.height]).toEqual([COVER_SIZES[shape].width, COVER_SIZES[shape].height]);
       expect(cover.contentType).toBe("image/jpeg");
+    }
+  });
+
+  // Enlarged to cover the tile before the crop, 1 × 600 already took over a gigabyte.
+  it("refuses a sliver that would be enlarged past the pixel limit, whichever way it is turned", async () => {
+    await expect(encodeCover(await png(1, 100), "LANDSCAPE", "upload")).rejects.toThrow("too long and thin");
+    await expect(encodeCover(await png(200, 1), "POSTER", "upload")).rejects.toThrow("too long and thin");
+    // Within the limit as stored (1 × 120), past it as shown (120 × 1).
+    const turned = await sharp(await png(1, 120)).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    await expect(encodeCover(turned, "POSTER", "upload")).rejects.toThrow("too long and thin");
+  });
+
+  it("still takes small pictures and wide banners", async () => {
+    for (const [width, height] of [[1, 1], [16, 16], [3000, 300], [300, 3000]] as const) {
+      expect((await encodeCover(await png(width, height), "LANDSCAPE", "upload")).width).toBe(800);
     }
   });
 

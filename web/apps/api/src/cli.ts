@@ -7,6 +7,7 @@
  *   docker compose exec api fetch clear-pin <profile>
  *   docker compose exec api fetch accounts
  *   docker compose exec api fetch addon-key
+ *   docker compose exec api fetch forget-unreadable
  *   docker compose run --rm api fetch rotate-key --old <key> --new <key>
  *
  * They exist because a forgotten admin password or profile PIN otherwise
@@ -32,6 +33,7 @@ import {
 } from "./lib/account-admin.js";
 import { recordAccountEvent } from "./lib/account-events.js";
 import { secretKeyRoot } from "./lib/secret-box.js";
+import { forgetUnreadableDocuments } from "./lib/secret-migration.js";
 import { RotationError, rotateStoredSecrets } from "./lib/secret-rotation.js";
 import { MIN_API_TOKEN_LENGTH } from "./lib/startup-config.js";
 import { UUID_V4_PATTERN } from "./lib/types.js";
@@ -62,6 +64,11 @@ Commands:
                                    one transaction. Then set FETCH_SECRET_KEY
                                    to the new key. Stop the API first. See the
                                    README, "Secrets at rest".
+  forget-unreadable                Delete the TV settings and Home folders that
+                                   can't be decrypted because the key changed
+                                   and the old one is lost. Everything readable
+                                   is left alone. Put the old key back instead
+                                   if you still have it.
 `;
 
 class UsageError extends Error {}
@@ -74,6 +81,7 @@ const COMMANDS: Record<string, { args: number; argName?: string; options: string
   "reset-2fa": { args: 1, argName: "a username", options: [] },
   "clear-pin": { args: 1, argName: "a profile id or name", options: ["account"] },
   "rotate-key": { args: 0, options: ["old", "new"] },
+  "forget-unreadable": { args: 0, options: [] },
 };
 
 /** `--name value` options and the positional arguments around them. */
@@ -139,7 +147,10 @@ const resetPassword = async (username: string | undefined, chosen: string | unde
   await setTemporaryPassword(account.id, password);
   await recordAccountEvent(account.id, "password_reset", { detail: "From the server" });
   out(`${account.username} has a temporary password and has been signed out of every browser.`);
+  out("Their access tokens are deleted and single sign-on is unlinked.");
   out("Their TVs stay signed in; they can sign those out in Settings → Account.");
+  out("Their profiles' Stremio addon and calendar addresses, shared links, webhook key and unused invites have stopped");
+  out("working. They can make new ones in Settings, and in each list's sharing options.");
   if (chosen === undefined) out(`Temporary password: ${password}`);
   out("They'll be asked to choose a new one when they sign in.");
 };
@@ -218,6 +229,18 @@ const rotateKey = async (oldKey: string | undefined, newKey: string | undefined,
   out("profile unlocks are unaffected.");
 };
 
+const forgetUnreadable = async (out: (line: string) => void) => {
+  // Without a key nothing encrypted opens, readable or not.
+  if (secretKeyRoot() === null) throw new UsageError("Neither FETCH_SECRET_KEY nor API_TOKEN is set, so nothing can be read.");
+  const { settings, collections } = await forgetUnreadableDocuments();
+  if (settings + collections === 0) {
+    out("Every profile's TV settings and Home folders can be read. Nothing to do.");
+    return;
+  }
+  out(`Deleted what couldn't be read: TV settings for ${settings} profile(s), Home folders for ${collections}.`);
+  out("Open Fetch on a TV or computer that has them and it saves its own copy again.");
+};
+
 export const run = async (argv: string[], out: (line: string) => void = console.log): Promise<number> => {
   try {
     const { positional, options } = parseArgs(argv);
@@ -258,6 +281,9 @@ export const run = async (argv: string[], out: (line: string) => void = console.
         return 0;
       case "rotate-key":
         await rotateKey(options.old, options.new, out);
+        return 0;
+      case "forget-unreadable":
+        await forgetUnreadable(out);
         return 0;
       default:
         await clearPin(rest[0], options.account, out);

@@ -87,7 +87,8 @@ export type SsoOutcome =
   | "denied"
   | "failed"
   | "expired"
-  | "account_gone";
+  | "account_gone"
+  | "password_reset";
 
 const oidcRoutes: FastifyPluginAsync = async (app) => {
   // Whether single sign-on is on, and whether this account has linked it.
@@ -121,7 +122,8 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
     // alone can't give its thief a door that outlives it.
     const check = await verifyOwnPassword(request, account, request.body?.currentPassword);
     if (!check.ok) return reply.code(check.status).send(check.body);
-    return startFlow(request, reply, settings, "link", accountId);
+    const sessionId = request.auth?.kind === "session" ? request.auth.sessionId : "";
+    return startFlow(request, reply, settings, "link", { accountId, sessionId });
   });
 
   app.delete("/auth/oidc/link", async (request, reply) => {
@@ -165,8 +167,8 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
       if (!(await prisma.account.findUnique({ where: { id: accountId }, select: { id: true } }))) {
         return toWebsite(reply, settings, back, "account_gone");
       }
-      const linked = await linkIdentity(accountId, identity);
-      if (!linked.ok) return toWebsite(reply, settings, back, "taken");
+      const linked = await linkIdentity({ accountId, sessionId: flow.sessionId! }, identity);
+      if (!linked.ok) return toWebsite(reply, settings, back, linked.reason === "taken" ? "taken" : "expired");
       await recordAccountEvent(accountId, "sso_linked", { request, detail: identity.label });
       return toWebsite(reply, settings, back, "linked");
     }
@@ -174,6 +176,10 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
     const accountId = await accountForIdentity(identity);
     const account = accountId ? await prisma.account.findUnique({ where: { id: accountId } }) : null;
     if (!account) return toWebsite(reply, settings, back, "not_linked");
+    // A reset unlinks the identity (`setTemporaryPassword`), but one from
+    // before it did can still be linked. The new password is chosen by whoever
+    // was given the temporary one, not by whoever holds the provider account.
+    if (account.mustChangePassword) return toWebsite(reply, settings, back, "password_reset");
 
     // Two-factor on: the provider stood in for the password, and the code is
     // still asked for, on the website, with the same challenge a right
@@ -182,7 +188,9 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
       return toWebsite(reply, settings, back, null, `sso-totp=${encodeURIComponent(mintTotpChallenge(account))}`);
     }
 
-    const { token } = await createSession(account.id, requestOrigin(request));
+    const session = await createSession(account, requestOrigin(request));
+    if (!session) return toWebsite(reply, settings, back, "password_reset");
+    const { token } = session;
     await recordAccountEvent(account.id, "sign_in", { request, detail: "Single sign-on" });
     // The profile unlocked in this browser was whoever was signed in before.
     clearAuthCookies(request, reply, [PROFILE_COOKIE]);
@@ -196,11 +204,11 @@ const startFlow = async (
   reply: FastifyReply,
   settings: OidcSettings,
   purpose: "login" | "link",
-  accountId: string | null
+  linking: { accountId: string; sessionId: string } | null
 ) => {
   let started;
   try {
-    started = await startOidcFlow(settings, purpose, accountId);
+    started = await startOidcFlow(settings, purpose, linking);
   } catch (error) {
     request.log.error({ err: error instanceof Error ? error.message : String(error) }, "Could not reach the single sign-on provider");
     return reply.code(502).send({

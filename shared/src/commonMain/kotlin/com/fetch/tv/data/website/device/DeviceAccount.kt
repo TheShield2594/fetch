@@ -150,13 +150,19 @@ sealed interface PairingStep {
     /** Show [code], and a QR code for [link]. [viaHub]: confirmed on any Fetch website through watchfetch.tv. */
     data class ShowCode(val code: String, val link: String?, val expiresAtMs: Long, val viaHub: Boolean) : PairingStep
 
-    /** A website confirmed the code; collecting the sign-in from it. */
+    /** A website confirmed the code. Show [apiUrl], and ask whether to sign in there. */
+    data class ConfirmAddress(val apiUrl: String) : PairingStep
+
+    /** The address was accepted; collecting the sign-in from it. */
     data class Connecting(val apiUrl: String) : PairingStep
 }
 
 sealed interface PairingOutcome {
     data class Paired(val deviceName: String) : PairingOutcome
     data object Expired : PairingOutcome
+
+    /** The website's address was turned down on this device; nothing was sent to it. */
+    data object Refused : PairingOutcome
 
     /** [hubUnavailable]: watchfetch.tv couldn't be reached; pairing by address still works. */
     data class Failed(val message: String, val hubUnavailable: Boolean = false) : PairingOutcome
@@ -227,9 +233,12 @@ class DeviceAccount(
     /**
      * Pairs through the pairing hub: shows its code, waits for a website to confirm it, then
      * collects the sign-in from that website with the handoff secret only this device knows.
+     * [accept] is asked first, with the website's API address after
+     * [PairingStep.ConfirmAddress]: nothing is sent there unless it answers true.
      */
-    suspend fun pairViaHub(onStep: (PairingStep) -> Unit): PairingOutcome {
+    suspend fun pairViaHub(onStep: (PairingStep) -> Unit, accept: suspend (String) -> Boolean): PairingOutcome {
         val secret = PairingHubClient.newHandoffSecret()
+        val check = PairingHubClient.newCheck()
         val start = try {
             hub.start(deviceName, PairingHubClient.hash(secret))
         } catch (e: CancellationException) {
@@ -238,7 +247,7 @@ class DeviceAccount(
             return PairingOutcome.Failed(e.message ?: "watchfetch.tv couldn't be reached", hubUnavailable = true)
         }
         val expiresAt = start.expiresAt.let(::parseIsoInstantMillis) ?: (now() + 10 * 60_000L)
-        onStep(PairingStep.ShowCode(start.code, start.linkUrl ?: PairingHubClient.linkUrl(start.code), expiresAt, viaHub = true))
+        onStep(PairingStep.ShowCode(PairingHubClient.shownCode(start.code, check), start.linkUrl ?: PairingHubClient.linkUrl(start.code), expiresAt, viaHub = true))
         val interval = start.intervalSec.coerceIn(1, 30) * 1000L
         var failures = 0
         while (true) {
@@ -255,13 +264,16 @@ class DeviceAccount(
                 HubPairingPoll.Pending -> if (now() > expiresAt) return PairingOutcome.Expired
                 HubPairingPoll.Expired -> return PairingOutcome.Expired
                 is HubPairingPoll.Linked -> {
+                    onStep(PairingStep.ConfirmAddress(poll.apiUrl))
+                    val accepted = withTimeoutOrNull(ACCEPT_MS) { accept(poll.apiUrl) } ?: return PairingOutcome.Expired
+                    if (!accepted) return PairingOutcome.Refused
                     onStep(PairingStep.Connecting(poll.apiUrl))
                     // The website stores the pairing a moment after it tells the hub.
                     val deadline = now() + HANDOFF_MS
                     while (now() < deadline) {
                         // Each poll, and each wait between them, ends by the deadline.
                         val answer = try {
-                            withTimeoutOrNull((deadline - now()).coerceAtLeast(1L)) { client.pollPairing(poll.apiUrl, secret) }
+                            withTimeoutOrNull((deadline - now()).coerceAtLeast(1L)) { client.pollPairing(poll.apiUrl, secret, check) }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
@@ -1161,6 +1173,9 @@ class DeviceAccount(
 
         /** How long a website that confirmed a hub code has to hand over the sign-in. */
         private const val HANDOFF_MS = 30_000L
+
+        /** How long the website keeps a confirmed code for this device, so how long to ask. */
+        private const val ACCEPT_MS = 5 * 60_000L
 
         /** Statuses worth trying again rather than taking as the website's final answer. */
         private val RETRYABLE = setOf(401, 408, 425, 429)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">Koda QR izpolni prvih osem znakov. Zadnje štiri vnesite sami.</string>
+    <string name="website_hub_confirm_address">Koda je potrjena. Se želite prijaviti na ta naslov?</string>
+    <string name="website_hub_confirm_address_hint">Prijavite se samo, če je to vaše spletno mesto Fetch. Če naslova ne prepoznate, izberite Prekliči.</string>
+    <string name="website_hub_sign_in">Prijava</string>
+</resources>

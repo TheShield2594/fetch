@@ -25,6 +25,10 @@ export const MAX_EPISODE = 100_000;
 export const MAX_PLAYS = 1_000_000;
 export const MIN_RATING = 0;
 export const MAX_RATING = 10;
+/** A note on a watch or a rating. */
+export const MAX_NOTE_LENGTH = 2_000;
+/** Every id a title goes by is far shorter; this is only a sanity bound. */
+export const MAX_TITLE_ID_LENGTH = 300;
 
 /**
  * Ceiling on rows accepted per import collection, on top of the byte ceiling

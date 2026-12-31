@@ -43,7 +43,8 @@ export const buildMetasFromIds = async (
     return {
       id,
       type,
-      name: titleByImdbId.get(id) || meta?.name || id,
+      // TMDB's name first, as the website's lists show it: the stored title is whatever a client sent.
+      name: meta?.name || titleByImdbId.get(id) || id,
       poster: withRpdbPoster(id, meta?.poster, rpdbKey) ?? undefined,
       year: meta?.year ?? undefined,
       description: meta?.description ?? undefined,

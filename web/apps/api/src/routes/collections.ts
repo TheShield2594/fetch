@@ -20,6 +20,7 @@ import { addonBase, fetchAddonCatalog } from "../lib/addon-catalog.js";
 import { badgePackUrlForLog, fetchBadgePack, normalizeBadgePackUrl } from "../lib/badge-pack.js";
 import { fetchHomeFoldersFile, homeFoldersUrlForLog, normalizeHomeFoldersUrl } from "../lib/home-folders-file.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
+import { getProfileCollections, sealCollections } from "../lib/profile-collections.js";
 import { requireProfileId } from "../lib/request-profile.js";
 import { optionalBody } from "../lib/request-schema.js";
 
@@ -101,7 +102,7 @@ const writeCollectionsAtStamp = async (
 // was when added (#997): the TV titles the row with it. The version stays
 // the stored one; a rename doesn't need a save to reach the TV.
 const readCollections = async (request: FastifyRequest, reply: FastifyReply) => {
-  const row = await prisma.profileCollections.findUnique({ where: { profileId: requireProfileId(request) } });
+  const row = await getProfileCollections(requireProfileId(request));
   const version = row?.version ?? 0;
   reply.header("ETag", etagFor(version)).header("Cache-Control", "no-store");
   return {
@@ -134,7 +135,7 @@ const writeCollections = async (request: FastifyRequest<{ Body: CollectionsBody 
 
   const profileId = requireProfileId(request);
   const updatedAt = new Date();
-  const collections = result.value as unknown as Prisma.InputJsonValue;
+  const collections = sealCollections(result.value);
   const saved = async (version: number) => {
     // Covers kept by the website (#1647) that these folders use stay; ones they
     // no longer use start their week's grace. A failure here loses nothing: the
@@ -152,7 +153,7 @@ const writeCollections = async (request: FastifyRequest<{ Body: CollectionsBody 
     const stored = await writeCollectionsAtVersion(profileId, collections, ifMatch, updatedAt);
     if (stored !== null) return saved(stored);
 
-    const current = await prisma.profileCollections.findUnique({ where: { profileId } });
+    const current = await getProfileCollections(profileId);
     const version = current?.version ?? 0;
     reply.header("ETag", etagFor(version));
     return reply.code(412).send({
@@ -174,7 +175,7 @@ const writeCollections = async (request: FastifyRequest<{ Body: CollectionsBody 
     const stored = await writeCollectionsAtStamp(profileId, collections, base, updatedAt);
     if (stored !== null) return saved(stored);
 
-    const current = await prisma.profileCollections.findUnique({ where: { profileId } });
+    const current = await getProfileCollections(profileId);
     return reply.code(409).send({
       error: "These collections were changed somewhere else. Reload to see the latest.",
       code: "collections_conflict",

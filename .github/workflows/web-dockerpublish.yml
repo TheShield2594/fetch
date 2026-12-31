@@ -252,7 +252,9 @@ jobs:
       - name: Set up Trivy
         uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
-          cache: true
+          # Named, not "latest", so a bad release upstream isn't run here the day it appears (as
+          # 0.69.4 was). Raise it by hand after a look at the release.
+          version: v0.77.0
 
       # One SARIF report per image for the Security tab (every severity, so the
       # backlog is visible), then the gate: a CRITICAL vulnerability that has a

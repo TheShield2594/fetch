@@ -17,7 +17,7 @@ import { TmdbSettings } from "../components/settings/TmdbSettings";
 import { TraktSettings } from "../components/settings/TraktSettings";
 import { MdbListSettings, SimklSettings } from "../components/settings/TrackerSignInSettings";
 import { MediaServersSettings } from "../components/settings/MediaServersSettings";
-import { PairingCodeForm } from "../components/settings/DevicesSettings";
+import { AcceptOnDevice, PairingCodeForm } from "../components/settings/DevicesSettings";
 import { AvatarPicker, type AvatarChoice } from "../components/profile/AvatarPicker";
 import { SECTION_TITLE } from "../components/typography";
 import {
@@ -1127,7 +1127,7 @@ function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onB
   // room" collided as React keys (#1162). The device itself has no id to key
   // by yet: confirming a code only names it, and the TV makes its device when
   // it next asks.
-  const [paired, setPaired] = useState<{ key: number; name: string }[]>([]);
+  const [paired, setPaired] = useState<{ key: number; name: string; acceptAddress?: string | undefined }[]>([]);
   const nextKey = useRef(0);
 
   return (
@@ -1139,11 +1139,17 @@ function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onB
 
       {paired.length > 0 && (
         <ul className="space-y-1" aria-label="TVs signed in">
-          {paired.map(({ key, name }) => (
-            <li key={key} className="flex items-center gap-2 text-sm text-ink">
-              <CheckCircle2 size={16} className="text-success" /> {name} is signed in.
-            </li>
-          ))}
+          {paired.map(({ key, name, acceptAddress }) =>
+            acceptAddress ? (
+              <li key={key}>
+                <AcceptOnDevice deviceName={name} address={acceptAddress} />
+              </li>
+            ) : (
+              <li key={key} className="flex items-center gap-2 text-sm text-ink">
+                <CheckCircle2 size={16} className="text-success" /> {name} is signed in.
+              </li>
+            )
+          )}
         </ul>
       )}
 
@@ -1151,9 +1157,9 @@ function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onB
         <Tv size={20} className="mt-1.5 flex-none text-ink-mute" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <PairingCodeForm
-            onPaired={(name) => {
+            onPaired={(name, acceptAddress) => {
               const key = nextKey.current++;
-              setPaired((prev) => [...prev, { key, name }]);
+              setPaired((prev) => [...prev, { key, name, acceptAddress }]);
             }}
           />
         </div>

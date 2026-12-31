@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">El código QR completa los primeros ocho caracteres. Escribe tú los últimos cuatro.</string>
+    <string name="website_hub_confirm_address">Tu código fue confirmado. ¿Iniciar sesión en esta dirección?</string>
+    <string name="website_hub_confirm_address_hint">Inicia sesión solo si este es tu sitio web de Fetch. Si no reconoces la dirección, elige Cancelar.</string>
+    <string name="website_hub_sign_in">Iniciar sesión</string>
+</resources>

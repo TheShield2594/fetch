@@ -9,6 +9,8 @@ import { resolveProfile } from "../lib/profile.js";
 import { computeNextEpisode } from "../lib/next-episode.js";
 import { getSeasonsForImdbId } from "../lib/seasons.js";
 import { droppedSeriesKey, getDroppedSeriesIds } from "../lib/dropped-shows.js";
+import { mapWithConcurrency } from "../lib/concurrency.js";
+import { MAX_EPISODE, MAX_SEASON } from "../lib/import-validation.js";
 import { recordWatchEvent } from "../lib/watch-event.js";
 import { removeWatchedFromWatchlist } from "../lib/watchlist-watched.js";
 import { queueTraktHistoryRemovals, sendTraktRemovals } from "../lib/trakt-client.js";
@@ -171,6 +173,11 @@ const removedPlay = (e: { watchedAt: Date; dateUnknown: boolean; plays: number; 
   plays: e.plays,
   note: e.note,
 });
+
+/** The most episodes one "mark the season watched" takes: a daily show kept as one season runs past a thousand. */
+const MAX_WATCH_ALL_EPISODES = 5_000;
+/** How many of them are written at once, out of a pool of 10 connections by default. */
+const WATCH_ALL_CONCURRENCY = 4;
 
 const seriesRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
@@ -674,6 +681,12 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       ) {
         return reply.code(400).send({ error: "episodeNumbers must be a non-empty array of positive integers" });
       }
+      if (body.episodeNumbers.length > MAX_WATCH_ALL_EPISODES) {
+        return reply.code(400).send({ error: `episodeNumbers must have at most ${MAX_WATCH_ALL_EPISODES} episodes` });
+      }
+      if (seasonNumber > MAX_SEASON || body.episodeNumbers.some((n) => (n as number) > MAX_EPISODE)) {
+        return reply.code(400).send({ error: "That season or episode number is too large" });
+      }
       const time = readWatchTime(request.body);
       if ("error" in time) return reply.code(400).send({ error: time.error });
 
@@ -712,21 +725,21 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       const toMark = episodeNumbers.filter((n) => !alreadyWatched.has(n));
 
       const { watchedAt, dateUnknown } = time;
-      await Promise.all(
-        toMark.map((episode) =>
-          recordWatchEvent({
-            type: "episode",
-            imdbId,
-            seriesImdbId: imdbId,
-            season: seasonNumber,
-            episode,
-            watchedAt: byEpisode.get(episode) ?? watchedAt,
-            dateUnknown: byEpisode.has(episode) ? false : dateUnknown,
-            source: "manual",
-            profileId,
-            log: request.log,
-          })
-        )
+      // A few at a time: each is a transaction of its own, and a long season's
+      // all at once would take every database connection.
+      await mapWithConcurrency(toMark, WATCH_ALL_CONCURRENCY, (episode) =>
+        recordWatchEvent({
+          type: "episode",
+          imdbId,
+          seriesImdbId: imdbId,
+          season: seasonNumber,
+          episode,
+          watchedAt: byEpisode.get(episode) ?? watchedAt,
+          dateUnknown: byEpisode.has(episode) ? false : dateUnknown,
+          source: "manual",
+          profileId,
+          log: request.log,
+        })
       );
 
       // recordWatchEvent's per-call progress upsert can race when these run

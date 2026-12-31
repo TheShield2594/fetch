@@ -1,6 +1,7 @@
 import { guardedFetch, type OutboundScope, readBodyText } from "./ssrf.js";
 import type { ManifestFetcher } from "./addon-manifest.js";
 import type { StremioMetaPreview } from "./types.js";
+import { stripTrailingSlashes } from "./strip-trailing-slashes.js";
 
 /**
  * The first page of a Stremio addon's catalog, fetched by the server for the
@@ -44,7 +45,7 @@ export const addonBase = (raw: string): string | null => {
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   url.hash = "";
   url.search = "";
-  return url.toString().replace(/\/manifest\.json$/i, "").replace(/\/+$/, "");
+  return stripTrailingSlashes(url.toString().replace(/\/manifest\.json$/i, ""));
 };
 
 export const addonCatalogUrl = (base: string, { type, catalogId, genre }: AddonCatalogQuery): string => {

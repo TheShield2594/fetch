@@ -60,12 +60,19 @@ const storedUrl = (manifestUrl: string) => ({
   manifestUrlKey: secretLookupKey(SECRET_CONTEXT.profileAddonManifestUrl, manifestUrl),
 });
 
-type ReadableAddon = { row: ProfileAddon; manifestUrl: string };
+type ReadableAddon = { row: ProfileAddon; manifestUrl: string; logo: string | null };
 
-/** `row` with its URL decrypted, or null when this key can't open it. */
+/** `row`, whose URL is known, with its logo decrypted. */
+const readable = (row: ProfileAddon, manifestUrl: string): ReadableAddon => ({
+  row,
+  manifestUrl,
+  logo: row.logo === null ? null : decryptSecret(SECRET_CONTEXT.profileAddonLogo, row.logo),
+});
+
+/** `row` with its URL and logo decrypted, or null when this key can't open the URL. */
 const readAddon = (row: ProfileAddon): ReadableAddon | null => {
   const manifestUrl = decryptSecret(SECRET_CONTEXT.profileAddonManifestUrl, row.manifestUrl);
-  return manifestUrl === null ? null : { row, manifestUrl };
+  return manifestUrl === null ? null : readable(row, manifestUrl);
 };
 
 const readAddons = (rows: ProfileAddon[]): ReadableAddon[] =>
@@ -80,7 +87,7 @@ const isProfilesOwnAddon = (manifestUrl: string, profileId: string): boolean => 
   return pathname.endsWith(`/p/${profileId}/manifest.json`) || pathname.includes(`/u/${profileId}/`);
 };
 
-const toAddonData = ({ row, manifestUrl }: ReadableAddon) => {
+const toAddonData = ({ row, manifestUrl, logo }: ReadableAddon) => {
   const manifest = readCachedManifest(row.manifest);
   return {
     id: row.id,
@@ -94,7 +101,7 @@ const toAddonData = ({ row, manifestUrl }: ReadableAddon) => {
     name: row.name,
     version: row.version,
     description: row.description,
-    logo: row.logo,
+    logo,
     types: manifest?.types ?? [],
     resources: manifest?.resources ?? [],
     catalogs: manifest?.catalogs ?? [],
@@ -129,14 +136,17 @@ const findAddon = async (id: string, profileId: string): Promise<ReadableAddon |
   return row && readAddon(row);
 };
 
-/** The columns a manifest fills in. */
+/**
+ * The columns a manifest fills in. The logo is encrypted like the address: an
+ * addon can serve it from under its configured path, key and all.
+ */
 const manifestColumns = (manifest: CachedManifest, fetchedAt: Date) => ({
   addonId: manifest.id,
   name: manifest.name,
   version: manifest.version,
   description: manifest.description,
-  logo: manifest.logo,
-  manifest: manifest as unknown as Prisma.InputJsonValue,
+  logo: manifest.logo === null ? null : encryptSecret(SECRET_CONTEXT.profileAddonLogo, manifest.logo),
+  manifest: { ...manifest, logo: null } as unknown as Prisma.InputJsonValue,
   manifestFetchedAt: fetchedAt,
 });
 
@@ -288,7 +298,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
           data: { profileId, ...storedUrl(manifestUrl), position, enabled: true, ...manifestColumns(result.manifest, new Date()) },
         });
         await touchAddonList(profileId);
-        return reply.code(201).send({ addon: toAddonView(request)({ row: created, manifestUrl }) });
+        return reply.code(201).send({ addon: toAddonView(request)(readable(created, manifestUrl)) });
       } catch (error) {
         // Two adds of the same URL racing past the check above.
         if (isUniqueConstraintError(error)) {
@@ -337,7 +347,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
       try {
         const updated = await prisma.profileAddon.update({ where: { id: row.id }, data });
         await touchAddonList(row.profileId);
-        return { addon: toAddonView(request)({ row: updated, manifestUrl: nextUrl }) };
+        return { addon: toAddonView(request)(readable(updated, nextUrl)) };
       } catch (error) {
         if (isUniqueConstraintError(error)) {
           return reply.code(409).send({ error: "That addon is already installed on this profile." });
@@ -369,7 +379,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
         where: { id: row.id },
         data: manifestColumns(result.manifest, new Date()),
       });
-      return { addon: toAddonView(request)({ row: updated, manifestUrl }) };
+      return { addon: toAddonView(request)(readable(updated, manifestUrl)) };
     }
   );
 

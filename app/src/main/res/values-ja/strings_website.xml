@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QRコードで最初の8文字が入力されます。最後の4文字はご自分で入力してください。</string>
+    <string name="website_hub_confirm_address">コードが確認されました。このアドレスにログインしますか？</string>
+    <string name="website_hub_confirm_address_hint">ご自分のFetchウェブサイトである場合のみログインしてください。見覚えのないアドレスの場合は「キャンセル」を選択してください。</string>
+    <string name="website_hub_sign_in">ログイン</string>
+</resources>

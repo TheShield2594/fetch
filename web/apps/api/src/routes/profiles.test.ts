@@ -39,7 +39,8 @@ const profileRow = (overrides: { id: string; name: string; pinHash: string | nul
 });
 
 const prismaMock = {
-  profile: { findMany: vi.fn(), create: vi.fn(), findUnique: vi.fn(), count: vi.fn(), delete: vi.fn(), update: vi.fn() },
+  profile: { findMany: vi.fn(), create: vi.fn(), findUnique: vi.fn(), count: vi.fn(), delete: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  helpSession: { updateMany: vi.fn() },
   // A profile created with API_TOKEN goes to the admin account; none exists here.
   account: { findFirst: vi.fn() },
   kV: { findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
@@ -56,6 +57,7 @@ const resetMocks = () => {
   prismaMock.kV.findUnique.mockResolvedValue(null);
   prismaMock.kV.upsert.mockResolvedValue({});
   prismaMock.kV.deleteMany.mockResolvedValue({});
+  prismaMock.profile.updateMany.mockResolvedValue({ count: 0 });
   prismaMock.$transaction.mockImplementation(async (callback: (tx: typeof prismaMock) => unknown) =>
     callback({ ...prismaMock, $executeRaw: vi.fn() })
   );
@@ -285,7 +287,7 @@ describe("profiles routes", () => {
 
     it("verifies a PIN stored under the pre-scrypt hash and rewrites it in the new format", async () => {
       prismaMock.profile.findUnique.mockResolvedValue({ id: PROFILE_ID, name: "Alice", pinHash: hashPin("4321") });
-      prismaMock.profile.update.mockResolvedValue(profileRow({ id: PROFILE_ID, name: "Alice", pinHash: "scrypt$..." }));
+      prismaMock.profile.updateMany.mockResolvedValue({ count: 1 });
       const app = await buildApp();
 
       const response = await app.inject({
@@ -295,9 +297,9 @@ describe("profiles routes", () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(prismaMock.profile.update).toHaveBeenCalledWith(
+      expect(prismaMock.profile.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: PROFILE_ID },
+          where: { id: PROFILE_ID, pinHash: hashPin("4321") },
           data: { pinHash: SCRYPT_HASH },
         })
       );
@@ -305,7 +307,7 @@ describe("profiles routes", () => {
 
     it("still verifies when rewriting the legacy hash fails", async () => {
       prismaMock.profile.findUnique.mockResolvedValue({ id: PROFILE_ID, name: "Alice", pinHash: hashPin("4321") });
-      prismaMock.profile.update.mockRejectedValue(new Error("database is read-only"));
+      prismaMock.profile.updateMany.mockRejectedValue(new Error("database is read-only"));
       const app = await buildApp();
 
       const response = await app.inject({
@@ -484,11 +486,16 @@ describe("profiles routes", () => {
       expect(response.json().profile.hasPin).toBe(true);
       expect(prismaMock.profile.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: PROFILE_ID },
+          where: { id: PROFILE_ID, pinHash: null },
           data: { pinHash: SCRYPT_HASH },
         })
       );
       expect(prismaMock.kV.deleteMany).toHaveBeenCalled();
+      // The addon address it had before the PIN stops.
+      expect(prismaMock.profile.updateMany).toHaveBeenCalledWith({
+        where: { id: PROFILE_ID },
+        data: { stremioKeyGeneration: { increment: 1 } },
+      });
     });
 
     it("removes a PIN when pin is explicitly null and the correct currentPin is given", async () => {
@@ -506,7 +513,7 @@ describe("profiles routes", () => {
       expect(response.json().profile.hasPin).toBe(false);
       expect(prismaMock.profile.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: PROFILE_ID },
+          where: { id: PROFILE_ID, pinHash: hashPin("1234") },
           data: { pinHash: null },
         })
       );
@@ -628,7 +635,7 @@ describe("profiles routes", () => {
         expect(response.statusCode).toBe(200);
         expect(prismaMock.profile.update).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: { id: PROFILE_ID },
+            where: { id: PROFILE_ID, pinHash: hashPin("1234") },
             data: { pinHash: SCRYPT_HASH },
           })
         );

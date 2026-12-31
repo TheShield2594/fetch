@@ -80,6 +80,9 @@ class FetchWebsiteViewModel @Inject constructor(
     /** "Get a new code": the same way as last time, a hub code or the address last typed. */
     fun retryPairing() = pairingFlow.retry()
 
+    /** The address a website confirmed the hub code from is the right one: sign in there. */
+    fun acceptWebsite(serverUrl: String) = pairingFlow.accept(serverUrl)
+
     fun resetPairing() = pairingFlow.reset()
 
     fun signOut() = pairingFlow.signOut()

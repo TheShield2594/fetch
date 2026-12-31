@@ -22,7 +22,9 @@ vi.mock("../../api", async (importOriginal) => {
 });
 
 const refresh = vi.hoisted(() => vi.fn());
-const me = vi.hoisted(() => ({ account: { id: "a1", username: "owner", isAdmin: true } }));
+const me = vi.hoisted(() => ({
+  account: { id: "a1", username: "owner", isAdmin: true } as { id: string; username: string; isAdmin: boolean; totpEnabled?: boolean },
+}));
 vi.mock("../../hooks/useAccount", () => ({
   useAccount: () => ({ account: me.account, isAdmin: me.account.isAdmin, refresh }),
 }));
@@ -33,6 +35,7 @@ const FUTURE = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  me.account = { id: "a1", username: "owner", isAdmin: true };
   vi.mocked(api.getInvites).mockResolvedValue({
     invites: [{ id: "i9", createdAt: "2026-11-01T00:00:00Z", expiresAt: FUTURE, usedAt: null, usedBy: null }],
   });
@@ -122,9 +125,12 @@ describe("InvitesSettings", () => {
     await user.click(screen.getByRole("button", { name: "Remove friend" }));
     expect(screen.getByRole("alertdialog", { name: "Remove friend?" })).toHaveTextContent(/1 profile/);
     expect(api.deleteAccount).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Remove account" }));
+    const confirm = screen.getByRole("button", { name: "Remove account" });
+    expect(confirm).toBeDisabled();
+    await user.type(screen.getByLabelText("Your password"), "owner-password");
+    await user.click(confirm);
 
-    await waitFor(() => expect(api.deleteAccount).toHaveBeenCalledWith("a2"));
+    await waitFor(() => expect(api.deleteAccount).toHaveBeenCalledWith("a2", { adminPassword: "owner-password" }));
   });
 
   it("sets a temporary password, checking the length first", async () => {
@@ -140,7 +146,7 @@ describe("InvitesSettings", () => {
     await user.type(screen.getByLabelText("Temporary password"), "-but-longer");
     await user.click(screen.getByRole("button", { name: "Set temporary password" }));
 
-    await waitFor(() => expect(api.setMemberPassword).toHaveBeenCalledWith("a2", "short-but-longer", "owner-password"));
+    await waitFor(() => expect(api.setMemberPassword).toHaveBeenCalledWith("a2", "short-but-longer", { adminPassword: "owner-password" }));
     expect(await screen.findByRole("status")).toHaveTextContent(/pass it on/i);
   });
 
@@ -163,7 +169,7 @@ describe("InvitesSettings", () => {
     // It goes straight into the save, without typing anything by hand.
     await user.type(screen.getByLabelText("Your password"), "owner-password");
     await user.click(screen.getByRole("button", { name: "Set temporary password" }));
-    await waitFor(() => expect(api.setMemberPassword).toHaveBeenCalledWith("a2", value, "owner-password"));
+    await waitFor(() => expect(api.setMemberPassword).toHaveBeenCalledWith("a2", value, { adminPassword: "owner-password" }));
   });
 
   it("hands admin on with the admin's password, and says when it's wrong", async () => {
@@ -181,7 +187,7 @@ describe("InvitesSettings", () => {
 
     await user.click(within(review).getByRole("button", { name: "Make admin" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(api.makeAdmin).toHaveBeenLastCalledWith("a2", "wrong-password");
+    expect(api.makeAdmin).toHaveBeenLastCalledWith("a2", { adminPassword: "wrong-password" });
   });
 
   it("turns off a member's two-factor sign-in with the admin's password", async () => {
@@ -201,6 +207,43 @@ describe("InvitesSettings", () => {
     await user.click(within(review).getByRole("button", { name: "Turn off two-factor" }));
 
     expect(await screen.findByText(/two-factor sign-in is off for friend/i)).toBeInTheDocument();
-    expect(api.removeMemberTotp).toHaveBeenCalledWith("a2", "owner-password");
+    expect(api.removeMemberTotp).toHaveBeenCalledWith("a2", { adminPassword: "owner-password" });
+  });
+
+  it("asks an admin with two-factor on for a code too, or a recovery code", async () => {
+    me.account = { ...me.account, totpEnabled: true };
+    const user = userEvent.setup();
+    vi.mocked(api.makeAdmin).mockRejectedValueOnce(new ApiError("That code isn't right", 401, "totp_incorrect"));
+    render(<InvitesSettings />);
+
+    await user.click(await screen.findByRole("button", { name: "Make friend the admin" }));
+    const review = screen.getByRole("alertdialog", { name: "Make friend the admin?" });
+    const confirm = within(review).getByRole("button", { name: "Make admin" });
+    await user.type(within(review).getByLabelText("Your password"), "owner-password");
+    expect(confirm).toBeDisabled();
+    await user.type(within(review).getByLabelText("Code from your authenticator app"), "123456");
+    await user.click(confirm);
+    expect(await within(review).findByRole("alert")).toHaveTextContent("That code isn't right.");
+    expect(api.makeAdmin).toHaveBeenLastCalledWith("a2", { adminPassword: "owner-password", code: "123456" });
+
+    await user.click(within(review).getByRole("button", { name: "Use a recovery code instead" }));
+    await user.type(within(review).getByLabelText("Recovery code"), "aaaa-bbbb-cccc");
+    await user.click(confirm);
+    await waitFor(() =>
+      expect(api.makeAdmin).toHaveBeenLastCalledWith("a2", { adminPassword: "owner-password", recoveryCode: "aaaa-bbbb-cccc" })
+    );
+  });
+
+  it("asks for the code when the server says it is needed", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.deleteAccount).mockRejectedValueOnce(new ApiError("Enter a code", 401, "totp_required"));
+    render(<InvitesSettings />);
+
+    await user.click(await screen.findByRole("button", { name: "Remove friend" }));
+    await user.type(screen.getByLabelText("Your password"), "owner-password");
+    await user.click(screen.getByRole("button", { name: "Remove account" }));
+
+    expect(await screen.findByLabelText("Code from your authenticator app")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a code from your authenticator app as well.");
   });
 });

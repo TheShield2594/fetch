@@ -9,9 +9,12 @@ import {
   generateDeviceToken,
   generatePairingCode,
   generatePollSecret,
+  hashPairingCheck,
   hashSecret,
   invalidateDeviceCache,
+  signOutDevices,
   normalizePairingCode,
+  PAIRING_CHECK_LENGTH,
   PAIRING_CODE_LENGTH,
 } from "../lib/device-token.js";
 import {
@@ -35,7 +38,9 @@ import {
 } from "../lib/profile.js";
 import { writeProfileGuarded } from "../lib/parental-write.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { addressKey } from "../lib/address-key.js";
 import { recordAccountEvent } from "../lib/account-events.js";
+import { refuseWithoutPassword } from "../lib/own-password.js";
 import { MIN_TV_APP } from "../lib/version.js";
 import {
   claimThroughHub,
@@ -60,8 +65,16 @@ const POLL_INTERVAL_SEC = 3;
 const MAX_PENDING_PAIRINGS = 200;
 /** Unconfirmed pairings one client address may hold at once. */
 const MAX_PENDING_PAIRINGS_PER_IP = 3;
+const PAIRING_START_LOCK = "device_pairing_start";
 const MAX_DEVICE_NAME_LENGTH = 80;
 const PAIRING_SECRET_HEADER = "x-pairing-secret";
+/** The characters the TV added to a hub's code itself (`lib/pairing-hub.ts`). */
+const PAIRING_CHECK_HEADER = "x-pairing-check";
+
+const headerText = (request: FastifyRequest, name: string): string | undefined => {
+  const header = request.headers[name];
+  return (Array.isArray(header) ? header[0] : header)?.trim();
+};
 
 /**
  * Where the website is, so the TV's QR code can open its confirm page with the
@@ -125,12 +138,38 @@ const NOT_FOUND_MESSAGE = "That code is wrong or has expired. Check the TV for a
  * this API and website: `FETCH_API_PUBLIC` and `FETCH_WEB_PUBLIC` used to
  * default to an example IP and may still be stale in an old `.env`, so they are
  * only used when the browser's is a loopback address.
+ *
+ * `check` is the four characters the TV added to the code. A TV from before it
+ * did shows eight, and is let in without them only when the person says that is
+ * all it shows: assuming so would let the hub in on a newer TV's behalf.
  */
+type ConfirmBody = { currentPassword?: unknown; code?: unknown; name?: unknown; apiBase?: unknown; webBase?: unknown; shortCode?: unknown };
+
+const SIGNED_OUT = { error: "Sign in again" };
+
+/**
+ * Stores a confirmation, unless this browser was signed out while its password
+ * was being checked: changing the password drops confirmed pairings, and one
+ * stored just after would sign a TV in all the same. The account's row is locked
+ * so the two can't cross. False when it was signed out.
+ */
+const confirmWhileSignedIn = (request: FastifyRequest, write: (tx: Prisma.TransactionClient) => Promise<unknown>): Promise<boolean> =>
+  prisma.$transaction(async (tx) => {
+    if (request.auth?.kind === "session") {
+      const { accountId, sessionId } = request.auth;
+      await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR NO KEY UPDATE`;
+      if ((await tx.session.count({ where: { id: sessionId, accountId } })) === 0) return false;
+    }
+    await write(tx);
+    return true;
+  });
+
 const confirmThroughHub = async (
   request: FastifyRequest,
   reply: FastifyReply,
   code: string,
-  body: { name?: unknown; apiBase?: unknown; webBase?: unknown }
+  check: string | null,
+  body: ConfirmBody
 ) => {
   const fromBrowser = (raw: unknown, fallback: string | undefined) => {
     const parsed = parsePublicAddress(raw);
@@ -147,6 +186,14 @@ const confirmThroughHub = async (
       error:
         "This website was opened at localhost, which the TV can't reach. Open it at the address other devices use, or set FETCH_API_PUBLIC on the server.",
       code: "pairing_address_loopback",
+    });
+  }
+
+  // Before claiming too, for the same reason.
+  if (check === null && body.shortCode !== true) {
+    return reply.code(422).send({
+      error: `Type all ${PAIRING_CODE_LENGTH + PAIRING_CHECK_LENGTH} characters the TV or computer shows.`,
+      code: "pairing_check_needed",
     });
   }
 
@@ -170,24 +217,29 @@ const confirmThroughHub = async (
   // An expired local pairing may still hold the same code.
   await prisma.devicePairing.deleteMany({ where: { expiresAt: { lte: now } } });
   try {
-    await prisma.devicePairing.create({
-      data: {
-        code,
-        pollSecretHash: claim.handoffHash,
-        deviceName,
-        requesterIp: null,
-        expiresAt: new Date(now.getTime() + PAIRING_TTL_MS),
-        confirmedAt: now,
-        accountId,
-      },
-    });
+    const stored = await confirmWhileSignedIn(request, (tx) =>
+      tx.devicePairing.create({
+        data: {
+          code,
+          pollSecretHash: claim.handoffHash,
+          checkHash: check === null ? null : hashPairingCheck(claim.handoffHash, check),
+          deviceName,
+          requesterIp: null,
+          expiresAt: new Date(now.getTime() + PAIRING_TTL_MS),
+          confirmedAt: now,
+          accountId,
+        },
+      })
+    );
+    if (!stored) return reply.code(401).send(SIGNED_OUT);
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       return reply.code(409).send({ error: "That code has already been confirmed." });
     }
     throw error;
   }
-  return { deviceName };
+  // The TV asks before signing in there, so the person can be told what it should say.
+  return { deviceName, ...(check === null ? {} : { acceptAddress: api }) };
 };
 
 const devicesRoutes: FastifyPluginAsync = async (app) => {
@@ -206,61 +258,77 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       const now = new Date();
       await prisma.devicePairing.deleteMany({ where: { expiresAt: { lte: now } } });
 
-      // Unconfirmed only: a confirmed code is just waiting for its TV's next poll.
-      const fromThisAddress = await prisma.devicePairing.count({
-        where: { requesterIp: request.ip, confirmedAt: null },
-      });
-      if (fromThisAddress >= MAX_PENDING_PAIRINGS_PER_IP) {
-        return reply
-          .code(429)
-          .send({ error: "Too many pairings in progress from this device. Try again in a few minutes." });
-      }
-      const pending = await prisma.devicePairing.count({ where: { confirmedAt: null } });
-      if (pending >= MAX_PENDING_PAIRINGS) {
-        return reply.code(429).send({ error: "Too many pairings in progress. Try again in a few minutes." });
-      }
-
+      const requesterIp = addressKey(request.ip);
       const pollSecret = generatePollSecret();
       const expiresAt = new Date(now.getTime() + PAIRING_TTL_MS);
       // A collision on an eight-character code is vanishingly rare, but the
       // unique index is what decides, so a clash is retried rather than a 500.
       for (let attempt = 0; attempt < 5; attempt += 1) {
         const code = generatePairingCode();
+        let refusal: string | null;
         try {
-          await prisma.devicePairing.create({
-            data: {
-              code,
-              pollSecretHash: hashSecret(pollSecret),
-              deviceName: deviceNameFrom(body.name, "TV"),
-              requesterIp: request.ip,
-              expiresAt,
-            },
-          });
-          return reply.code(201).send({
-            code: formatPairingCode(code),
-            confirmUrl: pairingConfirmUrl(formatPairingCode(code)),
-            pollSecret,
-            expiresAt: expiresAt.toISOString(),
-            intervalSec: POLL_INTERVAL_SEC,
+          refusal = await prisma.$transaction(async (tx) => {
+            // Counted and stored one request at a time, so many at once can't
+            // all find room under a limit that has one place left.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${PAIRING_START_LOCK}))`;
+            // Unconfirmed only: a confirmed code is just waiting for its TV's next poll.
+            if ((await tx.devicePairing.count({ where: { requesterIp, confirmedAt: null } })) >= MAX_PENDING_PAIRINGS_PER_IP) {
+              return "Too many pairings in progress from this device. Try again in a few minutes.";
+            }
+            if ((await tx.devicePairing.count({ where: { confirmedAt: null } })) >= MAX_PENDING_PAIRINGS) {
+              return "Too many pairings in progress. Try again in a few minutes.";
+            }
+            await tx.devicePairing.create({
+              data: {
+                code,
+                pollSecretHash: hashSecret(pollSecret),
+                deviceName: deviceNameFrom(body.name, "TV"),
+                requesterIp,
+                expiresAt,
+              },
+            });
+            return null;
           });
         } catch (error) {
           if (isUniqueConstraintError(error)) continue;
           throw error;
         }
+        if (refusal !== null) return reply.code(429).send({ error: refusal });
+        return reply.code(201).send({
+          code: formatPairingCode(code),
+          confirmUrl: pairingConfirmUrl(formatPairingCode(code)),
+          pollSecret,
+          expiresAt: expiresAt.toISOString(),
+          intervalSec: POLL_INTERVAL_SEC,
+        });
       }
       return reply.code(503).send({ error: "Could not allocate a pairing code. Try again." });
     }
   );
 
-  app.post<{ Body: { code?: unknown; name?: unknown; apiBase?: unknown; webBase?: unknown } | undefined }>(
+  app.post<{ Body: ConfirmBody | undefined }>(
     "/devices/pair/confirm",
     { preHandler: requireOwnerToken, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const body = request.body ?? {};
-      const code = typeof body.code === "string" ? normalizePairingCode(body.code) : "";
-      if (code.length !== PAIRING_CODE_LENGTH) {
-        return reply.code(400).send({ error: `code must be ${PAIRING_CODE_LENGTH} letters and digits` });
+      const typed = typeof body.code === "string" ? normalizePairingCode(body.code) : "";
+      const withCheck = typed.length === PAIRING_CODE_LENGTH + PAIRING_CHECK_LENGTH;
+      if (typed.length !== PAIRING_CODE_LENGTH && !withCheck) {
+        return reply
+          .code(400)
+          .send({ error: `code must be ${PAIRING_CODE_LENGTH} or ${PAIRING_CODE_LENGTH + PAIRING_CHECK_LENGTH} letters and digits` });
       }
+
+      // The TV stays signed in after this browser is signed out, so it takes the
+      // password; and before the code is looked at, so a refusal uses none up.
+      const refused = await refuseWithoutPassword(request, body.currentPassword);
+      if (refused) return reply.code(refused.status).send(refused.body);
+
+      if (withCheck) {
+        // Only a TV with a code from the pairing hub adds the last four.
+        return confirmThroughHub(request, reply, typed.slice(0, PAIRING_CODE_LENGTH), typed.slice(PAIRING_CODE_LENGTH), body);
+      }
+      const code = typed;
 
       const pairing = await prisma.devicePairing.findUnique({ where: { code } });
       // Unknown and expired answer alike, so the response says nothing about
@@ -268,7 +336,7 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       if (!pairing || pairing.expiresAt.getTime() <= Date.now()) {
         // Not one of this website's codes: most likely one a TV got from the
         // pairing hub, because it was never told this website's address.
-        return confirmThroughHub(request, reply, code, body);
+        return confirmThroughHub(request, reply, code, null, body);
       }
       if (pairing.confirmedAt) {
         return reply.code(409).send({ error: "That code has already been confirmed." });
@@ -278,10 +346,13 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       // The TV becomes part of whoever confirmed it, and sees their profiles.
       // Confirmed with API_TOKEN, it is the admin's.
       const accountId = accountScope(request) ?? (await findAdminAccountId());
-      await prisma.devicePairing.update({
-        where: { id: pairing.id },
-        data: { confirmedAt: new Date(), deviceName, accountId },
-      });
+      const stored = await confirmWhileSignedIn(request, (tx) =>
+        tx.devicePairing.update({
+          where: { id: pairing.id },
+          data: { confirmedAt: new Date(), deviceName, accountId },
+        })
+      );
+      if (!stored) return reply.code(401).send(SIGNED_OUT);
       return { deviceName };
     }
   );
@@ -290,8 +361,7 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
     "/devices/pair/poll",
     { config: { rateLimit: { max: 40, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const header = request.headers[PAIRING_SECRET_HEADER];
-      const secret = (Array.isArray(header) ? header[0] : header)?.trim();
+      const secret = headerText(request, PAIRING_SECRET_HEADER);
       if (!secret) return reply.code(400).send({ error: `${PAIRING_SECRET_HEADER} header is required` });
 
       const pollSecretHash = hashSecret(secret);
@@ -309,6 +379,15 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       const device = await prisma.$transaction(async (tx) => {
         const claimed = await tx.devicePairing.deleteMany({ where: { id: pairing.id, confirmedAt: { not: null } } });
         if (claimed.count === 0) return null;
+        // After the delete, so a wrong check uses the pairing up: one try each,
+        // however many polls are sent at once.
+        if (pairing.checkHash) {
+          const check = normalizePairingCode(headerText(request, PAIRING_CHECK_HEADER) ?? "");
+          if (hashPairingCheck(pollSecretHash, check) !== pairing.checkHash) {
+            request.log.warn({ device: pairing.deviceName }, "Refused a pairing whose last four characters were wrong or missing");
+            return null;
+          }
+        }
         return tx.device.create({
           data: {
             name: pairing.deviceName,
@@ -356,9 +435,9 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
 
   // Signs out every TV this account paired (API_TOKEN: every TV).
   app.delete("/devices", { preHandler: requireOwnerToken }, async (request) => {
-    const { count } = await prisma.device.deleteMany({ where: ownedDeviceWhere(request) });
-    invalidateDeviceCache();
     const accountId = accountScope(request);
+    const count = await prisma.$transaction((tx) => signOutDevices(tx, accountId));
+    invalidateDeviceCache();
     if (accountId && count > 0) {
       await recordAccountEvent(accountId, "tv_signed_out", { request, detail: count === 1 ? "1 TV" : `All ${count} TVs` });
     }

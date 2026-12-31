@@ -1,5 +1,5 @@
 import { MetadataType } from "@prisma/client";
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { invalidateKv } from "../lib/kv.js";
 import { getTmdb } from "../lib/tmdb-client.js";
@@ -10,25 +10,27 @@ import { aiRecsCacheDeleteForProfiles, trendingCacheGet, trendingCacheSet } from
 import {
   AI_CONFIG_KEY,
   AI_LAST_RECS_GENERATED_AT_KEY,
+  MAX_AI_RESPONSE_BYTES,
   MIN_AI_CONFIG_MAX_TOKENS,
-  MASKED_AI_AUTHORIZATION,
   getAiConfig,
   isAiConfiguredForProfile,
   redactAiConfig,
+  redactProviderConfig,
   restoreMaskedHeaders,
+  restoreMaskedUrl,
   getAiRecommendations,
   invalidateAiRecsForOwner,
 } from "../lib/ai.js";
-import { resolveProfile } from "../lib/profile.js";
+import { isPastAccountPins, resolveProfile } from "../lib/profile.js";
 import { outboundScopeForOwner, ownerForRequest, ownerKvKey } from "../lib/integration-owner.js";
 import { writeSecretKv } from "../lib/secret-store.js";
 import { loadRecommendations } from "../lib/recommendations.js";
-import { guardedFetch, resolveAiProviderUrl, validateAiProviderUrl } from "../lib/ssrf.js";
+import { guardedFetch, readBodyText, resolveAiProviderUrl, validateAiProviderUrl } from "../lib/ssrf.js";
 import { outboundFailure } from "../lib/outbound-test.js";
 import { getMetadataType } from "../lib/types.js";
 import type { StremioMetaPreview, StremioMetaType } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
-import { DAILY_IMAGE_LIMIT, IMAGES_PER_REQUEST, getImageConfig, type ImageProviderConfig } from "../lib/image-generation.js";
+import { DAILY_IMAGE_LIMIT, IMAGES_PER_REQUEST, getImageConfig } from "../lib/image-generation.js";
 import { AI_IMAGE_CONFIG_KEY } from "../lib/owner-keys.js";
 import { optionalBody, stringQuery } from "../lib/request-schema.js";
 
@@ -44,6 +46,15 @@ const typeQuery = (...others: string[]) => ({
 
 // The fields of `config` keep their own checks, each naming what it needs.
 const configBodySchema = { type: "object", properties: { config: { type: "object" } } } as const;
+
+/** The provider is sent every profile's watch history, those behind a PIN included. */
+const requirePastAccountPins = async (request: FastifyRequest, reply: FastifyReply) => {
+  if (await isPastAccountPins(request)) return;
+  return reply.code(403).send({
+    error: "Open a grown-up's profile that has a PIN to change the AI provider: it is sent that profile's watch history",
+    code: "pin_profile_required",
+  });
+};
 
 const aiRoutes: FastifyPluginAsync = async (app) => {
   // Recommendations are for a profile; the provider config (/ai/config,
@@ -398,7 +409,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
   });
 
   const configOptions = optionalBody(configBodySchema);
-  app.post<{ Body: { config?: Record<string, unknown> } }>("/ai/config", configOptions, async (request, reply) => {
+  app.post<{ Body: { config?: Record<string, unknown> } }>("/ai/config", { ...configOptions, preHandler: requirePastAccountPins }, async (request, reply) => {
     const cfg = request.body.config;
     const owner = await ownerForRequest(request);
     const scope = await outboundScopeForOwner(owner);
@@ -406,6 +417,12 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     // Syntactic check only. The DNS-aware one runs immediately before each
     // outbound request instead: records can change after a config is saved, and
     // a resolver blip here would reject a perfectly good LAN LLM endpoint.
+    const stored = await getAiConfig(owner);
+    if (typeof cfg?.url === "string") {
+      const url = restoreMaskedUrl(cfg.url, stored);
+      if (url === null) return reply.code(400).send({ error: MISSING_KEY_ERROR });
+      cfg.url = url;
+    }
     if (!cfg || typeof cfg.url !== "string" || !validateAiProviderUrl(cfg.url)) {
       return reply.code(400).send({
         error:
@@ -442,7 +459,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // Saving the config as the page loaded it sends the redacted key back.
-    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, await getAiConfig(owner), cfg.url);
+    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, stored, cfg.url);
     if (!headers) {
       return reply.code(400).send({ error: MISSING_KEY_ERROR });
     }
@@ -460,7 +477,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     return { configured: true };
   });
 
-  app.delete("/ai/config", async (request) => {
+  app.delete("/ai/config", { preHandler: requirePastAccountPins }, async (request) => {
     const owner = await ownerForRequest(request);
     const configKey = ownerKvKey(AI_CONFIG_KEY, owner);
     await prisma.kV.deleteMany({
@@ -478,21 +495,11 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
   // speaks chat completions and returns text only. Saved, checked and kept
   // secret as that one is; never tested from here, since every image is billed.
 
-  const redactImageConfig = (config: ImageProviderConfig): ImageProviderConfig => ({
-    ...config,
-    headers: Object.fromEntries(
-      Object.entries(config.headers).map(([name, value]) => [
-        name,
-        name.toLowerCase() === "authorization" ? MASKED_AI_AUTHORIZATION : /^(x-)?api-key$/i.test(name) ? "****" : value,
-      ])
-    ),
-  });
-
   app.get("/ai/image-config", async (request) => {
     const config = await getImageConfig(await ownerForRequest(request));
     return {
       configured: config !== null,
-      config: config ? redactImageConfig(config) : null,
+      config: config ? redactProviderConfig(config) : null,
       imagesPerRequest: IMAGES_PER_REQUEST,
       dailyLimit: DAILY_IMAGE_LIMIT,
     };
@@ -502,6 +509,12 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     const cfg = request.body.config;
     const owner = await ownerForRequest(request);
     const scope = await outboundScopeForOwner(owner);
+    const stored = await getImageConfig(owner);
+    if (typeof cfg?.url === "string") {
+      const url = restoreMaskedUrl(cfg.url, stored);
+      if (url === null) return reply.code(400).send({ error: MISSING_KEY_ERROR });
+      cfg.url = url;
+    }
     if (!cfg || typeof cfg.url !== "string" || !validateAiProviderUrl(cfg.url)) {
       return reply.code(400).send({
         error: "config.url must be an http(s) URL and must not target the cloud-metadata/link-local range",
@@ -522,7 +535,6 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     }
     // What each request sets itself, so a saved value couldn't change it.
     for (const reserved of ["prompt", "n"]) delete payload[reserved];
-    const stored = await getImageConfig(owner);
     const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, stored, cfg.url);
     if (!headers) return reply.code(400).send({ error: MISSING_KEY_ERROR });
     const key = ownerKvKey(AI_IMAGE_CONFIG_KEY, owner);
@@ -548,6 +560,12 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     const owner = await ownerForRequest(request);
     const scope = await outboundScopeForOwner(owner);
 
+    const stored = await getAiConfig(owner);
+    if (typeof cfg?.url === "string") {
+      const url = restoreMaskedUrl(cfg.url, stored);
+      if (url === null) return outboundFailure("misconfigured", MISSING_KEY_ERROR);
+      cfg.url = url;
+    }
     if (
       !cfg ||
       typeof cfg.url !== "string" ||
@@ -579,7 +597,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // Testing a saved config unchanged sends the redacted key: test the real one.
-    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, await getAiConfig(owner), cfg.url);
+    const headers = restoreMaskedHeaders(cfg.headers as Record<string, unknown>, stored, cfg.url);
     if (!headers) return outboundFailure("misconfigured", MISSING_KEY_ERROR);
 
     const testConfig = {
@@ -632,7 +650,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     }
 
     try {
-      const data = await response.json() as {
+      const data = JSON.parse(await readBodyText(response, MAX_AI_RESPONSE_BYTES)) as {
         choices?: Array<{ message?: { content?: string } }>;
       };
       // Checked for shape, never repeated: whatever the endpoint said is not

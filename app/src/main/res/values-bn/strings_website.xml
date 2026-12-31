@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QR কোড প্রথম আটটি অক্ষর পূরণ করে। শেষ চারটি নিজে লিখুন।</string>
+    <string name="website_hub_confirm_address">আপনার কোড নিশ্চিত হয়েছে। এই ঠিকানায় সাইন ইন করবেন?</string>
+    <string name="website_hub_confirm_address_hint">এটি আপনার Fetch ওয়েবসাইট হলেই সাইন ইন করুন। ঠিকানাটি চিনতে না পারলে বাতিল বেছে নিন।</string>
+    <string name="website_hub_sign_in">সাইন ইন</string>
+</resources>

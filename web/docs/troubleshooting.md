@@ -98,6 +98,15 @@ docker compose up -d
 It re-encrypts everything in one transaction, or changes nothing and lists the
 credentials it couldn't open. README.md, "Secrets at rest", has the details.
 
+A TV or the website saying **"can't be read since the server's encryption key
+changed"** (`document_unreadable`) is the same thing for a profile's TV settings
+or Home folders. If the old key is gone for good, delete the ones that can't be
+read, and a TV or computer that still has its own copy saves it again:
+
+```bash
+docker compose exec api fetch forget-unreadable
+```
+
 ### Compose refuses to start at all
 
 `API_TOKEN` and `POSTGRES_PASSWORD` are required and have no defaults. Compose
@@ -185,7 +194,8 @@ profile PIN.
 **A member forgot their password.** The admin opens Settings → Invites &
 accounts, picks **Set temporary password** on that account, and passes the
 password on. The member is signed out of every browser and asked to choose a
-new password when they next sign in.
+new password when they next sign in. Their access tokens are deleted and their
+single sign-on link is removed; they can make and link new ones.
 
 **The admin forgot their password**, or there is no admin who can sign in. Reset
 it from the server, where the API container runs:
@@ -194,13 +204,27 @@ it from the server, where the API container runs:
 docker compose exec api fetch reset-password <username>
 ```
 
-It prints a temporary password, signs the account out of every browser and asks
-for a new password at the next sign-in; until then that sign-in can do nothing
-else. Paired TVs stay signed in: if the account may have been used by someone
-else, sign its TVs out too, from Settings → Account → Where you're signed in
-once signed in again (or TV → Sign out all devices). Add `--password '<new password>'` to choose
+It prints a temporary password, signs the account out of every browser, deletes
+its access tokens, unlinks single sign-on and asks for a new password at the
+next sign-in; until then that sign-in can do nothing else. It also stops every
+address that works without signing in: Stremio addon and calendar addresses,
+shared list and setup links, the media server webhook key and unused invites.
+Make new ones in Settings and put them where you used the old ones, a TV
+running this server's own addon included.
+
+Paired TVs keep working. If someone else may have used the account, sign them
+out from Settings → Account → Where you're signed in (or TV → Sign out all
+devices).
+
+Add `--password '<new password>'` to choose
 it yourself. `docker compose exec api fetch accounts` lists the accounts and
 their profiles if you're not sure of a username.
+
+**Changing your own password** (Settings → Account) signs out your other
+browsers and deletes your access tokens, unless you untick that. Tick **Also stop
+my old links** if someone else may have copied one. It keeps single
+sign-on linked: unlink it in Settings → Single sign-on if someone else may have
+linked theirs.
 
 **A profile's PIN is forgotten.** The admin can clear it on a profile in their
 own account: Settings → Profile, open **Change PIN** on that profile, then
@@ -222,7 +246,8 @@ Use a recovery code** on the code screen); each works once. Then turn
 two-factor off and on again in Settings → Account to set up the new phone, or
 make new recovery codes there. With no recovery codes left, the admin can turn
 it off for a member: Settings → Invites & accounts → **Turn off two-factor** on
-their account, with the admin's own password. For any account, the admin's
+their account, with the admin's own password (and a code, if the admin has
+two-factor on). For any account, the admin's
 included, from the server:
 
 ```bash
@@ -236,7 +261,8 @@ since the secret is encrypted under it: recovery codes still work, and so does
 this command.
 
 **A Stremio addon URL got out.** Anyone holding a profile's addon URL can read
-that profile's lists in Stremio. Replace it from Settings → Stremio addon →
+that profile's lists in Stremio. Setting or changing the profile's PIN stops it,
+as does a password reset. Otherwise, replace it from Settings → Stremio addon →
 **Change this profile's addon URL** while using that profile: the old URL stops
 working at once, and Stremio needs the new one installed to keep syncing. Other
 profiles' URLs are unchanged.
@@ -395,6 +421,10 @@ hides it without deleting history, and `DELETE` on the same path undoes it.
   formats cap at 10,000 rows because each unique title costs a TMDB search; the
   id-carrying formats (`imdb-ratings`, `simkl`, native JSON) cap at 200,000 per
   collection. Split the file.
+- **Live TV guides, custom posters or a Home folder's addon are missing after an
+  import** — an exported file leaves out addresses, since they can hold a login
+  or a key. Set the guide and poster links again, and install the addon; a Home
+  folder finds it by itself. A database backup (`backup.sh`) keeps everything.
 - **Letterboxd rows are skipped** — those exports carry no IMDb ids, so titles
   are resolved against TMDB by name and year. Ambiguous or obscure titles won't
   match. Rows that do match are still imported; the response summary counts both.

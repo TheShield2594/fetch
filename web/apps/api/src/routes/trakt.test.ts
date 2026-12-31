@@ -81,6 +81,21 @@ describe("trakt OAuth — the callback is bound to the flow that started it", ()
     expect(JSON.parse(data.value).owner).toBe(PROFILE_ID);
   });
 
+  it("won't start connecting an account for a read-only access token", async () => {
+    const app = await buildRouteApp(() => import("./trakt.js"), {}, {
+      kind: "pat",
+      tokenId: "t1",
+      accountId: "a1",
+      readOnly: true,
+    });
+
+    const response = await app.inject({ method: "GET", url: "/trakt/oauth/authorize" });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json().code).toBe("read_only_token");
+    expect(prismaMock.kV.create).not.toHaveBeenCalled();
+  });
+
   it("signs in on auth.trakt.tv with a PKCE S256 challenge of the stored verifier", async () => {
     const app = await buildApp();
 
@@ -303,6 +318,22 @@ describe("POST /trakt/poll", () => {
     vi.clearAllMocks();
     traktClientMock.pollTraktHistory.mockResolvedValue({ importedWatchEvents: { movies: 1, episodes: 2 } });
     traktClientMock.syncTraktWatchlist.mockResolvedValue({ added: 0 });
+  });
+
+  it("refuses a second sync while the profile's first is running", async () => {
+    let finish = () => {};
+    traktClientMock.syncTraktPlayback.mockResolvedValue({ fetched: 0, resumePoints: 0, removedFromTrakt: 0 });
+    traktClientMock.pollTraktHistory.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve({}))));
+    const app = await buildApp();
+    const poll = () => app.inject({ method: "POST", url: "/trakt/poll", payload: { full: true } });
+
+    const running = poll();
+    await vi.waitFor(() => expect(traktClientMock.pollTraktHistory).toHaveBeenCalledTimes(1));
+    void running.then(() => undefined);
+    expect((await poll()).statusCode).toBe(409);
+    finish();
+    expect((await running).statusCode).toBe(200);
+    expect((await poll()).statusCode).toBe(200);
   });
 
   it("reports resume points beside the history and watchlist", async () => {

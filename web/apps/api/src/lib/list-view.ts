@@ -13,11 +13,14 @@ export type ListViewRow = List & { link: ListLink | null };
  * into the index it drew from `GET /lists`, so the four can't differ, and none
  * of them sends the row's own columns (its profile, its share generation).
  *
+ * `links` says whether this caller may be given the list's public link
+ * (`mayHoldLinks`).
+ *
  * `covers` is only worked out by the index, which ranks every list's titles in
  * one query; the others send `[]`, as the duplicate always has, and the next
  * read of the index fills it.
  */
-export const toListView = (list: ListViewRow, extra: { itemCount: number; covers?: string[] }) => ({
+export const toListView = (list: ListViewRow, extra: { itemCount: number; links: boolean; covers?: string[] }) => ({
   id: list.id,
   name: list.name,
   description: list.description ?? null,
@@ -40,7 +43,7 @@ export const toListView = (list: ListViewRow, extra: { itemCount: number; covers
   backdropUrl: list.backdropUrl ?? null,
   link: summarizeListLink(list.link),
   // The read-only link to this list while it is shared; null otherwise.
-  sharePath: listSharePath(list.id, list.shareGeneration),
+  sharePath: extra.links ? listSharePath(list.id, list.shareGeneration) : null,
 });
 
 export type ListView = ReturnType<typeof toListView>;

@@ -93,6 +93,16 @@ describe("notification channel routes", () => {
         { method: "PATCH", url: `/notifications/channels/${CHANNEL_ID}`, payload: { adminAlerts: 1 } },
         "adminAlerts must be a boolean",
       ],
+      [
+        "an address past the length limit",
+        { method: "POST", url: "/notifications/channels", payload: { kind: "ntfy", url: `https://ntfy.sh/${"/".repeat(2_048)}x` } },
+        "url must be at most 2048 characters",
+      ],
+      [
+        "an address past the length limit on PATCH",
+        { method: "PATCH", url: `/notifications/channels/${CHANNEL_ID}`, payload: { url: `https://ntfy.sh/${"/".repeat(2_048)}x` } },
+        "url must be at most 2048 characters",
+      ],
       ["a malformed id on PATCH", { method: "PATCH", url: "/notifications/channels/nope", payload: {} }, "id must be a valid UUID"],
       ["a malformed id on DELETE", { method: "DELETE", url: "/notifications/channels/nope" }, "id must be a valid UUID"],
       ["a malformed id on test", { method: "POST", url: "/notifications/channels/nope/test" }, "id must be a valid UUID"],
@@ -563,5 +573,23 @@ describe("admin alert channels", () => {
     expect((await post(admin, { adminAlerts: true })).statusCode).toBe(201);
     expect((await post(member, { adminAlerts: false })).statusCode).toBe(201);
     expect((await post(admin, { adminAlerts: "yes" })).statusCode).toBe(400);
+  });
+
+  // The page never shows the token, so whoever moves a channel elsewhere may
+  // not be someone who has it.
+  it("won't send a saved token to another server", async () => {
+    const change = async (payload: object) =>
+      (await buildApp()).inject({ method: "PATCH", url: `/notifications/channels/${CHANNEL_ID}`, payload });
+    prismaMock.notificationChannel.findFirst.mockResolvedValue(storedChannel({ token: "stored-token" }));
+    prismaMock.notificationChannel.update.mockResolvedValue(storedChannel());
+
+    const moved = await change({ url: "https://elsewhere.example/fetch" });
+    expect(moved.statusCode).toBe(400);
+    expect(moved.json().code).toBe("channel_token_required");
+    expect(prismaMock.notificationChannel.update).not.toHaveBeenCalled();
+
+    expect((await change({ url: "https://ntfy.sh/another-topic" })).statusCode).toBe(200);
+    expect((await change({ url: "https://elsewhere.example/fetch", token: "its-own" })).statusCode).toBe(200);
+    expect((await change({ url: "https://elsewhere.example/fetch", token: "" })).statusCode).toBe(200);
   });
 });

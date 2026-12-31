@@ -2,11 +2,14 @@ import type { FastifyReply } from "fastify";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { isUniqueConstraintError } from "./prisma-tolerant.js";
+import { DocumentUnreadableError, openDocument, sealDocument } from "./sealed-document.js";
+import { SECRET_CONTEXT } from "./secret-box.js";
 
 /**
  * Per-profile JSON documents that the website stores for the TV: its settings,
  * its Home row order, and the API keys its devices share (encrypted; see
- * lib/provider-keys.ts).
+ * lib/provider-keys.ts). The TV settings are encrypted here, whole, because
+ * some of them are addresses with a key in them.
  *
  * Every write replaces the whole document and has to say which version it was
  * based on, through `If-Match`. A TV that pulled version 3, and a browser that
@@ -43,6 +46,11 @@ export const touchAddonList = async (profileId: string): Promise<void> => {
 
 export const etagFor = (version: number): string => `"${version}"`;
 
+/** The document as it is stored: sealed for the TV settings, as given for the rest. */
+const toStored = (kind: ProfileDocumentKind, document: Prisma.InputJsonValue): Prisma.InputJsonValue =>
+  kind === "tv-settings" ? sealDocument(SECRET_CONTEXT.profileTvSettings, document) : document;
+
+/** Throws {@link DocumentUnreadableError} for TV settings the current key can't open. */
 export const getProfileDocument = async (
   profileId: string,
   kind: ProfileDocumentKind
@@ -51,7 +59,27 @@ export const getProfileDocument = async (
     where: { profileId_kind: { profileId, kind } },
     select: { document: true, version: true, updatedAt: true },
   });
-  return row;
+  if (!row || kind !== "tv-settings") return row;
+  const document = openDocument(SECRET_CONTEXT.profileTvSettings, row.document);
+  if (document === undefined) throw new DocumentUnreadableError("These TV settings");
+  return { ...row, document };
+};
+
+/**
+ * {@link getProfileDocument} for something that only takes a hint from the
+ * settings (a ratings key, a preferred language): null too when they can't be
+ * read, so the page they were a detail of still loads.
+ */
+export const peekProfileDocument = async (
+  profileId: string,
+  kind: ProfileDocumentKind
+): Promise<StoredDocument | null> => {
+  try {
+    return await getProfileDocument(profileId, kind);
+  } catch (error) {
+    if (error instanceof DocumentUnreadableError) return null;
+    throw error;
+  }
 };
 
 /**
@@ -115,7 +143,7 @@ export const requireIfMatch = (header: string | string[] | undefined, reply: Fas
 
 export type WriteResult =
   | { ok: true; stored: StoredDocument }
-  | { ok: false; current: StoredDocument | null };
+  | { ok: false; current: { version: number } };
 
 /**
  * Stores `document` as the next version, but only if `expectedVersion` is still
@@ -134,13 +162,13 @@ export const writeProfileDocument = async (
   if (expectedVersion === 0) {
     try {
       const created = await prisma.profileDocument.create({
-        data: { profileId, kind, document, version: 1, updatedAt },
-        select: { document: true, version: true, updatedAt: true },
+        data: { profileId, kind, document: toStored(kind, document), version: 1, updatedAt },
+        select: { version: true, updatedAt: true },
       });
-      return { ok: true, stored: created };
+      return { ok: true, stored: { document: document as Prisma.JsonValue, ...created } };
     } catch (error) {
       if (isUniqueConstraintError(error)) {
-        return { ok: false, current: await getProfileDocument(profileId, kind) };
+        return { ok: false, current: { version: await getProfileDocumentVersion(profileId, kind) } };
       }
       throw error;
     }
@@ -149,14 +177,14 @@ export const writeProfileDocument = async (
   const nextVersion = expectedVersion + 1;
   const { count } = await prisma.profileDocument.updateMany({
     where: { profileId, kind, version: expectedVersion },
-    data: { document, version: nextVersion, updatedAt },
+    data: { document: toStored(kind, document), version: nextVersion, updatedAt },
   });
-  if (count === 0) return { ok: false, current: await getProfileDocument(profileId, kind) };
+  if (count === 0) return { ok: false, current: { version: await getProfileDocumentVersion(profileId, kind) } };
   return { ok: true, stored: { document: document as Prisma.JsonValue, version: nextVersion, updatedAt } };
 };
 
 /** The 412 a stale write gets, carrying the version to re-read. */
-export const sendVersionConflict = (reply: FastifyReply, current: StoredDocument | null) => {
+export const sendVersionConflict = (reply: FastifyReply, current: { version: number } | null) => {
   const version = current?.version ?? 0;
   reply.header("ETag", etagFor(version));
   return reply.code(412).send({

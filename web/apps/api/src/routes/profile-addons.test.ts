@@ -128,7 +128,7 @@ describe("profile addon routes", () => {
 
   describe("POST /profiles/:id/addons", () => {
     it("fetches the manifest and installs the addon at the end", async () => {
-      prismaMock.profileAddon.findMany.mockResolvedValue([{ manifestUrl: URL_B, position: 4 }]);
+      prismaMock.profileAddon.findMany.mockResolvedValue([{ manifestUrl: URL_B, position: 4, logo: null }]);
       fetchManifest.mockResolvedValue({ ok: true, manifest: CACHED });
 
       const app = await buildApp();
@@ -187,7 +187,7 @@ describe("profile addon routes", () => {
     });
 
     it("refuses an addon that is already installed", async () => {
-      prismaMock.profileAddon.findMany.mockResolvedValue([{ manifestUrl: URL_A, position: 0 }]);
+      prismaMock.profileAddon.findMany.mockResolvedValue([{ manifestUrl: URL_A, position: 0, logo: null }]);
       const app = await buildApp();
       const response = await app.inject({
         method: "POST",

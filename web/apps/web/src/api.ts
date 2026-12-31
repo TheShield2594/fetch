@@ -27,6 +27,7 @@ export {
   type AccessToken,
   type AccountEvent,
   type AccountSummary,
+  type AdminProof,
   type Invite,
   type InviteCheck,
   type SignIn,

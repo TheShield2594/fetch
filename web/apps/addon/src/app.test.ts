@@ -577,6 +577,45 @@ describe("profile scoping", () => {
     }
   });
 
+  it("reads a show's episodes once for repeated requests, and stops asking past its share of the API", async () => {
+    const stub = fetchMock.getMockImplementation()!;
+    let reads = 0;
+    fetchMock.mockImplementation(async (input, init) => {
+      const { pathname } = new URL(String(input));
+      if (/^\/meta\/series\/tt9\d+$/.test(pathname)) return jsonResponse({ name: "Show" });
+      if (/^\/meta\/series\/tt9\d+\/seasons$/.test(pathname)) {
+        const seasons = Array.from({ length: 50 }, (_, i) => ({ seasonNumber: i + 1, name: "S", episodeCount: 1, airYear: null, poster: null }));
+        return jsonResponse({ seasons });
+      }
+      if (/^\/meta\/series\/tt9\d+\/season\/\d+\/episodes$/.test(pathname)) {
+        reads += 1;
+        return jsonResponse({ episodes: [{ episodeNumber: 1, name: "Named", airDate: null, still: null, runtime: null }] });
+      }
+      return stub(input, init);
+    });
+    const videos = async (id: string) => {
+      const response = await app.inject({ method: "GET", url: `/meta/series/${id}.json` });
+      return response.json<{ meta: { videos: { title: string }[] } }>().meta.videos;
+    };
+    try {
+      await Promise.all([videos("tt90"), videos("tt90")]);
+      expect(reads).toBe(50);
+      expect(await videos("tt90")).toHaveLength(50);
+      expect(reads).toBe(50);
+
+      for (let i = 1; i <= 12; i += 1) await videos(`tt9${i}`);
+      expect(reads).toBeLessThanOrEqual(400);
+      // Still playable: numbered, only without its names.
+      const late = await videos("tt913");
+      expect(late).toHaveLength(50);
+      expect(late[0]!.title).toBe("Episode 1");
+      // What was read whole is still answered from the cache.
+      expect((await videos("tt90"))[0]!.title).toBe("Named");
+    } finally {
+      fetchMock.mockImplementation(stub);
+    }
+  });
+
   it("leaves videos off a movie meta", async () => {
     const stub = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (input, init) => {

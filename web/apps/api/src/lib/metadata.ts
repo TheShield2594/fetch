@@ -1,3 +1,4 @@
+import { publicArtworkUrl } from "./public-artwork.js";
 import { prisma } from "./prisma.js";
 import { getTmdb } from "./tmdb-client.js";
 import { getOmdbApiKey, fetchOmdbRatings, upsertOmdbRatings } from "./omdb.js";
@@ -118,7 +119,9 @@ export const syncMetadata = async (imdbId: string, type: MetadataType, log?: Bac
  * Keeps the name and poster a client sent for a title TMDB can't be asked
  * about — one known only by an anime catalog's id, say — so history, lists and
  * Continue Watching show it by name rather than as a bare id. A title TMDB can
- * look up (an IMDb or `tmdb:` id) is left to TMDB. Best-effort: never throws.
+ * look up (an IMDb or `tmdb:` id) is left to TMDB. The row is every account's,
+ * so what is already there stays: only a missing row or poster is filled in.
+ * Best-effort: never throws.
  */
 export const rememberClientMetadata = async (
   imdbId: string,
@@ -128,14 +131,16 @@ export const rememberClientMetadata = async (
   if (isImdbId(imdbId) || tmdbIdOf(imdbId) != null) return;
   const name = sent.name?.trim().slice(0, 300);
   if (!name) return;
-  const poster = sent.poster?.trim() || null;
-  const safePoster = poster && /^https?:\/\//i.test(poster) && poster.length <= 2_048 ? poster : null;
+  // This row is every account's, so not a poster only the sender should have the address of.
+  const safePoster = publicArtworkUrl(sent.poster);
   try {
-    await prisma.metadata.upsert({
-      where: { imdbId_type: { imdbId, type } },
-      create: { imdbId, type, name, poster: safePoster },
-      update: { name, ...(safePoster ? { poster: safePoster } : {}) },
+    const { count } = await prisma.metadata.createMany({
+      data: [{ imdbId, type, name, poster: safePoster }],
+      skipDuplicates: true,
     });
+    if (count === 0 && safePoster) {
+      await prisma.metadata.updateMany({ where: { imdbId, type, poster: null }, data: { poster: safePoster } });
+    }
   } catch {
     /* best-effort: the title still syncs, just without a name */
   }

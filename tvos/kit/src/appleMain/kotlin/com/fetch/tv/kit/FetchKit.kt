@@ -291,6 +291,7 @@ import com.fetch.tv.data.website.device.PairingStep
 import com.fetch.tv.data.website.device.ProfileEdit
 import com.fetch.tv.data.website.device.UnlockResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -638,10 +639,23 @@ class FetchKit internal constructor(
 
     /**
      * Pairs through watchfetch.tv: [onCode] gets the code to show (and again once a website
-     * confirmed it), then [completion] how it ended.
+     * confirmed it, with its address to accept: see [answerPairing]), then [completion] how it
+     * ended.
      */
     fun pairViaHub(onCode: (PairingCode) -> Unit, completion: (PairingResult?, String?) -> Unit): FetchRequest =
-        run(completion) { pairingResult(account.pairViaHub(steps(onCode))).also { newSession() } }
+        run(completion) {
+            val answer = CompletableDeferred<Boolean>()
+            pairingAnswer = answer
+            pairingResult(account.pairViaHub(steps(onCode)) { answer.await() }).also { newSession() }
+        }
+
+    /** What the pairing under way is waiting for once it shows a website's address. */
+    private var pairingAnswer: CompletableDeferred<Boolean>? = null
+
+    /** Whether to sign in at [PairingCode.confirmAddress]. */
+    fun answerPairing(accept: Boolean) {
+        pairingAnswer?.complete(accept)
+    }
 
     /** Pairs with the Fetch website at [address] directly, by a code confirmed on it. */
     fun pairWithAddress(address: String, onCode: (PairingCode) -> Unit, completion: (PairingResult?, String?) -> Unit): FetchRequest =
@@ -1589,6 +1603,7 @@ class FetchKit internal constructor(
     private fun pairingResult(outcome: PairingOutcome): PairingResult = when (outcome) {
         is PairingOutcome.Paired -> PairingResult(paired = true, deviceName = outcome.deviceName, expired = false, hubUnavailable = false, message = null)
         PairingOutcome.Expired -> PairingResult(paired = false, deviceName = null, expired = true, hubUnavailable = false, message = "The code expired.")
+        PairingOutcome.Refused -> PairingResult(paired = false, deviceName = null, expired = false, hubUnavailable = false, message = null, refused = true)
         is PairingOutcome.Failed -> PairingResult(paired = false, deviceName = null, expired = false, hubUnavailable = outcome.hubUnavailable, message = outcome.message)
     }
 

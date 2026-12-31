@@ -23,7 +23,7 @@ describe("parseKidsRulesWrite", () => {
         bedtimeStartMinute: 20 * 60,
         bedtimeEndMinute: 7 * 60,
         hardStop: true,
-        approvedTitles: [{ ids: ["tt0111161"], type: "movie", name: "A film", poster: "https://img.example/p.jpg" }],
+        approvedTitles: [{ ids: ["tt0111161"], type: "movie", name: "A film", poster: "https://image.tmdb.org/t/p/w500/p.jpg" }],
         updatedAt: "2026-11-12T10:00:00.000Z",
       })
     ).toEqual({
@@ -37,7 +37,7 @@ describe("parseKidsRulesWrite", () => {
           bedtimeEndMinute: 420,
           hardStop: true,
           approvedTitles: [
-            { ids: ["tt0111161"], type: "movie", name: "A film", poster: "https://img.example/p.jpg", background: null },
+            { ids: ["tt0111161"], type: "movie", name: "A film", poster: "https://image.tmdb.org/t/p/w500/p.jpg", background: null },
           ],
         },
         changedAt: new Date("2026-11-12T10:00:00.000Z"),

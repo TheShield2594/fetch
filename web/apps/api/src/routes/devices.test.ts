@@ -250,15 +250,16 @@ describe("device routes", () => {
       const response = await app.inject({
         method: "POST",
         url: "/devices/pair/confirm",
-        payload: { code: started.code, apiBase: "https://fetch.home.example/api/", webBase: "https://fetch.home.example" },
+        payload: { code: `${started.code}-JKMN`, apiBase: "https://fetch.home.example/api/", webBase: "https://fetch.home.example" },
       });
 
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ deviceName: "Shield TV" });
+      expect(response.json()).toEqual({ deviceName: "Shield TV", acceptAddress: "https://fetch.home.example/api" });
       expect(prismaMock.devicePairing.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           code: started.code.replace("-", ""),
           pollSecretHash: hashSecret(handoffSecret),
+          checkHash: hashSecret(`${hashSecret(handoffSecret)}:JKMN`),
           deviceName: "Shield TV",
           confirmedAt: expect.any(Date),
           requesterIp: null,
@@ -271,11 +272,37 @@ describe("device routes", () => {
       });
     });
 
+    it("asks for the rest of an eight-character code, before using it up", async () => {
+      const app = await buildApp();
+      const started = await startAtHub();
+      const payload = { code: started.code, apiBase: "https://fetch.home.example/api" };
+
+      const response = await app.inject({ method: "POST", url: "/devices/pair/confirm", payload });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json()).toEqual({ error: "Type all 12 characters the TV or computer shows.", code: "pairing_check_needed" });
+      expect(prismaMock.devicePairing.create).not.toHaveBeenCalled();
+      const { pollHubPairing } = await import("../lib/pairing-hub.js");
+      expect(pollHubPairing(started.pollSecret).status).toBe("pending");
+
+      // A TV from before the last four: only when the person says so.
+      const old = await app.inject({ method: "POST", url: "/devices/pair/confirm", payload: { ...payload, shortCode: true } });
+      expect(old.statusCode).toBe(200);
+      expect(old.json()).toEqual({ deviceName: "Shield TV" });
+      expect(prismaMock.devicePairing.create.mock.calls[0]![0].data.checkHash).toBeNull();
+    });
+
+    it.each(["ABCD-EFG", "ABCD-EFGH-J", "ABCD-EFGH-JKMNP"])("refuses a code of the wrong length: %s", async (code) => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/devices/pair/confirm", payload: { code, shortCode: true } });
+      expect(response.statusCode).toBe(400);
+    });
+
     it("answers 409 for a hub code another website already claimed", async () => {
       const app = await buildApp();
       const started = await startAtHub();
       const confirm = (apiBase: string) =>
-        app.inject({ method: "POST", url: "/devices/pair/confirm", payload: { code: started.code, apiBase } });
+        app.inject({ method: "POST", url: "/devices/pair/confirm", payload: { code: `${started.code}-JKMN`, apiBase } });
 
       expect((await confirm("https://fetch.home.example/api")).statusCode).toBe(200);
       expect((await confirm("https://elsewhere.example/api")).statusCode).toBe(409);
@@ -288,7 +315,7 @@ describe("device routes", () => {
         app.inject({
           method: "POST",
           url: "/devices/pair/confirm",
-          payload: { code: started.code, apiBase: "https://fetch.home.example/api" },
+          payload: { code: `${started.code}-JKMN`, apiBase: "https://fetch.home.example/api" },
         });
       prismaMock.devicePairing.create.mockRejectedValueOnce(new Error("database went away"));
 
@@ -306,7 +333,7 @@ describe("device routes", () => {
       const response = await app.inject({
         method: "POST",
         url: "/devices/pair/confirm",
-        payload: { code: started.code, apiBase: "http://localhost:7000" },
+        payload: { code: `${started.code}-JKMN`, apiBase: "http://localhost:7000" },
       });
 
       expect(response.statusCode).toBe(422);
@@ -321,7 +348,7 @@ describe("device routes", () => {
       const response = await app.inject({
         method: "POST",
         url: "/devices/pair/confirm",
-        payload: { code: "WXYZ-2345", apiBase: "https://fetch.home.example/api" },
+        payload: { code: "WXYZ-2345-JKMN", apiBase: "https://fetch.home.example/api" },
       });
 
       expect(response.statusCode).toBe(404);
@@ -338,7 +365,7 @@ describe("device routes", () => {
       const response = await app.inject({
         method: "POST",
         url: "/devices/pair/confirm",
-        payload: { code: started.code, apiBase: "http://localhost:7000" },
+        payload: { code: `${started.code}-JKMN`, apiBase: "http://localhost:7000" },
       });
 
       expect(response.statusCode).toBe(200);
@@ -392,6 +419,38 @@ describe("device routes", () => {
       expect(body.token).toMatch(/^fdt_/);
       expect(body.device).toMatchObject({ id: DEVICE_ID, name: "Living room" });
       expect(prismaMock.device.create.mock.calls[0]![0].data.tokenHash).toBe(hashSecret(body.token));
+    });
+
+    describe("with the characters the TV added to the code", () => {
+      const pairing = () => ({
+        id: "pairing-1",
+        deviceName: "Living room",
+        expiresAt: new Date(Date.now() + 60_000),
+        confirmedAt: new Date(),
+        checkHash: hashSecret(`${hashSecret("the-secret")}:JKMN`),
+      });
+      const pollWith = (app: FastifyInstance, headers: Record<string, string>) =>
+        app.inject({ method: "GET", url: "/devices/pair/poll", headers: { "x-pairing-secret": "the-secret", ...headers } });
+
+      beforeEach(() => {
+        prismaMock.devicePairing.findUnique.mockResolvedValue(pairing());
+        prismaMock.devicePairing.deleteMany.mockResolvedValue({ count: 1 });
+        prismaMock.device.create.mockResolvedValue({ id: DEVICE_ID, name: "Living room", createdAt: new Date(), lastSeenAt: new Date() });
+      });
+
+      it("signs in the TV that brings them", async () => {
+        const response = await pollWith(await buildApp(), { "x-pairing-check": "jkmn" });
+        expect(response.statusCode).toBe(200);
+        expect(response.json().token).toMatch(/^fdt_/);
+      });
+
+      // What a pairing hub that named a secret of its own to the website could send.
+      it.each([{}, { "x-pairing-check": "ABCD" }, { "x-pairing-check": "" }])("uses the pairing up on %j, and signs nothing in", async (headers) => {
+        const response = await pollWith(await buildApp(), headers);
+        expect(response.statusCode).toBe(404);
+        expect(prismaMock.devicePairing.deleteMany).toHaveBeenLastCalledWith({ where: { id: "pairing-1", confirmedAt: { not: null } } });
+        expect(prismaMock.device.create).not.toHaveBeenCalled();
+      });
     });
 
     it("gives nothing to a second poller that lost the claim", async () => {

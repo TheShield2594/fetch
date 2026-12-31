@@ -79,6 +79,7 @@ module.exports = async ({ page, env, api, must, tidy, proof, step, expect }) => 
     const st = await j("POST", "/devices/pair/start", { name: "Android TV" });
     await pair.getByRole("textbox", { name: "Code on the device" }).fill(st.body.code);
     await pair.getByRole("textbox", { name: "Name (optional)" }).fill(TV);
+    await pair.getByLabel("Your password", { exact: true }).fill(env.ADMIN_PASS);
     await pair.getByRole("button", { name: "Sign in device" }).click();
     const pv = await pollApproved(st.body.pollSecret);
     if (pv.body.status !== "approved") throw new Error(`TV poll: ${pv.status} ${pv.body.status}`);

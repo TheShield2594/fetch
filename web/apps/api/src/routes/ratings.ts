@@ -3,7 +3,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { isRecordNotFoundError } from "../lib/prisma-tolerant.js";
 import { resolveProfile } from "../lib/profile.js";
-import { MAX_EPISODE, MAX_SEASON } from "../lib/import-validation.js";
+import { MAX_EPISODE, MAX_NOTE_LENGTH, MAX_SEASON, MAX_TITLE_ID_LENGTH } from "../lib/import-validation.js";
 import { requireProfileId } from "../lib/request-profile.js";
 import { nullable } from "../lib/request-schema.js";
 
@@ -26,10 +26,10 @@ const ratingBodySchema = {
   type: "object",
   required: ["imdbId", "type", "rating"],
   properties: {
-    imdbId: { type: "string" },
+    imdbId: { type: "string", maxLength: MAX_TITLE_ID_LENGTH },
     type: { type: "string", enum: RATING_TYPES },
     rating: { type: "number" },
-    note: nullable({}, "string"),
+    note: nullable({ maxLength: MAX_NOTE_LENGTH }, "string"),
   },
 } as const;
 
@@ -92,6 +92,13 @@ const invalidLocation = (type: MetadataType, season: unknown, episode: unknown):
   }
   return null;
 };
+
+/**
+ * The most ratings one title's read answers with: more episodes than any show
+ * has, so nothing real is left out, while one made up to hold a rating for
+ * every possible season and episode can't fill the server's memory.
+ */
+const MAX_TITLE_RATINGS = 20_000;
 
 /** `?season=2` → `2`; absent or unparseable → `null`, which never validates. */
 const numericQuery = (raw: string | undefined): number | null => {
@@ -203,10 +210,10 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
         // Filtering by title returns every rating for it — the series, its
         // seasons and its episodes — because the seasons panel draws them all
         // at once and a `limit` would silently blank the oldest-rated episodes
-        // of a long-running show. One title's ratings are bounded by its own
+        // of a long-running show. MAX_TITLE_RATINGS is above any show's own
         // episode count; the unfiltered list stays capped.
         ...(imdbId
-          ? {}
+          ? { take: MAX_TITLE_RATINGS }
           : { take: Math.min(Math.max(Number(request.query.limit) || 50, 1), 200), ...(offset ? { skip: offset } : {}) }),
       });
 

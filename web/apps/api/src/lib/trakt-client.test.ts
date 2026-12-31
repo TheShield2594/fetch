@@ -859,6 +859,37 @@ describe("trakt-client", () => {
     });
   });
 
+  describe("pollTraktHistory queue", () => {
+    it("lets one poll wait, for everyone who asks meanwhile, reading everything if any did", async () => {
+      // Not connected: each run is its one question about that, held open here.
+      const answers: (() => void)[] = [];
+      prismaMock.traktToken.findUnique.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve(null))));
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      const log = makeLogger();
+
+      const running = pollTraktHistory(log, "queue-1");
+      const waiting = pollTraktHistory(log, "queue-1");
+      for (let i = 0; i < 50; i += 1) expect(pollTraktHistory(log, "queue-1", { full: true })).toBe(waiting);
+      // Another profile's doesn't wait.
+      const other = pollTraktHistory(log, "queue-2");
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+
+      answers[0]!();
+      answers[1]!();
+      await Promise.all([running, other]);
+      await vi.waitFor(() => expect(answers).toHaveLength(3));
+      answers[2]!();
+      await waiting;
+      expect(prismaMock.traktToken.findUnique).toHaveBeenCalledTimes(3);
+
+      const next = pollTraktHistory(log, "queue-1");
+      expect(next).not.toBe(waiting);
+      await vi.waitFor(() => expect(answers).toHaveLength(4));
+      answers[3]!();
+      await next;
+    });
+  });
+
   describe("pollTraktHistory dedup", () => {
     it("does not duplicate an already-imported history entry on re-poll", async () => {
       prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });

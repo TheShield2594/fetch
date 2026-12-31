@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">Kode QR mengisi delapan karakter pertama. Ketik sendiri empat karakter terakhir.</string>
+    <string name="website_hub_confirm_address">Kode Anda telah dikonfirmasi. Masuk ke alamat ini?</string>
+    <string name="website_hub_confirm_address_hint">Masuk hanya jika ini situs web Fetch Anda. Jika Anda tidak mengenali alamatnya, pilih Batal.</string>
+    <string name="website_hub_sign_in">Masuk</string>
+</resources>

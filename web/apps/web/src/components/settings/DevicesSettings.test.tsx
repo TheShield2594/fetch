@@ -52,7 +52,8 @@ describe("formatPairingCodeInput", () => {
     ["abcd", "ABCD"],
     ["abcde", "ABCD-E"],
     ["ab cd-ef gh", "ABCD-EFGH"],
-    ["ABCD-EFGH-IJ", "ABCD-EFGH"],
+    ["ABCD-EFGH-JK", "ABCD-EFGH-JK"],
+    ["abcd efgh jkmn pq", "ABCD-EFGH-JKMN"],
   ])("formats %j as %j", (input, expected) => {
     expect(formatPairingCodeInput(input)).toBe(expected);
   });
@@ -125,10 +126,11 @@ describe("DevicesSettings", () => {
     await renderDevices();
 
     await user.type(screen.getByLabelText("Code on the device"), "abcdefgh");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.type(screen.getByLabelText(/^Name/i), "Bedroom");
     await user.click(screen.getByRole("button", { name: "Sign in device" }));
 
-    await waitFor(() => expect(confirmPairing).toHaveBeenCalledWith("ABCD-EFGH", "Bedroom"));
+    await waitFor(() => expect(confirmPairing).toHaveBeenCalledWith({ code: "ABCD-EFGH", name: "Bedroom", currentPassword: "my-password" }));
     await waitFor(() => expect(getDevices).toHaveBeenCalledTimes(2));
   });
 
@@ -163,6 +165,7 @@ describe("DevicesSettings", () => {
 
     await renderDevices();
     await user.type(screen.getByLabelText("Code on the device"), "abcdefgh");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.type(screen.getByLabelText(/^Name/i), "Bedroom");
     await user.click(screen.getByRole("button", { name: "Sign in device" }));
 
@@ -203,16 +206,83 @@ describe("DevicesSettings", () => {
     await renderDevices();
 
     await user.type(screen.getByLabelText("Code on the device"), "ABCDEFGH");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.click(screen.getByRole("button", { name: "Sign in device" }));
 
     expect(await screen.findByText(/wrong or has expired/)).toBeInTheDocument();
+  });
+
+  it("asks for the last four characters when a code is short of them, and takes them", async () => {
+    const user = userEvent.setup();
+    confirmPairing.mockRejectedValueOnce(new ApiError("Type all 12 characters the TV or computer shows.", 422, "pairing_check_needed"));
+    confirmPairing.mockResolvedValue({ deviceName: "Bedroom", acceptAddress: "https://fetch.example/api" });
+    await renderDevices();
+    const field = screen.getByLabelText("Code on the device");
+
+    await user.type(field, "ABCDEFGH");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
+    await user.click(screen.getByRole("button", { name: "Sign in device" }));
+
+    expect(await screen.findByText(/four more characters/)).toHaveAttribute("role", "alert");
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("ABCD-EFGH");
+    await user.type(field, "jkmn");
+    // Typed on, so it is no old device: the way around isn't offered any more.
+    expect(screen.queryByRole("button", { name: "It shows only these eight" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sign in device" }));
+
+    await waitFor(() => expect(confirmPairing).toHaveBeenLastCalledWith({ code: "ABCD-EFGH-JKMN", name: undefined, currentPassword: "my-password" }));
+    // Not signed in yet: the device asks first, and the page says what it should show.
+    expect(await screen.findByText("One more step on Bedroom")).toBeInTheDocument();
+    expect(screen.getByText("https://fetch.example/api")).toBeInTheDocument();
+  });
+
+  it("lets a device from before the last four in only when told it shows no more", async () => {
+    const user = userEvent.setup();
+    confirmPairing.mockRejectedValueOnce(new ApiError("Type all 12 characters the TV or computer shows.", 422, "pairing_check_needed"));
+    confirmPairing.mockResolvedValue({ deviceName: "Old TV" });
+    await renderDevices();
+
+    await user.type(screen.getByLabelText("Code on the device"), "ABCDEFGH");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
+    await user.click(screen.getByRole("button", { name: "Sign in device" }));
+    await user.click(await screen.findByRole("button", { name: "It shows only these eight" }));
+
+    await waitFor(() => expect(confirmPairing).toHaveBeenLastCalledWith({ code: "ABCD-EFGH", name: undefined, currentPassword: "my-password", shortCode: true }));
+    expect(screen.queryByText(/One more step/)).not.toBeInTheDocument();
+  });
+
+  it("asks for the account's password, and says so at that field when it's missing or wrong", async () => {
+    const user = userEvent.setup();
+    confirmPairing.mockRejectedValueOnce(new ApiError("Incorrect password", 401, "password_incorrect"));
+    confirmPairing.mockResolvedValue({ deviceName: "Bedroom" });
+    await renderDevices();
+    const password = screen.getByLabelText("Your password");
+    const code = screen.getByLabelText("Code on the device");
+
+    await user.type(code, "ABCDEFGH{Enter}");
+    expect(screen.getByText("Type your password.")).toHaveAttribute("role", "alert");
+    expect(password).toHaveFocus();
+    expect(password).toHaveAccessibleDescription("Type your password.");
+    expect(code).not.toHaveAttribute("aria-invalid");
+    expect(confirmPairing).not.toHaveBeenCalled();
+
+    await user.type(password, "guess{Enter}");
+    expect(await screen.findByText("That password is incorrect.")).toHaveAttribute("role", "alert");
+    // The code is still good, so it stays.
+    expect(code).toHaveValue("ABCD-EFGH");
+
+    await user.clear(password);
+    await user.type(password, "my-password{Enter}");
+    await waitFor(() => expect(code).toHaveValue(""));
+    expect(password).toHaveValue("");
   });
 
   it("won't submit half a code, and says why", async () => {
     const user = userEvent.setup();
     await renderDevices();
     await user.type(screen.getByLabelText("Code on the device"), "ABC{Enter}");
-    expect(screen.getByText("The code has 8 characters; this has 3.")).toHaveAttribute("role", "alert");
+    expect(screen.getByText("The code has 12 characters (8 on some devices); this has 3.")).toHaveAttribute("role", "alert");
     expect(screen.getByLabelText("Code on the device")).toHaveAttribute("aria-invalid", "true");
     expect(confirmPairing).not.toHaveBeenCalled();
   });

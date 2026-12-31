@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">QR-koden udfylder de første otte tegn. Skriv selv de sidste fire.</string>
+    <string name="website_hub_confirm_address">Din kode er bekræftet. Vil du logge ind på denne adresse?</string>
+    <string name="website_hub_confirm_address_hint">Log kun ind, hvis dette er dit Fetch-websted. Hvis du ikke genkender adressen, skal du vælge Annuller.</string>
+    <string name="website_hub_sign_in">Log ind</string>
+</resources>

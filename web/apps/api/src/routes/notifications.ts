@@ -6,7 +6,7 @@ import { resolveProfile } from "../lib/profile.js";
 import { SECRET_CONTEXT, decryptSecret, encryptSecret } from "../lib/secret-box.js";
 import { type OutboundScope, validateNotificationUrl } from "../lib/ssrf.js";
 import { outboundScopeForProfile } from "../lib/integration-owner.js";
-import { uuidSchema } from "../lib/request-schema.js";
+import { MAX_URL_LENGTH, uuidSchema } from "../lib/request-schema.js";
 import {
   ChannelSendError,
   NOTIFICATION_CHANNEL_KINDS,
@@ -15,6 +15,7 @@ import {
 } from "../lib/notification-channels.js";
 import { outboundFailure } from "../lib/outbound-test.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { stripTrailingSlashes } from "../lib/strip-trailing-slashes.js";
 
 // A ceiling rather than a considered limit: nobody needs ten notification
 // targets per profile, and without one a loop bug in a client could fill the
@@ -22,6 +23,14 @@ import { requireProfileId } from "../lib/request-profile.js";
 const MAX_CHANNELS_PER_PROFILE = 10;
 const MAX_NAME_LENGTH = 60;
 const MAX_TOKEN_LENGTH = 500;
+
+const originOf = (url: string): string | null => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+};
 
 const DEFAULT_NAMES: Record<NotificationChannelKind, string> = {
   ntfy: "ntfy",
@@ -90,7 +99,7 @@ const validateForKind = (
 
   // ntfy publishes to a topic, and the topic is the path — posting to the bare
   // server would 404 at send time, hours later and out of sight.
-  if (kind === "ntfy" && parsed.pathname.replace(/\/+$/, "").length <= 1) {
+  if (kind === "ntfy" && stripTrailingSlashes(parsed.pathname).length <= 1) {
     return "url must include the topic, e.g. https://ntfy.sh/my-topic";
   }
   // Gotify rejects an unauthenticated /message outright, so a missing token is
@@ -101,7 +110,7 @@ const validateForKind = (
   // The stateless endpoint has no saved services to send to, so without any
   // in the request Apprise answers 4xx at send time.
   if (kind === "apprise") {
-    const path = parsed.pathname.replace(/\/+$/, "");
+    const path = stripTrailingSlashes(parsed.pathname);
     if (!/\/notify(\/[^/]+)?$/.test(path)) {
       return "url must be an Apprise API notify endpoint, e.g. https://apprise.example.com/notify/my-key";
     }
@@ -124,7 +133,7 @@ type ChannelBody = {
 };
 const channelFieldsSchema = {
   name: { type: "string" },
-  url: { type: "string" },
+  url: { type: "string", maxLength: MAX_URL_LENGTH },
   token: { type: "string" },
   enabled: { type: "boolean" },
   adminAlerts: { type: "boolean" },
@@ -223,6 +232,18 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
       // An empty string clears a stored token; omitting the field keeps it,
       // which is what the UI sends back when it never saw the token to begin with.
       const newToken = body.token === undefined ? undefined : body.token.trim() || null;
+      // A token is only for the server it was saved with. Kept while the
+      // address moved to another one, it would be sent to that one instead,
+      // by someone who was never shown it.
+      if (newUrl !== undefined && newToken === undefined && existing.token) {
+        const storedUrl = readChannelUrl(existing.url);
+        if (storedUrl === null || originOf(storedUrl) !== originOf(newUrl)) {
+          return reply.code(400).send({
+            error: "This channel's saved token is for its old server. Enter the token for the new one too, or an empty one to remove it.",
+            code: "channel_token_required",
+          });
+        }
+      }
       // Kept tokens stay as they are on disk — already encrypted, and nothing
       // here needs to read one back to decide whether the channel is valid.
       const token =

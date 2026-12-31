@@ -479,6 +479,29 @@ export const canUnlockProfile = async (request: FastifyRequest, profileId: strin
 };
 
 /**
+ * Whether this request may change something of the account's that its
+ * PIN-protected profiles' data is sent to, such as the AI provider their watch
+ * history goes to for recommendations. When a grown-up's profile has a PIN,
+ * the request must be acting as one such profile, past its PIN; otherwise
+ * someone without it could point the account at a server of their own and read
+ * what the PIN keeps from them. Kids profiles don't count: nothing of theirs is
+ * sent. `API_TOKEN` is the operator, and may.
+ */
+export const isPastAccountPins = async (request: FastifyRequest): Promise<boolean> => {
+  if (request.auth?.kind === "token") return true;
+  const scope = accountScope(request);
+  const locked = await prisma.profile.findMany({
+    where: { pinHash: { not: null }, isKidsProfile: false, ...(scope ? { accountId: scope } : {}) },
+    select: { id: true, pinHash: true },
+  });
+  if (locked.length === 0) return true;
+  const headerValue = request.headers[PROFILE_HEADER];
+  const actingId = Array.isArray(headerValue) ? headerValue[0] : headerValue;
+  const acting = locked.find((profile) => profile.id === actingId);
+  return !!acting && hasValidProfileToken(request, acting);
+};
+
+/**
  * `resolveProfile` for routes that name the profile in the path
  * (`/profiles/:id/addons`) rather than in the `x-profile-id` header — the
  * resources a TV syncs, where the profile being edited is the subject of the

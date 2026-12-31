@@ -319,17 +319,15 @@ export class ResponseTooLargeError extends Error {
 }
 
 /**
- * Reads a response body as text, counting the bytes as they arrive *after*
- * decoding. The agent's maxResponseSize counts the bytes on the wire, so a
- * small gzip or brotli body could still inflate past it here; this cancels the
- * read as soon as the decoded total passes `limit`.
+ * A response body's chunks, counting the bytes as they arrive *after* decoding.
+ * The agent's maxResponseSize counts the bytes on the wire, so a small gzip or
+ * brotli body could still inflate past it here; this cancels the read as soon as
+ * the decoded total passes `limit`.
  */
-export const readBodyText = async (response: Response, limit = MAX_GUARDED_RESPONSE_BYTES): Promise<string> => {
-  if (!response.body) return "";
+async function* boundedChunks(response: Response, limit: number): AsyncGenerator<Uint8Array> {
+  if (!response.body) return;
   const reader = response.body.getReader();
-  const decoder = new TextDecoder();
   let total = 0;
-  let text = "";
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -338,9 +336,23 @@ export const readBodyText = async (response: Response, limit = MAX_GUARDED_RESPO
       await reader.cancel().catch(() => undefined);
       throw new ResponseTooLargeError(limit);
     }
-    text += decoder.decode(value, { stream: true });
+    yield value;
   }
+}
+
+/** The body as text, or a `ResponseTooLargeError` once it decodes to more than `limit` bytes. */
+export const readBodyText = async (response: Response, limit = MAX_GUARDED_RESPONSE_BYTES): Promise<string> => {
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const chunk of boundedChunks(response, limit)) text += decoder.decode(chunk, { stream: true });
   return text + decoder.decode();
+};
+
+/** `readBodyText` for a body that isn't text, such as an image. */
+export const readBodyBytes = async (response: Response, limit = MAX_GUARDED_RESPONSE_BYTES): Promise<Buffer> => {
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of boundedChunks(response, limit)) chunks.push(chunk);
+  return Buffer.concat(chunks);
 };
 
 const agents = new Map<boolean, Agent>();

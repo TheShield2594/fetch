@@ -8,6 +8,7 @@ import {
   revokeAccessToken,
 } from "../lib/access-tokens.js";
 import { recordAccountEvent } from "../lib/account-events.js";
+import { refuseWithoutPassword } from "../lib/own-password.js";
 import { nullable, uuidSchema } from "../lib/request-schema.js";
 
 // An account's personal access tokens (lib/access-tokens.ts). Managed from a
@@ -23,10 +24,11 @@ const signedInAccount = (request: FastifyRequest, reply: FastifyReply): string |
 // What each request carries (#1434). Only the types are declared: a blank or
 // too-long name and an out-of-range expiry keep their own sentences below,
 // which the token form shows.
-type CreateTokenBody = { name?: string; readOnly?: boolean; expiresInDays?: number | null };
+type CreateTokenBody = { currentPassword?: string; name?: string; readOnly?: boolean; expiresInDays?: number | null };
 const createTokenBodySchema = {
   type: "object",
   properties: {
+    currentPassword: { type: "string" },
     name: { type: "string" },
     readOnly: { type: "boolean" },
     expiresInDays: nullable({}, "integer"),
@@ -57,7 +59,12 @@ const accessTokenRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: `expiresInDays must be a whole number from 1 to ${MAX_ACCESS_TOKEN_DAYS}` });
     }
 
-    const result = await createAccessToken(accountId, { name, readOnly: body.readOnly === true, expiresInDays: days });
+    const refused = await refuseWithoutPassword(request, body.currentPassword);
+    if (refused) return reply.code(refused.status).send(refused.body);
+
+    const sessionId = request.auth?.kind === "session" ? request.auth.sessionId : "";
+    const result = await createAccessToken({ accountId, sessionId }, { name, readOnly: body.readOnly === true, expiresInDays: days });
+    if (!result.ok && result.reason === "signed_out") return reply.code(401).send({ error: "Sign in again" });
     if (!result.ok) {
       return reply.code(409).send({
         error: `An account can have at most ${MAX_ACCESS_TOKENS_PER_ACCOUNT} access tokens. Revoke one first.`,

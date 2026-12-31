@@ -53,11 +53,14 @@ vi.mock("./metadata.js", () => ({ upsertMetadata: (...args: unknown[]) => upsert
 
 const {
   AI_CONFIG_KEY,
+  MAX_AI_RESPONSE_BYTES,
+  cleanAiContent,
   getAiConfig,
   getAiRecommendations,
   isAiConfigured,
   isAiConfiguredForProfile,
   redactAiConfig,
+  restoreMaskedUrl,
   refreshDueAiRecommendations,
   shouldRefreshAiRecs,
   shouldRefreshAiRecsForProfile,
@@ -70,10 +73,13 @@ const CONFIG = {
   payload: { model: "gpt-4o-mini", max_tokens: 4096 },
 };
 
+// A body that can be read by more than one request a test makes.
 const aiResponse = (content: string) => ({
   ok: true,
   status: 200,
-  json: async () => ({ choices: [{ message: { content } }] }),
+  get body() {
+    return new Response(JSON.stringify({ choices: [{ message: { content } }] })).body;
+  },
 });
 
 const ONE_REC = JSON.stringify([{ title: "Heat", year: 1995, type: "movie", reason: "crime, patiently" }]);
@@ -164,10 +170,33 @@ describe("redactAiConfig", () => {
     expect(JSON.stringify(redacted)).not.toContain("sk-secret-value");
   });
 
-  it("leaves other headers alone — they are not the credential", () => {
-    const redacted = redactAiConfig({ ...CONFIG, headers: { "X-Org": "acme", Authorization: "Bearer x" } });
+  it("masks a key under any other header's name, and shows only the ones known not to hold one", () => {
+    const redacted = redactAiConfig({
+      ...CONFIG,
+      headers: { "X-Goog-Api-Key": "g-secret", "x-acme": "secret", "Content-Type": "application/json" },
+    });
 
-    expect(redacted.headers["X-Org"]).toBe("acme");
+    expect(redacted.headers).toEqual({ "X-Goog-Api-Key": "****", "x-acme": "****", "Content-Type": "application/json" });
+  });
+
+  it("masks a key in the address, and puts it back when the page sends the mask", () => {
+    const url = "https://user:pass@ai.example/v1/chat?api-version=2&key=url-secret";
+    const redacted = redactAiConfig({ ...CONFIG, url });
+
+    expect(redacted.url).toBe("https://****:****@ai.example/v1/chat?api-version=2&key=****");
+    expect(restoreMaskedUrl(redacted.url, { url })).toBe(url);
+    // Another path or model on the same server keeps the key; another server never gets it.
+    expect(restoreMaskedUrl("https://ai.example/v2?key=****", { url })).toBe("https://ai.example/v2?key=url-secret");
+    expect(restoreMaskedUrl("https://evil.example/v1/chat?key=****", { url })).toBeNull();
+    expect(restoreMaskedUrl("https://ai.example/v2?token=****", { url })).toBeNull();
+    expect(restoreMaskedUrl("https://ai.example/v2?key=****", null)).toBeNull();
+  });
+
+  it("leaves an address with nothing to hide exactly as it was typed", () => {
+    const url = "http://ollama.local:11434/v1/chat/completions";
+
+    expect(redactAiConfig({ ...CONFIG, url }).url).toBe(url);
+    expect(restoreMaskedUrl(url, null)).toBe(url);
   });
 
   it("reports the clamped max_tokens, not the stale saved one", () => {
@@ -209,10 +238,10 @@ describe("the outbound request", () => {
       fetchMock.mockImplementation(async (_url: string, init: RequestInit) => ({
         ok: true,
         status: 200,
-        json: () =>
-          new Promise((_resolve, reject) =>
-            init.signal!.addEventListener("abort", () => reject(new Error("aborted")))
-          ),
+        body: new ReadableStream({
+          start: (controller) =>
+            init.signal!.addEventListener("abort", () => controller.error(new Error("aborted"))),
+        }),
       }));
       const pending = getAiRecommendations("movie", 1, "profile-1", logger);
       await vi.advanceTimersByTimeAsync(60_000);
@@ -368,6 +397,34 @@ describe("reading the provider's answer", () => {
 
     expect(await getAiRecommendations("movie", 1, "profile-1", logger)).toBeNull();
     expect(first(loggerMocks.error.mock.calls, "loggerMocks.error call")[0]).toMatchObject({ message: expect.stringMatching(/max_tokens/) });
+  });
+});
+
+describe("an answer made to exhaust the server", () => {
+  it("stops reading an answer past the size limit", async () => {
+    fetchMock.mockResolvedValue(aiResponse(`${ONE_REC}${" ".repeat(MAX_AI_RESPONSE_BYTES)}`));
+
+    expect(await getAiRecommendations("movie", 1, "profile-1", logger)).toBeNull();
+    expect(first(loggerMocks.error.mock.calls, "loggerMocks.error call")[0]).toMatchObject({ name: "Error", message: expect.stringMatching(/larger than/) });
+  });
+
+  it.each([
+    ["<think>a</think>one<THINK>b</THINK>two", "onetwo"],
+    ["<think>a<think>b</think>c", "c"],
+    ["</think>a", "</think>a"],
+    ["a<think>cut off", "a<think>cut off"],
+    ["```json\n[]\n```\n", "[]"],
+    ["```\n[]```", "[]"],
+  ])("cleans %j to %j", (raw, expected) => {
+    expect(cleanAiContent(raw)).toBe(expected);
+  });
+
+  // Regexes over either of these take many seconds, for every account at once.
+  it("cleans a megabyte of unclosed tags or spaces without holding the event loop", () => {
+    const started = performance.now();
+    cleanAiContent("<think>".repeat(MAX_AI_RESPONSE_BYTES / 7));
+    cleanAiContent(`a${" ".repeat(MAX_AI_RESPONSE_BYTES)}x`);
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 });
 

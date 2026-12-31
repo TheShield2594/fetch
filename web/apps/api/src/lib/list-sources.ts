@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
+import { peekProfileCollections, sealCollections } from "./profile-collections.js";
 
 /**
  * Home-folder sources that name one of this website's lists (`provider:
@@ -117,17 +118,18 @@ export const fillListNames = async <T>(profileId: string, collections: T): Promi
  * list and the rows built on it go together. The version moves, so a TV or
  * an editor holding the older one merges the removal in on its next save
  * rather than writing the source back blind. Returns how many were removed.
+ * Folders the current key can't open are left as they are.
  */
 export const removeListSources = async (tx: Prisma.TransactionClient, profileId: string, listId: string): Promise<number> => {
   // Re-read on a lost race: each pass is one conditional write on the version read.
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const row = await tx.profileCollections.findUnique({ where: { profileId }, select: { collections: true, version: true } });
+    const row = await peekProfileCollections(profileId, tx);
     if (!row) return 0;
     const { collections, removed } = withoutListSources(row.collections, listId);
     if (removed === 0) return 0;
     const { count } = await tx.profileCollections.updateMany({
       where: { profileId, version: row.version },
-      data: { collections: collections as Prisma.InputJsonValue, updatedAt: new Date(), version: row.version + 1 },
+      data: { collections: sealCollections(collections), updatedAt: new Date(), version: row.version + 1 },
     });
     if (count === 1) return removed;
   }

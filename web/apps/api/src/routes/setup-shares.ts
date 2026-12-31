@@ -1,20 +1,21 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { isFetchProfileAddonUrl } from "@fetch/shared/home-folders";
 import { prisma } from "../lib/prisma.js";
 import { canUnlockProfile, findOwnedProfile, resolveProfileParam } from "../lib/profile.js";
 import { findAddonsProfileId } from "../lib/help-session.js";
-import { getProfileDocument } from "../lib/profile-document.js";
+import { getProfileCollections, peekProfileCollections } from "../lib/profile-collections.js";
+import { getProfileDocument, getProfileDocumentVersion } from "../lib/profile-document.js";
 import { decryptSecret, encryptSecret, SECRET_CONTEXT } from "../lib/secret-box.js";
 import { normalizeManifestUrl } from "../lib/addon-manifest.js";
 import { outboundScopeForOwner } from "../lib/integration-owner.js";
 import { guardedFetch, readBodyText } from "../lib/ssrf.js";
-import { clearAttempts, getLockout, recordFailure } from "../lib/attempt-lockout.js";
+import { beginAttempt, releaseAttempt } from "../lib/attempt-lockout.js";
 import { recordAccountEvent } from "../lib/account-events.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import {
   formatSetupCode,
   generateSetupCode,
   hashSetupCode,
-  isFetchProfileAddon,
   isSetupCode,
   MAX_OPEN_SETUP_SHARES,
   normalizeSetupCode,
@@ -27,7 +28,7 @@ import {
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireProfileId } from "../lib/request-profile.js";
 import { withoutAddressSettings } from "../lib/tv-settings-addresses.js";
-import { nullable, stringParams } from "../lib/request-schema.js";
+import { MAX_URL_LENGTH, nullable, stringParams } from "../lib/request-schema.js";
 
 /*
  * Share my setup (lib/setup-share.ts).
@@ -76,8 +77,7 @@ const requireOwnProfile = async (request: FastifyRequest<{ Params: { id: string 
  * they are the main profile's and its PIN hasn't been passed, as asking for
  * them there directly would be refused.
  */
-const shareableAddons = async (request: FastifyRequest, profileId: string) => {
-  const addonsProfileId = await findAddonsProfileId(profileId);
+const shareableAddons = async (request: FastifyRequest, profileId: string, addonsProfileId: string) => {
   if (addonsProfileId !== profileId && !(await canUnlockProfile(request, addonsProfileId))) return null;
   const rows = await prisma.profileAddon.findMany({
     where: { profileId: addonsProfileId },
@@ -86,7 +86,7 @@ const shareableAddons = async (request: FastifyRequest, profileId: string) => {
   });
   return rows.flatMap((row) => {
     const manifestUrl = decryptSecret(SECRET_CONTEXT.profileAddonManifestUrl, row.manifestUrl);
-    if (!manifestUrl || isFetchProfileAddon(manifestUrl)) return [];
+    if (!manifestUrl || isFetchProfileAddonUrl(manifestUrl)) return [];
     return [{ id: row.id, name: row.name, manifestUrl, enabled: row.enabled }];
   });
 };
@@ -189,10 +189,12 @@ type CreateShareBody = {
 
 // A pasted link or code. Whether it is one is parseSetupLink's call, which
 // answers a person who pasted the wrong thing in words they can act on.
+// Room for a website address with the API's own in its query.
+const MAX_SETUP_LINK_LENGTH = 2 * MAX_URL_LENGTH;
 const openShareBodySchema = {
   type: "object",
   required: ["link"],
-  properties: { link: { type: "string" } },
+  properties: { link: { type: "string", maxLength: MAX_SETUP_LINK_LENGTH } },
 } as const;
 
 const setupShareRoutes: FastifyPluginAsync = async (app) => {
@@ -202,10 +204,11 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     "/profiles/:id/setup-shares/candidates",
     { preHandler: [requireSignedIn, resolveProfileParam, requireOwnProfile] },
     async (request) => {
-      const [addons, settings, collections] = await Promise.all([
-        shareableAddons(request, requireProfileId(request)),
-        getProfileDocument(requireProfileId(request), "tv-settings"),
-        prisma.profileCollections.findUnique({ where: { profileId: requireProfileId(request) }, select: { collections: true } }),
+      const addonsProfileId = await findAddonsProfileId(requireProfileId(request));
+      const [addons, settingsVersion, collections] = await Promise.all([
+        shareableAddons(request, requireProfileId(request), addonsProfileId),
+        getProfileDocumentVersion(requireProfileId(request), "tv-settings"),
+        peekProfileCollections(requireProfileId(request)),
       ]);
       // The rows that would still hold something once the sharer's own lists are left out.
       const homeFolders = (shareableHomeFolders(collections?.collections, true) ?? []).map((row) => ({
@@ -213,7 +216,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
         title: row.title,
         folderCount: row.folders.length,
       }));
-      return { addons: addons ?? [], addonsLocked: addons === null, hasSettings: settings !== null, homeFolders };
+      return { addons: addons ?? [], addonsLocked: addons === null, hasSettings: settingsVersion > 0, homeFolders };
     }
   );
 
@@ -238,7 +241,8 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
       if (profile.isKidsProfile) return reply.code(403).send({ error: "A kids profile's setup can't be shared" });
 
       const chosen = new Set(addonIds);
-      const addons = ((await shareableAddons(request, profileId)) ?? [])
+      const addonsProfileId = await findAddonsProfileId(profileId);
+      const addons = ((await shareableAddons(request, profileId, addonsProfileId)) ?? [])
         .filter((addon) => chosen.has(addon.id))
         .map(({ name, manifestUrl }) => ({ name, manifestUrl }));
       const settingsDoc = body.includeSettings ? await getProfileDocument(profileId, "tv-settings") : null;
@@ -249,7 +253,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
           : null;
       let homeFolders: SetupSnapshot["homeFolders"];
       if (homeFolderIds.size > 0) {
-        const stored = await prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } });
+        const stored = await getProfileCollections(profileId);
         const chosenRows = Array.isArray(stored?.collections)
           ? (stored.collections as unknown[]).filter(
               (row) => !!row && typeof row === "object" && homeFolderIds.has((row as { id?: unknown }).id as string)
@@ -280,6 +284,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
                 code: encryptSecret(SECRET_CONTEXT.setupShareCode, code),
                 accountId,
                 profileId,
+                addonsProfileId,
                 label,
                 snapshot: encryptSecret(SECRET_CONTEXT.setupShareSnapshot, JSON.stringify(snapshot)),
                 addonCount: addons.length,
@@ -311,15 +316,18 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     });
     // Every open link can be turned off, but one for a profile whose PIN
     // hasn't been passed is listed without its code: the code would let
-    // anyone read what that profile shared.
+    // anyone read what that profile shared. The same goes for the profile
+    // its addons came from, when that is another one.
+    const sources = (row: (typeof rows)[number]) => [row.profileId, ...(row.addonsProfileId ? [row.addonsProfileId] : [])];
     const unlocked = new Map<string, boolean>();
-    for (const profileId of new Set(rows.map((row) => row.profileId))) {
+    for (const profileId of new Set(rows.flatMap(sources))) {
       unlocked.set(profileId, await canUnlockProfile(request, profileId));
     }
+    const readable = (row: (typeof rows)[number]) =>
+      // From before the addons' profile was recorded: it could be any.
+      (row.addonCount === 0 || row.addonsProfileId !== null) && sources(row).every((id) => unlocked.get(id));
     return {
-      shares: rows.map((row) =>
-        unlocked.get(row.profileId) ? toShareView(row) : { ...toShareView(row), code: null, link: null }
-      ),
+      shares: rows.map((row) => (readable(row) ? toShareView(row) : { ...toShareView(row), code: null, link: null })),
     };
   });
 
@@ -381,11 +389,11 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
 
       // Wrong codes lock this account out for a while, here as for help codes.
       const lockKey = `setupcodeattempts:${accountId}`;
-      const lockout = await getLockout(lockKey);
-      if (lockout.locked) {
-        return reply.code(429).header("Retry-After", String(lockout.retryAfterSec)).send({
+      const attempt = await beginAttempt(lockKey);
+      if (attempt.locked) {
+        return reply.code(429).header("Retry-After", String(attempt.retryAfterSec)).send({
           error: "Too many wrong links. Wait a few minutes and try again.",
-          retryAfterSec: lockout.retryAfterSec,
+          retryAfterSec: attempt.retryAfterSec,
         });
       }
 
@@ -393,13 +401,12 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
       const opened = here
         ? { share: await findShareByCode(parsed.code) }
         : await openRemoteShare(parsed.apiBase!, parsed.code, accountId);
+      if (!("error" in opened) && !opened.share) return reply.code(404).send({ error: NOT_FOUND });
+      // Not a wrong code: the count is what it was before this one. Not
+      // cleared either, or one's own link would start it over between guesses.
+      await releaseAttempt(lockKey, attempt);
       if ("error" in opened) return reply.code(opened.status).send({ error: opened.error });
-      const { share } = opened;
-      if (!share) {
-        await recordFailure(lockKey);
-        return reply.code(404).send({ error: NOT_FOUND });
-      }
-      await clearAttempts(lockKey);
+      const share = opened.share!;
       return {
         share: {
           label: share.label,

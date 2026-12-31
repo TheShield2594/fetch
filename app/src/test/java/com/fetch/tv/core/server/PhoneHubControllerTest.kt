@@ -397,6 +397,8 @@ class PhoneHubControllerTest {
         val cases = listOf(
             WebsitePairingState.EnterAddress to PhoneHubWebsiteStatus(state = "idle"),
             WebsitePairingState.Starting to PhoneHubWebsiteStatus(state = "starting"),
+            // Accepted on the TV only: the phone just waits.
+            WebsitePairingState.ConfirmAddress("https://fetch.example/api") to PhoneHubWebsiteStatus(state = "starting"),
             WebsitePairingState.Expired to PhoneHubWebsiteStatus(state = "expired")
         )
         cases.forEach { (state, expected) ->

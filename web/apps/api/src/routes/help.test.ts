@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Attempt } from "../lib/attempt-lockout.js";
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 import type { AuthPrincipal } from "../lib/request-auth.js";
@@ -26,10 +27,10 @@ const prismaMock = {
 prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => Promise<unknown>) => run(prismaMock));
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 
+const STARTED: Attempt = { locked: false, countBefore: 0, startedLock: null };
 const lockoutMock = {
-  getLockout: vi.fn(async () => ({ locked: false, retryAfterSec: 0 })),
-  recordFailure: vi.fn(async () => undefined),
-  clearAttempts: vi.fn(async () => undefined),
+  beginAttempt: vi.fn<(key: string) => Promise<Attempt>>(async () => STARTED),
+  releaseAttempt: vi.fn(async () => undefined),
 };
 vi.mock("../lib/attempt-lockout.js", () => lockoutMock);
 
@@ -201,7 +202,7 @@ describe("help routes: the TV", () => {
 describe("help routes: the helper", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    lockoutMock.getLockout.mockResolvedValue({ locked: false, retryAfterSec: 0 });
+    lockoutMock.beginAttempt.mockResolvedValue(STARTED);
     prismaMock.profile.findUnique.mockResolvedValue({ accountId: "owner" });
   });
 
@@ -224,7 +225,7 @@ describe("help routes: the helper", () => {
       where: expect.objectContaining({ id: SESSION_ID, helperAccountId: null, endedAt: null }),
       data: expect.objectContaining({ helperAccountId: "helper-account" }),
     });
-    expect(lockoutMock.clearAttempts).toHaveBeenCalled();
+    expect(lockoutMock.releaseAttempt).toHaveBeenCalledWith("helpcodeattempts:helper-account", STARTED);
   });
 
   it("a wrong, ended or expired code counts against the account", async () => {
@@ -234,7 +235,8 @@ describe("help routes: the helper", () => {
       const response = await app.inject({ method: "POST", url: "/help/join", payload: { code: "ABCDEF" } });
       expect(response.statusCode).toBe(404);
     }
-    expect(lockoutMock.recordFailure).toHaveBeenCalledTimes(3);
+    expect(lockoutMock.beginAttempt).toHaveBeenCalledTimes(3);
+    expect(lockoutMock.releaseAttempt).not.toHaveBeenCalled();
   });
 
   it("loses to another helper who claimed the code a moment earlier", async () => {
@@ -243,7 +245,7 @@ describe("help routes: the helper", () => {
     const app = await buildApp(HELPER);
     const response = await app.inject({ method: "POST", url: "/help/join", payload: { code: "ABCDEF" } });
     expect(response.statusCode).toBe(404);
-    expect(lockoutMock.clearAttempts).not.toHaveBeenCalled();
+    expect(lockoutMock.releaseAttempt).not.toHaveBeenCalled();
   });
 
   it("a code another helper already used is no good", async () => {
@@ -255,7 +257,7 @@ describe("help routes: the helper", () => {
   });
 
   it("is turned away while locked out", async () => {
-    lockoutMock.getLockout.mockResolvedValue({ locked: true, retryAfterSec: 120 });
+    lockoutMock.beginAttempt.mockResolvedValue({ locked: true, retryAfterSec: 120 });
     const app = await buildApp(HELPER);
     const response = await app.inject({ method: "POST", url: "/help/join", payload: { code: "ABCDEF" } });
     expect(response.statusCode).toBe(429);

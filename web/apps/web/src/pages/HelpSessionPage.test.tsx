@@ -180,6 +180,15 @@ describe("HelpSessionPage", () => {
     await waitFor(() => expect(updateTvAddon).toHaveBeenCalledWith(MAIN, "cinemeta", { enabled: false }));
   });
 
+  it("says why the addons are out of reach when the main profile's PIN protects them", async () => {
+    getHelpSession.mockResolvedValue({ session: session({ addonsProfileId: "main", addonsLocked: true }) });
+    renderPage();
+
+    expect(await screen.findByText(/the main profile has a PIN/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy my setup" })).not.toBeInTheDocument();
+    expect(getTvAddons).not.toHaveBeenCalled();
+  });
+
   it("tells two addons with one name apart by the id the server matched", async () => {
     getHelpSession.mockResolvedValue({
       session: session({

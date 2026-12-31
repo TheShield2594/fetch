@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { prisma } from "./prisma.js";
 import { hashPin } from "./pin-hash.js";
+import { deleteOpenInvites, retireAccountLinks } from "./account-links.js";
 import { clearAttempts } from "./attempt-lockout.js";
 import { invalidateDeviceCache } from "./device-token.js";
 import { invalidateProfileCache } from "./profile.js";
@@ -29,17 +30,38 @@ const TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const generateTemporaryPassword = (): string =>
   Array.from({ length: 16 }, () => TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)]).join("");
 
+/** Wrong two-factor codes, counted for the account whatever address they come from. */
+export const totpAttemptKey = (accountId: string) => `totpattempts:${accountId}`;
+
 /**
  * Puts a password someone else chose on an account: the account is signed out
- * everywhere and asked for a new password at its next sign-in. Its TVs stay
- * signed in, because the person who forgot a password still owns those.
+ * everywhere and asked for a new password at its next sign-in. A reset is also
+ * how someone takes an account back, so every other way in that an intruder
+ * could have left behind goes with it: access tokens, a linked single sign-on
+ * identity (which could otherwise sign in and choose the new password), a TV
+ * confirmed but not yet signed in, a half-finished two-factor setup, and every
+ * address that works without signing in (`retireAccountLinks`). Its TVs stay
+ * signed in, because the person who forgot a password still owns
+ * those.
  */
 export const setTemporaryPassword = async (accountId: string, password: string): Promise<void> => {
   const passwordHash = await hashPin(password);
-  await prisma.$transaction([
-    prisma.account.update({ where: { id: accountId }, data: { passwordHash, mustChangePassword: true } }),
-    prisma.session.deleteMany({ where: { accountId } }),
-  ]);
+  await prisma.$transaction(async (tx) => {
+    // First: it locks the account row, which making a session or an access
+    // token waits on, so none made meanwhile outlives the deletes below.
+    await tx.account.update({
+      where: { id: accountId },
+      data: { passwordHash, mustChangePassword: true, totpPendingSecret: null },
+    });
+    await tx.session.deleteMany({ where: { accountId } });
+    await tx.accessToken.deleteMany({ where: { accountId } });
+    await tx.oidcIdentity.deleteMany({ where: { accountId } });
+    await tx.devicePairing.deleteMany({ where: { accountId } });
+    await retireAccountLinks(tx, accountId);
+  });
+  invalidateProfileCache();
+  // Whoever knew the old password could have locked the code step with it.
+  await clearAttempts(totpAttemptKey(accountId));
 };
 
 /**
@@ -78,6 +100,8 @@ export const deleteAccountAndData = async (accountId: string): Promise<void> => 
     // Kept in KV, keyed by id rather than tied to the rows by a foreign key.
     await deleteOwnerIntegrations(tx, accountId);
     await deleteProfileConnectionState(tx, ids);
+    // Kept without their maker otherwise, and still good for a new account.
+    await deleteOpenInvites(tx, [accountId]);
     await tx.account.delete({ where: { id: accountId } });
     return ids;
   });

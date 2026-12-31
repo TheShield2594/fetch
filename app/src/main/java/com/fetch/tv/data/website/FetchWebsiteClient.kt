@@ -97,11 +97,13 @@ class FetchWebsiteClient internal constructor(
         }
     }
 
-    suspend fun pollPairing(serverUrl: String, pollSecret: String): WebsitePairingPoll = call {
+    /** [check]: the characters this TV added to a hub code itself ([PairingHubClient.newCheck]). */
+    suspend fun pollPairing(serverUrl: String, pollSecret: String, check: String? = null): WebsitePairingPoll = call {
         val request = Request.Builder()
             .header(FetchWebsiteCompatibility.APP_VERSION_HEADER, appVersion)
             .url(endpoint(serverUrl, "devices/pair/poll"))
             .header("x-pairing-secret", pollSecret)
+            .apply { if (check != null) header("x-pairing-check", check) }
             .get()
             .build()
         http.newCall(request).execute().use { response ->

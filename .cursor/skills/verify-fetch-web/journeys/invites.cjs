@@ -78,10 +78,13 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
   step(`API POST /auth/register with the used code: HTTP ${reg.status} ${regBody.code ?? ""}`);
   if (reg.status !== 400) throw new Error("used invite code was accepted by the API");
 
-  step(`admin clicks "Remove ${MEMBER}", then "Remove account" in alertdialog "Remove ${MEMBER}?"`);
+  step(`admin clicks "Remove ${MEMBER}", then "Remove account" in alertdialog "Remove ${MEMBER}?"; disabled until "Your password" is typed (not recorded)`);
   await region.getByRole("button", { name: `Remove ${MEMBER}` }).click();
+  const confirm = region.getByRole("alertdialog", { name: `Remove ${MEMBER}?` });
+  await expect(confirm.getByRole("button", { name: "Remove account" })).toBeDisabled();
   await proof("remove-confirm");
-  await region.getByRole("alertdialog", { name: `Remove ${MEMBER}?` }).getByRole("button", { name: "Remove account" }).click();
+  await confirm.getByRole("textbox", { name: "Your password" }).fill(env.ADMIN_PASS);
+  await confirm.getByRole("button", { name: "Remove account" }).click();
   await expect(region.getByText(MEMBER, { exact: true })).toHaveCount(0, { timeout: 10000 });
   await proof("member-removed");
   const left = (await api("GET", "/auth/accounts")).body.accounts.map((a) => a.username);

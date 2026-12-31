@@ -21,27 +21,47 @@ export const sessionExpiry = (createdAt: number, now: number): Date =>
   new Date(Math.min(now + SESSION_TTL_MS, createdAt + SESSION_MAX_AGE_MS));
 
 /**
+ * Locks an account's row for the rest of the transaction and says whether its
+ * password is still the one the caller checked. A password change or reset
+ * takes the same row before it deletes sessions and access tokens, so one made
+ * under this lock is either deleted by it or refused here: a sign-in with the
+ * old password can't land just after the reset that was meant to end it.
+ */
+const passwordStillCurrent = async (
+  tx: Pick<Prisma.TransactionClient, "$queryRaw">,
+  account: { id: string; passwordHash: string }
+): Promise<boolean> => {
+  const [row] = await tx.$queryRaw<{ passwordHash: string }[]>`
+    SELECT "passwordHash" FROM "Account" WHERE id = ${account.id}::uuid FOR SHARE`;
+  return row?.passwordHash === account.passwordHash;
+};
+
+/**
  * A new session's token, and its row id — which is not a secret: the website
  * keeps it to partition its offline cache per sign-in, since it can no longer
- * read the token itself.
+ * read the token itself. Null when the account's password changed since
+ * `account` was read, so the sign-in it was checked for no longer counts.
  */
 export const createSession = async (
-  accountId: string,
+  account: { id: string; passwordHash: string },
   origin?: RequestOrigin
-): Promise<{ token: string; sessionId: string }> => {
+): Promise<{ token: string; sessionId: string } | null> => {
   const token = `${SESSION_TOKEN_PREFIX}${randomSecret()}`;
   const now = Date.now();
-  const session = await prisma.session.create({
-    data: {
-      accountId,
-      tokenHash: hashSecret(token),
-      expiresAt: sessionExpiry(now, now),
-      userAgent: origin?.userAgent ?? null,
-      ipAddress: origin?.ipAddress ?? null,
-    },
-    select: { id: true },
+  const session = await prisma.$transaction(async (tx) => {
+    if (!(await passwordStillCurrent(tx, account))) return null;
+    return tx.session.create({
+      data: {
+        accountId: account.id,
+        tokenHash: hashSecret(token),
+        expiresAt: sessionExpiry(now, now),
+        userAgent: origin?.userAgent ?? null,
+        ipAddress: origin?.ipAddress ?? null,
+      },
+      select: { id: true },
+    });
   });
-  return { token, sessionId: session.id };
+  return session && { token, sessionId: session.id };
 };
 
 /** A fresh invite code. Callers store `hashSecret(code)` and show `code` once. */

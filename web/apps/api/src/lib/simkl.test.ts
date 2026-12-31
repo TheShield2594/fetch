@@ -66,6 +66,9 @@ afterEach(() => {
 });
 
 describe("signing in with a PIN", () => {
+  beforeEach(() => vi.stubEnv("API_TOKEN", "t".repeat(64)));
+  afterEach(() => vi.unstubAllEnvs());
+
   it("asks Simkl for a code, carrying the app's id the way the TV does", async () => {
     fetchMock.mockResolvedValueOnce(
       json({ result: "OK", user_code: "AB12CD", verification_url: "https://simkl.com/pin", expires_in: 900, interval: 5 })
@@ -73,6 +76,9 @@ describe("signing in with a PIN", () => {
 
     const pin = await simkl.startSimklPin(PROFILE);
 
+    // Whoever has the code can collect the sign-in, so it isn't stored as it is.
+    expect([...kv.values()]).toHaveLength(1);
+    expect([...kv.values()].join()).toMatch(/^cgy1\./);
     expect(pin).toMatchObject({ userCode: "AB12CD", verificationUrl: "https://simkl.com/pin", interval: 5 });
     const { url } = sent();
     expect(url.pathname).toBe("/oauth/pin");

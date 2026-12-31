@@ -1,9 +1,10 @@
 import { WatchEventType } from "@prisma/client";
-import type { FastifyBaseLogger, FastifyPluginAsync } from "fastify";
+import type { FastifyBaseLogger, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { resolveProfile } from "../lib/profile.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { batchUpsertWatchEvents, type WatchEventInput } from "../lib/batch-watch-events.js";
 import { batchUpsertRatings, type RatingInput } from "../lib/batch-ratings.js";
+import { withBackupSlot } from "../lib/work-slots.js";
 import { mapWithConcurrency } from "../lib/concurrency.js";
 import {
   boundedInt,
@@ -73,57 +74,67 @@ const resolveImdbIdByTitle = async (
 const importRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.post<{ Body: ExternalImportBody }>("/import/external", { schema: { body: externalImportBodySchema } }, async (request, reply) => {
-    const profileId = requireProfileId(request);
-    const { format, csv } = request.body;
-    const listName = importListName(request.body.listName);
-    if (format === "imdb-list" && !listName) {
-      return reply.code(400).send({ error: "listName is required for an IMDb list" });
-    }
-
-    const [headerRow, ...bodyRows] = parseCsv(csv);
-    // A header and at least one row after it — the old `rows.length < 2`.
-    if (!headerRow || bodyRows.length === 0) {
-      return reply.code(400).send({ error: "No data rows found in CSV" });
-    }
-
-    const header = headerRow.map((h) => h.trim().toLowerCase());
-    const dataRows = bodyRows.filter((r) => r.length > 0 && !r.every((c) => c.trim() === ""));
-    // Bounded on top of MAX_BODY_SIZE_MB: row count, not payload size, is what
-    // a single request's work scales with — and for Letterboxd that work
-    // includes a TMDB search per unique title.
-    const rowLimit = format.startsWith("letterboxd") ? MAX_TMDB_LOOKUP_ROWS : MAX_IMPORT_ROWS;
-    if (dataRows.length > rowLimit) {
-      return reply.code(413).send({ error: tooManyRowsMessage("CSV rows", rowLimit), code: "too_many_rows" });
-    }
-    const col = (name: string) => header.indexOf(name);
-
-    const summary: ExternalImportSummary = { imported: 0, ratingsImported: 0, listed: 0, skipped: 0 };
-    const titleCache = new Map<string, string | null>();
-
-    try {
-      if (format === "imdb-ratings") {
-        await importImdbRatings(dataRows, col, profileId, summary);
-      } else if (format === "simkl") {
-        await importSimkl(dataRows, col, profileId, summary, request.log);
-      } else if (format === "letterboxd-diary" || format === "letterboxd-ratings") {
-        await importLetterboxd(dataRows, col, profileId, summary, titleCache, format, request.log);
-      } else if (format === "letterboxd-watched" || format === "letterboxd-watchlist") {
-        await importLetterboxdTitles(dataRows, col, profileId, summary, titleCache, format, request.log);
-      } else {
-        await importImdbList(dataRows, col, profileId, summary, format === "imdb-list" ? listName : null, request.log);
-      }
-    } catch (error) {
-      // A file that isn't the export the format names: say so instead of failing the request.
-      if ((error as { code?: unknown }).code === "BAD_FORMAT") {
-        return reply.code(400).send({ error: (error as Error).message, code: "bad_format" });
-      }
-      throw error;
-    }
-
-    return reply.code(200).send({ status: "imported", format, summary });
-  });
+  const externalOptions = {
+    schema: { body: externalImportBodySchema },
+    config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+  };
+  app.post<{ Body: ExternalImportBody }>("/import/external", externalOptions, async (request, reply) =>
+    withBackupSlot(request, reply, () => importExternal(request, reply))
+  );
 };
+
+async function importExternal(request: FastifyRequest<{ Body: ExternalImportBody }>, reply: FastifyReply) {
+  const profileId = requireProfileId(request);
+  const { format, csv } = request.body;
+  const listName = importListName(request.body.listName);
+  if (format === "imdb-list" && !listName) {
+    return reply.code(400).send({ error: "listName is required for an IMDb list" });
+  }
+
+  const parsed = parseCsv(csv);
+  if (!parsed) return reply.code(413).send({ error: tooManyRowsMessage("CSV rows"), code: "too_many_rows" });
+  const [headerRow, ...bodyRows] = parsed;
+  // A header and at least one row after it — the old `rows.length < 2`.
+  if (!headerRow || bodyRows.length === 0) {
+    return reply.code(400).send({ error: "No data rows found in CSV" });
+  }
+
+  const header = headerRow.map((h) => h.trim().toLowerCase());
+  const dataRows = bodyRows.filter((r) => r.length > 0 && !r.every((c) => c.trim() === ""));
+  // Bounded on top of MAX_BODY_SIZE_MB: row count, not payload size, is what
+  // a single request's work scales with — and for Letterboxd that work
+  // includes a TMDB search per unique title.
+  const rowLimit = format.startsWith("letterboxd") ? MAX_TMDB_LOOKUP_ROWS : MAX_IMPORT_ROWS;
+  if (dataRows.length > rowLimit) {
+    return reply.code(413).send({ error: tooManyRowsMessage("CSV rows", rowLimit), code: "too_many_rows" });
+  }
+  const col = (name: string) => header.indexOf(name);
+
+  const summary: ExternalImportSummary = { imported: 0, ratingsImported: 0, listed: 0, skipped: 0 };
+  const titleCache = new Map<string, string | null>();
+
+  try {
+    if (format === "imdb-ratings") {
+      await importImdbRatings(dataRows, col, profileId, summary);
+    } else if (format === "simkl") {
+      await importSimkl(dataRows, col, profileId, summary, request.log);
+    } else if (format === "letterboxd-diary" || format === "letterboxd-ratings") {
+      await importLetterboxd(dataRows, col, profileId, summary, titleCache, format, request.log);
+    } else if (format === "letterboxd-watched" || format === "letterboxd-watchlist") {
+      await importLetterboxdTitles(dataRows, col, profileId, summary, titleCache, format, request.log);
+    } else {
+      await importImdbList(dataRows, col, profileId, summary, format === "imdb-list" ? listName : null, request.log);
+    }
+  } catch (error) {
+    // A file that isn't the export the format names: say so instead of failing the request.
+    if ((error as { code?: unknown }).code === "BAD_FORMAT") {
+      return reply.code(400).send({ error: (error as Error).message, code: "bad_format" });
+    }
+    throw error;
+  }
+
+  return reply.code(200).send({ status: "imported", format, summary });
+}
 
 const EXTERNAL_FORMATS = [
   "letterboxd-diary",

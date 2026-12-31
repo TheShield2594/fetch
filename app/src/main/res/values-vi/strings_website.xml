@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">Mã QR điền tám ký tự đầu. Hãy tự nhập bốn ký tự cuối.</string>
+    <string name="website_hub_confirm_address">Mã của bạn đã được xác nhận. Đăng nhập vào địa chỉ này?</string>
+    <string name="website_hub_confirm_address_hint">Chỉ đăng nhập nếu đây là trang web Fetch của bạn. Nếu bạn không nhận ra địa chỉ này, hãy chọn Huỷ.</string>
+    <string name="website_hub_sign_in">Đăng nhập</string>
+</resources>

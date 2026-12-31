@@ -26,7 +26,7 @@ const prismaMock = {
     deleteMany: vi.fn(),
   },
   seriesProgress: { findMany: vi.fn() },
-  metadata: { findMany: vi.fn(), upsert: vi.fn() },
+  metadata: { findMany: vi.fn(), createMany: vi.fn() },
   rating: { findMany: vi.fn() },
   $transaction: vi.fn(async (callback: (tx: typeof txMock) => unknown) => callback(txMock)),
   $queryRaw: vi.fn(),
@@ -448,7 +448,7 @@ describe("watch routes", () => {
       expect(watchEventMock.recordWatchEvent).toHaveBeenCalledWith(
         expect.objectContaining({ type: "movie", imdbId: "tmdb:603" })
       );
-      expect(prismaMock.metadata.upsert).not.toHaveBeenCalled();
+      expect(prismaMock.metadata.createMany).not.toHaveBeenCalled();
     });
 
     it("round-trips a kitsu: episode, named as the TV sent it", async () => {
@@ -473,12 +473,10 @@ describe("watch routes", () => {
       expect(watchEventMock.recordWatchEvent).toHaveBeenCalledWith(
         expect.objectContaining({ type: "episode", imdbId: "kitsu:1376", seriesImdbId: "kitsu:1376", season: 1, episode: 5 })
       );
-      expect(prismaMock.metadata.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { imdbId_type: { imdbId: "kitsu:1376", type: "series" } },
-          create: expect.objectContaining({ name: "Cowboy Bebop" }),
-        })
-      );
+      expect(prismaMock.metadata.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ imdbId: "kitsu:1376", type: "series", name: "Cowboy Bebop" })],
+        skipDuplicates: true,
+      });
 
       prismaMock.watchEvent.groupBy.mockResolvedValue([
         { type: "episode", imdbId: "kitsu:1376", seriesImdbId: "kitsu:1376", season: 1, episode: 5, _max: { watchedAt: new Date("2026-01-03T00:00:00Z") } },

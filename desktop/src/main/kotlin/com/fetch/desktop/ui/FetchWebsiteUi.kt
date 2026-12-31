@@ -147,6 +147,18 @@ fun FetchWebsiteSection(state: AppState, firstFocus: androidx.compose.ui.focus.F
                     }
                 }
                 WebsitePairing.Starting -> Waiting(tr(if (manual) "Finding your Fetch website…" else "Getting a code…"))
+                is WebsitePairing.ConfirmAddress -> {
+                    Text(tr("Your code was confirmed. Sign in to this address?"), color = FetchPalette.TextPrimary)
+                    Text(pairing.serverUrl, color = FetchPalette.Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(
+                        tr("Only sign in if this is your Fetch website. If you don’t recognize the address, choose Cancel."),
+                        color = FetchPalette.TextSecondary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PrimaryButton("Sign in", icon = null, onClick = { website.acceptWebsite(pairing.serverUrl) })
+                        SecondaryButton("Cancel", onClick = website::cancelPairing)
+                    }
+                }
                 is WebsitePairing.Connecting -> Waiting(tr("Code confirmed. Signing in to %1\$s…", pairing.serverUrl))
                 is WebsitePairing.ShowingCode -> PairingCode(
                     pairing,
@@ -206,6 +218,9 @@ private fun PairingCode(
                 color = FetchPalette.TextSecondary
             )
             BigCode(pairing.code)
+            if (pairing.viaHub) {
+                Text(tr("The QR code fills in the first eight characters. Type the last four yourself."), color = FetchPalette.TextSecondary)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(16.dp), color = FetchPalette.Accent, strokeWidth = 2.dp)
                 Text(tr("Waiting for the code to be confirmed… Expires in %1\$s", "%d:%02d".format(left / 60, left % 60)), color = FetchPalette.TextMuted)

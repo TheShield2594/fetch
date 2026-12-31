@@ -33,8 +33,11 @@ import { getAddonConfig } from "../lib/addon.js";
 import { listIdsOnHome } from "../lib/collections.js";
 import { listRowKey, readStoredRows } from "../lib/home-layout.js";
 import { foldersUsingList, removeListSources } from "../lib/list-sources.js";
+import { peekProfileCollections } from "../lib/profile-collections.js";
 import { getProfileDocument } from "../lib/profile-document.js";
 import { copyName } from "./shared-lists.js";
+import { mayHoldLinks } from "../lib/account-links.js";
+import { ensureItems } from "../lib/item-titles.js";
 import { toListView, type ListViewRow } from "../lib/list-view.js";
 import { listSharePath } from "../lib/share-keys.js";
 import { ensureFresh, parseSmartRules, resolveSmartList, SMART_LIST_READ_ONLY } from "../lib/smart-lists.js";
@@ -48,8 +51,8 @@ import { requireProfileId } from "../lib/request-profile.js";
 /** What `toListView` reads besides the row: the link, and the count of titles. */
 const LIST_VIEW_INCLUDE = { link: true, _count: { select: { items: true } } } satisfies Prisma.ListInclude;
 
-const listViewOf = (list: ListViewRow & { _count: { items: number } }) =>
-  toListView(list, { itemCount: list._count.items });
+const listViewOf = (request: FastifyRequest, list: ListViewRow & { _count: { items: number } }) =>
+  toListView(list, { itemCount: list._count.items, links: mayHoldLinks(request) });
 
 const MAX_LIST_ITEMS_PAGE = 500;
 
@@ -344,10 +347,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         prisma.list.findUnique({ where: { id: list.id } }),
         prisma.listItem.count({ where: { listId: list.id } }),
       ]);
-      return reply.code(201).send({ list: toListView({ ...(resolved ?? list), link: null }, { itemCount }) });
+      return reply.code(201).send({ list: toListView({ ...(resolved ?? list), link: null }, { links: false, itemCount }) });
     }
 
-    return reply.code(201).send({ list: toListView({ ...list, link: null }, { itemCount: 0 }) });
+    return reply.code(201).send({ list: toListView({ ...list, link: null }, { links: false, itemCount: 0 }) });
   });
 
   // `?fields=summary` leaves out the covers: every title panel, the rail, the
@@ -399,7 +402,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       `),
       // Where each list shows on the TV, for the index's badges: two single-row
       // reads here rather than two more requests from the page.
-      withCovers ? prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } }) : null,
+      withCovers ? peekProfileCollections(profileId) : null,
       withCovers ? getAddonConfig(profileId) : null,
       // Every watchlist add and remove is pushed to Trakt while it is connected
       // (pushTraktWatchlistChange), which the watchlist's page says (#1280).
@@ -417,7 +420,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
     return {
       lists: lists.map((list) => ({
-        ...toListView(list, { itemCount: list._count.items, covers: covers.get(list.id) ?? [] }),
+        ...toListView(list, { links: mayHoldLinks(request), itemCount: list._count.items, covers: covers.get(list.id) ?? [] }),
         // The watchlist only: whether it is kept in step with the Trakt watchlist.
         ...(list.kind === ListKind.watchlist ? { traktMirror: traktConnected } : {}),
         // Only with covers: a summary that said "false" would be guessing.
@@ -603,7 +606,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     const { list } = found;
 
     const [collections, layout, addonConfig] = await Promise.all([
-      prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } }),
+      peekProfileCollections(profileId),
       getProfileDocument(profileId, "home-layout"),
       getAddonConfig(profileId),
     ]);
@@ -676,7 +679,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     });
 
     // The shape GET /lists gives each list, so the page can open it at once.
-    return reply.code(201).send({ list: toListView({ ...list, link: null }, { itemCount: source.items.length }) });
+    return reply.code(201).send({ list: toListView({ ...list, link: null }, { links: false, itemCount: source.items.length }) });
   });
 
   // What the cover and backdrop pickers offer (#1006): the posters and the
@@ -824,7 +827,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         request.log.warn({ err: error, listId: list.id }, "Resolving a smart list's new rules failed; its next read retries");
       }
       const resolved = await prisma.list.findUnique({ where: { id: list.id }, include: LIST_VIEW_INCLUDE });
-      return { list: listViewOf(resolved ?? updated) };
+      return { list: listViewOf(request, resolved ?? updated) };
     }
     // Only a rename travels to a linked list; Trakt and MDBList descriptions
     // are theirs to keep.
@@ -832,7 +835,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       void pushListLinkRename(list.id, updated.name, request.log);
     }
 
-    return { list: listViewOf(updated) };
+    return { list: listViewOf(request, updated) };
   });
 
   // The list's manual order. The body names items in the order they should
@@ -1184,29 +1187,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         const inList = new Set(present.map((item) => `${item.type}:${item.imdbId}`));
         const fresh = refs.filter((ref) => !inList.has(`${ref.type}:${ref.imdbId}`));
         if (fresh.length === 0) return [];
-        await tx.item.createMany({
-          data: fresh.map((ref) => ({
-            type: ref.type as ItemType,
-            imdbId: ref.imdbId,
-            ...(ref.title ? { title: ref.title } : {}),
-          })),
-          skipDuplicates: true,
-        });
-        // An Item row that already existed keeps its row but takes the name
-        // sent, as a single add's upsert does; one sent without a name keeps its own.
-        const titled = fresh.filter((ref) => ref.title);
-        if (titled.length > 0) {
-          await tx.$executeRaw(Prisma.sql`
-            UPDATE "Item" i
-            SET title = v.title
-            FROM unnest(
-              ${titled.map((ref) => ref.type)}::text[],
-              ${titled.map((ref) => ref.imdbId)}::text[],
-              ${titled.map((ref) => ref.title!)}::text[]
-            ) AS v(type, "imdbId", title)
-            WHERE i.type::text = v.type AND i."imdbId" = v."imdbId"
-          `);
-        }
+        await ensureItems(tx, fresh.map((ref) => ({ ...ref, type: ref.type as ItemType })));
         await tx.listItem.createMany({
           // #1001: an Undo re-adds with the addedAt each title had; a fresh
           // add sends none and keeps the default.
@@ -1303,12 +1284,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
       try {
         const listItem = await prisma.$transaction(async (tx) => {
-          const title = (body.title as string | undefined)?.trim();
-          await tx.item.upsert({
-            where: { type_imdbId: { type: itemType, imdbId } },
-            create: { type: itemType, imdbId, ...(title ? { title } : {}) },
-            update: title ? { title } : {},
-          });
+          await ensureItems(tx, [{ type: itemType, imdbId, title: body.title as string | undefined }]);
 
           return tx.listItem.create({
             data: { listId: request.params.listId, type, imdbId, ...(when ? { addedAt: when } : {}) },

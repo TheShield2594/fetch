@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_hub_scan_rest">Ο κωδικός QR συμπληρώνει τους πρώτους οκτώ χαρακτήρες. Πληκτρολογήστε εσείς τους τέσσερις τελευταίους.</string>
+    <string name="website_hub_confirm_address">Ο κωδικός επιβεβαιώθηκε. Σύνδεση σε αυτήν τη διεύθυνση;</string>
+    <string name="website_hub_confirm_address_hint">Συνδεθείτε μόνο αν αυτός είναι ο ιστότοπός σας Fetch. Αν δεν αναγνωρίζετε τη διεύθυνση, επιλέξτε Ακύρωση.</string>
+    <string name="website_hub_sign_in">Σύνδεση</string>
+</resources>

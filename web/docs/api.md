@@ -332,7 +332,7 @@ Discovery responses are cached in memory and returned as Stremio meta previews
 | `POST` | `/series/:imdbId/watch-next` | Mark the next unwatched episode. Optional body `{ watchedAt?, dateUnknown? }`; now when omitted |
 | `POST` | `/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch` | Optional body `{ watchedAt?, dateUnknown? }`; now when omitted. Season 0 logs a special, which never moves series progress and counts toward no Stats. |
 | `DELETE` | `/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch` | |
-| `POST` | `/series/:imdbId/season/:seasonNumber/watch-all` | Body `{ episodeNumbers, watchedAt?, dateUnknown?, watchedAtByEpisode? }`; `watchedAtByEpisode` maps an episode number to its own time. Episodes already watched are skipped. Answers `{ marked, total, markedEpisodes }`, `markedEpisodes` being the episode numbers this call added, so an Undo can remove exactly those. |
+| `POST` | `/series/:imdbId/season/:seasonNumber/watch-all` | Body `{ episodeNumbers, watchedAt?, dateUnknown?, watchedAtByEpisode? }`; `watchedAtByEpisode` maps an episode number to its own time. Episodes already watched are skipped. Answers `{ marked, total, markedEpisodes }`, `markedEpisodes` being the episode numbers this call added, so an Undo can remove exactly those. At most 5,000 episodes a request. |
 | `DELETE` | `/series/:imdbId/season/:seasonNumber/watched` | Unmarks a whole season: removes every play of its episodes for the profile, and moves series progress back to the latest episode play left (or clears it). `seasonNumber` must be a positive integer, else `400`. Answers `{ removed: [{ episode, watchedAt, dateUnknown, plays, note }] }`, every play it deleted, so an Undo can log them again; `removed` is empty when nothing of the season was watched. |
 | `GET` | `/show/:imdbId/dropped` | |
 | `POST` | `/show/:imdbId/drop` | Hide a show from Continue Watching without deleting its history. |
@@ -439,8 +439,8 @@ Five stars, stored as 1–10 so half-stars survive a round trip.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/ratings?type=&limit=&imdbId=` | `limit` is 1–200, default 50. Filtering by `imdbId` drops the limit entirely, so a show's episode ratings come back whole rather than truncated to the most recent. |
-| `POST` | `/ratings` | `{ imdbId, type, rating, season?, episode?, note? }`. `type` is `movie`, `series`, `season` or `episode`. |
+| `GET` | `/ratings?type=&limit=&imdbId=` | `limit` is 1–200, default 50. Filtering by `imdbId` drops the limit (up to 20,000, more than any show has), so a show's episode ratings come back whole rather than truncated to the most recent. |
+| `POST` | `/ratings` | `{ imdbId, type, rating, season?, episode?, note? }`. `type` is `movie`, `series`, `season` or `episode`. `note` is at most 2,000 characters. |
 | `GET` | `/ratings/:type/:imdbId?season=&episode=` | |
 | `DELETE` | `/ratings/:type/:imdbId?season=&episode=` | |
 
@@ -499,7 +499,7 @@ Deleting the owner's profile deletes the list and its shares.
 | `POST` | `/lists` | `{ name, kind, description?, rules? }`. `400` for a kind that isn't one of the four; `409` for `watchlist` or `collection`, which are per-profile singletons the app creates for you — only `custom` and `smart` can be created here. `smart` needs `rules` (`400` without valid ones, `503 tmdb_not_configured` with no TMDB key) and is resolved before the `201`; `rules` on any other kind is a `400`. |
 | `PATCH` | `/lists/:id` | Any of `{ name, description, sortMode, coverUrl, backdropUrl, rules }`. `rules` is for smart lists only (`409` on another kind) and re-resolves the list before answering. Renaming a default list is allowed — both defaults are looked up by kind, not by name. `sortMode` is one of `manual` ("My order", the default), `added`, `name`, `year`, `rating`: how the list is served everywhere it is read — `GET /lists/:listId/items`, the TV's list row, the list's Stremio catalog, Home-folder rows and the shared page. `coverUrl` and `backdropUrl` are the list's chosen art: an https URL that is the `poster` (for the cover) or the `background` (for the backdrop) of a title in the list, else `400`; `null` goes back to automatic. A chosen title that later leaves the list keeps its art there until it is reset. `GET /lists` and the shared list return both, `null` when automatic. |
 | `GET` | `/lists/:id/art` | What the cover and backdrop can be: `{ posters: [{ url, name }], backdrops: [{ url, name }] }`, the list's titles' https posters and backgrounds in its manual order, once each, at most 48 of each. |
-| `POST` | `/lists/:id/share` | Shares the list read-only, or replaces its link (the old one stops working): `{ sharePath }`, the path of `GET /shared/lists/…` below. `GET /lists` reports it as `sharePath` on each list, `null` while unshared. |
+| `POST` | `/lists/:id/share` | Shares the list read-only, or replaces its link (the old one stops working): `{ sharePath }`, the path of `GET /shared/lists/…` below. `GET /lists` reports it as `sharePath` on each list, `null` while unshared. `403 owner_token_required` for an access token, a TV or the addon service, to which `sharePath` is always `null`: a link would outlive them. |
 | `DELETE` | `/lists/:id/share` | Stops sharing. `204`. |
 | `GET` | `/shared/lists/:listId/:key` | A shared list, with no bearer token: `{ list: { name, description, itemCount, coverUrl, backdropUrl }, items: [{ type, imdbId, name, year, poster, genres, rating }] }`, in the list's own sort (`sortMode`), at most 1000 titles. Nothing about whose list it is. `404` for a wrong or retired key, or a list that isn't shared. The website's page for it is `/shared/list/:listId/:key`. |
 | `GET` | `/lists/link-targets/:provider` | The profile's own lists on `trakt` or `mdblist`, to link one: `{ lists: [{ id, name, itemCount }] }`. `409` while the service isn't connected. Always empty for `tmdb`, which has no "your lists". |
@@ -532,8 +532,8 @@ Deleting the owner's profile deletes the list and its shares.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/calendar?days=` | Upcoming episodes for shows you follow. `days` is 1–90, default 30. Respects the spoiler-protection setting. |
-| `GET` | `/calendar/feed` | `{ enabled, path }`: whether the profile's iCal feed is on, and the feed's path when it is. |
-| `POST` | `/calendar/feed` | Turns the feed on, or replaces its address (the old one stops working). Answers like `GET`. |
+| `GET` | `/calendar/feed` | `{ enabled, path }`: whether the profile's iCal feed is on, and the feed's path when it is (`null` for an access token or a TV, which the address would outlive). |
+| `POST` | `/calendar/feed` | Turns the feed on, or replaces its address (the old one stops working). Answers like `GET`. `403 owner_token_required` for an access token or a TV. |
 | `DELETE` | `/calendar/feed` | Turns the feed off. `204`. |
 | `GET` | `/calendar/feed/:profileId/:key/calendar.ics` | The feed itself, `text/calendar`, with no bearer token: the key in the path is the credential. The fortnight just gone and the next 90 days of what `/calendar` shows; an entry with a known air time is a timed event, the rest are all-day. `404` for a wrong or retired key. |
 
@@ -543,13 +543,13 @@ Deleting the owner's profile deletes the list and its shares.
 | --- | --- | --- |
 | `GET` | `/profiles` | Every profile with its appearance, sharing and parental settings (see below). |
 | `POST` | `/profiles` | `{ name, pin?, …settings }`. A PIN is 4–8 digits (`PATCH /profiles/:id` too); unlocking still accepts a PIN set before that rule. Takes parental authority (below), so a kids profile can't add an unrestricted one. |
-| `PATCH` | `/profiles/:id` | `{ name?, pin?, currentPin?, …settings }`. Changing or clearing an existing PIN also needs `currentPin`; `pin: null` removes it. Any other change to a PIN-protected profile needs its profile token (`x-profile-token`) or `currentPin` — `401 profile_pin_required` without either. A *first* PIN has nothing to prove, so it is instead only accepted for the profile the caller is acting as (`x-profile-id` with that profile's token, or the only profile on a single-profile install) — `403 profile_not_active` otherwise. Loosening parental limits (kids mode off, a higher or no `maxRating`, `allowUnrated` on) takes parental authority — `403 parental_authority_required` otherwise; tightening never does. See below. |
+| `PATCH` | `/profiles/:id` | `{ name?, pin?, currentPin?, …settings }`. Changing or clearing an existing PIN also needs `currentPin`; `pin: null` removes it. Setting or changing one also stops the profile's Stremio addon address and calendar feed, which open without a PIN. Any other change to a PIN-protected profile needs its profile token (`x-profile-token`) or `currentPin` — `401 profile_pin_required` without either. A *first* PIN has nothing to prove, so it is instead only accepted for the profile the caller is acting as (`x-profile-id` with that profile's token, or the only profile on a single-profile install) — `403 profile_not_active` otherwise. Loosening parental limits (kids mode off, a higher or no `maxRating`, `allowUnrated` on) takes parental authority — `403 parental_authority_required` otherwise; tightening never does. See below. |
 | `GET` | `/profiles/:id/summary` | Counts of what deleting the profile takes with it: `watchEvents`, `lists`, `listItems`, `playbackProgress`, `ratings`, `collections`. A PIN-protected profile needs its profile token (`401 profile_pin_required` otherwise). |
 | `DELETE` | `/profiles/:id` | Deletes the profile and everything it owns — history, lists, resume points, ratings, collections — and its slot on every paired TV. A PIN-protected profile needs `currentPin` unless the caller's profile token is for it. |
 | `POST` | `/profiles/:id/verify` | `{ pin }` → a profile token for `x-profile-token` (with `X-Fetch-Client: web`, the `fetch_profile` cookie instead). `401` on a wrong PIN, `429` once the profile is locked out after repeated failures — separate from the global rate limit. |
 | `POST` | `/profiles/lock` | Expires the website's `fetch_profile` cookie, so the profile in use needs its PIN again; nothing else is signed out. `204`. A TV just forgets its `x-profile-token`. |
 | `POST` | `/profiles/:id/clear-pin` | `{ password }` → `{ profile }`. Removes a forgotten PIN. Only the admin, signed in, on a profile in their own account (`403 admin_required` otherwise, `404` for another account's profile), with the account password asked again (`401 password_incorrect`). |
-| `POST` | `/profiles/:id/addon-url/rotate` | `{ currentPin? }` → `{ stremioManifestPath, stremioManifestUrl, stremioProfileKey }`. Replaces the profile's Stremio addon key, so the URL it had answers `404` (from the API and the addon service) from now on; other profiles' URLs are unchanged. A PIN-protected profile needs its profile token or `currentPin`. Records `addon_url_rotated`. |
+| `POST` | `/profiles/:id/addon-url/rotate` | `{ currentPin? }` → `{ stremioManifestPath, stremioManifestUrl, stremioProfileKey }`. Replaces the profile's Stremio addon key, so the URL it had answers `404` (from the API and the addon service) from now on; other profiles' URLs are unchanged. A PIN-protected profile needs its profile token or `currentPin`. `403 owner_token_required` for an access token or a TV. Records `addon_url_rotated`. |
 | `GET` | `/profiles/:id/addon-url/verify` | The addon service only (service token), `404` to anything else. Takes a signed `/u/` URL's key in the `x-fetch-stremio-profile-key` header and answers `{ generation }` if it is the profile's current key, `404` if it isn't (or the profile doesn't exist). The add-on holds no `API_TOKEN`, so this is how it checks a key. |
 | `GET` | `/profiles/:id/addon-url/generation` | The addon service only (service token), `404` to anything else. `{ generation }`: which generation of the profile's key is current. Used by add-on images from before `FETCH_ADDON_KEY`, which checked keys themselves. |
 
@@ -590,17 +590,38 @@ its own token that can be revoked on its own.
    `/pair?code=…` page for a QR code, built from `FETCH_WEB_PUBLIC`, and
    `null` when that isn't set.
 2. Someone signed in to the website confirms it: `POST /devices/pair/confirm`
-   with `{ code, name? }`. Case, spaces and the dash don't matter. A wrong or
-   expired code is `404`, one already confirmed `409`.
+   with `{ code, name?, currentPassword }`. The password is the account's own,
+   since the TV stays signed in after this browser doesn't: `422
+   password_required` without it, `401 password_incorrect` for a wrong one, which
+   counts towards the sign-in lockout (`429`). `API_TOKEN` needs none. Case, spaces and the dash don't matter. A wrong or
+   expired code is `404`, one already confirmed `409`. A code that isn't this
+   website's own is tried at the pairing hub, as below.
 3. Meanwhile the TV polls `GET /devices/pair/poll` with `x-pairing-secret:
    <pollSecret>` every `intervalSec`: `202 { status: "pending" }` until then,
    `200 { status: "approved", token, device }` once, and `404 { status:
    "expired" }` after. The token is shown that one time and stored only as a hash.
 
+**A code from the pairing hub** works on any website. The TV gets it from the hub
+(`POST /hub/pair/start` with `{ name, handoffHash }`, the SHA-256 of a secret it
+keeps) and shows it with four characters of its own after it: `ABCD-EFGH-JKMN`.
+The hub, its page and the QR code only ever have the first eight. That way a hub
+that lies can't collect the TV's sign-in for itself:
+
+- `POST /devices/pair/confirm` takes all twelve, claims the first eight at the hub
+  and keeps a hash of the last four with the pairing. It answers `{ deviceName,
+  acceptAddress }`, the API address the TV will show. Eight characters that have to
+  go to the hub are `422 pairing_check_needed`; `shortCode: true` says the device
+  shows no more than those, as an app from before this does.
+- The TV shows the address the hub gave it and sends nothing there until someone
+  at the TV accepts it.
+- It then polls `GET /devices/pair/poll` with its secret as `x-pairing-secret` and
+  its four characters as `x-pairing-check`. Wrong or missing ones use the pairing
+  up: `404`, and the code has to be started again.
+
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/devices` | The caller's account's paired devices (every one, for `API_TOKEN`): `id`, `name`, `createdAt`, `lastSeenAt`, and from the TV's last sync report `appVersion`, `flavor`, `lastSyncAt`, `lastSyncOk`, `lastSyncError`; `profiles` (`[{ id, name, slot }]`, the profiles on it) and `currentProfile` (`{ id, name }` or null, the profile it last reported using). Not with a device token. |
-| `DELETE` | `/devices` | Signs out every device of the caller's account (every one, for `API_TOKEN`) → `{ count }`. Not with a device token. |
+| `DELETE` | `/devices` | Signs out every device of the caller's account (every one, for `API_TOKEN`), and drops pairings not finished yet → `{ count }`. Not with a device token. |
 | `PATCH` | `/devices/:id` | `{ name }`. Only your own account's devices (`404` otherwise). Not with a device token. |
 | `DELETE` | `/devices/:id` | Revokes the device; its next request is `401`. Only your own account's devices. Not with a device token. |
 | `GET` | `/devices/me` | The calling device. Device token only. |
@@ -622,6 +643,11 @@ per-profile route.
 | `GET` | `/collections/tmdb-search?kind=&q=` | `{ results: [{ id, name, image, detail }] }`, up to 12 TMDB people (`kind=person`), companies (`company`), film collections (`collection`) or keywords (`keyword`, no `image`) by name, for picking a TMDB source without its numeric id. Needs a TMDB key (`409 tmdb_not_configured`). |
 | `GET` | `/collections/watch-providers?type=movie\|tv` | `{ region, providers: [{ id, name, logo }] }`, every streaming service TMDB lists for the account's region, in TMDB's display order for it, for a Discover source's `withWatchProviders`/`withoutWatchProviders` (saved with `watchRegion` set to `region`). Kept for 24 hours per type and region. Needs a TMDB key (`503 tmdb_not_configured`); `502` when TMDB doesn't answer. |
 | `POST` | `/collections/preview` | `{ source }` → `{ metas }`, the first 20 titles a source yields. TMDB needs a key (`409 tmdb_not_configured`), Trakt a connection (`409 trakt_not_connected`). Addon catalogs are `422 preview_in_browser`: the website fetches those from the addon directly, at the source's `addonUrl`. |
+
+Collections and the TV settings are stored encrypted. If the server's encryption
+key has changed since, reading or saving over them is `503 document_unreadable`
+rather than an empty answer, which a TV would take for "all removed"; see
+[troubleshooting](troubleshooting.md#stored-credentials-cant-be-decrypted).
 
 Each collection is `{ id, title, backdropImageUrl?, pinToTop?, viewMode?, showAllTab?, folders }`,
 `viewMode` one of `TABBED_GRID`, `ROWS`, `FOLLOW_LAYOUT`. Each folder is `{ id,
@@ -697,7 +723,7 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `GET` | `/auth/status` | Public. `{ setupRequired, sso }`: `setupRequired` is true until the admin account exists; `sso` is `{ providerName }` when single sign-on is set up, otherwise null. Called with `API_TOKEN`, it also returns `multipleAccounts`, which the add-on service uses to decide whether keyless add-on URLs are safe. |
 | `POST` | `/auth/bootstrap` | `API_TOKEN` only. `{ username, password }` → `{ token, account, sessionId }` (the website: a cookie and `{ account, sessionId }`). Creates the admin, which takes every profile that existed before accounts. `409` once an account exists. |
 | `POST` | `/auth/login` | Public. `{ username, password }` → `{ token, account, sessionId }` (the website: a cookie and `{ account, sessionId }`). `401` for a wrong password or an unknown name alike; `429 { retryAfterSec }` after repeated failures, with the same escalating lockout as profile PINs. For an account with two-factor sign-in on, a right password answers `{ totpRequired: true, challenge }` instead, and no session. |
-| `POST` | `/auth/login/totp` | Public. `{ challenge, code }` or `{ challenge, recoveryCode }` → what `/auth/login` answers on success. `challenge` is good for five minutes and only while the password and two-factor setup are unchanged (`401 totp_challenge_invalid` otherwise: sign in again). `401 totp_incorrect` for a wrong code, a code already used, or a used recovery code; wrong codes count towards the same lockout as wrong passwords. |
+| `POST` | `/auth/login/totp` | Public. `{ challenge, code }` or `{ challenge, recoveryCode }` → what `/auth/login` answers on success. `challenge` is good for five minutes and only while the password and two-factor setup are unchanged (`401 totp_challenge_invalid` otherwise: sign in again). `401 totp_incorrect` for a wrong code, a code already used, or a used recovery code; five wrong codes from one address, or ten for one account from anywhere, lock the step for a while (`429`). |
 | `GET` | `/auth/totp` | `{ enabled, enabledAt, recoveryCodesLeft }`. Session only. |
 | `POST` | `/auth/totp/setup` | `{ currentPassword }` → `{ secret, uri }`: a new secret (base32) and its `otpauth://` URI for a QR code. Two-factor stays off until `/auth/totp/enable`. `409 totp_already_enabled` when it is on. Session only. |
 | `POST` | `/auth/totp/enable` | `{ code }` → `{ recoveryCodes }`. A code from the new secret turns two-factor on. The ten recovery codes are shown only here; only their hashes are stored. `400 totp_incorrect`, `400 totp_setup_missing`. Session only. |
@@ -707,33 +733,33 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `GET` | `/auth/me` | `{ account: { id, username, isAdmin, mustChangePassword, totpEnabled } \| null, isAdmin, sessionId }`. `account` and `sessionId` are null for `API_TOKEN`. `mustChangePassword` is true while the account signs in with a password someone else set. |
 | `PATCH` | `/auth/me` | `{ username, currentPassword }` → `{ account }`. `401 password_incorrect`, `409` for a taken name. |
 | `DELETE` | `/auth/me` | `{ currentPassword }`. Deletes the signed-in account and everything its profiles own. The admin can't (`400 admin_cannot_delete`): hand admin on first. Expires the website's cookies. |
-| `POST` | `/auth/password` | `{ currentPassword, newPassword, signOutTvs? }`. Signs out every other session, and with `signOutTvs: true` every paired device. Clears `mustChangePassword`. `204`. |
+| `POST` | `/auth/password` | `{ currentPassword, newPassword, signOutTvs?, revokeAccessTokens?, replaceLinks? }`. Signs out every other session, and with `signOutTvs: true` every paired device. Deletes the account's access tokens unless `revokeAccessTokens: false`. `replaceLinks: true` stops every address that works without signing in: the profiles' addon and calendar addresses, shared list and setup links, the webhook key and unused invites. A single sign-on link stays (`DELETE /auth/oidc/link` ends it). Clears `mustChangePassword`; only a session signed in with that temporary password may leave `currentPassword` out. `409 sign_in_changed` when the password changed in the meantime. `204`. |
 | `GET` | `/auth/tokens` | The account's personal access tokens: `{ tokens: [{ id, name, readOnly, createdAt, lastUsedAt, expiresAt }] }`. Never the tokens themselves. Session only, as are the two below. |
-| `POST` | `/auth/tokens` | `{ name, readOnly?, expiresInDays? }` → `201 { token, accessToken }`. `name` is up to 60 characters; `expiresInDays` is 1 to 3650, or left out for a token that doesn't expire. `token` is in this response only. At most 25 per account (`409 access_token_limit`). |
+| `POST` | `/auth/tokens` | `{ name, currentPassword, readOnly?, expiresInDays? }` → `201 { token, accessToken }`. `name` is up to 60 characters; `expiresInDays` is 1 to 3650, or left out for a token that doesn't expire. `token` is in this response only. The password is the account's own: `422 password_required` without it, `401 password_incorrect` for a wrong one, which counts towards the sign-in lockout. At most 25 per account (`409 access_token_limit`). |
 | `DELETE` | `/auth/tokens/:id` | Revokes one of the account's tokens. `204`; it stops working at once. |
 | `GET` | `/auth/oidc` | `{ enabled, providerName, linked }`; `linked` is `{ label, createdAt, lastUsedAt }` for the provider account this account linked, or null. Session only, as are the two below. |
 | `POST` | `/auth/oidc/link` | `{ currentPassword }` → `{ url }`: the provider's sign-in page, for the browser to go to. On the way back the provider account is linked to this one, replacing any linked before; one already linked to another account comes back as `#sso-error=taken` instead. `401 password_incorrect`; `404 sso_off`; `502 sso_unreachable`. |
 | `DELETE` | `/auth/oidc/link` | Unlinks the provider account. `204`, or `404` when none is linked. |
 | `POST` | `/auth/oidc/login` | Public. → `{ url }`: the provider's sign-in page, with a cookie that ties the flow to this browser. `404 sso_off` when single sign-on isn't set up. |
-| `GET` | `/auth/oidc/callback` | Public; where the provider sends the browser back. Always a `302` to the website: `#sso=signed-in` with the session cookie set, `#sso-totp=<challenge>` for an account with two-factor on (finish with `POST /auth/login/totp`), `#sso=linked` after linking, or `#sso-error=` one of `not_linked`, `taken`, `denied`, `failed`, `expired`, `account_gone`. |
+| `GET` | `/auth/oidc/callback` | Public; where the provider sends the browser back. Always a `302` to the website: `#sso=signed-in` with the session cookie set, `#sso-totp=<challenge>` for an account with two-factor on (finish with `POST /auth/login/totp`), `#sso=linked` after linking, or `#sso-error=` one of `not_linked`, `taken`, `denied`, `failed`, `expired`, `account_gone`, `password_reset` (the account has a temporary password: sign in with that first). |
 | `GET` | `/auth/sessions` | Where the account is signed in: `{ sessions: [...] }`, browsers (`kind: "browser"`, `id`, `current`, `userAgent`, `ipAddress`, `createdAt`, `lastUsedAt`, `expiresAt`) then TVs (`kind: "tv"`, `id`, `name`, `appVersion`, `createdAt`, `lastUsedAt`). Session only. |
 | `DELETE` | `/auth/sessions/:id` | Ends one of the account's browser sessions. A TV is ended with `DELETE /devices/:id`. Session only. Ending this browser's own session also expires its cookies. |
-| `POST` | `/auth/sessions/revoke-others` | `{ includeTvs? }` → `{ browsers, tvs }`. Ends every other browser session, and every TV with `includeTvs: true`. The calling session stays. Session only. |
-| `GET` | `/auth/activity` | `{ events: [{ id, kind, detail, ipAddress, userAgent, createdAt }] }`, newest first, at most 50, kept 90 days. `kind` is one of `sign_in`, `sign_in_failed`, `password_changed`, `password_reset`, `pin_changed`, `pin_removed`, `pin_cleared`, `tv_paired`, `tv_signed_out`, `session_revoked`, `signed_out_everywhere`, `username_changed`, `admin_granted`, `admin_transferred`, `addon_url_rotated`, `totp_enabled`, `totp_disabled`, `totp_failed`, `recovery_code_used`, `access_token_created`, `access_token_revoked`, `sso_linked`, `sso_unlinked`. A sign-in through single sign-on is `sign_in` with `detail: "Single sign-on"`. Session only. |
-| `POST` | `/auth/invites` | Admin. `{ expiresInDays? }` (1–30, default 7) → `{ invite: { id, code, expiresAt }, url }`. The code is shown only here; only its hash is stored. `url` is built from `FETCH_WEB_PUBLIC`, or null when that is unset. |
+| `POST` | `/auth/sessions/revoke-others` | `{ includeTvs?, revokeAccessTokens?, replaceLinks? }` → `{ browsers, tvs, accessTokens }`. Ends every other browser session, and every TV with `includeTvs: true`. Deletes the account's access tokens unless `revokeAccessTokens: false`. `replaceLinks` as for a password change. The calling session stays. Session only. |
+| `GET` | `/auth/activity` | `{ events: [{ id, kind, detail, ipAddress, userAgent, createdAt }] }`, newest first, at most 50, kept 90 days. `kind` is one of `sign_in`, `sign_in_failed`, `password_changed`, `password_reset`, `pin_changed`, `pin_removed`, `pin_cleared`, `pin_locked`, `tv_paired`, `tv_signed_out`, `session_revoked`, `signed_out_everywhere`, `username_changed`, `admin_granted`, `admin_transferred`, `addon_url_rotated`, `totp_enabled`, `totp_disabled`, `totp_failed`, `recovery_code_used`, `access_token_created`, `access_token_revoked`, `sso_linked`, `sso_unlinked`. A sign-in through single sign-on is `sign_in` with `detail: "Single sign-on"`. Session only. |
+| `POST` | `/auth/invites` | Admin. `{ expiresInDays? }` (1–30, default 7) → `{ invite: { id, code, expiresAt }, url }`. The code is shown only here; only its hash is stored. `url` is built from `FETCH_WEB_PUBLIC`, or null when that is unset. An invite works only while the account that made it is the admin. |
 | `GET` | `/auth/invites` | Admin. `{ invites: [{ id, createdAt, expiresAt, usedAt, usedBy }] }`. |
 | `DELETE` | `/auth/invites/:id` | Admin. Revokes an invite. |
 | `POST` | `/auth/register` | Public. `{ inviteCode, username, password }` → `{ token, account, sessionId }` (the website: a cookie and `{ account, sessionId }`). Creates the account and a first profile named after it. `400 invite_invalid` for a used, expired or unknown code; `409` for a taken name, which leaves the invite usable. |
 | `GET` | `/auth/accounts` | Admin. `{ accounts: [{ id, username, isAdmin, mustChangePassword, totpEnabled, createdAt, profileCount }] }`. |
-| `DELETE` | `/auth/accounts/:id` | Admin. Deletes the account and everything its profiles own. The admin account can't be deleted. |
-| `POST` | `/auth/accounts/:id/password` | Admin. `{ newPassword, adminPassword }`. Gives a member a temporary password: they are signed out of every browser (not their TVs) and `mustChangePassword` is set until they choose their own. `adminPassword` is the admin's own, asked again (`401 password_incorrect`); `API_TOKEN` needs none. Not for the caller's own account. |
+| `DELETE` | `/auth/accounts/:id` | Admin. `{ adminPassword }`. Deletes the account and everything its profiles own. `adminPassword` as for a temporary password. The admin account can't be deleted. |
+| `POST` | `/auth/accounts/:id/password` | Admin. `{ newPassword, adminPassword }`. Gives a member a temporary password: they are signed out of every browser (not their TVs), their access tokens, single sign-on link and unfinished TV pairings are removed, the profiles' addon and calendar addresses, shared list and setup links, the webhook key and unused invites stop working, and `mustChangePassword` is set until they choose their own. `adminPassword` is the admin's own, asked again (`401 password_incorrect`), with a `code` or `recoveryCode` beside it when the admin has two-factor on (`401 totp_required`, `401 totp_incorrect`); `API_TOKEN` needs neither. Not for the caller's own account. |
 | `POST` | `/auth/accounts/:id/totp/remove` | Admin. `{ adminPassword }`. Turns off a member's two-factor sign-in, for a lost authenticator and lost recovery codes. `adminPassword` as for a temporary password. Not for the caller's own account. `204`. |
-| `POST` | `/auth/accounts/:id/make-admin` | Admin. `{ adminPassword }`. Hands the admin role to that account; there is one admin, so the caller stops being it. |
+| `POST` | `/auth/accounts/:id/make-admin` | Admin. `{ adminPassword }`. Hands the admin role to that account; there is one admin, so the caller stops being it, and the invites it made that nobody has used are deleted. |
 
 Usernames are 3–32 characters of letters, numbers, `.`, `-` and `_`, and are
 case-insensitive. Passwords are 8–256 characters, hashed with scrypt. Routes
 that ask for a password again count wrong ones towards the same lockout as
-signing in from that address.
+signing in from that address (for IPv6, from the same /64 network).
 
 A forgotten admin password, a PIN nobody can enter or a lost authenticator is
 reset on the server with the `fetch` command; see
@@ -778,9 +804,9 @@ Any OpenAI-compatible chat-completions endpoint, including a local one.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/ai/config` | The caller's account's provider. Headers are redacted. Includes `lastGeneratedAt`. |
-| `POST` | `/ai/config` | `{ config: { url, headers, payload: { model, max_tokens? } } }`, saved for the caller's account and used for its profiles' recommendations. `max_tokens` below 2048 is clamped up — under that, responses truncate mid-JSON. Only the admin's URL may be a private-network or loopback address; anyone else's must be public (400 otherwise). The same rule applies to notification channel URLs. |
-| `DELETE` | `/ai/config` | |
+| `GET` | `/ai/config` | The caller's account's provider. Header values are redacted but for a few that never hold a key, as are values in the URL's query and any name and password in it; sending them back redacted keeps the stored ones. Includes `lastGeneratedAt`. |
+| `POST` | `/ai/config` | `{ config: { url, headers, payload: { model, max_tokens? } } }`, saved for the caller's account and used for its profiles' recommendations. `max_tokens` below 2048 is clamped up — under that, responses truncate mid-JSON. Only the admin's URL may be a private-network or loopback address; anyone else's must be public (400 otherwise). The same rule applies to notification channel URLs. When a profile other than a kids one has a PIN, the request must come from such a profile, opened with its PIN (`403 pin_profile_required`): the provider is sent every profile's watch history. |
+| `DELETE` | `/ai/config` | The same PIN rule as saving. |
 | `POST` | `/ai/test` | Sends one trivial prompt. On failure returns `{ success: false, outcome, error }`, where `outcome` is one of `blocked` / `misconfigured` / `unreachable` / `rejected` / `failed` — never the status code, the socket error or the upstream body, so it can't be used as an SSRF probe. Redirects are not followed; the detail is in the server log. |
 | `GET` | `/recommendations/ai?type=&limit=` | With reasons per title. Falls back to TMDB seeds when no provider is configured. `limit` caps at 20. |
 | `POST` | `/recommendations/ai/refresh` | Drops the cached set; the next request regenerates. |
@@ -802,7 +828,7 @@ any more is removed after 7 days.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/images/covers/<id>.jpg` | The cover, without a sign-in (the TV loads it like TMDB artwork; the random id keeps it private). `Cache-Control: public, max-age=31536000, immutable`. |
-| `POST` | `/profiles/:id/collections/cover-images` | `{ data, shape }`: the image as base64 (a `data:` URL's prefix is allowed), at most 10 MB, and `POSTER`/`LANDSCAPE`/`SQUARE` → `201 { id, path }`. Not an image: `400 invalid_image`. |
+| `POST` | `/profiles/:id/collections/cover-images` | `{ data, shape }`: the image as base64 (a `data:` URL's prefix is allowed), at most 10 MB, and `POSTER`/`LANDSCAPE`/`SQUARE` → `201 { id, path }`. Not an image, or one too long and thin for its tile: `400 invalid_image`. |
 | `POST` | `/profiles/:id/collections/cover-images/generate` | `{ title, shape, rowTitle? }` → `{ covers: [{ id, path }], remainingToday }`: 2 images, each billed to the account, at most 20 an account a UTC day (`429 image_quota`). No provider: `409 image_generation_not_configured`; the provider failed: `502 image_generation_failed`. Refused to someone helping from another account. |
 | `GET` | `/ai/image-config` | `{ configured, config, imagesPerRequest, dailyLimit }`, headers redacted. |
 | `POST` | `/ai/image-config` | `{ config: { url, headers, payload: { model, quality?, size? } } }`, saved for the caller's account. `prompt` and `n` are set per request and dropped. A redacted key is kept only for the address it was saved for. |
@@ -823,10 +849,10 @@ and the single-use refresh token.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/trakt/status` | |
-| `GET` | `/trakt/oauth/authorize` | Starts the flow. |
+| `GET` | `/trakt/oauth/authorize` | Starts the flow. Not with a read-only access token. |
 | `GET` | `/trakt/oauth/callback` | The redirect target. No bearer token; bound to the flow by `state`. |
 | `POST` | `/trakt/import` | One-time history import. `409` if an import is already running. |
-| `POST` | `/trakt/poll` | Run the scheduled poll now: history, watchlist, then resume points from Trakt's `/sync/playback`. The response adds `playback: { fetched, resumePoints, removedFromTrakt }`, with an `error` in it when only that step failed. `truncated` says the page cap cut this run's history read short. `backlog` says history an incremental poll or a backdated-play check didn't reach is still waiting, and later polls carry on through it. A full import (`fullBackfill: true`) cut short answers `truncated: true` with `backlog: false`: later polls don't carry it on, and only a higher `TRAKT_BACKFILL_MAX_PAGES` reaches the rest. |
+| `POST` | `/trakt/poll` | Run the scheduled poll now; `409` while the profile's last one is still running. History, watchlist, then resume points from Trakt's `/sync/playback`. The response adds `playback: { fetched, resumePoints, removedFromTrakt }`, with an `error` in it when only that step failed. `truncated` says the page cap cut this run's history read short. `backlog` says history an incremental poll or a backdated-play check didn't reach is still waiting, and later polls carry on through it. A full import (`fullBackfill: true`) cut short answers `truncated: true` with `backlog: false`: later polls don't carry it on, and only a higher `TRAKT_BACKFILL_MAX_PAGES` reaches the rest. |
 | `POST` | `/trakt/disconnect` | |
 
 ### Simkl
@@ -874,7 +900,7 @@ account's scope: only the admin's profiles may reach a private-network server
 | `POST` | `/media-servers/:provider/sign-in` | `jellyfin` or `emby`: `{ address, username, password }` (Jellyfin 10.9+, Emby 4.7+). 201 `{ serverName, userName }`; 401 `server_auth` on a wrong password. |
 | `PATCH` | `/media-servers/:id` | `{ importWatchState?, selectedLibraries? }`. `selectedLibraries` is the ids of the libraries a sync reads; the others listed are skipped, and one the server adds later is read until it is turned off. At most 500 ids, the most libraries kept per server. A library newly read (turned on, or new on the server) is read in full on the next sync, older plays included. 409 if the libraries haven't been listed yet. |
 | `POST` | `/media-servers/:id/libraries/refresh` | Asks the server for its libraries again, keeping what was chosen; returns the server. |
-| `POST` | `/media-servers/:id/sync` | Reads the server now: `{ movies, episodes, resumePoints, skipped }`. |
+| `POST` | `/media-servers/:id/sync` | Reads the server now: `{ movies, episodes, resumePoints, skipped }`. One started while that server is being read answers with that read. A sync reads at most 200,000 items, 1 GB and 30 minutes; `429` with `code: "busy"` as for an import below, counted apart. |
 | `DELETE` | `/media-servers/:id` | Signs out (Jellyfin and Emby) and forgets the sign-in. |
 
 ### Stremio add-on
@@ -893,6 +919,7 @@ path is both the credential and the profile selector.
 `stremioManifestPath`/`stremioManifestUrl` (the API's own catalog addon) and
 `stremioProfileKey`, the same per-profile key, which the website puts in the
 addon service's install URL: `<ADDON_PUBLIC_BASE>/u/<profileId>/<key>/manifest.json`.
+The three are `null` for an access token, a TV and the addon service.
 With `ADDON_REQUIRE_SIGNED_URLS=true` that is the only URL form the addon
 service serves; under the default `auto` it is the only one once a second
 account exists, which the addon learns from `GET /auth/status` (called with
@@ -936,7 +963,7 @@ re-resolved immediately before each send. Redirects are refused, not followed.
 | --- | --- | --- |
 | `GET` | `/notifications/channels` | The profile's channels. The stored token is never returned — only `hasToken` — and `url` is masked (`https://ntfy.sh/…`), since for a webhook the URL is the secret. `urlReadable` is `false` when the URL was encrypted under a previous `API_TOKEN`. |
 | `POST` | `/notifications/channels` | `{ kind, url, name?, token?, enabled?, adminAlerts? }`. An ntfy URL must include its topic; Gotify requires a token; an Apprise URL is the server's `/notify/<key>`, or the bare `/notify` with the Apprise service URLs as `token`. Ten channels per profile. `adminAlerts: true` also sends the channel the server's own alerts, and only the admin may set it (`403 admin_required`). |
-| `PATCH` | `/notifications/channels/:id` | `{ name?, url?, token?, enabled?, adminAlerts? }`. Omitting `url` or `token` keeps the stored one; `""` clears the token. |
+| `PATCH` | `/notifications/channels/:id` | `{ name?, url?, token?, enabled?, adminAlerts? }`. Omitting `url` or `token` keeps the stored one; `""` clears the token. A stored token isn't sent to another server: a `url` on a different one needs `token` too (`400 channel_token_required`). |
 | `DELETE` | `/notifications/channels/:id` | |
 | `POST` | `/notifications/channels/:id/test` | Sends a real test notification. Returns `{ success }`, or `{ success: false, outcome, error }` with the same collapsed `outcome` set as `/ai/test` — an upstream failure is a result, not a `500`, and neither the status code nor the socket error is echoed back. |
 
@@ -963,13 +990,13 @@ the web UI lives.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/export` | The profile's data as JSON (`version: 2`): lists with their description and items (each with its `position` in the list's manual order, `null` when never arranged), watch events, series progress, ratings, resume points (`playback`), collections, tags (`tags`), dropped shows (`droppedShows`), the TV settings document (`tvSettings`, less any credential key) and the arranged Home rows (`homeLayout`), and the profile's appearance and parental settings (`profile.settings`). The profile's addons are not included, because a manifest URL often carries an account key; nor are paired devices: they belong to the install, not a profile, and a restored server pairs its TVs again. |
+| `GET` | `/export` | This route and the imports and account export below run two at a time per account and four for the server; past that they answer `429` with `code: "busy"` and `Retry-After`. The profile's data as JSON (`version: 2`): lists with their description and items (each with its `position` in the list's manual order, `null` when never arranged), watch events, series progress, ratings, resume points (`playback`), collections (without their sources' `addonUrl`), tags (`tags`), dropped shows (`droppedShows`), the TV settings document (`tvSettings`, less any credential key and any setting that holds an address) and the arranged Home rows (`homeLayout`), and the profile's appearance and parental settings (`profile.settings`). The profile's addons are not included, because a manifest URL often carries an account key; nor are paired devices: they belong to the install, not a profile, and a restored server pairs its TVs again. `unreadable` (`["tvSettings", "collections"]`) names what was left out because the encryption key changed since it was saved. |
 | `POST` | `/import` | Restores an `/export` payload. The body's `version` must be `1` or `2`; anything else is a `400` rather than a partial restore. Every write runs in one transaction: an import that fails partway writes nothing and answers `500` with `code: "import_failed"`. A new list gets the file's description and order; an existing list gains a description only if it has none, and keeps its own order when it has been arranged (the file's titles then join it unarranged). Tags merge by name, dropped shows are added, and the TV settings and Home layout are restored only onto a profile that has none yet (the summary's `tvSettings` and `homeLayout` say whether they were); a Home row for a list follows the list to its restored id. Resume points only move forward: one is skipped when the profile already has a newer pause for that title, or a watch of it at or after the pause, so restoring an old backup can't bring back something finished since. The summary's `playback` count is the points actually written. A file from before resume points were exported has no `playback` and imports fine. Profile settings are restored as exported, except that a request without parental authority (see `PATCH /profiles/:id`) cannot use them to lift the profile's parental limits: those fields are left out, a tightening still applies, and the summary's `parentalLimitsSkipped` names what was skipped. Collections are added when the profile doesn't already have one with the same id, and a website-list source is pointed at the list it was restored into. |
 | `POST` | `/data/clear` | `{ history?, ratings? }`, at least one `true` → `{ cleared: { watchEvents, seriesProgress, playbackProgress, ratings } }`. Clears the profile's watch history (with its series progress, resume points and check-in) and/or its ratings. Lists and settings stay. A connected tracker may bring history back on its next sync. |
 | `GET` | `/export/account` | Every profile of the caller's account this request can open, one `/export` payload each: `{ kind: "account", version: 2, exportedAt, profiles: [...], skipped: [{ name }] }`. A PIN profile whose PIN wasn't entered here (no profile token for it) is not exported and is named under `skipped`; each profile's PIN is checked in the same repeatable-read snapshot its backup is read from. Each entry's `profile.settings` also carries the profile's `kidsRules` (as `GET /profiles` shows them) when it has any, which `/export` leaves out. `API_TOKEN` exports the admin's account. |
 | `POST` | `/import/account/preview` | The review step of an account import; writes nothing. The body is an account file, or a single-profile `/export` file read as one entry. Answers `{ kind: "account" \| "profile", entries, skipped, canCreateProfiles, maxEntriesPerImport, profiles }`: each entry is `{ index, name, isKidsProfile, match, blocked }`, where `match` is the account's one profile of the same name (case-insensitive) or `null` when one will be created, and `blocked` is `null` or why it can't go there: `kids_target` (a kids profile only takes a kids profile's entry), `pin_locked` (that profile's PIN wasn't entered), `parental_authority` (a new profile needs a grown-up, as on `POST /profiles`), `ambiguous` (more than one profile has the name, or another entry of the file matches the same profile; the person picks) or `unreadable` (with `error`; this includes profile settings that don't validate). `isKidsProfile` is read from the same validated settings a created profile gets. `profiles` lists the account's profiles (`id`, `name`, `isKidsProfile`, `locked`) for choosing another target. An account file holds at most 1000 profiles (`413`); `maxEntriesPerImport` (50) is how many `POST /import/account` takes at a time. |
 | `POST` | `/import/account` | `{ file, mapping: [{ entryIndex, targetProfileId, importKey? }] }`, where `targetProfileId` is a profile of the account or `"new"`, at most 50 entries a request (`413`, `code: "too_many_entries"`; a larger file goes in batches). `importKey` (8–64 of `A-Za-z0-9_-`, one per entry) is the client's name for the entry, kept across retries: an entry already imported under it in this account (within a day) is not written again but answered with that import's row plus `alreadyImported: true`, and a retry sent while the first is still running waits for it. Every entry is read and every target checked before anything is written: an unreadable or oversized entry answers as `POST /import` would, with its `entryIndex`; a kids target for a grown-up's entry is a `409` with `code: "kids_target"`, a PIN profile not unlocked here a `403` with `code: "pin_locked"`, a profile outside the account a `404`, and creating a profile without parental authority a `403`. Each entry is then merged as `POST /import` merges (nothing is deleted), in a transaction of its own: a `"new"` target is created there under `POST /profiles`' rules, with the entry's name, appearance, kids flag, parental limits and kids rules (never a PIN). The profile settings are otherwise left alone: a profile merged into keeps its own. An existing target is locked and checked again in its transaction; one that has since gained a PIN, become a kids profile or left the account fails with that `code`. Answers `{ status: "imported", profiles: [...] }`, one row per entry: `{ entryIndex, name, status: "imported", profileId, profileName, created, summary }` or `{ entryIndex, name, status: "failed", error, code }`. Entries not in `mapping` are skipped. |
-| `POST` | `/import/csv` | Header must include `imdbId,type,watchedAt`; `season,episode` optional. |
+| `POST` | `/import/csv` | Header must include `imdbId,type,watchedAt`; `season,episode` optional. At most 200,000 rows (`413`, `code: "too_many_rows"`). |
 | `POST` | `/import/stremio/link` | Starts importing a Stremio account into the profile: `{ state: "waiting", code, link, expiresAt }`. The code is approved at `link`. `502` when Stremio can't be reached. |
 | `POST` | `/import/stremio/link/poll` | Where it stands: `{ state }`, one of `idle`, `waiting` (with `code`, `link`, `expiresAt`), `importing`, `done` (with `summary: { movies, episodes, resumePoints, skipped, unreadable }`), `expired` or `failed` (with `error`). While waiting, asks Stremio once whether the code was approved and, when it was, starts the import in the background. The account is read once and signed out. |
 | `POST` | `/import/stremio/link/cancel` | Drops a waiting code or a finished result; an import already running finishes. |

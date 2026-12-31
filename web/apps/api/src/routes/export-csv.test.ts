@@ -195,7 +195,7 @@ describe("export routes: CSV import", () => {
         "Position,Const,Title,Title Type,Year\r\n" +
         '1,tt0190332,"Crouching Tiger, ""Hidden"" Dragon",movie,2000\r\n' +
         "2,tt0903747,Breaking Bad,tvSeries,2008\r\n";
-      const [head, ...rows] = parseCsv(exported);
+      const [head, ...rows] = parseCsv(exported)!;
       const header = head!.map((h) => h.trim().toLowerCase());
 
       expect(rows[0]![2]).toBe('Crouching Tiger, "Hidden" Dragon');

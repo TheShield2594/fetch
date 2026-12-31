@@ -31,7 +31,7 @@ export type GuardedProfileWrite =
   | { status: "forbidden" }
   /** Strict mode: the change makes the account's only grown-up profile a kids profile. */
   | { status: "last_grown_up" }
-  /** Strict mode: the limits kept changing under the request, so nothing was written. */
+  /** Strict mode: the limits kept changing under the request, or the PIN did, so nothing was written. */
   | { status: "conflict" };
 
 /**
@@ -69,9 +69,16 @@ export const writeProfileGuarded = async (
     strict?: boolean;
     initial?: ParentalLimits;
     client?: Prisma.TransactionClient;
+    /**
+     * The PIN hash the caller proved it may replace. The write only lands
+     * while it is still the stored one, else it is a `conflict`: a PIN set or
+     * changed meanwhile is not the one that was checked.
+     */
+    expectedPinHash?: string | null;
   }
 ): Promise<GuardedProfileWrite> => {
-  const { strict = false, client = prisma } = options;
+  const { strict = false, client = prisma, expectedPinHash } = options;
+  const pinUnchanged = expectedPinHash === undefined ? {} : { pinHash: expectedPinHash };
   let authority: boolean | undefined;
   const hasAuthority = async () => (authority ??= await options.checkAuthority());
 
@@ -114,13 +121,23 @@ export const writeProfileGuarded = async (
 
     const touchesLimits = PARENTAL_FIELDS.some((key) => next[key] !== undefined);
     if (!touchesLimits) {
-      const profile = await client.profile.update({ where: { id: profileId }, data: next, select: PROFILE_VIEW_SELECT });
-      return { status: "ok", profile, skipped };
+      try {
+        const profile = await client.profile.update({
+          where: { id: profileId, ...pinUnchanged },
+          data: next,
+          select: PROFILE_VIEW_SELECT,
+        });
+        return { status: "ok", profile, skipped };
+      } catch (error) {
+        if (expectedPinHash === undefined || !isRecordNotFound(error)) throw error;
+        return { status: "conflict" };
+      }
     }
     try {
       const profile = await client.profile.update({
         where: {
           id: profileId,
+          ...pinUnchanged,
           isKidsProfile: current.isKidsProfile,
           maxRating: current.maxRating,
           allowUnrated: current.allowUnrated,

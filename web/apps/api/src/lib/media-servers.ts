@@ -14,11 +14,14 @@ import {
   updateConnectionState,
 } from "./connections.js";
 import { connectionKvKey } from "./profile-connections.js";
+import { decryptSecret, kvSecretContext } from "./secret-box.js";
+import { writeSecretKv } from "./secret-store.js";
 import { PLEX_PIN_KEY } from "./owner-keys.js";
 import { outboundScopeForProfile } from "./integration-owner.js";
 import { BlockedAddressError, type OutboundScope, guardedFetch, readBodyText } from "./ssrf.js";
 import { importTrackerItems, type ImportedWatch } from "./tracker-import.js";
 import { importPlaybackProgress, type PlaybackImportRow } from "./playback.js";
+import { stripTrailingSlashes } from "./strip-trailing-slashes.js";
 
 // Plex, Jellyfin and Emby sign-ins, as the TV app has them (app/.../data/
 // mediaserver): Plex through a plex.tv link code, Jellyfin and Emby with the
@@ -85,6 +88,12 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const PAGE_SIZE = 500;
 /** Items read per library pass, so a misbehaving server can't page forever. */
 const MAX_ITEMS = 50_000;
+/** Items one sync reads over all its libraries, and the bytes and time it may take for them. */
+const MAX_SYNC_ITEMS = 200_000;
+const MAX_SYNC_BYTES = 1024 * 1024 * 1024;
+const SYNC_TIMEOUT_MS = 30 * 60 * 1000;
+/** Longer than any id or title a server gives; a longer one is as good as none. */
+const MAX_FIELD_LENGTH = 500;
 const PLEX_TV = "https://plex.tv";
 const CLIENT_VERSION = "web";
 const IMDB_ID = /^tt\d+$/;
@@ -98,7 +107,49 @@ const deviceId = (profileId: string) =>
     .digest("hex")
     .slice(0, 32);
 
-const readJson = async (response: Response): Promise<unknown> => {
+/**
+ * What one sync may still read. The server is whoever the profile's owner says
+ * it is, so nothing it answers may decide how much memory this process uses.
+ */
+export class SyncBudget {
+  private items: number;
+  private bytes: number;
+  private readonly deadline: number;
+
+  constructor(limits: { items?: number; bytes?: number; timeoutMs?: number } = {}) {
+    this.items = limits.items ?? MAX_SYNC_ITEMS;
+    this.bytes = limits.bytes ?? MAX_SYNC_BYTES;
+    this.deadline = Date.now() + (limits.timeoutMs ?? SYNC_TIMEOUT_MS);
+  }
+
+  /** Whether the item allowance is used up, which ends the reading as the end of a library does. */
+  get itemsSpent(): boolean {
+    return this.items <= 0;
+  }
+
+  /** The items of one page that count: no more than were asked for, and than are left. */
+  takePage<T>(page: T[]): T[] {
+    const taken = page.slice(0, Math.min(PAGE_SIZE, this.items));
+    this.items -= taken.length;
+    return taken;
+  }
+
+  countBytes(bytes: number): void {
+    this.bytes -= bytes;
+    if (this.bytes < 0) throw new MediaServerError("The server's answers are too large to sync");
+  }
+
+  checkTime(): void {
+    if (Date.now() > this.deadline) throw new MediaServerError("The server took too long to answer", "unreachable");
+  }
+}
+
+/** A field of a server's answer, or undefined when it isn't of the type or size it should be. */
+const shortText = (value: unknown): string | undefined =>
+  typeof value === "number" ? String(value) : typeof value === "string" && value.length <= MAX_FIELD_LENGTH ? value : undefined;
+const numberOf = (value: unknown): number | undefined => (typeof value === "number" ? value : undefined);
+
+const readJson = async (response: Response, budget?: SyncBudget): Promise<unknown> => {
   let text: string;
   try {
     text = await readBodyText(response);
@@ -106,6 +157,7 @@ const readJson = async (response: Response): Promise<unknown> => {
     // Includes a body past the size limit, on the wire or once decompressed.
     throw new MediaServerError("Couldn't read the server's answer", "unreachable");
   }
+  budget?.countBytes(text.length);
   if (!text) return null;
   try {
     return JSON.parse(text);
@@ -151,7 +203,7 @@ const serverFetch = async (
 };
 
 const withQuery = (base: string, path: string, query: Record<string, string | undefined> = {}) => {
-  const url = new URL(base.replace(/\/+$/, "") + path);
+  const url = new URL(stripTrailingSlashes(base) + path);
   for (const [key, value] of Object.entries(query)) if (value !== undefined) url.searchParams.set(key, value);
   return url.toString();
 };
@@ -203,7 +255,8 @@ const readPlexPin = async (profileId: string): Promise<StoredPlexPin | null> => 
   const row = await prisma.kV.findUnique({ where: { key: plexPinKey(profileId) } });
   if (!row) return null;
   try {
-    return JSON.parse(row.value) as StoredPlexPin;
+    // Null when the encryption key changed meanwhile: as good as no code.
+    return JSON.parse(decryptSecret(kvSecretContext(row.key), row.value) ?? "null") as StoredPlexPin | null;
   } catch {
     return null;
   }
@@ -234,12 +287,8 @@ export const startPlexLink = async (profileId: string): Promise<PlexLink> => {
     code: pin.code,
     expiresAt: new Date(Date.now() + (pin.expiresIn ?? 900) * 1000).toISOString(),
   };
-  const now = new Date();
-  await prisma.kV.upsert({
-    where: { key: plexPinKey(profileId) },
-    create: { key: plexPinKey(profileId), value: JSON.stringify(stored), updatedAt: now },
-    update: { value: JSON.stringify(stored), updatedAt: now },
-  });
+  // Encrypted: until it expires, the code collects the account's token.
+  await writeSecretKv(plexPinKey(profileId), JSON.stringify(stored));
   return publicPlexLink(stored);
 };
 
@@ -264,7 +313,7 @@ const reachablePlexAddress = async (profileId: string, scope: OutboundScope, ser
     (a, b) => Number(!a.local) - Number(!b.local) || Number(!!a.relay) - Number(!!b.relay)
   );
   for (const connection of ordered) {
-    const address = connection.uri?.replace(/\/+$/, "");
+    const address = stripTrailingSlashes(connection.uri ?? "");
     if (!address) continue;
     try {
       const response = await serverFetch(scope, `${address}/identity`, { headers: plexHeaders(profileId, token) });
@@ -393,7 +442,7 @@ export const normalizeServerAddress = (input: string): string | null => {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   if (url.username || url.password) return null;
-  const path = url.pathname.replace(/\/+$/, "").replace(/\/emby$/i, "");
+  const path = stripTrailingSlashes(url.pathname).replace(/\/emby$/i, "");
   return `${url.protocol}//${url.host}${path}`;
 };
 
@@ -477,35 +526,54 @@ type ServerTitle = {
 
 const imdbFromPlexGuids = (guids: { id?: string }[] | undefined, guid?: string): string | null => {
   for (const value of [...(guids ?? []).map((entry) => entry.id), guid]) {
-    const match = value?.match(/(?:^|\.)imdb:\/\/(tt\d+)/i);
+    const match = shortText(value)?.match(/(?:^|\.)imdb:\/\/(tt\d+)/i);
     if (match?.[1]) return match[1];
   }
   return null;
 };
 
 type PlexItem = {
-  ratingKey?: string;
-  guid?: string;
+  ratingKey?: string | undefined;
+  /** Read from the guids as the page arrives (`trimPlexItem`). */
+  imdbId?: string | null;
+  guid?: string | undefined;
   Guid?: { id?: string }[];
-  title?: string;
-  grandparentTitle?: string;
-  grandparentRatingKey?: string;
-  parentIndex?: number;
-  index?: number;
-  viewCount?: number;
-  lastViewedAt?: number;
-  viewOffset?: number;
-  duration?: number;
+  title?: string | undefined;
+  grandparentTitle?: string | undefined;
+  grandparentRatingKey?: string | undefined;
+  parentIndex?: number | undefined;
+  index?: number | undefined;
+  viewCount?: number | undefined;
+  lastViewedAt?: number | undefined;
+  viewOffset?: number | undefined;
+  duration?: number | undefined;
 };
+
+/** Only what a sync uses: the page's own objects, with all else the server put in them, are let go. */
+const trimPlexItem = (item: PlexItem): PlexItem => ({
+  ratingKey: shortText(item.ratingKey),
+  imdbId: imdbFromPlexGuids(item.Guid, item.guid),
+  title: shortText(item.title),
+  grandparentTitle: shortText(item.grandparentTitle),
+  grandparentRatingKey: shortText(item.grandparentRatingKey),
+  parentIndex: numberOf(item.parentIndex),
+  index: numberOf(item.index),
+  viewCount: numberOf(item.viewCount),
+  lastViewedAt: numberOf(item.lastViewedAt),
+  viewOffset: numberOf(item.viewOffset),
+  duration: numberOf(item.duration),
+});
 
 const plexItems = async (
   connection: ServerConnection,
   scope: OutboundScope,
+  budget: SyncBudget,
   path: string,
   query: Record<string, string>
 ): Promise<PlexItem[]> => {
   const items: PlexItem[] = [];
-  for (let start = 0; start < MAX_ITEMS; start += PAGE_SIZE) {
+  for (let start = 0; start < MAX_ITEMS && !budget.itemsSpent; start += PAGE_SIZE) {
+    budget.checkTime();
     const response = await serverFetch(
       scope,
       withQuery(connection.details.address, path, {
@@ -516,10 +584,10 @@ const plexItems = async (
       }),
       { headers: plexHeaders(connection.profileId, connection.credentials!.token) }
     );
-    const page = ((await readJson(response)) as { MediaContainer?: { Metadata?: PlexItem[]; totalSize?: number } } | null)
+    const page = ((await readJson(response, budget)) as { MediaContainer?: { Metadata?: PlexItem[]; totalSize?: number } } | null)
       ?.MediaContainer;
     const metadata = page?.Metadata ?? [];
-    items.push(...metadata);
+    items.push(...budget.takePage(metadata).map(trimPlexItem));
     if (metadata.length < PAGE_SIZE || (page?.totalSize !== undefined && start + PAGE_SIZE >= page.totalSize)) break;
   }
   return items;
@@ -555,24 +623,24 @@ const plexLibraries = async (
   );
 };
 
-const readPlex = async (connection: ServerConnection, scope: OutboundScope, libraries: MediaServerLibrary[]) => {
+const readPlex = async (connection: ServerConnection, scope: OutboundScope, budget: SyncBudget, libraries: MediaServerLibrary[]) => {
   const movies: ServerTitle[] = [];
   const episodes: ServerTitle[] = [];
   for (const library of libraries) {
     if (!library.selected) continue;
     const path = `/library/sections/${encodeURIComponent(library.id)}/all`;
     if (library.kind === "movies") {
-      for (const item of await plexItems(connection, scope, path, { type: "1" })) {
-        const imdbId = imdbFromPlexGuids(item.Guid, item.guid);
+      for (const item of await plexItems(connection, scope, budget, path, { type: "1" })) {
+        const { imdbId } = item;
         if (imdbId && item.ratingKey) movies.push(plexTitle(item, imdbId));
       }
     } else if (library.kind === "shows") {
       const shows = new Map<string, string>();
-      for (const show of await plexItems(connection, scope, path, { type: "2" })) {
-        const imdbId = imdbFromPlexGuids(show.Guid, show.guid);
+      for (const show of await plexItems(connection, scope, budget, path, { type: "2" })) {
+        const { imdbId } = show;
         if (imdbId && show.ratingKey) shows.set(show.ratingKey, imdbId);
       }
-      for (const item of await plexItems(connection, scope, path, { type: "4" })) {
+      for (const item of await plexItems(connection, scope, budget, path, { type: "4" })) {
         const imdbId = item.grandparentRatingKey ? shows.get(item.grandparentRatingKey) : undefined;
         if (!imdbId || !item.ratingKey || item.parentIndex === undefined || item.index === undefined) continue;
         episodes.push(plexTitle(item, imdbId, { season: item.parentIndex, episode: item.index, title: item.grandparentTitle }));
@@ -583,27 +651,49 @@ const readPlex = async (connection: ServerConnection, scope: OutboundScope, libr
 };
 
 type MediaBrowserItem = {
-  Id?: string;
-  Name?: string;
-  SeriesId?: string;
-  SeriesName?: string;
-  ParentIndexNumber?: number;
-  IndexNumber?: number;
-  RunTimeTicks?: number;
+  Id?: string | undefined;
+  /** Read from the provider ids as the page arrives (`trimMediaBrowserItem`). */
+  imdbId?: string | null;
+  Name?: string | undefined;
+  SeriesId?: string | undefined;
+  SeriesName?: string | undefined;
+  ParentIndexNumber?: number | undefined;
+  IndexNumber?: number | undefined;
+  RunTimeTicks?: number | undefined;
   ProviderIds?: Record<string, string>;
-  UserData?: { Played?: boolean; LastPlayedDate?: string; PlaybackPositionTicks?: number; PlayCount?: number };
+  UserData?: { Played?: boolean | undefined; LastPlayedDate?: string | undefined; PlaybackPositionTicks?: number | undefined; PlayCount?: number | undefined } | undefined;
 };
 
 const TICKS_PER_SECOND = 10_000_000;
 
 const imdbFromProviderIds = (ids: Record<string, string> | undefined): string | null => {
-  const value = Object.entries(ids ?? {}).find(([key]) => key.toLowerCase() === "imdb")?.[1]?.trim();
-  return value && IMDB_ID.test(value) ? value : null;
+  const value = Object.entries(ids ?? {}).find(([key]) => key.toLowerCase() === "imdb")?.[1];
+  const id = shortText(value)?.trim();
+  return id && IMDB_ID.test(id) ? id : null;
 };
+
+/** As `trimPlexItem`. */
+const trimMediaBrowserItem = (item: MediaBrowserItem): MediaBrowserItem => ({
+  Id: shortText(item.Id),
+  imdbId: imdbFromProviderIds(item.ProviderIds),
+  Name: shortText(item.Name),
+  SeriesId: shortText(item.SeriesId),
+  SeriesName: shortText(item.SeriesName),
+  ParentIndexNumber: numberOf(item.ParentIndexNumber),
+  IndexNumber: numberOf(item.IndexNumber),
+  RunTimeTicks: numberOf(item.RunTimeTicks),
+  UserData: item.UserData && {
+    Played: item.UserData.Played === true,
+    LastPlayedDate: shortText(item.UserData.LastPlayedDate),
+    PlaybackPositionTicks: numberOf(item.UserData.PlaybackPositionTicks),
+    PlayCount: numberOf(item.UserData.PlayCount),
+  },
+});
 
 const mediaBrowserItems = async (
   connection: ServerConnection,
   scope: OutboundScope,
+  budget: SyncBudget,
   provider: "jellyfin" | "emby",
   itemType: string,
   userData: boolean,
@@ -613,7 +703,8 @@ const mediaBrowserItems = async (
   const root = mediaBrowserApiRoot(provider, address);
   const path = provider === "emby" ? `/Users/${encodeURIComponent(userId)}/Items` : "/Items";
   const items: MediaBrowserItem[] = [];
-  for (let start = 0; start < MAX_ITEMS; start += PAGE_SIZE) {
+  for (let start = 0; start < MAX_ITEMS && !budget.itemsSpent; start += PAGE_SIZE) {
+    budget.checkTime();
     const response = await serverFetch(
       scope,
       withQuery(root, path, {
@@ -630,9 +721,9 @@ const mediaBrowserItems = async (
       }),
       { headers: mediaBrowserHeaders(provider, connection.profileId, connection.credentials!.token) }
     );
-    const page = (await readJson(response)) as { Items?: MediaBrowserItem[]; TotalRecordCount?: number } | null;
+    const page = (await readJson(response, budget)) as { Items?: MediaBrowserItem[]; TotalRecordCount?: number } | null;
     const batch = page?.Items ?? [];
-    items.push(...batch);
+    items.push(...budget.takePage(batch).map(trimMediaBrowserItem));
     if (batch.length < PAGE_SIZE || (page?.TotalRecordCount !== undefined && start + PAGE_SIZE >= page.TotalRecordCount)) break;
   }
   return items;
@@ -677,6 +768,7 @@ const mediaBrowserLibraries = async (
 const readMediaBrowser = async (
   connection: ServerConnection,
   scope: OutboundScope,
+  budget: SyncBudget,
   provider: "jellyfin" | "emby",
   libraries: MediaServerLibrary[]
 ) => {
@@ -687,18 +779,20 @@ const readMediaBrowser = async (
     : libraries.filter((library) => library.selected).map((library) => library.id);
   const read = async (itemType: string, userData: boolean) => {
     const items: MediaBrowserItem[] = [];
-    for (const parentId of parents) items.push(...(await mediaBrowserItems(connection, scope, provider, itemType, userData, parentId)));
+    for (const parentId of parents) {
+      for (const item of await mediaBrowserItems(connection, scope, budget, provider, itemType, userData, parentId)) items.push(item);
+    }
     return items;
   };
 
   const movies: ServerTitle[] = [];
   for (const item of await read("Movie", true)) {
-    const imdbId = imdbFromProviderIds(item.ProviderIds);
+    const { imdbId } = item;
     if (imdbId && item.Id) movies.push(mediaBrowserTitle(item, imdbId));
   }
   const series = new Map<string, string>();
   for (const item of await read("Series", false)) {
-    const imdbId = imdbFromProviderIds(item.ProviderIds);
+    const { imdbId } = item;
     if (imdbId && item.Id) series.set(item.Id, imdbId);
   }
   const episodes: ServerTitle[] = [];
@@ -792,12 +886,24 @@ export const projectServerTitles = (titles: { movies: ServerTitle[]; episodes: S
 
 export type MediaServerSyncSummary = { movies: number; episodes: number; resumePoints: number; skipped: number };
 
+/** Each connection's running sync, which a second one asked for meanwhile shares. */
+const syncsInFlight = new Map<string, Promise<MediaServerSyncSummary>>();
+
 /**
  * Reads one server into its profile: what the user watched there as plays
  * (deduped against what the profile already has), where they stopped as
  * resume points (only ever forward), and an index for marking plays later.
  */
-export const syncMediaServer = async (connection: ServerConnection, logger: FastifyBaseLogger): Promise<MediaServerSyncSummary> => {
+export const syncMediaServer = (connection: ServerConnection, logger: FastifyBaseLogger): Promise<MediaServerSyncSummary> => {
+  const running = syncsInFlight.get(connection.id);
+  if (running) return running;
+  const run = syncMediaServerOnce(connection, logger).finally(() => syncsInFlight.delete(connection.id));
+  syncsInFlight.set(connection.id, run);
+  return run;
+};
+
+const syncMediaServerOnce = async (connection: ServerConnection, logger: FastifyBaseLogger): Promise<MediaServerSyncSummary> => {
+  const budget = new SyncBudget();
   if (!connection.credentials) throw new MediaServerError("The stored sign-in can't be read; sign in again", "auth");
   const scope = await outboundScopeForProfile(connection.profileId);
   const provider = connection.provider as MediaServerProvider;
@@ -818,8 +924,9 @@ export const syncMediaServer = async (connection: ServerConnection, logger: Fast
   const reading = libraries.filter((library) => library.selected).map((library) => library.id);
   const titles =
     provider === "plex"
-      ? await readPlex(connection, scope, libraries)
-      : await readMediaBrowser(connection, scope, provider, libraries);
+      ? await readPlex(connection, scope, budget, libraries)
+      : await readMediaBrowser(connection, scope, budget, provider, libraries);
+  if (budget.itemsSpent) logger.warn({ provider, limit: MAX_SYNC_ITEMS }, "A media server holds more items than one sync reads; the rest were left out");
   const syncedAt = new Date();
   const { watches, resume, state } = projectServerTitles(titles, syncedAt);
 

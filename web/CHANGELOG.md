@@ -17,6 +17,23 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Discover, Lists and TV open sooner on a slow phone.** Each page is a few larger files instead of up to twenty-two small ones, and the Shelf's code no longer downloads before every other page.
 - **Discover draws its lead before the rows under it.** The rows' posters used to load first and hold up the lead's picture.
 - **A library of up to 240 titles draws faster.** The Shelf draws the rows near the screen first and the rest a moment later.
+- **Very long, thin pictures are refused as Home folder covers.** The page asks for a crop first.
+
+### Security
+
+- **A password reset stops the account's links too.** Stremio addon and calendar addresses, shared list and setup links, the media server webhook key and unused invites used to go on working. Changing your own password, or signing out everywhere else, offers the same as a choice.
+- **Setting or changing a PIN stops the profile's Stremio addon and calendar addresses.** Both open without the PIN, so one copied earlier read past it. Get new ones in Settings.
+- **Access tokens and TVs can no longer read or make those addresses,** which would have gone on working after the token or TV was removed. An admin's unused invites end when the role is handed on.
+- **One account can no longer rename a title for everyone.** A name sent with a list add or a sync only fills in a missing one, and the Stremio catalogs use TMDB's name when there is one.
+- **One signed-in account can no longer stall or crash the server for everyone** with a crafted cover picture, an oversized answer from its own AI or image provider, or a very long address. Pictures, provider answers and addresses now have limits that hold before the work starts. Anyone who lets others sign in should update.
+- **Large imports, exports and syncs no longer hold up everyone else.** An account runs two imports or exports at a time and the server four; Trakt and media server syncs no longer pile up; and a long season, a long history or a file full of blank lines is handled in small steps or refused early. Notes on ratings are limited to 2,000 characters, and longer ones in a backup are cut to that.
+- **One Stremio user opening long shows can't shut the others out.** The addon keeps each show's episode list for half an hour and limits how fast it asks for more.
+- **Home folder covers take JPEG, PNG, WebP, AVIF and GIF only.** An SVG used to be drawn on the server, which had no limit on how long that took.
+- **A password reset now ends every way into the account but its TVs.** Access tokens, a single sign-on link and unfinished TV pairings used to survive it. Changing your own password, or signing out everywhere else, also deletes your access tokens unless you untick it.
+- **Guesses sent all at once no longer get around the limits.** Passwords, PINs, two-factor codes, help codes and setup codes are counted before they are checked, two-factor codes per account as well as per address, and IPv6 addresses by network. Wrong PINs that lock a profile show in Recent activity.
+- **Removing an account asks for the admin's password,** and every action on someone else's account asks for a code too when the admin has two-factor sign-in on.
+- **A profile's PIN holds in more places.** A helper on a profile that shares the main profile's addons is kept out of them when the main profile has a PIN, setup links made from those addons are hidden, and changing the AI provider takes a profile opened with its PIN when one has one. Setting a PIN ends help on that profile.
+- **Saved keys stay on the server.** AI provider keys in other headers or in the address are masked, a notification channel's token isn't sent to a new address, and a read-only access token can no longer connect a Trakt account.
 
 ## [2.0.0-beta.8] - 2026-12-27
 
@@ -55,6 +72,12 @@ No website changes. Released with the TV app.
 - **One person's wrong passwords no longer lock everyone out.** On an install without a reverse proxy the API saw every browser as the `web` container, so five wrong guesses for an account locked it for the whole household, for up to an hour. The API and add-on now trust that container by name (`TRUST_PROXY` defaults to `web`, and takes container names); an existing `TRUST_PROXY` works as before. Take the new `docker-compose.yml` to get this.
 - **A helper no longer sees the addresses in a profile's TV settings.** Live TV guide links, favourite channels and a custom poster link can hold a login or an addon's key. They are now left out of what a helper is sent, and stay as they are when the helper saves or copies their setup. They are also left out of a setup you share, so a friend sets their own.
 - **Push notifications can't be pointed at your home network.** The server checked a browser's push address only when it was saved; it now checks it again for each send and connects only to public addresses.
+- **TV settings and Home folders are now encrypted in the database.** They can hold live TV logins, poster service keys and addon addresses. Rows already there are encrypted at the next start; an older version can't read them after that, so back up the database first if you might go back. If the encryption key is lost, `fetch forget-unreadable` clears what can't be read and your TVs send their copies again.
+- **Exported files no longer hold addresses that can carry a key.** Live TV guide links, custom poster links and the addon addresses inside Home folders are left out, so set those again after importing into a new install. Delete old export files you don't need.
+- **Signing in a TV no longer relies on trusting watchfetch.tv.** The code on the TV now ends in four characters that only the TV and your website know, and the TV shows your website's address and asks before it signs in. Update the TV app to get this; an older one shows eight characters and still works, once you tell the website that is all it shows.
+- **Signing in a TV and making an access token now ask for your password.** Both keep working after a browser is signed out, so one left open was enough to make them.
+- **Sharing your setup no longer offers your own Fetch addon.** It is your lists and watch history, so anyone you sent it to could read them. If you ticked it in a link before, choose "Change this profile's addon URL" in Settings → Stremio addon.
+- **Private picture links stay private.** An addon's logo is encrypted like its address, and a custom poster link sent with an approved title or a rating is no longer kept.
 - **The images are built with a fixed Corepack version** instead of whichever was newest that day.
 
 ### Fixed

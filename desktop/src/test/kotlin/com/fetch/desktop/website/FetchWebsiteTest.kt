@@ -4,7 +4,11 @@ import com.fetch.tv.data.website.api.FetchWebsiteClient
 import com.fetch.tv.data.website.api.WebsiteProfile
 import com.fetch.tv.data.website.api.WebsiteSession
 import com.fetch.desktop.tracking.FakeHttp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -110,7 +114,15 @@ class FetchWebsiteTest {
         }
         val website = FetchWebsiteState(tempStore(), fake.client)
 
-        website.pairViaHub(deviceName = "Fetch Desktop")
+        val pairing = launch(Dispatchers.Default) { website.pairViaHub(deviceName = "Fetch Desktop") }
+        withTimeout(10_000) { while (website.pairing !is WebsitePairing.ConfirmAddress) delay(20) }
+        // Shown first, and nothing sent there until it's accepted.
+        assertEquals(WebsitePairing.ConfirmAddress("https://fetch.home.example/api"), website.pairing)
+        assertTrue(fake.sent.none { it.request.url.host == "fetch.home.example" })
+        website.acceptWebsite("https://other.example/api")
+        assertEquals(WebsitePairing.ConfirmAddress("https://fetch.home.example/api"), website.pairing)
+        website.acceptWebsite("https://fetch.home.example/api")
+        pairing.join()
 
         assertEquals(WebsitePairing.Paired("Desk"), website.pairing)
         assertEquals(WebsiteSession("https://fetch.home.example/api", "tok", "Desk"), website.session)
@@ -119,6 +131,9 @@ class FetchWebsiteTest {
         // The hub got the hash of the secret the website was then polled with, never the secret.
         assertTrue(startBody.contains(com.fetch.tv.data.website.FetchPairingHub.hash(handoff)))
         assertFalse(startBody.contains(handoff))
+        val check = fake.sent.first { it.request.url.host == "fetch.home.example" }.request.header("x-pairing-check")!!
+        assertEquals(4, check.length)
+        assertTrue(fake.sent.filter { it.request.url.host == "watchfetch.tv" }.none { "${it.request.url} ${it.request.headers} ${it.body}".contains(check) })
         assertEquals("hub-secret", fake.sent.first { it.request.url.encodedPath.endsWith("hub/pair/poll") }.request.header("x-pairing-secret"))
     }
 

@@ -1,4 +1,5 @@
 import { ListKind, MetadataType } from "@prisma/client";
+import { mayHoldLinks } from "../lib/account-links.js";
 import { STREAMING_PROVIDERS } from "../tmdb.js";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { accountScope } from "../lib/request-auth.js";
@@ -194,8 +195,11 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
     ]);
     const generation = keyRow?.stremioKeyGeneration ?? 0;
     // The manifest URL carries this profile's addon secret, so it can only be
-    // handed out from a route that already knows who is asking.
-    const urls = stremioManifestFor(profileId, generation, FETCH_API_PUBLIC);
+    // handed out from a route that already knows who is asking, and not to a
+    // caller it would outlive.
+    const urls = mayHoldLinks(request)
+      ? stremioManifestFor(profileId, generation, FETCH_API_PUBLIC)
+      : { stremioManifestPath: null, stremioManifestUrl: null, stremioProfileKey: null };
     return {
       config,
       // Labelled here rather than in the Settings picker: a fourth copy of the
@@ -232,7 +236,8 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
     });
     const validListIds = new Set(userLists.map((l) => l.id));
 
-    const enabled = (body.enabledCatalogs as unknown[]).filter((c): c is string => {
+    // Each once, so what is stored is at most the known catalogs and the profile's own lists.
+    const enabled = [...new Set(body.enabledCatalogs as unknown[])].filter((c): c is string => {
       if (typeof c !== "string") return false;
       if (ALL_ADDON_CATALOGS.includes(c)) return true;
       const listId = parseListCatalogId(c);

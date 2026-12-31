@@ -55,7 +55,8 @@ class LiteralsTest(unittest.TestCase):
     def test_an_address_in_a_literal_is_not_a_comment(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "View.swift"), "w") as f:
-                f.write('Text("Starts with http:// or https://.")\nText("Play") // Text("Commented")\n')
+                f.write('Text("Starts with http:// or https://.")\nText("Play") // Text("Commented")\n'
+                        'case 1:// Text("Commented too")\n')
             self.assertEqual({"Starts with http:// or https://.", "Play"}, m.swift_literals(d))
 
     def test_kotlin_templates_are_skipped(self):

@@ -4667,16 +4667,19 @@ class FetchKit internal constructor(
         require(isWebAddress(address)) { "The address must start with http:// or https://." }
         fun full(rules: StreamBadgeRules) = rules.imports.size >= STREAM_BADGE_IMPORT_LIMIT && !rules.hasPack(address)
         require(!full(badgeSettings().rules)) { BADGE_PACKS_FULL }
+        // The profile that asked, though another may be open once the pack has been read.
+        val slot = currentSlot
         val import = readBadgePack(address)
         // Again on the settings as they are now: another device may have added one meanwhile.
-        editBadgePacks { rules -> require(!full(rules)) { BADGE_PACKS_FULL }; rules.upsert(import) }
+        editBadgePacks(slot) { rules -> require(!full(rules)) { BADGE_PACKS_FULL }; rules.upsert(import) }
     }
 
     /** Reads the pack at [url] again, keeping the old badges when that fails. One removed meanwhile stays removed. */
     fun updateBadgePack(url: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
         require(isWebAddress(url)) { BADGE_PACK_UNREADABLE }
+        val slot = currentSlot
         val import = readBadgePack(url)
-        editBadgePacks { rules ->
+        editBadgePacks(slot) { rules ->
             val kept = rules.imports.firstOrNull { it.sourceUrl.equals(url, ignoreCase = true) }
             if (kept == null) rules else rules.upsert(import, activate = kept.isActive)
         }
@@ -4694,8 +4697,8 @@ class FetchKit internal constructor(
 
     private fun StreamBadgeRules.hasPack(url: String) = imports.any { it.sourceUrl.equals(url, ignoreCase = true) }
 
-    private suspend fun editBadgePacks(edit: (StreamBadgeRules) -> StreamBadgeRules): Boolean =
-        editSynced { settings -> SyncedStreamBadges.with(settings, edit(SyncedStreamBadges.from(settings).rules)) }
+    private suspend fun editBadgePacks(slot: Int = currentSlot, edit: (StreamBadgeRules) -> StreamBadgeRules): Boolean =
+        editSynced(slot) { settings -> SyncedStreamBadges.with(settings, edit(SyncedStreamBadges.from(settings).rules)) }
 
     /** The pack at [url]; anything that goes wrong is one of the page's messages. */
     private suspend fun readBadgePack(url: String): StreamBadgeImport {
@@ -4887,8 +4890,8 @@ class FetchKit internal constructor(
         editSynced { SyncedSettingRows.withMdbListRatingMoved(it, provider, by) }
     }
 
-    private suspend fun editSynced(edit: (JsonObject) -> JsonObject): Boolean =
-        if (account.isPaired) account.editSettings(currentSlot, edit) else deviceSettings.edit(currentSlot, edit)
+    private suspend fun editSynced(slot: Int = currentSlot, edit: (JsonObject) -> JsonObject): Boolean =
+        if (account.isPaired) account.editSettings(slot, edit) else deviceSettings.edit(slot, edit)
 
     // --- API keys (TMDB, MDBList, Anime Skip) ---
 

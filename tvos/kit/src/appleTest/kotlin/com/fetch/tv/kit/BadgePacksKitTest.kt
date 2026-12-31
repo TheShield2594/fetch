@@ -11,6 +11,7 @@ import com.fetch.tv.data.remote.addon.AddonTransport
 import com.fetch.tv.data.remote.http.HttpRequest
 import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.remote.http.HttpTransport
+import com.fetch.tv.data.website.device.DeviceFiles
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.serialization.json.Json
@@ -32,9 +33,11 @@ class BadgePacksKitTest {
         var version = 1
         /** What another device saves just before this one's next save. */
         var otherDevice: JsonObject? = null
+        /** Run while a pack is being read. */
+        var whileReading: () -> Unit = {}
 
         override suspend fun execute(request: HttpRequest): HttpResponse {
-            packs[request.url]?.let { return HttpResponse(200, it) }
+            packs[request.url]?.let { whileReading(); return HttpResponse(200, it) }
             val path = request.url.removePrefix("https://fetch.example.com/api").substringBefore('?')
             if (path == "/profiles/p1/settings/tv" && request.method == "PUT") {
                 otherDevice?.let {
@@ -47,10 +50,13 @@ class BadgePacksKitTest {
                 version++
             }
             return when (path) {
-                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"}]}""")
+                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"},{"slot":2,"id":"p2","name":"Kim"}]}""")
                 "/profiles/p1/addons" -> HttpResponse(200, """{"addons":[],"updatedAt":"x","version":2}""")
                 "/profiles/p1/home-layout" -> HttpResponse(200, """{"rows":[],"version":0}""")
                 "/profiles/p1/settings/tv" -> HttpResponse(200, """{"settings":$settings,"version":$version}""")
+                "/profiles/p2/addons" -> HttpResponse(200, """{"addons":[],"updatedAt":"x","version":2}""")
+                "/profiles/p2/home-layout" -> HttpResponse(200, """{"rows":[],"version":0}""")
+                "/profiles/p2/settings/tv" -> if (request.method == "PUT") error("saved to the wrong profile") else HttpResponse(200, """{"settings":{},"version":1}""")
                 "/devices/me/report" -> HttpResponse(200, "{}")
                 else -> HttpResponse(404, """{"error":"not found"}""")
             }
@@ -158,6 +164,28 @@ class BadgePacksKitTest {
         web.otherDevice = SyncedStreamBadges.with(JsonObject(emptyMap()), StreamBadgeRules((1..3).map { import("pasted:pack-$it") }))
         assertEquals(FetchKit.BADGE_PACKS_FULL, run(scope) { kit.addBadgePack(url("mine"), it) }.second)
         assertEquals(3, SyncedStreamBadges.from(web.settings).rules.imports.size)
+    }
+
+    @Test
+    fun `a pack read while another profile opens is saved to the profile that asked`() {
+        val scope = TestScope()
+        val web = Web(mutableMapOf(url("a") to pack("A1")))
+        val kit = kit(scope, web, paired = true)
+        web.whileReading = { assertTrue(kit.openProfile(2)) }
+        assertEquals(saved, run(scope) { kit.addBadgePack(url("a"), it) })
+        assertEquals(2, kit.currentSlot)
+        assertTrue(kit.badgePacks().isEmpty())
+        assertEquals(listOf(url("a")), SyncedStreamBadges.from(web.settings).rules.imports.map { it.sourceUrl })
+    }
+
+    @Test
+    fun `settings the Apple TV could not keep are not said to be saved`() {
+        val full = object : DeviceFiles {
+            override fun read(path: String): String? = null
+            override fun write(path: String, text: String?) = Unit
+        }
+        assertFalse(DeviceSettingsStore(full).edit(1) { it })
+        assertTrue(DeviceSettingsStore(MemoryFiles()).edit(1) { it })
     }
 
     @Test

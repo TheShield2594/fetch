@@ -873,6 +873,43 @@ describe("ShelfPage", () => {
       expect(await screen.findByText("Understudy")).toBeInTheDocument();
     });
 
+    it("doesn't wait for the library because the last watch couldn't be read", async () => {
+      getAllListItems.mockReturnValue(new Promise(() => {}));
+      getWatchHistory.mockRejectedValue(new Error("nope"));
+      // Answered after the history has failed.
+      getPlayback.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return { playback: [paused()] };
+      });
+      renderShelf();
+      expect(await screen.findByText("Understudy")).toBeInTheDocument();
+      expect(screen.getByText("Loading your library…")).toBeInTheDocument();
+    });
+
+    it("changes only with the whole load once the page has been drawn", async () => {
+      getListItems.mockResolvedValue({ items: [item("tt2", "Nightjar")] });
+      getPlayback.mockResolvedValueOnce({ playback: [paused()] });
+      renderShelf();
+      await screen.findByText("Nightjar");
+      expect(screen.getByText("Understudy")).toBeInTheDocument();
+
+      let answer!: (value: { items: ListItemWithMeta[] }) => void;
+      getAllListItems.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      let pulled: Promise<unknown> | void;
+      await act(async () => {
+        pulled = currentRefresh()?.();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(getPlayback).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("Understudy")).toBeInTheDocument();
+
+      await act(async () => {
+        answer({ items: [item("tt2", "Nightjar")] });
+        await pulled;
+      });
+      expect(screen.queryByText("Understudy")).toBeNull();
+    });
+
     it("stays, with the error, when the library then fails, and says nothing about an empty one", async () => {
       let fail!: (error: Error) => void;
       getAllListItems.mockReturnValue(new Promise((_, reject) => (fail = reject)));

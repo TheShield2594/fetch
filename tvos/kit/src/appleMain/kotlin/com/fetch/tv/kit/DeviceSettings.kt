@@ -28,10 +28,11 @@ internal class DeviceSettingsStore(private val files: DeviceFiles) {
         }
     }
 
+    /** Changes [slot]'s settings; false when the Apple TV didn't keep them (no space left). */
     fun edit(slot: Int, change: (JsonObject) -> JsonObject): Boolean {
-        val changed = change(read(slot) ?: JsonObject(emptyMap()))
-        files.write(path(slot), changed.toString())
-        return true
+        val changed = change(read(slot) ?: JsonObject(emptyMap())).toString()
+        files.write(path(slot), changed)
+        return files.read(path(slot)) == changed
     }
 
     private fun path(slot: Int) = DeviceProfile.folderOf(slot) + FILE

@@ -412,6 +412,8 @@ export function ShelfPage() {
   // Counts the watch-state changes made here, so a full load that began before
   // one doesn't put its older answer back over it.
   const watchWrites = useRef(0);
+  // Whether anything is on the page yet, from the cache or a load.
+  const shown = useRef(hadLibrary);
   const load = useCallback(async () => {
     loadAbortRef.current?.abort();
     const controller = new AbortController();
@@ -436,6 +438,7 @@ export function ShelfPage() {
           failed.push(key);
           return fallback;
         });
+      const upNextKeys: AnyCacheKey[] = [PROGRESS_CACHE_KEY, CHECKIN_CACHE_KEY, PLAYBACK_CACHE_KEY];
       const upNext = Promise.all([
         optional(PROGRESS_CACHE_KEY, api.getSeriesProgress(signal), [] as SeriesProgress[]),
         optional(CHECKIN_CACHE_KEY, api.getCheckin(signal), { checkin: null }),
@@ -444,10 +447,11 @@ export function ShelfPage() {
       // On an empty page Up next is drawn as soon as its own three questions
       // are answered, all of them, rather than after the library (#1735). Over
       // anything already shown it waits for the rest, as it does when one failed.
-      if (!hadLibrary) {
+      if (!shown.current) {
         void upNext.then(([progressRes, checkinRes, playbackRes]) => {
           if (loadAbortRef.current !== controller || signal.aborted) return;
-          if (failed.length > 0 || watchWrites.current !== writesBefore) return;
+          if (failed.some((key) => upNextKeys.includes(key)) || watchWrites.current !== writesBefore) return;
+          shown.current = true;
           setProgress(progressRes ?? []);
           setCheckin(checkinRes.checkin);
           setPlayback(playbackRes.playback ?? []);
@@ -487,6 +491,7 @@ export function ShelfPage() {
         if (watchStateHolds || key === SHELF_ITEMS_CACHE_KEY) invalidate(key);
       }
       setLoaded(true);
+      shown.current = true;
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       if (loadAbortRef.current !== controller) return;
@@ -494,7 +499,7 @@ export function ShelfPage() {
     } finally {
       if (loadAbortRef.current === controller) setLoading(false);
     }
-  }, [hadLibrary, setItems, setLists, setProgress, setPlayback, setCheckin, setLastEvent, setWatchedTitles]);
+  }, [setItems, setLists, setProgress, setPlayback, setCheckin, setLastEvent, setWatchedTitles]);
 
   useEffect(() => {
     if (allFresh(OPENING_LOAD_KEYS)) return;

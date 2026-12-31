@@ -611,6 +611,20 @@ describe("stremio routes — the addon URL is gated by a per-profile secret", ()
     expect((await app.inject({ method: "GET", url })).json().metas).not.toContainEqual({ id: "tt0113277" });
   });
 
+  it("doesn't serve, or pay to make, a catalog the profile has turned off", async () => {
+    const app = await buildApp();
+    const url = `/addon/stremio/${await secretFor(PROFILE_ID)}/catalog/movie/fetch-ai-movie.json`;
+    aiConfigured.value = true;
+    aiPicks.mockClear();
+    aiPicks.mockResolvedValue({ metas: [{ id: "tt0113277" }] });
+    expect((await app.inject({ method: "GET", url })).statusCode).toBe(404);
+    expect(aiPicks).not.toHaveBeenCalled();
+
+    prismaMock.kV.findUnique.mockResolvedValue({ value: JSON.stringify({ enabledCatalogs: ["fetch-ai-movie"] }) });
+    expect((await app.inject({ method: "GET", url })).json().metas).toMatchObject([{ id: "tt0113277" }]);
+    aiConfigured.value = false;
+  });
+
   it("only serves a custom list catalog to the profile that owns the list", async () => {
     const app = await buildApp();
     const secret = await secretFor(PROFILE_ID);

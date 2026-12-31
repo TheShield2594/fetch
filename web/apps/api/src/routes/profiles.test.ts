@@ -342,22 +342,21 @@ describe("profiles routes", () => {
       prismaMock.profile.findUnique.mockResolvedValue({ id: PROFILE_ID, name: "Alice", pinHash: hashPin("4321") });
 
       // Simulate the KV row state machine across repeated failures.
-      let kvState: { count: number; lockedUntil: string; lockouts?: number } | null = null;
+      const kv = new Map<string, { count: number; lockedUntil: string; lockouts?: number }>();
+      const rowFor = async ({ where }: { where: { key: string } }) =>
+        kv.has(where.key) ? { value: JSON.stringify(kv.get(where.key)), updatedAt: new Date() } : null;
       const txObj = {
         $executeRaw: vi.fn(),
         kV: {
-          findUnique: vi.fn(async () => (kvState ? { value: JSON.stringify(kvState), updatedAt: new Date() } : null)),
-          upsert: vi.fn(async ({ create, update }: { create?: { value: string }; update?: { value: string } }) => {
-            const value = update?.value ?? create?.value;
-            if (value) kvState = JSON.parse(value);
+          findUnique: vi.fn(rowFor),
+          upsert: vi.fn(async ({ where, update }: { where: { key: string }; update: { value: string } }) => {
+            kv.set(where.key, JSON.parse(update.value));
             return {};
           }),
         },
       };
       prismaMock.$transaction.mockImplementation(async (callback: (tx: typeof txObj) => unknown) => callback(txObj));
-      prismaMock.kV.findUnique.mockImplementation(async () =>
-        kvState ? { value: JSON.stringify(kvState), updatedAt: new Date() } : null
-      );
+      prismaMock.kV.findUnique.mockImplementation(rowFor);
 
       const app = await buildApp();
 
@@ -370,8 +369,10 @@ describe("profiles routes", () => {
         expect(response.statusCode).toBe(401);
       }
 
-      expect(kvState).not.toBeNull();
-      expect(kvState!.lockedUntil).not.toBe("");
+      // Five from this caller lock it; the profile itself has more to go.
+      const callerKey = [...kv.keys()].find((key) => key.startsWith(`pinattempts:${PROFILE_ID}:`));
+      expect(kv.get(callerKey!)!.lockedUntil).not.toBe("");
+      expect(kv.get(`pinattempts:${PROFILE_ID}`)).toMatchObject({ count: 5, lockedUntil: "" });
 
       const lockedResponse = await app.inject({
         method: "POST",

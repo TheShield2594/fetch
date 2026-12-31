@@ -39,6 +39,31 @@ export const nextGeneration = (generation: number | null | undefined): number =>
 /** The generation for a link turned off. */
 export const retiredGeneration = (generation: number): number => -Math.abs(generation);
 
+/**
+ * Turns a link on or off, or replaces it. `write` changes the number only where
+ * it is still `from`, so of two requests at once neither undoes the other nor
+ * brings an old link back: the second reads what the first made. Returns the
+ * number stored, or null when there is no row.
+ */
+export const changeGeneration = async (
+  read: () => Promise<{ generation: number | null } | null>,
+  change: (generation: number | null) => number | null,
+  write: (from: number | null, to: number) => Promise<{ count: number }>
+): Promise<number | null> => {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await read();
+    if (!row) return null;
+    const to = change(row.generation);
+    if (to === row.generation || to === null) return row.generation;
+    if ((await write(row.generation, to)).count > 0) return to;
+  }
+  throw new Error("The link kept changing");
+};
+
+/** What {@link changeGeneration} makes of a link being turned off. */
+export const offGeneration = (generation: number | null): number | null =>
+  isLiveGeneration(generation) ? retiredGeneration(generation) : generation;
+
 /** Whether `candidate` is the current key for this link. False while the link is off. */
 export const shareKeyMatches = (
   candidate: unknown,

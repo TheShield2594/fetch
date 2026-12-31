@@ -1,6 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import * as client from "openid-client";
 import { prisma } from "./prisma.js";
+import { endSessions } from "./sessions.js";
 
 /**
  * Optional single sign-on with an OpenID Connect provider (#645): Authelia,
@@ -370,8 +372,10 @@ export const linkedIdentity = async (accountId: string): Promise<LinkedIdentity 
   };
 };
 
-/** The account an identity is linked to, noting that it was used. */
-export const accountForIdentity = async (identity: OidcIdentityClaims): Promise<string | null> => {
+/** The account an identity is linked to and the link itself, noting that it was used. */
+export const accountForIdentity = async (
+  identity: OidcIdentityClaims
+): Promise<{ accountId: string; identityId: string } | null> => {
   const row = await prisma.oidcIdentity.findUnique({
     where: { issuer_subject: { issuer: identity.issuer, subject: identity.subject } },
     select: { id: true, accountId: true },
@@ -380,7 +384,7 @@ export const accountForIdentity = async (identity: OidcIdentityClaims): Promise<
   await prisma.oidcIdentity
     .update({ where: { id: row.id }, data: { lastUsedAt: new Date(), ...(identity.label ? { label: identity.label } : {}) } })
     .catch(() => undefined);
-  return row.accountId;
+  return { accountId: row.accountId, identityId: row.id };
 };
 
 /**
@@ -391,6 +395,10 @@ export const accountForIdentity = async (identity: OidcIdentityClaims): Promise<
  * Refused too when the sign-in that asked is gone. The provider can take its
  * time, and a link started before a password reset or "sign out everywhere"
  * mustn't land after it.
+ *
+ * A different identity replaces the link rather than changing it, and ends the
+ * sign-ins the old one opened: whoever holds that provider account is no
+ * longer trusted with this one.
  */
 export const linkIdentity = async (
   { accountId, sessionId }: { accountId: string; sessionId: string },
@@ -405,9 +413,16 @@ export const linkIdentity = async (
   try {
     const linked = await prisma.$transaction(async (tx) => {
       // The row a reset takes first, so this waits for one under way.
-      await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR SHARE`;
+      await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR NO KEY UPDATE`;
       if ((await tx.session.count({ where: { id: sessionId, accountId } })) === 0) return false;
-      await tx.oidcIdentity.upsert({ where: { accountId }, create: { accountId, ...data }, update: data });
+      const kept = await tx.oidcIdentity.updateMany({
+        where: { accountId, issuer: identity.issuer, subject: identity.subject },
+        data,
+      });
+      if (kept.count === 0) {
+        await endIdentity(tx, accountId, sessionId);
+        await tx.oidcIdentity.create({ data: { accountId, ...data } });
+      }
       return true;
     });
     if (!linked) return { ok: false, reason: "signed_out" };
@@ -419,7 +434,18 @@ export const linkIdentity = async (
   return { ok: true };
 };
 
-export const unlinkIdentity = async (accountId: string): Promise<boolean> => {
-  const { count } = await prisma.oidcIdentity.deleteMany({ where: { accountId } });
+/** Removes an account's linked identity and signs out the browsers it signed in, but for `keepSessionId`. */
+const endIdentity = async (tx: Prisma.TransactionClient, accountId: string, keepSessionId: string): Promise<boolean> => {
+  const { count } = await tx.oidcIdentity.deleteMany({ where: { accountId } });
+  await endSessions(tx, { accountId, singleSignOn: true, id: { not: keepSessionId } });
   return count > 0;
 };
+
+/** Unlinks single sign-on. Whether there was anything to unlink. */
+export const unlinkIdentity = async (accountId: string, keepSessionId: string): Promise<boolean> =>
+  prisma.$transaction(async (tx) => {
+    // Making a session takes this row, so one being opened through the
+    // identity is either ended here or refused.
+    await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR NO KEY UPDATE`;
+    return endIdentity(tx, accountId, keepSessionId);
+  });

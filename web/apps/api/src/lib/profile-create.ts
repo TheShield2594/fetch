@@ -8,6 +8,16 @@ import { hasParentalAuthority, LAST_GROWN_UP_RESPONSE, PARENTAL_AUTHORITY_RESPON
 import { hashPin, isValidPinFormat, PIN_FORMAT_ERROR } from "./pin-hash.js";
 import { parseProfileAttributes, PROFILE_VIEW_SELECT, type ProfileRow } from "./profile-view.js";
 
+/** Longer than any name the pickers show in full. */
+export const MAX_PROFILE_NAME = 80;
+export const PROFILE_NAME_ERROR = `name must be at most ${MAX_PROFILE_NAME} characters`;
+/** Far more than a household has; it only stops an account from filling the database with them. */
+export const MAX_PROFILES_PER_ACCOUNT = 200;
+export const TOO_MANY_PROFILES_RESPONSE = {
+  error: `An account can have at most ${MAX_PROFILES_PER_ACCOUNT} profiles`,
+  code: "too_many_profiles",
+} as const;
+
 export type CreateProfileOutcome =
   | { ok: true; profile: ProfileRow }
   | { ok: false; status: 400 | 403 | 409; body: { error: string; code?: string } };
@@ -43,6 +53,7 @@ export const createProfileForRequest = async (
   }
 
   const name = fields.name.trim();
+  if (name.length > MAX_PROFILE_NAME) return { ok: false, status: 400, body: { error: PROFILE_NAME_ERROR } };
   const pin = typeof fields.pin === "string" ? fields.pin.trim() : undefined;
   if (pin !== undefined && !isValidPinFormat(pin)) {
     return { ok: false, status: 400, body: { error: PIN_FORMAT_ERROR } };
@@ -62,6 +73,9 @@ export const createProfileForRequest = async (
   // Asked through `client`, so an import holding a transaction (perhaps the
   // pool's only connection) doesn't wait on another one.
   const accountId = accountScope(request) ?? (await findAdminAccountId(client));
+  if ((await client.profile.count({ where: { accountId } })) >= MAX_PROFILES_PER_ACCOUNT) {
+    return { ok: false, status: 409, body: { ...TOO_MANY_PROFILES_RESPONSE } };
+  }
   // A kids profile needs a grown-up beside it to manage it (#980): an
   // account whose profiles are all kids profiles can't open Settings.
   if (attributes.data.isKidsProfile === true) {

@@ -167,6 +167,24 @@ describe("Plex sign-in", () => {
     );
   });
 
+  it("sends the token only to an address that says it is that server", async () => {
+    route({ "/api/v2/pins": () => json({ id: 7, code: "ABCD", expiresIn: 600 }) });
+    await servers.startPlexLink(PROFILE);
+    fetchMock.mockClear();
+    route({
+      "/api/v2/pins/7": () => json({ authToken: "account-token" }),
+      "/api/v2/user": () => json({ id: 99, username: "sam" }),
+      "/api/v2/resources": () => json(RESOURCES),
+      "/identity": () => json({}),
+    });
+
+    await expect(servers.pollPlexLink(PROFILE)).rejects.toThrow(/None of your Plex servers answered/);
+    const probes = fetchMock.mock.calls.flatMap(([url], i) => (String(url).endsWith("/identity") ? [initOf(i).headers] : []));
+    expect(probes).toHaveLength(2);
+    for (const headers of probes) expect(headers).not.toHaveProperty("X-Plex-Token");
+    expect(connections.saveConnection).not.toHaveBeenCalled();
+  });
+
   it("keeps the libraries turned off when the same server is signed in to again", async () => {
     connections.getConnection.mockResolvedValueOnce({
       details: { libraries: [{ id: "3", name: "Kids", kind: "shows", selected: false }] },
@@ -261,6 +279,27 @@ describe("Jellyfin and Emby sign-in", () => {
       servers.signInMediaBrowser(PROFILE, "emby", { address: "93.184.215.14:8096", username: "sam", password: "p" })
     ).rejects.toThrow(/Emby/);
     expect(urlOf(0).toString()).toBe("https://93.184.215.14:8096/emby/System/Info/Public");
+  });
+
+  it("answers alike for every address that isn't a media server", async () => {
+    const outcome = async (answer: () => Promise<Response>) => {
+      fetchMock.mockImplementationOnce(answer);
+      return servers
+        .signInMediaBrowser(PROFILE, "jellyfin", { address: "93.184.215.14:8096", username: "sam", password: "p" })
+        .then(() => null, (error: { message: string; kind: string }) => ({ message: error.message, kind: error.kind }));
+    };
+    const outcomes = [
+      await outcome(async () => {
+        throw new Error("connect ECONNREFUSED");
+      }),
+      await outcome(async () => new Response("no", { status: 401 })),
+      await outcome(async () => new Response("no", { status: 404 })),
+      await outcome(async () => new Response("<html>router</html>")),
+      await outcome(async () => json({ anything: "else" })),
+    ];
+    expect(new Set(outcomes.map((each) => JSON.stringify(each)))).toEqual(
+      new Set([JSON.stringify({ message: "No media server answered at that address. Check it and try again.", kind: "unreachable" })])
+    );
   });
 
   it("keeps another account's profile off the home network", async () => {

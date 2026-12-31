@@ -24,12 +24,17 @@ export const SHOW_DETAILS_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
 export const WATCHED_IMDB_IDS_CACHE_TTL_MS = 30 * 1000;
 
 export const trendingCache = new LRUCache<string, TrendingCacheEntry>({ max: 100, ttl: TRENDING_CACHE_TTL_MS });
+// Apart from the rest: its keys hold a region the caller names, and working
+// through them all would push every other catalog out.
+export const streamingCache = new LRUCache<string, TrendingCacheEntry>({ max: 100, ttl: TRENDING_CACHE_TTL_MS });
 export const watchedImdbIdsCache = new LRUCache<string, Set<string>>({
   max: 200,
   ttl: WATCHED_IMDB_IDS_CACHE_TTL_MS,
 });
 export const castCache = new LRUCache<string, Credits>({ max: 500, ttl: CAST_CACHE_TTL_MS });
-export const seasonsCache = new LRUCache<string, SeasonInfo[]>({ max: 500, ttl: CAST_CACHE_TTL_MS });
+// Every show in progress is looked up for one Continue Watching list, so it
+// has to hold a large library: at 500 one evicted its own first entries.
+export const seasonsCache = new LRUCache<string, SeasonInfo[]>({ max: 5000, ttl: CAST_CACHE_TTL_MS });
 /** A series' specials episode count (#1308); 0 for none. Filled beside `seasonsCache`. */
 export const specialsCache = new LRUCache<string, number>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const episodesCache = new LRUCache<string, EpisodeInfo[]>({ max: 1000, ttl: CAST_CACHE_TTL_MS });

@@ -496,7 +496,7 @@ Deleting the owner's profile deletes the list and its shares.
 | `DELETE` | `/lists/:id/members/:profileId` | Owner only. Stops sharing with the profile. `204`; `404` when it wasn't shared with it. |
 | `GET` | `/lists` | Each list with its item count, its `sortMode` and its `position` among the profile's lists (`null` until arranged); a smart list also has `rules` and `rulesResolvedAt`. In that order: arranged lists first, then the rest (the watchlist, the collection and any list never arranged) oldest first. |
 | `PUT` | `/lists/order` | `{ ids }`: the profile's custom and smart list ids in the order they should appear; any left out goes after them, unarranged. `400`, changing nothing, for an id that isn't one of this profile's custom or smart lists. `204`. |
-| `POST` | `/lists` | `{ name, kind, description?, rules? }`. `400` for a kind that isn't one of the four; `409` for `watchlist` or `collection`, which are per-profile singletons the app creates for you — only `custom` and `smart` can be created here. `smart` needs `rules` (`400` without valid ones, `503 tmdb_not_configured` with no TMDB key) and is resolved before the `201`; `rules` on any other kind is a `400`. |
+| `POST` | `/lists` | `{ name, kind, description?, rules? }`. `400` for a kind that isn't one of the four; `409` for `watchlist` or `collection`, which are per-profile singletons the app creates for you — only `custom` and `smart` can be created here. `smart` needs `rules` (`400` without valid ones, `503 tmdb_not_configured` with no TMDB key) and is resolved before the `201`; `rules` on any other kind is a `400`. A profile holds 500 lists; past that this, a duplicate and a copy of a shared list answer `409` with `code: "too_many_lists"`. 30 a minute, as are `PATCH` and duplicate. |
 | `PATCH` | `/lists/:id` | Any of `{ name, description, sortMode, coverUrl, backdropUrl, rules }`. `rules` is for smart lists only (`409` on another kind) and re-resolves the list before answering. Renaming a default list is allowed — both defaults are looked up by kind, not by name. `sortMode` is one of `manual` ("My order", the default), `added`, `name`, `year`, `rating`: how the list is served everywhere it is read — `GET /lists/:listId/items`, the TV's list row, the list's Stremio catalog, Home-folder rows and the shared page. `coverUrl` and `backdropUrl` are the list's chosen art: an https URL that is the `poster` (for the cover) or the `background` (for the backdrop) of a title in the list, else `400`; `null` goes back to automatic. A chosen title that later leaves the list keeps its art there until it is reset. `GET /lists` and the shared list return both, `null` when automatic. |
 | `GET` | `/lists/:id/art` | What the cover and backdrop can be: `{ posters: [{ url, name }], backdrops: [{ url, name }] }`, the list's titles' https posters and backgrounds in its manual order, once each, at most 48 of each. |
 | `POST` | `/lists/:id/share` | Shares the list read-only, or replaces its link (the old one stops working): `{ sharePath }`, the path of `GET /shared/lists/…` below. `GET /lists` reports it as `sharePath` on each list, `null` while unshared. `403 owner_token_required` for an access token, a TV or the addon service, to which `sharePath` is always `null`: a link would outlive them. |
@@ -542,11 +542,11 @@ Deleting the owner's profile deletes the list and its shares.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/profiles` | Every profile with its appearance, sharing and parental settings (see below). |
-| `POST` | `/profiles` | `{ name, pin?, …settings }`. A PIN is 4–8 digits (`PATCH /profiles/:id` too); unlocking still accepts a PIN set before that rule. Takes parental authority (below), so a kids profile can't add an unrestricted one. |
+| `POST` | `/profiles` | `{ name, pin?, …settings }`. A PIN is 4–8 digits (`PATCH /profiles/:id` too); unlocking still accepts a PIN set before that rule. Takes parental authority (below), so a kids profile can't add an unrestricted one. A name is at most 80 characters, and an account has at most 200 profiles (`409 too_many_profiles`). |
 | `PATCH` | `/profiles/:id` | `{ name?, pin?, currentPin?, …settings }`. Changing or clearing an existing PIN also needs `currentPin`; `pin: null` removes it. Setting or changing one also stops the profile's Stremio addon address and calendar feed, which open without a PIN. Any other change to a PIN-protected profile needs its profile token (`x-profile-token`) or `currentPin` — `401 profile_pin_required` without either. A *first* PIN has nothing to prove, so it is instead only accepted for the profile the caller is acting as (`x-profile-id` with that profile's token, or the only profile on a single-profile install) — `403 profile_not_active` otherwise. Loosening parental limits (kids mode off, a higher or no `maxRating`, `allowUnrated` on) takes parental authority — `403 parental_authority_required` otherwise; tightening never does. See below. |
 | `GET` | `/profiles/:id/summary` | Counts of what deleting the profile takes with it: `watchEvents`, `lists`, `listItems`, `playbackProgress`, `ratings`, `collections`. A PIN-protected profile needs its profile token (`401 profile_pin_required` otherwise). |
 | `DELETE` | `/profiles/:id` | Deletes the profile and everything it owns — history, lists, resume points, ratings, collections — and its slot on every paired TV. A PIN-protected profile needs `currentPin` unless the caller's profile token is for it. |
-| `POST` | `/profiles/:id/verify` | `{ pin }` → a profile token for `x-profile-token` (with `X-Fetch-Client: web`, the `fetch_profile` cookie instead). `401` on a wrong PIN, `429` once the profile is locked out after repeated failures — separate from the global rate limit. |
+| `POST` | `/profiles/:id/verify` | `{ pin }` → a profile token for `x-profile-token` (with `X-Fetch-Client: web`, the `fetch_profile` cookie instead). `401` on a wrong PIN, `429` after five from the same browser, TV or token, or fifteen for the profile from everyone — separate from the global rate limit. |
 | `POST` | `/profiles/lock` | Expires the website's `fetch_profile` cookie, so the profile in use needs its PIN again; nothing else is signed out. `204`. A TV just forgets its `x-profile-token`. |
 | `POST` | `/profiles/:id/clear-pin` | `{ password }` → `{ profile }`. Removes a forgotten PIN. Only the admin, signed in, on a profile in their own account (`403 admin_required` otherwise, `404` for another account's profile), with the account password asked again (`401 password_incorrect`). |
 | `POST` | `/profiles/:id/addon-url/rotate` | `{ currentPin? }` → `{ stremioManifestPath, stremioManifestUrl, stremioProfileKey }`. Replaces the profile's Stremio addon key, so the URL it had answers `404` (from the API and the addon service) from now on; other profiles' URLs are unchanged. A PIN-protected profile needs its profile token or `currentPin`. `403 owner_token_required` for an access token or a TV. Records `addon_url_rotated`. |
@@ -627,7 +627,7 @@ that lies can't collect the TV's sign-in for itself:
 | `GET` | `/devices/me` | The calling device. Device token only. |
 | `GET` | `/devices/me/profiles` | Every profile of the device's account with the `slot` (1–6) it occupies on this device, plus `isPrimary` for slot 1. Slots are assigned on first sight and kept; when slot 1 is empty the oldest profile moves into it. Device token only. |
 | `PUT` | `/devices/me/profiles/:slot` | `{ name?, …settings }`. Updates the profile in that slot, or creates one there (`201`, `name` required). Never takes a PIN: PINs are set on the website and checked with `POST /profiles/:id/verify`. The checks are the profile routes': name the profile in use on the device with `x-profile-id` (and `x-profile-token` if it has a PIN). A parental limit the request has no authority to loosen is left as stored (the rest of the update still applies); a PIN-protected profile is left unchanged unless the request carries that profile's token, as `x-target-profile-token` (or as `x-profile-token` when it is the profile in use); either way the answer carries what was stored. Creating a profile needs the authority `POST /profiles` does, else `403 parental_authority_required`. Device token only. |
-| `PUT` | `/devices/me/report` | `{ ok, appVersion?, flavor?, error? }`, sent by the TV after every sync: its build, and whether the sync worked. With `x-profile-id`, that profile is recorded as the one the TV is using. `GET /sync/overview` and `GET /devices` show it. An `error` is kept to 500 characters and cleared by the next `ok: true`. Device token only. |
+| `PUT` | `/devices/me/report` | `{ ok, appVersion?, flavor?, error? }`, sent by the TV after every sync: its build, and whether the sync worked. With `x-profile-id`, that profile is recorded as the one the TV is using. `GET /sync/overview` and `GET /devices` show it. An `error` is kept to 500 characters and cleared by the next `ok: true`. The admin is alerted when a TV starts failing, at most once in six hours for each TV. Device token only. |
 
 ### Collections
 
@@ -726,7 +726,7 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `POST` | `/auth/login/totp` | Public. `{ challenge, code }` or `{ challenge, recoveryCode }` → what `/auth/login` answers on success. `challenge` is good for five minutes and only while the password and two-factor setup are unchanged (`401 totp_challenge_invalid` otherwise: sign in again). `401 totp_incorrect` for a wrong code, a code already used, or a used recovery code; five wrong codes from one address, or ten for one account from anywhere, lock the step for a while (`429`). |
 | `GET` | `/auth/totp` | `{ enabled, enabledAt, recoveryCodesLeft }`. Session only. |
 | `POST` | `/auth/totp/setup` | `{ currentPassword }` → `{ secret, uri }`: a new secret (base32) and its `otpauth://` URI for a QR code. Two-factor stays off until `/auth/totp/enable`. `409 totp_already_enabled` when it is on. Session only. |
-| `POST` | `/auth/totp/enable` | `{ code }` → `{ recoveryCodes }`. A code from the new secret turns two-factor on. The ten recovery codes are shown only here; only their hashes are stored. `400 totp_incorrect`, `400 totp_setup_missing`. Session only. |
+| `POST` | `/auth/totp/enable` | `{ code }` → `{ recoveryCodes }`. A code from the new secret turns two-factor on. The ten recovery codes are shown only here; only their hashes are stored. A setup not finished within 15 minutes, or before the password changes, has to be started again. `400 totp_incorrect`, `400 totp_setup_missing`. Session only. |
 | `POST` | `/auth/totp/disable` | `{ currentPassword, code }` (or `recoveryCode`). Turns two-factor off. `204`. Session only. |
 | `POST` | `/auth/totp/recovery-codes` | `{ currentPassword, code }` (or `recoveryCode`) → `{ recoveryCodes }`. Replaces the recovery codes. Session only. |
 | `POST` | `/auth/logout` | Ends this session and expires the website's cookies. `204`. |
@@ -738,14 +738,14 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `POST` | `/auth/tokens` | `{ name, currentPassword, readOnly?, expiresInDays? }` → `201 { token, accessToken }`. `name` is up to 60 characters; `expiresInDays` is 1 to 3650, or left out for a token that doesn't expire. `token` is in this response only. The password is the account's own: `422 password_required` without it, `401 password_incorrect` for a wrong one, which counts towards the sign-in lockout. At most 25 per account (`409 access_token_limit`). |
 | `DELETE` | `/auth/tokens/:id` | Revokes one of the account's tokens. `204`; it stops working at once. |
 | `GET` | `/auth/oidc` | `{ enabled, providerName, linked }`; `linked` is `{ label, createdAt, lastUsedAt }` for the provider account this account linked, or null. Session only, as are the two below. |
-| `POST` | `/auth/oidc/link` | `{ currentPassword }` → `{ url }`: the provider's sign-in page, for the browser to go to. On the way back the provider account is linked to this one, replacing any linked before; one already linked to another account comes back as `#sso-error=taken` instead. `401 password_incorrect`; `404 sso_off`; `502 sso_unreachable`. |
-| `DELETE` | `/auth/oidc/link` | Unlinks the provider account. `204`, or `404` when none is linked. |
+| `POST` | `/auth/oidc/link` | `{ currentPassword }` → `{ url }`: the provider's sign-in page, for the browser to go to. On the way back the provider account is linked to this one, replacing any linked before (and signing out the browsers that one signed in); one already linked to another account comes back as `#sso-error=taken` instead. `401 password_incorrect`; `404 sso_off`; `502 sso_unreachable`. |
+| `DELETE` | `/auth/oidc/link` | `{ currentPassword }`. Unlinks the provider account and signs out the browsers it signed in, but not the one asking. `204`, `422 password_required`, `401 password_incorrect`, or `404` when none is linked. |
 | `POST` | `/auth/oidc/login` | Public. → `{ url }`: the provider's sign-in page, with a cookie that ties the flow to this browser. `404 sso_off` when single sign-on isn't set up. |
 | `GET` | `/auth/oidc/callback` | Public; where the provider sends the browser back. Always a `302` to the website: `#sso=signed-in` with the session cookie set, `#sso-totp=<challenge>` for an account with two-factor on (finish with `POST /auth/login/totp`), `#sso=linked` after linking, or `#sso-error=` one of `not_linked`, `taken`, `denied`, `failed`, `expired`, `account_gone`, `password_reset` (the account has a temporary password: sign in with that first). |
 | `GET` | `/auth/sessions` | Where the account is signed in: `{ sessions: [...] }`, browsers (`kind: "browser"`, `id`, `current`, `userAgent`, `ipAddress`, `createdAt`, `lastUsedAt`, `expiresAt`) then TVs (`kind: "tv"`, `id`, `name`, `appVersion`, `createdAt`, `lastUsedAt`). Session only. |
 | `DELETE` | `/auth/sessions/:id` | Ends one of the account's browser sessions. A TV is ended with `DELETE /devices/:id`. Session only. Ending this browser's own session also expires its cookies. |
 | `POST` | `/auth/sessions/revoke-others` | `{ includeTvs?, revokeAccessTokens?, replaceLinks? }` → `{ browsers, tvs, accessTokens }`. Ends every other browser session, and every TV with `includeTvs: true`. Deletes the account's access tokens unless `revokeAccessTokens: false`. `replaceLinks` as for a password change. The calling session stays. Session only. |
-| `GET` | `/auth/activity` | `{ events: [{ id, kind, detail, ipAddress, userAgent, createdAt }] }`, newest first, at most 50, kept 90 days. `kind` is one of `sign_in`, `sign_in_failed`, `password_changed`, `password_reset`, `pin_changed`, `pin_removed`, `pin_cleared`, `pin_locked`, `tv_paired`, `tv_signed_out`, `session_revoked`, `signed_out_everywhere`, `username_changed`, `admin_granted`, `admin_transferred`, `addon_url_rotated`, `totp_enabled`, `totp_disabled`, `totp_failed`, `recovery_code_used`, `access_token_created`, `access_token_revoked`, `sso_linked`, `sso_unlinked`. A sign-in through single sign-on is `sign_in` with `detail: "Single sign-on"`. Session only. |
+| `GET` | `/auth/activity` | `{ events: [{ id, kind, detail, ipAddress, userAgent, createdAt }], more }`, newest first, at most 50, kept 90 days. `more` says there are older ones: `?before=<id>` with the last event's id returns the next page. `kind` is one of `sign_in`, `sign_in_failed`, `password_changed`, `password_reset`, `pin_changed`, `pin_removed`, `pin_cleared`, `pin_locked`, `tv_paired`, `tv_signed_out`, `session_revoked`, `signed_out_everywhere`, `username_changed`, `admin_granted`, `admin_transferred`, `addon_url_rotated`, `totp_enabled`, `totp_disabled`, `totp_failed`, `recovery_code_used`, `access_token_created`, `access_token_revoked`, `sso_linked`, `sso_unlinked`, `password_check_failed` (a wrong password typed while signed in), `recovery_codes_replaced`, `webhook_key_created`, `webhook_key_removed`, `notification_channel_added`, `notification_channel_changed` (a new address). A sign-in through single sign-on is `sign_in` with `detail: "Single sign-on"`. Session only. |
 | `POST` | `/auth/invites` | Admin. `{ expiresInDays? }` (1–30, default 7) → `{ invite: { id, code, expiresAt }, url }`. The code is shown only here; only its hash is stored. `url` is built from `FETCH_WEB_PUBLIC`, or null when that is unset. An invite works only while the account that made it is the admin. |
 | `GET` | `/auth/invites` | Admin. `{ invites: [{ id, createdAt, expiresAt, usedAt, usedBy }] }`. |
 | `DELETE` | `/auth/invites/:id` | Admin. Revokes an invite. |
@@ -796,7 +796,7 @@ rotated key doesn't mean editing `.env` and restarting.
 | `GET` | `/rpdb/status` | `{ configured, hasKey }`. |
 | `POST` | `/rpdb/key` | Not validated on save — RPDB has no cheap check, so a bad key shows up as missing posters rather than an error here. Posting an empty key deletes the stored one. |
 | `DELETE` | `/rpdb/key` | |
-| `GET` | `/rpdb/config` | Used by the add-on service, which needs the key to build poster URLs itself. There is no per-title poster endpoint: everywhere else the API substitutes RPDB posters into the metadata it already returns. This is the one route that hands a stored third-party key back out, so it takes the add-on's service token and 404s for anything else — a browser holds `API_TOKEN` too. `/rpdb/status` is what Settings reads. |
+| `GET` | `/rpdb/config` | Used by the add-on service, which needs the key to build poster URLs itself. There is no per-title poster endpoint: everywhere else the API substitutes RPDB posters into the metadata it already returns. An RPDB poster's address contains the key, so any signed-in account can read it from there; answers to the add-on service, and add-on addresses without a key of their own, use plain posters. This is the one route that hands a stored third-party key back out, so it takes the add-on's service token and 404s for anything else — a browser holds `API_TOKEN` too. `/rpdb/status` is what Settings reads. |
 
 ### AI recommendations
 
@@ -807,9 +807,9 @@ Any OpenAI-compatible chat-completions endpoint, including a local one.
 | `GET` | `/ai/config` | The caller's account's provider. Header values are redacted but for a few that never hold a key, as are values in the URL's query and any name and password in it; sending them back redacted keeps the stored ones. Includes `lastGeneratedAt`. |
 | `POST` | `/ai/config` | `{ config: { url, headers, payload: { model, max_tokens? } } }`, saved for the caller's account and used for its profiles' recommendations. `max_tokens` below 2048 is clamped up — under that, responses truncate mid-JSON. Only the admin's URL may be a private-network or loopback address; anyone else's must be public (400 otherwise). The same rule applies to notification channel URLs. When a profile other than a kids one has a PIN, the request must come from such a profile, opened with its PIN (`403 pin_profile_required`): the provider is sent every profile's watch history. |
 | `DELETE` | `/ai/config` | The same PIN rule as saving. |
-| `POST` | `/ai/test` | Sends one trivial prompt. On failure returns `{ success: false, outcome, error }`, where `outcome` is one of `blocked` / `misconfigured` / `unreachable` / `rejected` / `failed` — never the status code, the socket error or the upstream body, so it can't be used as an SSRF probe. Redirects are not followed; the detail is in the server log. |
+| `POST` | `/ai/test` | Sends one trivial prompt. On failure returns `{ success: false, outcome, error }`, where `outcome` is one of `blocked` / `misconfigured` / `unreachable` / `rejected` / `failed` — never the status code, the socket error or the upstream body, so it can't be used as an SSRF probe. Redirects are not followed; the detail is in the server log. Only the config's `model` is used from its `payload`. 10 a minute. |
 | `GET` | `/recommendations/ai?type=&limit=` | With reasons per title. Falls back to TMDB seeds when no provider is configured. `limit` caps at 20. |
-| `POST` | `/recommendations/ai/refresh` | Drops the cached set; the next request regenerates. |
+| `POST` | `/recommendations/ai/refresh` | Drops the cached set; the next request regenerates. 10 a minute. |
 
 URLs are checked twice: syntactically on save, and against DNS immediately
 before each outbound request — records can change after a config is saved.
@@ -879,10 +879,10 @@ The same shape as Simkl, with MDBList's OAuth device flow (write scope). 409
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/mdblist/status` | `{ configured, connected, username, lastSyncedAt, pending }`. |
+| `GET` | `/mdblist/status` | `{ configured, connected, username, lastSyncedAt, pending }`. `pending` is `null` for a read-only access token. |
 | `POST` | `/mdblist/device` | Starts a sign-in: `{ userCode, verificationUrl, verificationUrlComplete, expiresAt, interval }`. The sign-in page is always https://mdblist.com. The device code itself stays on the server. |
 | `POST` | `/mdblist/device/poll` | `{ result: "pending" \| "connected" \| "expired" \| "denied" \| "none", status }`. |
-| `POST` | `/mdblist/sync` | `{ full? }`. Reads watched history and the watchlist into the profile, unless MDBList's last activities show no change (`unchanged: true`). 401 when MDBList revoked the sign-in. |
+| `POST` | `/mdblist/sync` | `{ full? }`. Reads watched history and the watchlist into the profile, unless MDBList's last activities show no change (`unchanged: true`). 401 when MDBList revoked the sign-in. One started while another runs answers with that one. 10 a minute. |
 | `POST` | `/mdblist/disconnect` | Revokes the token with MDBList, then forgets it. |
 
 ### Media servers
@@ -894,7 +894,7 @@ account's scope: only the admin's profiles may reach a private-network server
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/media-servers` | `{ providers, servers: [{ id, provider, serverName, address, userName, importWatchState, lastSyncedAt, libraries, connectedAt }], plexLink }`. `libraries` is the server's film, series and mixed libraries, `[{ id, name, kind: "movies" \| "shows" \| "mixed", selected }]`, listed at sign-in and on each sync; `null` until the server has listed them, when every library is read. |
+| `GET` | `/media-servers` | `{ providers, servers: [{ id, provider, serverName, address, userName, importWatchState, lastSyncedAt, libraries, connectedAt }], plexLink }`. `plexLink` is `null` for a read-only access token. `libraries` is the server's film, series and mixed libraries, `[{ id, name, kind: "movies" \| "shows" \| "mixed", selected }]`, listed at sign-in and on each sync; `null` until the server has listed them, when every library is read. |
 | `POST` | `/media-servers/plex/link` | Starts a Plex sign-in: `{ code, linkUrl, expiresAt, interval }`; the code is entered at plex.tv/link. |
 | `POST` | `/media-servers/plex/link/poll` | `{ result: "pending" \| "connected" \| "expired" \| "none", servers }`. On `connected`, each server on the account (Plex Media Server 1.30+) that answers at an allowed address is saved. |
 | `POST` | `/media-servers/:provider/sign-in` | `jellyfin` or `emby`: `{ address, username, password }` (Jellyfin 10.9+, Emby 4.7+). 201 `{ serverName, userName }`; 401 `server_auth` on a wrong password. |
@@ -943,7 +943,7 @@ routes, and with neither, the default (oldest) profile.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/push/public-key` | VAPID public key. |
-| `POST` | `/push/subscribe` | `{ endpoint, keys: { p256dh, auth } }`. The endpoint must resolve to a real push service over https — including its DNS result — so a stolen API token can't turn the notification job into an SSRF proxy. |
+| `POST` | `/push/subscribe` | `{ endpoint, keys: { p256dh, auth } }`. The endpoint must resolve to a real push service over https — including its DNS result — so a stolen API token can't turn the notification job into an SSRF proxy. Not for an access token or a TV (`403 session_required`). It ends when the browser's sign-in is signed out or revoked, or the password is reset. A profile keeps its newest 20. |
 | `POST` | `/push/unsubscribe` | `{ endpoint }`. |
 | `POST` | `/push/test` | `{ endpoint }` → `{ sent: true }` after sending one test notification to that subscription only. `404` when no subscription has that endpoint or it belongs to another profile. A push service that answers 404/410 has dropped it: the subscription is deleted and the answer is `{ sent: false, expired: true }`. Any other push-service failure is a `502`. Rate-limited. |
 | `POST` | `/push/status` | `{ endpoint }` → `{ registered, thisProfile, profileName }`: whether the server holds this browser's subscription, and which profile its alerts go to. A subscription is the browser's, one per browser, and `/push/subscribe` from another profile moves it. `profileName` is `null` for a profile of another account. |
@@ -963,7 +963,7 @@ re-resolved immediately before each send. Redirects are refused, not followed.
 | --- | --- | --- |
 | `GET` | `/notifications/channels` | The profile's channels. The stored token is never returned — only `hasToken` — and `url` is masked (`https://ntfy.sh/…`), since for a webhook the URL is the secret. `urlReadable` is `false` when the URL was encrypted under a previous `API_TOKEN`. |
 | `POST` | `/notifications/channels` | `{ kind, url, name?, token?, enabled?, adminAlerts? }`. An ntfy URL must include its topic; Gotify requires a token; an Apprise URL is the server's `/notify/<key>`, or the bare `/notify` with the Apprise service URLs as `token`. Ten channels per profile. `adminAlerts: true` also sends the channel the server's own alerts, and only the admin may set it (`403 admin_required`). |
-| `PATCH` | `/notifications/channels/:id` | `{ name?, url?, token?, enabled?, adminAlerts? }`. Omitting `url` or `token` keeps the stored one; `""` clears the token. A stored token isn't sent to another server: a `url` on a different one needs `token` too (`400 channel_token_required`). |
+| `PATCH` | `/notifications/channels/:id` | `{ name?, url?, token?, enabled?, adminAlerts? }`. Omitting `url` or `token` keeps the stored one; `""` clears the token. A stored token isn't sent to another server: a `url` on a different one needs `token` too (`400 channel_token_required`). A new `url` from anyone but the admin turns `adminAlerts` off. |
 | `DELETE` | `/notifications/channels/:id` | |
 | `POST` | `/notifications/channels/:id/test` | Sends a real test notification. Returns `{ success }`, or `{ success: false, outcome, error }` with the same collapsed `outcome` set as `/ai/test` — an upstream failure is a result, not a `500`, and neither the status code nor the socket error is echoed back. |
 
@@ -1018,7 +1018,8 @@ doesn't (Plex). A key limits the play to its account's profiles, and
 that account is a 404, and the account-name match only looks inside it. Prefer
 the header: Fetch redacts `token` from its own application logs
 (`?token=REDACTED`), but a reverse proxy or any other hop in front of it keeps
-its own access log, and that copy still carries the query string.
+its own access log, and that copy still carries the query string. The answer is
+`{ status }` and says nothing about the profile or the title.
 
 | Method | Path |
 | --- | --- |
@@ -1034,8 +1035,9 @@ The `/auth/webhook-key` routes take a signed-in session (400 otherwise) and
 manage that account's key: `GET` returns `{ configured, createdAt, lastUsedAt }`
 (`lastUsedAt` is when a media server last reached a webhook with the key, kept
 to the minute, and `null` until one has; a new key starts at `null`), `POST`
-makes a key and returns `{ key, createdAt }` with a 201, replacing any earlier
-key, and `DELETE` removes it (204). The key is stored as a SHA-256 hash, so
+takes `{ currentPassword }`, makes a key and returns `{ key, createdAt }` with a
+201, replacing any earlier key (`422 password_required`, `401
+password_incorrect`), and `DELETE` removes it (204). The key is stored as a SHA-256 hash, so
 `POST` is the only time it is returned.
 
 Set `WEBHOOK_ALLOWED_IPS` to also restrict `WEBHOOK_SECRET` by source address;

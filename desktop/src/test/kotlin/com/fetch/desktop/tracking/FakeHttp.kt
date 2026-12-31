@@ -42,7 +42,6 @@ class FakeHttp(private val respond: (Request) -> Pair<Int, String>) : Intercepto
 
 val testCredentials = TrackingCredentials(
     traktClientId = "trakt-id",
-    traktClientSecret = "trakt-secret",
     simklClientId = "simkl-id",
     simklAppName = "fetch",
 )

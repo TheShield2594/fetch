@@ -28,6 +28,7 @@ const connections = {
   saveConnection: vi.fn(),
   deleteConnection: vi.fn(),
   listConnections: vi.fn(),
+  replaceCredentials: vi.fn(async () => true),
 };
 vi.mock("./connections.js", () => connections);
 
@@ -150,6 +151,7 @@ describe("the device sign-in", () => {
 describe("tokens", () => {
   it("refreshes one about to run out before using it", async () => {
     connections.getConnection.mockResolvedValue({
+      id: "c1",
       credentials: { accessToken: "old", refreshToken: "rt", expiresAt: new Date(Date.now() + 10_000).toISOString() },
       details: {},
     });
@@ -161,14 +163,35 @@ describe("tokens", () => {
 
     expect(call(0).form).toMatchObject({ grant_type: "refresh_token", refresh_token: "rt" });
     // A refresh without a new refresh token keeps the old one.
-    expect(connections.saveConnection).toHaveBeenCalledWith(
-      expect.objectContaining({ credentials: expect.objectContaining({ accessToken: "new", refreshToken: "rt" }) })
+    expect(connections.replaceCredentials).toHaveBeenCalledWith(
+      "c1",
+      expect.any(Function),
+      expect.objectContaining({ accessToken: "new", refreshToken: "rt" })
     );
+    // Only over the sign-in it exchanged.
+    const [, isCurrent] = connections.replaceCredentials.mock.calls[0] as unknown as [string, (stored: object) => boolean];
+    expect([isCurrent({ refreshToken: "rt" }), isCurrent({ refreshToken: "newer" })]).toEqual([true, false]);
     expect((call(1).init.headers as Record<string, string>).Authorization).toBe("Bearer new");
+  });
+
+  it("uses nothing from a refresh that ends after the profile disconnected", async () => {
+    connections.getConnection
+      .mockResolvedValueOnce({
+        id: "c1",
+        credentials: { accessToken: "old", refreshToken: "rt", expiresAt: new Date(0).toISOString() },
+        details: {},
+      })
+      .mockResolvedValueOnce(null);
+    connections.replaceCredentials.mockResolvedValueOnce(false);
+    fetchMock.mockResolvedValueOnce(json({ access_token: "new", token_type: "Bearer", expires_in: 3600 }));
+
+    expect(await mdb.accessTokenFor(PROFILE)).toBeNull();
+    expect(connections.saveConnection).not.toHaveBeenCalled();
   });
 
   it("drops a connection MDBList has revoked", async () => {
     connections.getConnection.mockResolvedValue({
+      id: "c1",
       credentials: { accessToken: "old", refreshToken: "rt", expiresAt: new Date(0).toISOString() },
       details: {},
     });
@@ -176,7 +199,7 @@ describe("tokens", () => {
 
     await mdb.pushMdbListWatched(PROFILE, { type: "movie", imdbId: "tt1" }, logger);
 
-    expect(connections.deleteConnection).toHaveBeenCalledWith(PROFILE, "mdblist");
+    expect(connections.replaceCredentials).toHaveBeenCalledWith("c1", expect.any(Function), null);
     expect(logger.warn).toHaveBeenCalled();
   });
 });
@@ -227,6 +250,27 @@ describe("reading the account", () => {
     expect(first).toMatchObject({ unchanged: false, full: true });
     expect(second).toMatchObject({ unchanged: true });
     expect(importTrackerItems).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs one sync of a profile at a time, and a full one after a quick one", async () => {
+    fetchMock.mockImplementation(async (url: URL) =>
+      json(new URL(url).pathname === "/sync/last_activities" ? { all: "2026-01-05T00:00:00Z" } : {})
+    );
+    const activityReads = () =>
+      fetchMock.mock.calls.filter(([url]) => new URL(url as URL).pathname === "/sync/last_activities").length;
+
+    const [a, b] = await Promise.all([mdb.syncMdbList(PROFILE, logger), mdb.syncMdbList(PROFILE, logger)]);
+    expect(b).toBe(a);
+    expect(activityReads()).toBe(1);
+
+    const [, full, joined] = await Promise.all([
+      mdb.syncMdbList(PROFILE, logger),
+      mdb.syncMdbList(PROFILE, logger, { full: true }),
+      mdb.syncMdbList(PROFILE, logger, { full: true }),
+    ]);
+    expect(full).toMatchObject({ full: true });
+    expect(joined).toBe(full);
+    expect(activityReads()).toBe(3);
   });
 
   it("imports past what the website removed, and forgets removals MDBList no longer holds (#1524)", async () => {

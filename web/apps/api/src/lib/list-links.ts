@@ -10,8 +10,10 @@ import {
   fetchMdbListListItems,
   fetchMdbListUserLists,
   getMdbListStatus,
+  MdbListError,
   renameMdbListList,
 } from "./mdblist.js";
+import { isTmdbNotConfiguredError } from "./tmdb-errors.js";
 import { getTmdb, getTmdbApiKey } from "./tmdb-client.js";
 import { isUniqueConstraintError } from "./prisma-tolerant.js";
 
@@ -294,7 +296,15 @@ const chunk = <T>(items: T[], size: number): T[][] => {
   return chunks;
 };
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+/**
+ * What a failure says in Settings. Only the messages written for a person: a
+ * Trakt or database error carries request paths, answers or this server's own
+ * addresses, and is in the log.
+ */
+export const listLinkErrorMessage = (error: unknown): string =>
+  error instanceof ListLinkError || error instanceof MdbListError || isTmdbNotConfiguredError(error)
+    ? (error as Error).message
+    : "The service didn't answer. Try again in a moment.";
 
 const readSnapshot = (value: Prisma.JsonValue | null): Set<string> | null =>
   Array.isArray(value) ? new Set(value.filter((key): key is string => typeof key === "string")) : null;
@@ -342,7 +352,7 @@ const pushBatches = async (
       await adapter.change(link.profileId, link.remoteId, action, batch.map(refOf), logger);
       done.push(...batch);
     } catch (pushError) {
-      error ??= errorMessage(pushError);
+      error ??= listLinkErrorMessage(pushError);
       logger.warn({ error: pushError, listId: link.listId, action }, "Linked list push failed; retrying next sync");
     }
   }
@@ -395,7 +405,7 @@ const runSync = async (
       await adapter.rename(link.profileId, link.remoteId, link.pendingName, logger);
       remoteName = link.pendingName;
     } catch (error) {
-      renameError = errorMessage(error);
+      renameError = listLinkErrorMessage(error);
       logger.warn({ error, listId: link.listId }, "Linked list rename failed; retrying next sync");
     }
   }
@@ -533,7 +543,8 @@ export const syncProfileListLinks = async (
     try {
       results.push(await syncListLink(link, logger));
     } catch (error) {
-      const message = errorMessage(error);
+      logger.warn({ err: error, listId: link.listId }, "Linked list sync failed; retrying next sync");
+      const message = listLinkErrorMessage(error);
       failures.push(message);
       await prisma.listLink.update({ where: { id: link.id }, data: { lastError: message } }).catch(() => undefined);
     }

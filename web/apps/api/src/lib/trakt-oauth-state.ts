@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma } from "./prisma.js";
+import type { AuthPrincipal } from "./request-auth.js";
 
 // The OAuth callback is necessarily exempt from the API token gate — Trakt
 // redirects a browser to it and cannot send a bearer token — so the only thing
@@ -49,8 +50,35 @@ export type OAuthFlow = {
   codeVerifier: string;
 };
 
-/** As stored: the flow, and the digest of the nonce its browser was given. */
-type StoredFlow = OAuthFlow & { browserNonceHash: string };
+/**
+ * The sign-in a flow was started with; null for `API_TOKEN`, which nothing
+ * revokes. A flow doesn't outlast it: someone signed out while they were on
+ * trakt.tv mustn't still get to connect an account.
+ */
+export type FlowStarter = { kind: "session" | "pat" | "device"; id: string };
+
+export const flowStarter = (auth: AuthPrincipal | undefined): FlowStarter | null => {
+  if (auth?.kind === "session") return { kind: "session", id: auth.sessionId };
+  if (auth?.kind === "pat") return { kind: "pat", id: auth.tokenId };
+  if (auth?.kind === "device") return { kind: "device", id: auth.deviceId };
+  return null;
+};
+
+const starterStillSignedIn = async ({ kind, id }: FlowStarter): Promise<boolean> => {
+  const where = { where: { id } };
+  if (kind === "session") return (await prisma.session.count(where)) > 0;
+  if (kind === "pat") return (await prisma.accessToken.count(where)) > 0;
+  return (await prisma.device.count(where)) > 0;
+};
+
+/** The flows a profile has started and not finished, for a query that ends them. */
+export const pendingOAuthStates = (owner: string) => ({
+  key: { startsWith: STATE_KEY_PREFIX },
+  value: { contains: `"owner":${JSON.stringify(owner)}` },
+});
+
+/** As stored: the flow, the digest of the nonce its browser was given, and who started it. */
+type StoredFlow = OAuthFlow & { browserNonceHash: string; startedBy: FlowStarter | null };
 
 const cutoff = () => new Date(Date.now() - OAUTH_STATE_TTL_MS);
 
@@ -65,14 +93,15 @@ const cutoff = () => new Date(Date.now() - OAUTH_STATE_TTL_MS);
  * cleanup of the ones before it.
  */
 export const createOAuthState = async (
-  owner: string
+  owner: string,
+  startedBy: FlowStarter | null = null
 ): Promise<{ state: string; codeChallenge: string; browserNonce: string }> => {
   const state = randomBytes(32).toString("hex");
   const codeVerifier = randomBytes(32).toString("base64url");
   const browserNonce = randomBytes(32).toString("base64url");
   // The value is whose connection this is: the callback arrives with no
   // session, so the state is what says which profile the tokens belong to.
-  const flow: StoredFlow = { owner, codeVerifier, browserNonceHash: nonceDigest(browserNonce) };
+  const flow: StoredFlow = { owner, codeVerifier, browserNonceHash: nonceDigest(browserNonce), startedBy };
   await prisma.kV.create({
     data: { key: stateKey(state), value: JSON.stringify(flow), updatedAt: new Date() },
   });
@@ -88,7 +117,8 @@ const parseFlow = (value: string): StoredFlow | null => {
     if (!parsed || typeof parsed.owner !== "string" || !parsed.owner) return null;
     if (typeof parsed.codeVerifier !== "string" || !VERIFIER_PATTERN.test(parsed.codeVerifier)) return null;
     if (typeof parsed.browserNonceHash !== "string" || !DIGEST_PATTERN.test(parsed.browserNonceHash)) return null;
-    return { owner: parsed.owner, codeVerifier: parsed.codeVerifier, browserNonceHash: parsed.browserNonceHash };
+    const { owner, codeVerifier, browserNonceHash, startedBy = null } = parsed;
+    return { owner, codeVerifier, browserNonceHash, startedBy };
   } catch {
     return null;
   }
@@ -103,7 +133,8 @@ const isStartingBrowser = (flow: StoredFlow, browserNonce: unknown): boolean => 
  * Verifies and consumes a `state` returned by Trakt, returning the flow it was
  * minted for, or null when it is missing, malformed, unknown or expired, or
  * when `browserNonce` (the cookie the callback's browser sent) is not the one
- * the flow handed the browser that started it.
+ * the flow handed the browser that started it, or when that browser has been
+ * signed out since.
  *
  * A browser that isn't the starting one is turned away *before* the delete,
  * so a forwarded link opened somewhere else cannot burn the real flow.
@@ -127,5 +158,6 @@ export const consumeOAuthState = async (candidate: unknown, browserNonce: unknow
   if (!flow || !isStartingBrowser(flow, browserNonce)) return null;
   const { count } = await prisma.kV.deleteMany({ where });
   if (count === 0) return null;
+  if (flow.startedBy && !(await starterStillSignedIn(flow.startedBy))) return null;
   return { owner: flow.owner, codeVerifier: flow.codeVerifier };
 };

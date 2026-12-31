@@ -140,6 +140,8 @@ model Session {
   // can tell its sign-ins apart in Settings → Account.
   userAgent  String?
   ipAddress  String?
+  // Opened through single sign-on, so unlinking the identity ends it.
+  singleSignOn Boolean @default(false)
 
   accountId String  @db.Uuid
   account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
@@ -525,7 +527,13 @@ model PushSubscription {
   profileId String  @db.Uuid
   profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
+  // The browser sign-in that turned push on: ending it ends the alerts. Null
+  // for one from before this was kept, or made with API_TOKEN. Not a foreign
+  // key: a sign-in that runs out by itself leaves the alerts on.
+  sessionId String? @db.Uuid
+
   @@index([profileId])
+  @@index([sessionId])
 }
 
 // An outbound notification target that isn't the browser: ntfy, Gotify, a

@@ -228,6 +228,18 @@ describe("PUT /devices/me/report", () => {
     expect(sendAdminAlert).not.toHaveBeenCalled();
   });
 
+  it("alerts once for a TV that keeps going from working to failing", async () => {
+    prismaMock.device.findUnique.mockResolvedValue({ name: "Bedroom", lastSyncOk: true });
+    const flapping = { "x-test-device": "44444444-4444-4444-8444-444444444444" };
+    const app = await buildApp();
+    const fail = () =>
+      app.inject({ method: "PUT", url: "/devices/me/report", headers: flapping, payload: { ok: false, error: "timeout" } });
+    await fail();
+    await fail();
+
+    expect(sendAdminAlert).toHaveBeenCalledTimes(1);
+  });
+
   it("is only for paired devices", async () => {
     const app = await buildApp();
     const response = await app.inject({ method: "PUT", url: "/devices/me/report", payload: { ok: true } });

@@ -43,14 +43,14 @@ class TraktClientTest {
         assertEquals(TokenPoll.Success(TrackingTokens("a", "r", 1_700_000_000L + 7_776_000L)), poll)
         val sent = fake.sent.single()
         assertEquals("/oauth/device/token", sent.request.url.encodedPath)
-        assertEquals(json("""{"code":"dc","client_id":"trakt-id","client_secret":"trakt-secret"}"""), json(sent.body))
+        assertEquals(json("""{"code":"dc","client_id":"trakt-id"}"""), json(sent.body))
         assertEquals(null, sent.request.header("Authorization"))
     }
 
     @Test
-    fun `an app without a client secret leaves it out`() = runBlocking {
+    fun `sign-in and refresh send the client id and the registered redirect`() = runBlocking {
         val fake = FakeHttp.always(200, """{"access_token":"a2","refresh_token":"r2","expires_in":10,"created_at":5}""")
-        val credentials = testCredentials.copy(traktClientSecret = "", traktRedirectUri = "https://example.test/cb")
+        val credentials = testCredentials.copy(traktRedirectUri = "https://example.test/cb")
         val client = TraktClient(OkHttpTransport(fake.client), credentials.trakt, appVersion = "test")
         client.pollDeviceToken("dc")
         client.refresh(testTokens)
@@ -67,7 +67,7 @@ class TraktClientTest {
         assertEquals(TrackingTokens("a2", "r2", 15), client(fake).refresh(testTokens))
         assertEquals(
             json(
-                """{"refresh_token":"refresh-1","client_id":"trakt-id","client_secret":"trakt-secret",
+                """{"refresh_token":"refresh-1","client_id":"trakt-id",
                    "redirect_uri":"urn:ietf:wg:oauth:2.0:oob","grant_type":"refresh_token"}"""
             ),
             json(fake.sent.single().body)

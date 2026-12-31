@@ -54,6 +54,10 @@ vi.mock("../lib/metadata.js", () => ({
   syncMetadata: (...a: unknown[]) => syncMetadata(...a),
   upsertMetadata: (...a: unknown[]) => upsertMetadata(...a),
 }));
+vi.mock("../lib/rpdb.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/rpdb.js")>()),
+  rpdbKeyFor: async () => null,
+}));
 vi.mock("../lib/tmdb-client.js", () => ({ getTmdb: () => getTmdb() }));
 vi.mock("../lib/omdb.js", () => ({
   getOmdbApiKey: () => getOmdbApiKey(),
@@ -101,7 +105,7 @@ describe("metadata routes", () => {
       const res = await app.inject({ method: "GET", url: "/meta/movie/tt1" });
 
       expect(res.statusCode).toBe(200);
-      expect(loadMeta).toHaveBeenCalledWith("movie", "tt1", expect.anything());
+      expect(loadMeta).toHaveBeenCalledWith("movie", "tt1", null, expect.anything());
     });
 
     it("rejects a type that is not movie or series", async () => {

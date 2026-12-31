@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Prisma } from "@prisma/client";
+import { prisma } from "./prisma.js";
 
 /**
  * The addresses that work without signing in: a profile's Stremio addon and
@@ -40,7 +41,7 @@ export const retireAccountLinks = async (tx: Prisma.TransactionClient, accountId
     where: { profile: { accountId }, shareGeneration: { gt: 0 } },
     data: { shareGeneration: { multiply: -1 } },
   });
-  await tx.setupShare.updateMany({ where: { accountId, revokedAt: null }, data: { revokedAt: new Date() } });
+  await tx.setupShare.deleteMany({ where: { accountId } });
   await tx.account.update({
     where: { id: accountId },
     data: { webhookKeyHash: null, webhookKeyCreatedAt: null, webhookKeyLastUsedAt: null },
@@ -65,3 +66,7 @@ export const requireLinkHolder = async (request: FastifyRequest, reply: FastifyR
     });
   }
 };
+
+/** Deletes setup links nobody can open any more, and the copies of a setup they hold. */
+export const sweepClosedSetupShares = async (now: Date = new Date()): Promise<number> =>
+  (await prisma.setupShare.deleteMany({ where: { OR: [{ revokedAt: { not: null } }, { expiresAt: { lte: now } }] } })).count;

@@ -33,6 +33,23 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Guesses sent all at once no longer get around the limits.** Passwords, PINs, two-factor codes, help codes and setup codes are counted before they are checked, two-factor codes per account as well as per address, and IPv6 addresses by network. Wrong PINs that lock a profile show in Recent activity.
 - **Removing an account asks for the admin's password,** and every action on someone else's account asks for a code too when the admin has two-factor sign-in on.
 - **A profile's PIN holds in more places.** A helper on a profile that shares the main profile's addons is kept out of them when the main profile has a PIN, setup links made from those addons are hidden, and changing the AI provider takes a profile opened with its PIN when one has one. Setting a PIN ends help on that profile.
+- **Unlinking single sign-on and making a webhook link ask for your password.** Unlinking also signs out the other browsers that signed in through the provider, which used to stay signed in for up to 30 days.
+- **Recent activity shows more.** Wrong passwords typed while signed in, replaced recovery codes and webhook links are listed, and older pages can be reached, so a flood of failed attempts can't hide what came before.
+- **Recovery codes are longer.** Codes you already have keep working.
+- **Signing a browser out stops its push alerts,** and a password reset stops all of the account's. They used to keep arriving on a browser that could no longer open the site.
+- **Wrong PINs on one device no longer lock everyone else out.** Each browser and TV has five tries, and the profile fifteen in all.
+- **A helper sees and changes nothing once help has ended,** including a change that was still on its way. They also can't see which API keys a profile has or store pictures for it.
+- **New and moved notification channels show in recent activity.**
+- **The admin gets fewer repeated alerts.** One profile's failing media server or tracker no longer looks like a job that keeps breaking and recovering, and a TV that keeps losing its connection is reported once in six hours.
+- **RPDB posters stay out of Stremio addon addresses that have no key.** The poster address holds your RPDB key, and anyone could open those addresses.
+- **More limits on what one account can ask of the server.** Searches, title pages, AI picks, list copies and tracker syncs have a rate limit, a profile can have 500 lists, and requests that never finish arriving are dropped.
+- **A setup link you turn off is deleted,** with the copy of your setup it held. Expired ones go too.
+- **A leaked database copy no longer gives away help and setup codes,** which are now stored under the server's key. Help codes made before the update stop working; make a new one.
+- **Fetch checks more before it sends a key anywhere.** A Plex token goes only to an address that says it is that server, a generated picture's link can't lead to your home network, and more cloud and private addresses are refused.
+- **An address with a user name and password in it is refused** for AI providers, notifications, addons and badge packs. It never worked, and the failure put it in the server's log.
+- **A Stremio catalog you turn off stops being served,** instead of only leaving the list. An AI one could still cost money.
+- **Turning a shared link off always sticks,** even when it is replaced at the same moment, and disconnecting MDBList can't be undone by a refresh that was under way.
+- **A failed list sync, or a media server address that doesn't work, no longer repeats what the other server said.** The details are in the log. Read-only access tokens don't see sign-in codes, and error reports leave out profile and pairing keys.
 - **Saved keys stay on the server.** AI provider keys in other headers or in the address are masked, a notification channel's token isn't sent to a new address, and a read-only access token can no longer connect a Trakt account.
 
 ## [2.0.0-beta.8] - 2026-12-27

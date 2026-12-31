@@ -92,14 +92,18 @@ describe("requestImage", () => {
     expect(JSON.parse(init.body)).toEqual({ size: "1536x1024", model: "gpt-image-1", prompt: "a prompt", n: 1 });
   });
 
-  it("fetches an image answered by address under the same outbound rules", async () => {
-    guardedFetch
-      .mockResolvedValueOnce(json({ data: [{ url: "https://cdn.example/img.png" }] }))
-      .mockResolvedValueOnce(new Response(Buffer.from(pngBase64, "base64")));
-    const image = await requestImage(config, SCOPE, "p", "SQUARE");
-    expect(image.toString("base64")).toBe(pngBase64);
-    expect(guardedFetch.mock.calls[1]![0]).toBe("https://cdn.example/img.png");
-    expect(guardedFetch.mock.calls[1]![1]).toBe(SCOPE);
+  it("fetches an image answered by address, on a private network only from the provider itself", async () => {
+    const lan = { allowPrivateNetwork: true };
+    const own = new URL("/files/img.png", config.url).href;
+    for (const [url, allowPrivateNetwork] of [["http://192.168.1.1/admin", false], ["https://cdn.example/img.png", false], [own, true]] as const) {
+      guardedFetch.mockReset();
+      guardedFetch
+        .mockResolvedValueOnce(json({ data: [{ url }] }))
+        .mockResolvedValueOnce(new Response(Buffer.from(pngBase64, "base64")));
+      const image = await requestImage(config, lan, "p", "SQUARE");
+      expect(image.toString("base64")).toBe(pngBase64);
+      expect(guardedFetch.mock.calls[1]!.slice(0, 2)).toEqual([url, { allowPrivateNetwork }]);
+    }
   });
 
   it("refuses a disallowed address and doesn't echo the provider's errors", async () => {

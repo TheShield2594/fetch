@@ -16,6 +16,7 @@ import {
   formatSetupCode,
   generateSetupCode,
   hashSetupCode,
+  oldHashSetupCode,
   isSetupCode,
   MAX_OPEN_SETUP_SHARES,
   normalizeSetupCode,
@@ -123,7 +124,8 @@ const openShareWhere = (now: Date) => ({ revokedAt: null, expiresAt: { gt: now }
 
 /** An open share's contents by its code, or null. */
 const findShareByCode = async (code: string, now = new Date()) => {
-  const row = await prisma.setupShare.findUnique({ where: { codeHash: hashSetupCode(code) } });
+  const byHash = (codeHash: string) => prisma.setupShare.findUnique({ where: { codeHash } });
+  const row = (await byHash(hashSetupCode(code))) ?? (await byHash(oldHashSetupCode(code)));
   if (!row || row.revokedAt || row.expiresAt <= now) return null;
   const json = decryptSecret(SECRET_CONTEXT.setupShareSnapshot, row.snapshot);
   if (!json) return null;
@@ -338,10 +340,8 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
       if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(404).send({ error: "Not found" });
-      await prisma.setupShare.updateMany({
-        where: { id: request.params.id, accountId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      // Gone, not marked: nothing reads a closed link, and its copy of the setup can be large.
+      await prisma.setupShare.deleteMany({ where: { id: request.params.id, accountId } });
       return reply.code(204).send();
     }
   );

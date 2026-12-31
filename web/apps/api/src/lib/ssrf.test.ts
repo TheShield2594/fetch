@@ -54,6 +54,21 @@ describe("validateAiProviderUrl", () => {
   });
 });
 
+describe("addresses no scope allows", () => {
+  it.each(["100.100.100.200", "192.0.0.192", "[fd20:ce::254]", "[2002:a9fe:a9fe::1]", "[64:ff9b:1::a9fe:a9fe]"])(
+    "blocks the cloud metadata address %s, on a private network too",
+    (host) => {
+      expect(validateAiProviderUrl(`http://${host}/`)).toBeNull();
+    }
+  );
+
+  it("refuses a login in the address, which fetch would repeat in its error", () => {
+    expect(validateAiProviderUrl("https://sam:secret@llm.example/v1")).toBeNull();
+    expect(validateNotificationUrl("https://token@ntfy.example/topic")).toBeNull();
+    expect(validatePushEndpoint("https://sam:secret@push.example/x")).toBeNull();
+  });
+});
+
 describe("resolveAiProviderUrl", () => {
   it("allows a hostname that resolves to a public or LAN address", async () => {
     const url = await resolveAiProviderUrl("https://api.openai.com/v1", resolvesTo("104.18.6.192"));
@@ -162,6 +177,11 @@ describe("the private-range check behind the push and public-only policies", () 
 
   it.each([
     ["100.64.0.1", "carrier-grade NAT"],
+    ["192.0.0.192", "protocol assignments"],
+    ["[64:ff9b:1::808:808:0:1]", "NAT64 on a local network"],
+    ["[2002:a00:5::1]", "6to4 of 10.0.0.5"],
+    ["[2001:0:a00:5::1]", "Teredo"],
+    ["[fec0::1]", "site-local"],
     ["100.127.255.254", "carrier-grade NAT, top of the range"],
     ["198.18.0.1", "benchmarking"],
     ["198.19.255.255", "benchmarking, top of the range"],

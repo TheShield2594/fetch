@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { resolveProfileParam } from "../lib/profile.js";
+import { refuseHelpGrant, resolveProfileParam } from "../lib/profile.js";
 import { requireProfileId } from "../lib/request-profile.js";
 import { isCoverImagePath } from "../lib/cover-image-path.js";
 import { CoverImageError, MAX_COVER_INPUT_BYTES, TILE_SHAPES, encodeCover, readCover, storeCover, type TileShape } from "../lib/cover-images.js";
@@ -47,7 +47,7 @@ const coverImageRoutes: FastifyPluginAsync = async (app) => {
   app.post<{ Params: { id: string }; Body: { data: string; shape: TileShape } }>(
     "/profiles/:id/collections/cover-images",
     {
-      preHandler: resolveProfileParam,
+      preHandler: [resolveProfileParam, refuseHelpGrant],
       bodyLimit: UPLOAD_BODY_LIMIT + 1024,
       schema: { body: uploadBodySchema },
       config: { rateLimit: { max: 20, timeWindow: "1 minute" } },

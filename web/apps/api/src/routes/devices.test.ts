@@ -35,6 +35,8 @@ const prismaMock = {
   $transaction: vi.fn(),
   // The row locks a guarded profile write takes inside its transaction.
   $executeRaw: vi.fn(),
+  // The pairing a poll claims, as its DELETE … RETURNING answers.
+  $queryRaw: vi.fn(),
 };
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -402,7 +404,7 @@ describe("device routes", () => {
         expiresAt: new Date(Date.now() + 60_000),
         confirmedAt: new Date(),
       });
-      prismaMock.devicePairing.deleteMany.mockResolvedValue({ count: 1 });
+      prismaMock.$queryRaw.mockResolvedValue([{ accountId: null }]);
       prismaMock.device.create.mockImplementation(async ({ data }: { data: { name: string } }) => ({
         id: DEVICE_ID,
         name: data.name,
@@ -434,7 +436,7 @@ describe("device routes", () => {
 
       beforeEach(() => {
         prismaMock.devicePairing.findUnique.mockResolvedValue(pairing());
-        prismaMock.devicePairing.deleteMany.mockResolvedValue({ count: 1 });
+        prismaMock.$queryRaw.mockResolvedValue([{ accountId: null }]);
         prismaMock.device.create.mockResolvedValue({ id: DEVICE_ID, name: "Living room", createdAt: new Date(), lastSeenAt: new Date() });
       });
 
@@ -448,9 +450,25 @@ describe("device routes", () => {
       it.each([{}, { "x-pairing-check": "ABCD" }, { "x-pairing-check": "" }])("uses the pairing up on %j, and signs nothing in", async (headers) => {
         const response = await pollWith(await buildApp(), headers);
         expect(response.statusCode).toBe(404);
-        expect(prismaMock.devicePairing.deleteMany).toHaveBeenLastCalledWith({ where: { id: "pairing-1", confirmedAt: { not: null } } });
+        expect(prismaMock.$queryRaw).toHaveBeenLastCalledWith(expect.anything(), "pairing-1");
         expect(prismaMock.device.create).not.toHaveBeenCalled();
       });
+    });
+
+    // The first account can be made between the poll's read and its claim.
+    it("belongs to the account the claimed row names, not the one read before", async () => {
+      prismaMock.devicePairing.findUnique.mockResolvedValue({
+        id: "pairing-1",
+        deviceName: "TV",
+        expiresAt: new Date(Date.now() + 60_000),
+        confirmedAt: new Date(),
+        accountId: null,
+      });
+      prismaMock.$queryRaw.mockResolvedValue([{ accountId: "the-new-admin" }]);
+      prismaMock.device.create.mockResolvedValue({ id: DEVICE_ID, name: "TV", createdAt: new Date(), lastSeenAt: new Date() });
+
+      expect((await poll(await buildApp())).statusCode).toBe(200);
+      expect(prismaMock.device.create.mock.calls[0]![0].data.accountId).toBe("the-new-admin");
     });
 
     it("gives nothing to a second poller that lost the claim", async () => {
@@ -460,7 +478,7 @@ describe("device routes", () => {
         expiresAt: new Date(Date.now() + 60_000),
         confirmedAt: new Date(),
       });
-      prismaMock.devicePairing.deleteMany.mockResolvedValue({ count: 0 });
+      prismaMock.$queryRaw.mockResolvedValue([]);
       const app = await buildApp();
 
       const response = await poll(app);

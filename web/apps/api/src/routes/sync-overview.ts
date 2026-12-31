@@ -54,6 +54,18 @@ const reportedProfileId = async (request: FastifyRequest): Promise<string | null
   return owned ? raw : null;
 };
 
+/** A TV that keeps going from working to failing and back is told about this often at most. */
+const TV_ALERT_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+/** When each TV last alerted the admin. In memory: a restart may repeat one alert. */
+const tvAlertedAt = new Map<string, number>();
+
+const mayAlertAgain = (deviceId: string, now: number = Date.now()): boolean => {
+  for (const [id, at] of tvAlertedAt) if (now - at >= TV_ALERT_COOLDOWN_MS) tvAlertedAt.delete(id);
+  if (tvAlertedAt.has(deviceId)) return false;
+  tvAlertedAt.set(deviceId, now);
+  return true;
+};
+
 const syncOverviewRoutes: FastifyPluginAsync = async (app) => {
   app.get("/sync/overview", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
@@ -153,7 +165,7 @@ const syncOverviewRoutes: FastifyPluginAsync = async (app) => {
    */
   app.put<{ Body: ReportBody }>(
     "/devices/me/report",
-    { schema: { body: reportBodySchema } },
+    { schema: { body: reportBodySchema }, config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
       if (!request.deviceId) {
         return reply.code(403).send({ error: "Only a paired device can report its sync", code: "device_token_required" });
@@ -180,7 +192,7 @@ const syncOverviewRoutes: FastifyPluginAsync = async (app) => {
       });
       // Told once, when a TV that was syncing stops: it reports after every
       // sync, so alerting on each failed one would repeat every few minutes.
-      if (before && syncError !== null && before.lastSyncOk !== false) {
+      if (before && syncError !== null && before.lastSyncOk !== false && mayAlertAgain(request.deviceId)) {
         void sendAdminAlert(tvSyncAlert(before, syncError), request.log);
       }
       return reply.code(204).send();

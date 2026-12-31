@@ -128,9 +128,6 @@ class TraktAuthService @Inject constructor(
         return BuildConfig.TRAKT_CLIENT_ID.isNotBlank()
     }
 
-    // Trakt no longer issues a client secret to new apps; older apps may still send theirs.
-    private fun traktClientSecret(): String? = BuildConfig.TRAKT_CLIENT_SECRET.ifBlank { null }
-
     suspend fun getCurrentAuthState(): TraktAuthState = traktAuthDataStore.getCurrentState()
 
     suspend fun getCurrentAuthState(profileId: Int): TraktAuthState = traktAuthDataStore.getCurrentState(profileId)
@@ -231,8 +228,7 @@ class TraktAuthService @Inject constructor(
             traktApi.requestDeviceToken(
                 TraktDeviceTokenRequestDto(
                     code = deviceCode,
-                    clientId = BuildConfig.TRAKT_CLIENT_ID,
-                    clientSecret = traktClientSecret()
+                    clientId = BuildConfig.TRAKT_CLIENT_ID
                 )
             )
         } catch (e: IOException) {
@@ -316,7 +312,6 @@ class TraktAuthService @Inject constructor(
                         TraktRefreshTokenRequestDto(
                             refreshToken = usedRefreshToken,
                             clientId = BuildConfig.TRAKT_CLIENT_ID,
-                            clientSecret = traktClientSecret(),
                             redirectUri = traktRedirectUri()
                         )
                     )
@@ -371,8 +366,7 @@ class TraktAuthService @Inject constructor(
                     traktApi.revokeToken(
                         TraktRevokeRequestDto(
                             token = accessToken,
-                            clientId = BuildConfig.TRAKT_CLIENT_ID,
-                            clientSecret = traktClientSecret()
+                            clientId = BuildConfig.TRAKT_CLIENT_ID
                         )
                     )
                 }

@@ -42,12 +42,10 @@ import kotlin.math.round
 
 /**
  * This app's Trakt API registration: [clientId] (blank: Trakt isn't set up in this build, and its
- * sign-in is hidden), [clientSecret] (blank for apps registered since Trakt stopped issuing them),
- * and the [redirectUri] registered with it, which a token refresh must repeat.
+ * sign-in is hidden) and the [redirectUri] registered with it, which a token refresh must repeat.
  */
 data class TraktConfig(
     val clientId: String,
-    val clientSecret: String = "",
     val redirectUri: String = DEFAULT_REDIRECT_URI,
 ) {
     /** Trakt needs only the client id, as on the TV app. */
@@ -90,7 +88,6 @@ class TraktClient(
         val body = buildJsonObject {
             put("code", deviceCode)
             put("client_id", config.clientId)
-            putClientSecret()
         }
         val result = try {
             post(authBase + "oauth/device/token", body, null)
@@ -120,7 +117,6 @@ class TraktClient(
         val body = buildJsonObject {
             put("refresh_token", refreshToken)
             put("client_id", config.clientId)
-            putClientSecret()
             put("redirect_uri", config.redirectUri)
             put("grant_type", "refresh_token")
         }
@@ -129,17 +125,11 @@ class TraktClient(
         return result.requireOk(SERVICE, "token refresh").decodeTrakt<TraktTokenResponseDto>().toTokens()
     }
 
-    /** Older Trakt apps have a client secret and must send it; new ones have none, and the field is left out. */
-    private fun kotlinx.serialization.json.JsonObjectBuilder.putClientSecret() {
-        if (config.clientSecret.isNotBlank()) put("client_secret", config.clientSecret)
-    }
-
     /** Revokes the access token (POST oauth/revoke). Best effort: failures are ignored. */
     suspend fun revoke(tokens: TrackingTokens) {
         val body = buildJsonObject {
             put("token", tokens.accessToken)
             put("client_id", config.clientId)
-            putClientSecret()
         }
         runCatching { post(authBase + "oauth/revoke", body, tokens) }
     }

@@ -16,6 +16,9 @@ const SENSITIVE_HEADERS = new Set([
   "x-fetch-session",
   "x-fetch-service-token",
   "x-fetch-stremio-profile-key",
+  "x-profile-token",
+  "x-target-profile-token",
+  "x-pairing-secret",
 ]);
 
 const REDACTED = "REDACTED";

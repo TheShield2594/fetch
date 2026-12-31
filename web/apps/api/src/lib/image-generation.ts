@@ -2,7 +2,7 @@ import { prisma } from "./prisma.js";
 import { readSecretKv } from "./secret-store.js";
 import { accountOwnerForProfile, outboundScopeForOwner, ownerKvKey, type IntegrationOwner } from "./integration-owner.js";
 import { AI_IMAGE_CONFIG_KEY } from "./owner-keys.js";
-import { guardedFetch, readBodyBytes, resolveAiProviderUrl, ResponseTooLargeError, type OutboundScope } from "./ssrf.js";
+import { guardedFetch, PUBLIC_ONLY, readBodyBytes, resolveAiProviderUrl, ResponseTooLargeError, type OutboundScope } from "./ssrf.js";
 import { encodeCover, storeCover, type TileShape } from "./cover-images.js";
 
 /**
@@ -160,8 +160,11 @@ export const requestImage = async (
     const image = answer.data?.[0];
     if (typeof image?.b64_json === "string" && image.b64_json) return Buffer.from(image.b64_json, "base64");
     if (typeof image?.url === "string" && image.url) {
-      // A link the provider hosts for a while: fetched now, under the same rules.
-      const fetched = await guardedFetch(image.url, scope, { signal: controller.signal });
+      // A link the provider hosts for a while: fetched now. Only a link to the
+      // provider itself may be on a private network, as that address is one the
+      // account typed; anywhere else is the provider's choice.
+      const own = URL.canParse(image.url) && new URL(image.url).origin === new URL(config.url).origin;
+      const fetched = await guardedFetch(image.url, own ? scope : PUBLIC_ONLY, { signal: controller.signal });
       if (!fetched?.ok) throw new ImageProviderError("Couldn't fetch the image the provider made.");
       return await readCapped(fetched);
     }

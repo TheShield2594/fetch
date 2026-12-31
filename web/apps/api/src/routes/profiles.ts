@@ -3,11 +3,12 @@ import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest 
 import { requireLinkHolder, retireProfileLinks } from "../lib/account-links.js";
 import { resolveKidsRulesWrite } from "../lib/kids-rules.js";
 import { accountScope } from "../lib/request-auth.js";
-import { createProfileForRequest } from "../lib/profile-create.js";
+import { createProfileForRequest, MAX_PROFILE_NAME, PROFILE_NAME_ERROR } from "../lib/profile-create.js";
 import { prisma } from "../lib/prisma.js";
 import { peekProfileCollections } from "../lib/profile-collections.js";
 import { writeProfileGuarded } from "../lib/parental-write.js";
-import { beginAttempt, clearAttempts } from "../lib/attempt-lockout.js";
+import { addressKey } from "../lib/address-key.js";
+import { beginPinAttempt, clearPinAttempts } from "../lib/attempt-lockout.js";
 import { mintProfileToken, PROFILE_TOKEN_TTL_MS } from "../lib/profile-token.js";
 import { clearAuthCookies, isWebClient, PROFILE_COOKIE, setProfileCookie } from "../lib/session-cookie.js";
 import {
@@ -37,8 +38,6 @@ import { isServiceRequest } from "../lib/service-request.js";
 import { stremioManifestFor } from "../lib/stremio-secret.js";
 import type { AddonUrlRotateResponse, StremioKeyGenerationResponse } from "@fetch/shared";
 
-const pinAttemptKey = (profileId: string) => `pinattempts:${profileId}`;
-const clearPinAttempts = (profileId: string) => clearAttempts(pinAttemptKey(profileId));
 
 /**
  * The answer to a successful verify. A TV (or any bearer client) gets the
@@ -101,11 +100,20 @@ const TARGET_PROFILE_LOCKED_RESPONSE = {
   code: "profile_pin_required",
 } as const;
 
+/** Who is typing PINs: the browser, TV or token, and for `API_TOKEN` the address. */
+const pinCaller = (request: FastifyRequest): string => {
+  const auth = request.auth;
+  if (auth?.kind === "session") return `s:${auth.sessionId}`;
+  if (auth?.kind === "device") return `d:${auth.deviceId}`;
+  if (auth?.kind === "pat") return `t:${auth.tokenId}`;
+  return `a:${addressKey(request.ip)}`;
+};
+
 type PinCheck = { ok: true } | { ok: false; status: 401 | 429; body: object };
 
 /**
  * Checks a PIN typed for a profile, counting the guess before it is checked
- * (`beginAttempt`). The guess that locks the profile goes in the account's
+ * (`beginPinAttempt`). The guess that locks the caller or the profile goes in the account's
  * recent activity.
  */
 const checkPin = async (
@@ -115,7 +123,7 @@ const checkPin = async (
   raw: unknown,
   wrong: string
 ): Promise<PinCheck> => {
-  const attempt = await beginAttempt(pinAttemptKey(profile.id));
+  const attempt = await beginPinAttempt(profile.id, pinCaller(request));
   if (attempt.locked) {
     return {
       ok: false,
@@ -246,6 +254,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "name must be a non-empty string when provided" });
       }
       data.name = body.name.trim();
+      if (data.name.length > MAX_PROFILE_NAME) return reply.code(400).send({ error: PROFILE_NAME_ERROR });
     }
 
     // Loosening a profile's parental limits is a grown-up's call, wherever the

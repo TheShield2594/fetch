@@ -20,17 +20,19 @@ import { resetTraktClient } from "../lib/trakt-client.js";
 import { ADMIN_REQUIRED_RESPONSE, hashSecret, isAdminRequest, requireAdmin } from "../lib/request-auth.js";
 import {
   createSession,
+  endSessions,
   findAdminAccountId,
   mintInviteCode,
   SESSION_COOKIE_MAX_AGE_SEC,
   SESSION_MAX_AGE_MS,
 } from "../lib/sessions.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
-import { stringParams } from "../lib/request-schema.js";
+import { stringParams, uuidSchema } from "../lib/request-schema.js";
 import { lockedOut, loginAttemptKey, verifyOwnPassword } from "../lib/own-password.js";
 import { oidcSettings } from "../lib/oidc.js";
 import { listAccountEvents, recordAccountEvent, requestOrigin } from "../lib/account-events.js";
 import {
+  AdminAccountError,
   deleteAccountAndData,
   isValidPassword,
   MAX_PASSWORD_LENGTH,
@@ -46,6 +48,7 @@ import {
   generateTotpSecret,
   hashRecoveryCode,
   matchTotp,
+  challengeSsoIdentity,
   mintTotpChallenge,
   normalizeRecoveryCode,
   normalizeTotpCode,
@@ -84,6 +87,7 @@ const CREDENTIAL_RATE_LIMIT = { config: { rateLimit: { max: 10, timeWindow: "1 m
 
 // `:id` is declared but checked in the handler, after the sign-in or admin
 // check, so a caller who may not use the route learns nothing from a 400.
+const ACTIVITY_QUERY = { type: "object", properties: { before: uuidSchema } } as const;
 const ID_PARAMS = stringParams("id");
 const ADMIN_BY_ID = { preHandler: requireAdmin, schema: { params: ID_PARAMS } };
 
@@ -211,6 +215,19 @@ const freshRecoveryCodes = () => {
   return { codes, hashes: codes.map((code) => hashRecoveryCode(normalizeRecoveryCode(code)!)) };
 };
 
+/** How long a two-factor setup waits for its first code. */
+const TOTP_SETUP_TTL_MS = 15 * 60 * 1000;
+
+/**
+ * The secret of a setup that was begun recently enough to finish. Kept as
+ * `<when it began>:<secret>`; one from before that was recorded has no start
+ * and has to be begun again.
+ */
+const currentPendingSecret = (stored: string | null): string | null => {
+  const [startedAt, secret] = stored?.split(":") ?? [];
+  return secret && Date.now() - Number(startedAt) <= TOTP_SETUP_TTL_MS ? secret : null;
+};
+
 const WRONG_CODE_RESPONSE = { error: "That code isn't right", code: "totp_incorrect" } as const;
 
 /** Whether a request carries something to check as a second factor at all. */
@@ -218,6 +235,21 @@ const hasSecondFactorInput = (body: Record<string, unknown>) =>
   [body.code, body.recoveryCode].some((value) => typeof value === "string" && value.trim() !== "");
 
 const TOTP_REQUIRED_RESPONSE = { error: "Enter a code from your authenticator app", code: "totp_required" } as const;
+
+const ADMIN_CANNOT_DELETE = {
+  error: "Make another account the admin before deleting this one",
+  code: "admin_cannot_delete",
+} as const;
+
+/** Deletes an account, or says it couldn't because it has just become the admin's. */
+const deletedUnlessAdmin = (accountId: string): Promise<boolean> =>
+  deleteAccountAndData(accountId).then(
+    () => true,
+    (error: unknown) => {
+      if (error instanceof AdminAccountError) return false;
+      throw error;
+    }
+  );
 
 /**
  * The admin's own password (`adminPassword`), re-entered for an action on
@@ -229,12 +261,15 @@ const verifyAdminReauth = async (request: FastifyRequest, body: Record<string, u
   if (request.auth?.kind !== "session") return { ok: true as const };
   const admin = await prisma.account.findUnique({ where: { id: request.auth.accountId } });
   if (!admin) return { ok: false as const, status: 401 as const, body: { error: "Account not found" } };
+  // `requireAdmin` judged by the role as the request came in; it can have been
+  // handed on while the rest of the request was still arriving.
+  if (!admin.isAdmin) return { ok: false as const, status: 403 as const, body: ADMIN_REQUIRED_RESPONSE };
   const hasSecondFactor = Boolean(admin.totpSecret);
   // Said before the password is checked, so asking for the code costs no attempt.
   if (hasSecondFactor && !hasSecondFactorInput(body)) {
     return { ok: false as const, status: 401 as const, body: TOTP_REQUIRED_RESPONSE };
   }
-  const proof = await verifyOwnPassword(request, admin, body.adminPassword, !hasSecondFactor);
+  const proof = await verifyOwnPassword(request, admin, body.adminPassword);
   if (!proof.ok || !hasSecondFactor) return proof;
   const factor = await verifySecondFactor(request, admin, body);
   if (factor.ok && factor.used === "recovery_code") await recordAccountEvent(admin.id, "recovery_code_used", { request });
@@ -253,9 +288,15 @@ const bodyOf = (request: FastifyRequest) => (request.body ?? {}) as Record<strin
  * The website's profile cookie belonged to whoever was signed in before, so it
  * goes.
  */
-const signedIn = async (request: FastifyRequest, reply: FastifyReply, account: AccountRow, status: 200 | 201) => {
-  const session = await createSession(account, requestOrigin(request));
-  if (!session) return reply.code(401).send({ error: "Your password changed meanwhile. Sign in again." });
+const signedIn = async (
+  request: FastifyRequest,
+  reply: FastifyReply,
+  account: AccountRow,
+  status: 200 | 201,
+  ssoIdentityId: string | null = null
+) => {
+  const session = await createSession(account, requestOrigin(request), ssoIdentityId);
+  if (!session) return reply.code(401).send({ error: "Your password or sign-in changed meanwhile. Sign in again." });
   const { token, sessionId } = session;
   await recordAccountEvent(account.id, "sign_in", { request });
   if (isWebClient(request)) {
@@ -389,7 +430,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         detail: `${account.totpRecoveryCodes.length - 1} left`,
       });
     }
-    return signedIn(request, reply, account, 200);
+    return signedIn(request, reply, account, 200, challengeSsoIdentity(body.challenge as string));
   });
 
   // Moves a browser's session from a bearer token into the cookie. The website
@@ -430,7 +471,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/auth/logout", async (request, reply) => {
     if (request.auth?.kind === "session") {
-      await prisma.session.deleteMany({ where: { id: request.auth.sessionId } });
+      await endSessions(prisma, { id: request.auth.sessionId });
     }
     // Always, whatever the request authenticated with: a browser signing out
     // must not keep a cookie behind, even one the server has already forgotten.
@@ -485,9 +526,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     const account = await prisma.account.findUnique({ where: { id: request.auth.accountId } });
     if (!account) return reply.code(404).send({ error: "Account not found" });
     if (account.isAdmin) {
-      return reply
-        .code(400)
-        .send({ error: "Make another account the admin before deleting this one", code: "admin_cannot_delete" });
+      return reply.code(400).send(ADMIN_CANNOT_DELETE);
     }
     const body = bodyOf(request);
     // With two-factor on, the password alone is not enough to delete
@@ -498,14 +537,14 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     if (hasSecondFactor && !hasSecondFactorInput(body)) {
       return reply.code(401).send(TOTP_REQUIRED_RESPONSE);
     }
-    const proof = await verifyOwnPassword(request, account, body.currentPassword, !hasSecondFactor);
+    const proof = await verifyOwnPassword(request, account, body.currentPassword);
     if (!proof.ok) return reply.code(proof.status).send(proof.body);
     if (hasSecondFactor) {
       const factor = await verifySecondFactor(request, account, body);
       if (!factor.ok) return reply.code(factor.status).send(factor.body);
     }
 
-    await deleteAccountAndData(account.id);
+    if (!(await deletedUnlessAdmin(account.id))) return reply.code(400).send(ADMIN_CANNOT_DELETE);
     clearAuthCookies(request, reply);
     return reply.code(204).send();
   });
@@ -535,6 +574,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     if (!(account.mustChangePassword && request.auth.mustChangePassword)) {
       const current = typeof body.currentPassword === "string" ? body.currentPassword : "";
       if (!current || !(await pinMatches(current, account.passwordHash))) {
+        await recordAccountEvent(account.id, "password_check_failed", { request });
         return reply.code(401).send({ error: "Incorrect current password" });
       }
     }
@@ -560,12 +600,13 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         // meanwhile wins over this change.
         const { count } = await tx.account.updateMany({
           where: { id: accountId, passwordHash: account.passwordHash },
-          data: { passwordHash, mustChangePassword: false },
+          // A two-factor setup begun with the old password doesn't outlast it.
+          data: { passwordHash, mustChangePassword: false, totpPendingSecret: null },
         });
         if (count !== 1 || (await tx.session.count({ where: { id: sessionId, accountId } })) === 0) {
           throw new SignInChanged();
         }
-        await tx.session.deleteMany({ where: { accountId, id: { not: sessionId } } });
+        await endSessions(tx, { accountId, id: { not: sessionId } });
         if (signOutTvs) await signOutDevices(tx, accountId);
         if (replaceLinks) await retireAccountLinks(tx, accountId);
         return body.revokeAccessTokens === false ? 0 : (await tx.accessToken.deleteMany({ where: { accountId } })).count;
@@ -642,9 +683,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
   app.delete<{ Params: { id: string } }>("/auth/sessions/:id", { schema: { params: ID_PARAMS } }, async (request, reply) => {
     if (request.auth?.kind !== "session") return reply.code(400).send({ error: "Sign in to manage your sign-ins" });
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
-    const { count } = await prisma.session.deleteMany({
-      where: { id: request.params.id, accountId: request.auth.accountId },
-    });
+    const count = await endSessions(prisma, { id: request.params.id, accountId: request.auth.accountId });
     if (count === 0) return reply.code(404).send({ error: "Sign-in not found" });
     if (request.params.id !== request.auth.sessionId) {
       await recordAccountEvent(request.auth.accountId, "session_revoked", { request });
@@ -668,7 +707,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       // Making an access token takes this row too, so one being made by a
       // browser this ends is either deleted here or refused.
       await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR NO KEY UPDATE`;
-      const browsers = (await tx.session.deleteMany({ where: { accountId, id: { not: sessionId } } })).count;
+      const browsers = await endSessions(tx, { accountId, id: { not: sessionId } });
       const tvs = includeTvs ? await signOutDevices(tx, accountId) : 0;
       const accessTokens = includeTokens ? (await tx.accessToken.deleteMany({ where: { accountId } })).count : 0;
       if (replaceLinks) await retireAccountLinks(tx, accountId);
@@ -691,10 +730,11 @@ const authRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // The account's recent security events: sign-ins, failed attempts, TV
-  // pairings, password and PIN changes. The last 50, from the last 90 days.
-  app.get("/auth/activity", async (request, reply) => {
+  // pairings, password and PIN changes. Fifty at a time, newest first, from the
+  // last 90 days; `before` is the id of the oldest one already shown.
+  app.get<{ Querystring: { before?: string } }>("/auth/activity", { schema: { querystring: ACTIVITY_QUERY } }, async (request, reply) => {
     if (request.auth?.kind !== "session") return reply.code(400).send({ error: "Sign in to see your activity" });
-    return { events: await listAccountEvents(request.auth.accountId) };
+    return listAccountEvents(request.auth.accountId, request.query.before);
   });
 
   // ─── Invites (admin) ───
@@ -730,7 +770,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     const secret = generateTotpSecret();
     await prisma.account.update({
       where: { id: account.id },
-      data: { totpPendingSecret: encryptSecret(SECRET_CONTEXT.accountTotpPendingSecret, secret) },
+      data: { totpPendingSecret: encryptSecret(SECRET_CONTEXT.accountTotpPendingSecret, `${Date.now()}:${secret}`) },
     });
     return { secret, uri: totpUri(secret, account.username) };
   });
@@ -745,7 +785,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(409).send({ error: "Two-factor sign-in is already on", code: "totp_already_enabled" });
     }
     const pending = account.totpPendingSecret
-      ? decryptSecret(SECRET_CONTEXT.accountTotpPendingSecret, account.totpPendingSecret)
+      ? currentPendingSecret(decryptSecret(SECRET_CONTEXT.accountTotpPendingSecret, account.totpPendingSecret))
       : null;
     if (!pending) {
       return reply.code(400).send({ error: "Start setting up two-factor sign-in again", code: "totp_setup_missing" });
@@ -791,7 +831,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       return null;
     }
     const body = bodyOf(request);
-    const proof = await verifyOwnPassword(request, account, body.currentPassword, false);
+    const proof = await verifyOwnPassword(request, account, body.currentPassword);
     if (!proof.ok) {
       void reply.code(proof.status).send(proof.body);
       return null;
@@ -818,6 +858,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     if (!account) return reply;
     const { codes, hashes } = freshRecoveryCodes();
     await prisma.account.update({ where: { id: account.id }, data: { totpRecoveryCodes: hashes } });
+    await recordAccountEvent(account.id, "recovery_codes_replaced", { request });
     return { recoveryCodes: codes };
   });
 
@@ -941,11 +982,12 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
     const account = await prisma.account.findUnique({ where: { id: request.params.id } });
     if (!account) return reply.code(404).send({ error: "Account not found" });
-    if (account.isAdmin) return reply.code(400).send({ error: "The admin account can't be deleted" });
+    const adminAccount = { error: "The admin account can't be deleted" };
+    if (account.isAdmin) return reply.code(400).send(adminAccount);
     const proof = await verifyAdminReauth(request, bodyOf(request));
     if (!proof.ok) return reply.code(proof.status).send(proof.body);
 
-    await deleteAccountAndData(account.id);
+    if (!(await deletedUnlessAdmin(account.id))) return reply.code(400).send(adminAccount);
     return reply.code(204).send();
   });
 

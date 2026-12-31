@@ -61,8 +61,11 @@ const DEVICE_CACHE_TTL_MS = 30_000;
 const LAST_SEEN_WRITE_INTERVAL_MS = 60_000;
 const MAX_CACHED_DEVICES = 500;
 const deviceCache = new Map<string, CachedDevice>();
+/** Moves on with each clear, so a lookup begun before one doesn't put a signed-out TV back. */
+let deviceCacheGeneration = 0;
 
 export const invalidateDeviceCache = (): void => {
+  deviceCacheGeneration += 1;
   deviceCache.clear();
 };
 
@@ -98,9 +101,12 @@ export const findDeviceByToken = async (token: string): Promise<AuthenticatedDev
     return cached.device;
   }
 
+  const generation = deviceCacheGeneration;
   const row = await prisma.device.findUnique({ where: { tokenHash }, select: { id: true, name: true, accountId: true } });
-  if (deviceCache.size >= MAX_CACHED_DEVICES) deviceCache.clear();
-  deviceCache.set(tokenHash, { device: row, expiresAt: now + DEVICE_CACHE_TTL_MS, lastSeenWrittenAt: row ? now : 0 });
+  if (generation === deviceCacheGeneration) {
+    if (deviceCache.size >= MAX_CACHED_DEVICES) deviceCache.clear();
+    deviceCache.set(tokenHash, { device: row, expiresAt: now + DEVICE_CACHE_TTL_MS, lastSeenWrittenAt: row ? now : 0 });
+  }
   if (row) await touchLastSeen(row.id);
   return row;
 };

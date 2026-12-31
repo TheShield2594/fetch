@@ -927,8 +927,8 @@ Needs a Mac with Xcode (with the tvOS SDK), JDK 17 and [XcodeGen](https://github
 tvos/build-ipa.sh
 ```
 
-It writes `tvos/build/Fetch-<version>-tvos.ipa`, unsigned. Set `TRAKT_CLIENT_ID` (and
-`TRAKT_CLIENT_SECRET` if your Trakt app has one) first for Trakt in Settings, and
+It writes `tvos/build/Fetch-<version>-tvos.ipa`, unsigned. Set `TRAKT_CLIENT_ID`
+first for Trakt in Settings, and
 `SIMKL_CLIENT_ID` for Simkl, `MDBLIST_CLIENT_ID` for the MDBList sign-in and
 `ANILIST_CLIENT_ID` for AniList and `MAL_CLIENT_ID` (with `MAL_REDIRECT_URI` for another
 callback page) for MyAnimeList, and `IMDB_TAPFRAME_API_BASE_URL` or `IMDB_RATINGS_API_BASE_URL` for

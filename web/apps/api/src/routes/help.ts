@@ -87,6 +87,8 @@ const toDeviceSessionView = (session: SessionRow) => ({
 
 /** What the helper's page draws. */
 const toHelperSessionView = async (session: SessionRow) => {
+  // Over: what the TV and its owner shared went with it.
+  if (!isOpen(session)) return { id: session.id, open: false as const };
   const addonsProfileId = await findAddonsProfileId(session.profile.id);
   return {
     id: session.id,
@@ -97,7 +99,7 @@ const toHelperSessionView = async (session: SessionRow) => {
     // Those are behind the main profile's own PIN, which the helper wasn't let past.
     addonsLocked: addonsProfileId !== session.profile.id && (await hasPin(addonsProfileId)),
     expiresAt: session.expiresAt.toISOString(),
-    open: isOpen(session),
+    open: true as const,
     report: session.report ?? null,
     reportAt: session.reportAt?.toISOString() ?? null,
   };
@@ -271,23 +273,24 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
             ? await prisma.helpSession.findUnique({ where: { id: session.id }, include: SESSION_INCLUDE })
             : null;
         if (!reread) {
-            return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
+          return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
         }
         joined = reread;
+        // Once, however often the helper sends the code again.
+        const owner = await prisma.profile.findUnique({
+          where: { id: session.profileId },
+          select: { accountId: true },
+        });
+        if (owner?.accountId) {
+          await recordAccountEvent(owner.accountId, "help_joined", {
+            request,
+            detail: joined.device.name,
+          });
+        }
       }
       // Not cleared: a code from one's own TV, joined between guesses at other
       // people's, would start the count over each time.
       await releaseAttempt(lockKey, attempt);
-      const owner = await prisma.profile.findUnique({
-        where: { id: session.profileId },
-        select: { accountId: true },
-      });
-      if (owner?.accountId) {
-        await recordAccountEvent(owner.accountId, "help_joined", {
-          request,
-          detail: joined.device.name,
-        });
-      }
       return { session: await toHelperSessionView(joined) };
     },
   );

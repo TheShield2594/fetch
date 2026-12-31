@@ -54,7 +54,7 @@ const makeAccount = async (username: string, isAdmin = false) => {
   const feed = (await call(token, { method: "POST", url: "/calendar/feed" })).json().path as string;
   const shared = (await call(token, { method: "POST", url: `/lists/${list.id}/share` })).json().sharePath as string;
   const addon = (await call(token, { method: "GET", url: "/addon/config" })).json().stremioManifestPath as string;
-  expect((await call(token, { method: "POST", url: "/auth/webhook-key" })).statusCode).toBeLessThan(300);
+  expect((await call(token, { method: "POST", url: "/auth/webhook-key", payload: { currentPassword: PASSWORD } })).statusCode).toBeLessThan(300);
   await prisma.setupShare.create({
     data: { codeHash: `c-${username}`, code: "x", accountId: account.id, profileId: profile.id, label: "x", snapshot: "x", addonCount: 0, hasSettings: false, expiresAt: new Date(Date.now() + 60_000) },
   });
@@ -96,7 +96,7 @@ describe("addresses that work without signing in", () => {
     expect(await open()).toEqual(NONE);
 
     const again = await signIn();
-    expect(await status(again, "POST", "/auth/webhook-key")).toBeLessThan(300);
+    expect(await status(again, "POST", "/auth/webhook-key", { currentPassword: "third-password" })).toBeLessThan(300);
     expect(await status(again, "POST", "/auth/sessions/revoke-others", { replaceLinks: true })).toBe(200);
     expect(await open()).toEqual(NONE);
   });

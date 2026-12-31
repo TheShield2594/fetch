@@ -29,7 +29,7 @@ let app: FastifyInstance;
 const buildApp = async () => {
   vi.resetModules();
   process.env.API_TOKEN = API_TOKEN;
-  const { registerAuthGate } = await import("./auth-gate.js");
+  const { registerAuthGate, registerUnknownPaths } = await import("./auth-gate.js");
 
   const instance = Fastify({ logger: false, bodyLimit: 1024 * 1024 });
 
@@ -42,9 +42,11 @@ const buildApp = async () => {
   instance.register(compress, { global: true, threshold: 1024, encodings: ["br", "gzip", "deflate"] });
 
   registerAuthGate(instance);
+  registerUnknownPaths(instance);
 
   instance.register(async (scope) => {
     scope.get("/health", async () => ({ ok: true }));
+    scope.post("/devices/pair/start", async () => ({ ok: true }));
     scope.get("/watch/history", async () => ({ ok: true }));
     scope.post("/import", async (request) => ({ got: (request.body as { hello?: string })?.hello ?? null }));
   });
@@ -115,6 +117,34 @@ describe("registerAuthGate", () => {
   it("counts a flood against the public paths too", async () => {
     for (let i = 0; i < RATE_LIMIT_MAX; i++) await get("/watch/history", "b".repeat(64));
     expect((await get("/health")).statusCode).toBe(429);
+  });
+
+  it("counts requests to addresses that don't exist, and still answers 404", async () => {
+    const found = await get("/no/such/route", API_TOKEN);
+    expect(found.statusCode).toBe(404);
+    expect(found.json()).toEqual({
+      message: "Route GET:/no/such/route not found",
+      error: "Not Found",
+      statusCode: 404,
+    });
+
+    const codes: number[] = [];
+    for (let i = 0; i < RATE_LIMIT_MAX * 2; i++) codes.push((await get(`/no/such/route/${i}`, "b".repeat(64))).statusCode);
+    expect(codes).toContain(401);
+    expect(codes.at(-1)).toBe(429);
+  });
+
+  it("takes only a small body before anyone is known", async () => {
+    const post = (url: string, size: number) =>
+      app.inject({
+        method: "POST",
+        url,
+        headers: { authorization: `Bearer ${API_TOKEN}`, "content-type": "application/json" },
+        payload: JSON.stringify({ hello: "x".repeat(size) }),
+      });
+    expect((await post("/devices/pair/start", 1_000)).statusCode).toBe(200);
+    expect((await post("/devices/pair/start", 20_000)).statusCode).toBe(413);
+    expect((await post("/import", 20_000)).statusCode).toBe(200);
   });
 
   // `preParsing` runs before the body is read, so a rejected request never makes

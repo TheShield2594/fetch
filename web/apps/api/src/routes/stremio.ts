@@ -4,6 +4,7 @@ import { STREAMING_PROVIDERS } from "../tmdb.js";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { accountScope } from "../lib/request-auth.js";
 import { prisma } from "../lib/prisma.js";
+import { applyRpdbToMetaList, getRpdbApiKey } from "../lib/rpdb.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { getRegionSetting } from "../lib/settings.js";
 import { accountOwnerForProfile } from "../lib/integration-owner.js";
@@ -405,6 +406,11 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
     const discovery = getDiscoveryCatalog(catalogId);
     if (!discovery) return reply.code(404).send({ metas: [] });
     if (discovery.type !== type) return reply.code(400).send({ metas: [] });
+    // As the manifest: a catalog turned off isn't served, and an AI one costs money to make.
+    const [config, aiConfigured] = await Promise.all([getAddonConfig(profileId), isAiConfiguredForProfile(profileId)]);
+    if (!selectDiscoveryCatalogs(config.enabledCatalogs, { aiConfigured }).some(({ id }) => id === discovery.id)) {
+      return reply.code(404).send({ metas: [] });
+    }
 
     // Only the streaming catalogs vary by region, and the setting is a DB read.
     // The region of the account whose addon URL this is.
@@ -426,13 +432,13 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
       } else if (discovery.source.kind === "ai") {
         const result = await getAiRecommendations(discovery.type, 20, profileId);
         if (!result) return { metas: [] };
-        return { metas: result.metas };
+        return { metas: applyRpdbToMetaList(result.metas, await getRpdbApiKey()) };
       } else if (discovery.source.kind === "recommended") {
-        if (await isAiConfiguredForProfile(profileId)) {
+        if (aiConfigured) {
           const aiResult = await getAiRecommendations(discovery.type, 20, profileId);
           // Not kept here: the picks have a cache of their own, which a profile
           // that has since become a kids profile isn't answered from.
-          if (aiResult) return { metas: aiResult.metas };
+          if (aiResult) return { metas: applyRpdbToMetaList(aiResult.metas, await getRpdbApiKey()) };
         }
         // Seeded from the requesting profile's own recent viewing — an
         // unfiltered read would recommend one person's titles to another and

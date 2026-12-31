@@ -31,7 +31,8 @@ const mdblist = {
   createMdbListList: vi.fn(),
   renameMdbListList: vi.fn(),
 };
-vi.mock("./mdblist.js", () => mdblist);
+class MdbListError extends Error {}
+vi.mock("./mdblist.js", () => ({ ...mdblist, MdbListError }));
 
 const tmdb = { getPublicList: vi.fn() };
 const tmdbKey = vi.fn();
@@ -163,7 +164,8 @@ describe("syncListLink", () => {
     // The add that failed is left out (pushed again next time); the removal
     // that failed stays in (read as a Fetch removal again, not a service add).
     expect(data.snapshot).toEqual(["movie:tt2"]);
-    expect(data.lastError).toMatch(/503/);
+    // What the service sent back is for the log, not for Settings.
+    expect(data.lastError).toBe("The service didn't answer. Try again in a moment.");
   });
 
   it("never deletes the Fetch list's items when the service list is gone", async () => {

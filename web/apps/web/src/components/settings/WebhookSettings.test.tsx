@@ -27,6 +27,13 @@ beforeEach(() => {
   removeWebhookKey.mockResolvedValue(undefined);
 });
 
+/** Presses "Make a webhook link" and gives the password it asks for. */
+const makeFirstLink = async (user: ReturnType<typeof userEvent.setup>, password = "correct-horse") => {
+  await user.click(await screen.findByRole("button", { name: /make a webhook link/i }));
+  await user.type(screen.getByLabelText("Current password"), password);
+  await user.click(screen.getByRole("button", { name: "Make link" }));
+};
+
 describe("webhookUrl", () => {
   it("is absolute even when the API is a path on this origin", () => {
     vi.spyOn(runtimeConfig, "getApiBase").mockReturnValueOnce("/api");
@@ -44,7 +51,8 @@ describe("WebhookSettings", () => {
     const user = userEvent.setup();
     render(<WebhookSettings />);
 
-    await user.click(await screen.findByRole("button", { name: /make a webhook link/i }));
+    await makeFirstLink(user);
+    expect(createWebhookKey).toHaveBeenCalledWith("correct-horse");
     // The section's pill and sidebar dot hear of it, rather than waiting for a reload.
     expect(refreshHealth).toHaveBeenCalledTimes(1);
 
@@ -71,6 +79,33 @@ describe("WebhookSettings", () => {
     expect(removeWebhookKey).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: /make a webhook link/i })).toBeInTheDocument();
     expect(refreshHealth).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes nothing on a wrong password, and lets it be typed again", async () => {
+    createWebhookKey.mockRejectedValueOnce(new Error("Incorrect password"));
+    const user = userEvent.setup();
+    render(<WebhookSettings />);
+
+    await makeFirstLink(user, "wrong");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect password");
+    expect(screen.queryByLabelText("Plex webhook URL")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Current password")).toBeInTheDocument();
+  });
+
+  it("asks for the password before replacing a link", async () => {
+    getWebhookKey.mockResolvedValue({ configured: true, createdAt: "2026-10-01T00:00:00.000Z" });
+    const user = userEvent.setup();
+    render(<WebhookSettings />);
+
+    await user.click(await screen.findByRole("button", { name: /make a new link/i }));
+    const review = screen.getByRole("alertdialog", { name: "Make a new webhook link?" });
+    expect(within(review).getByRole("button", { name: "Make a new link" })).toBeDisabled();
+    await user.type(within(review).getByLabelText("Current password"), "correct-horse");
+    await user.click(within(review).getByRole("button", { name: "Make a new link" }));
+
+    expect(createWebhookKey).toHaveBeenCalledWith("correct-horse");
+    expect(await screen.findByLabelText("Plex webhook URL")).toBeInTheDocument();
   });
 
   it("offers Retry, not a new link, when the current one couldn't be loaded", async () => {
@@ -158,7 +193,7 @@ describe("WebhookSettings", () => {
       const user = userEvent.setup();
       render(<WebhookSettings />);
 
-      await user.click(await screen.findByRole("button", { name: /make a webhook link/i }));
+      await makeFirstLink(user);
       expect(await screen.findByLabelText("Plex webhook URL")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Check now" })).not.toBeInTheDocument();
     });

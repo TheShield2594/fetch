@@ -787,7 +787,7 @@
     <string name="trakt_waiting_approval">Изчакване на одобрение…</string>
     <string name="trakt_code_expires">Кодът изтича след %1$s</string>
     <string name="trakt_token_refreshes">Trakt access token се обновява след %1$s</string>
-    <string name="trakt_missing_credentials">Липсват TRAKT_CLIENT_ID / TRAKT_CLIENT_SECRET в local.properties.</string>
+    <string name="trakt_missing_credentials">Липсва TRAKT_CLIENT_ID в local.properties.</string>
     <string name="trakt_watch_progress_title">Прогрес на гледане</string>
     <string name="trakt_watch_progress_subtitle">Избери кой източник на прогрес да захранва продължаване и Продължи гледането</string>
     <string name="trakt_watch_progress_dialog_title">Прогрес на гледане</string>

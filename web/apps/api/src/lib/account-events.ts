@@ -12,6 +12,8 @@ import { prisma } from "./prisma.js";
 export type AccountEventKind =
   | "sign_in"
   | "sign_in_failed"
+  // A signed-in browser gave a wrong password for something that asks for it.
+  | "password_check_failed"
   | "password_changed"
   | "password_reset"
   | "pin_changed"
@@ -35,6 +37,12 @@ export type AccountEventKind =
   | "totp_disabled"
   | "totp_failed"
   | "recovery_code_used"
+  | "recovery_codes_replaced"
+  | "webhook_key_created"
+  | "webhook_key_removed"
+  // Something was added that is told what the account does; the detail is its name.
+  | "notification_channel_added"
+  | "notification_channel_changed"
   | "access_token_created"
   | "access_token_revoked"
   | "sso_linked"
@@ -42,7 +50,7 @@ export type AccountEventKind =
 
 /** How long an event is kept. */
 export const ACCOUNT_EVENT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
-/** The most a reader is shown at once. */
+/** How many a reader is given at a time; `before` asks for the ones older than an event. */
 export const ACCOUNT_EVENT_PAGE = 50;
 
 const MAX_USER_AGENT_LENGTH = 300;
@@ -78,13 +86,25 @@ export const recordAccountEvent = async (
   }
 };
 
-export const listAccountEvents = async (accountId: string) => {
-  const events = await prisma.accountEvent.findMany({
-    where: { accountId },
-    orderBy: { createdAt: "desc" },
-    take: ACCOUNT_EVENT_PAGE,
+/**
+ * An account's events, newest first, and whether there are older ones. Every
+ * event can be reached: with only the newest page to read, fifty harmless ones
+ * would hide whatever came before them.
+ */
+export const listAccountEvents = async (accountId: string, before?: string) => {
+  const from = before
+    ? await prisma.accountEvent.findFirst({ where: { id: before, accountId }, select: { id: true, createdAt: true } })
+    : null;
+  if (before && !from) return { events: [], more: false };
+  const rows = await prisma.accountEvent.findMany({
+    where: {
+      accountId,
+      ...(from && { OR: [{ createdAt: { lt: from.createdAt } }, { createdAt: from.createdAt, id: { lt: from.id } }] }),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: ACCOUNT_EVENT_PAGE + 1,
   });
-  return events.map((event) => ({
+  const events = rows.slice(0, ACCOUNT_EVENT_PAGE).map((event) => ({
     id: event.id,
     kind: event.kind,
     detail: event.detail,
@@ -92,6 +112,7 @@ export const listAccountEvents = async (accountId: string) => {
     userAgent: event.userAgent,
     createdAt: event.createdAt.toISOString(),
   }));
+  return { events, more: rows.length > ACCOUNT_EVENT_PAGE };
 };
 
 /** Deletes events past the retention window. Run with the other auth clean-up. */

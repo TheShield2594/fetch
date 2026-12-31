@@ -1,4 +1,5 @@
 import { seasonsCache } from "./cache.js";
+import { coalesce } from "./coalesce.js";
 import { getTmdb } from "./tmdb-client.js";
 import type { SeasonInfo } from "../tmdb.js";
 
@@ -18,12 +19,15 @@ export async function getSeasonsForImdbId(imdbId: string, tmdbId: number | null)
 
   if (!tmdbId) return [];
 
-  try {
-    const tmdb = await getTmdb();
-    const seasons = await tmdb.getSeasons(tmdbId);
-    seasonsCache.set(cacheKey, seasons);
-    return seasons;
-  } catch {
-    return [];
-  }
+  // Shared by requests that miss together: opening the app asks for it twice at once.
+  return coalesce(cacheKey, async () => {
+    try {
+      const tmdb = await getTmdb();
+      const seasons = await tmdb.getSeasons(tmdbId);
+      seasonsCache.set(cacheKey, seasons);
+      return seasons;
+    } catch {
+      return [];
+    }
+  });
 }

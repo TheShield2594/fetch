@@ -1,14 +1,17 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { getPushPublicKey, sendPushToSubscription } from "../lib/push.js";
 import { ownsProfile, resolveProfile } from "../lib/profile.js";
 import { resolvePushEndpoint } from "../lib/ssrf.js";
 import { requireProfileId } from "../lib/request-profile.js";
-import { NON_BLANK } from "../lib/request-schema.js";
+import { MAX_URL_LENGTH, NON_BLANK } from "../lib/request-schema.js";
 
 // A browser's push endpoint. Blank is refused here; whether it is a real push
 // service's https URL is resolvePushEndpoint's call, in the handler.
-const endpointSchema = { type: "string", pattern: NON_BLANK } as const;
+const endpointSchema = { type: "string", pattern: NON_BLANK, maxLength: MAX_URL_LENGTH } as const;
+
+/** More browsers than one person has. The oldest goes when another is added. */
+const MAX_SUBSCRIPTIONS_PER_PROFILE = 20;
 
 const endpointBodySchema = {
   type: "object",
@@ -27,8 +30,8 @@ const subscribeBodySchema = {
       type: "object",
       required: ["p256dh", "auth"],
       properties: {
-        p256dh: { type: "string", minLength: 1 },
-        auth: { type: "string", minLength: 1 },
+        p256dh: { type: "string", minLength: 1, maxLength: 256 },
+        auth: { type: "string", minLength: 1, maxLength: 256 },
       },
     },
   },
@@ -36,13 +39,27 @@ const subscribeBodySchema = {
 
 type SubscribeBody = { endpoint: string; keys: { p256dh: string; auth: string } };
 
+const sessionIdOf = (request: FastifyRequest): string | null =>
+  request.auth?.kind === "session" ? request.auth.sessionId : null;
+
 const pushRoutes: FastifyPluginAsync = async (app) => {
   app.get("/push/public-key", async () => {
     const publicKey = await getPushPublicKey();
     return { publicKey };
   });
 
-  const subscribeOptions = { preHandler: resolveProfile, schema: { body: subscribeBodySchema } };
+  // Only a browser takes push: a script's token or a TV has no use for it, and
+  // alerts sent on would outlive it.
+  const requireBrowser = async (request: FastifyRequest, reply: FastifyReply) => {
+    if (request.auth?.kind === "pat" || request.auth?.kind === "device") {
+      return reply.code(403).send({ error: "Turn push on from the website, in the browser it is for", code: "session_required" });
+    }
+  };
+  const subscribeOptions = {
+    preHandler: [requireBrowser, resolveProfile],
+    schema: { body: subscribeBodySchema },
+    config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+  };
   app.post<{ Body: SubscribeBody }>("/push/subscribe", subscribeOptions, async (request, reply) => {
     const endpoint = request.body.endpoint.trim();
     const { p256dh, auth } = request.body.keys;
@@ -56,11 +73,16 @@ const pushRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "endpoint must be a valid https push service URL" });
     }
 
-    await prisma.pushSubscription.upsert({
-      where: { endpoint },
-      create: { endpoint, p256dh, auth, profileId: requireProfileId(request) },
-      update: { p256dh, auth, profileId: requireProfileId(request) },
+    const profileId = requireProfileId(request);
+    const owned = { p256dh, auth, profileId, sessionId: sessionIdOf(request) };
+    await prisma.pushSubscription.upsert({ where: { endpoint }, create: { endpoint, ...owned }, update: owned });
+    const extra = await prisma.pushSubscription.findMany({
+      where: { profileId, endpoint: { not: endpoint } },
+      orderBy: { createdAt: "desc" },
+      skip: MAX_SUBSCRIPTIONS_PER_PROFILE - 1,
+      select: { id: true },
     });
+    if (extra.length > 0) await prisma.pushSubscription.deleteMany({ where: { id: { in: extra.map(({ id }) => id) } } });
 
     return reply.code(201).send({ subscribed: true });
   });
@@ -80,11 +102,17 @@ const pushRoutes: FastifyPluginAsync = async (app) => {
 
     const subscription = await prisma.pushSubscription.findUnique({
       where: { endpoint },
-      select: { profile: { select: { id: true, name: true, accountId: true } } },
+      select: { sessionId: true, profile: { select: { id: true, name: true, accountId: true } } },
     });
     if (!subscription) return { registered: false, thisProfile: false, profileName: null };
     const { profile } = subscription;
     const thisProfile = profile.id === request.profileId;
+    // Signed in again since, or subscribed before sign-ins were noted: it goes
+    // with the sign-in this browser has now.
+    const sessionId = sessionIdOf(request);
+    if (thisProfile && sessionId && subscription.sessionId !== sessionId) {
+      await prisma.pushSubscription.updateMany({ where: { endpoint, profileId: profile.id }, data: { sessionId } });
+    }
     return {
       registered: true,
       thisProfile,

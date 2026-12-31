@@ -6,7 +6,7 @@ import { accountOwnerForProfile } from "../lib/integration-owner.js";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
 import { getSpoilerProtection } from "../lib/settings.js";
-import { deriveShareKey, isLiveGeneration, nextGeneration, retiredGeneration, shareKeyMatches } from "../lib/share-keys.js";
+import { changeGeneration, deriveShareKey, isLiveGeneration, nextGeneration, offGeneration, shareKeyMatches } from "../lib/share-keys.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
 import { stringParams } from "../lib/request-schema.js";
@@ -29,6 +29,16 @@ const feedPath = (profileId: string, generation: number | null): string | null =
   return key ? `/calendar/feed/${profileId}/${key}/calendar.ics` : null;
 };
 
+const changeFeedGeneration = (id: string, change: (generation: number | null) => number | null) =>
+  changeGeneration(
+    async () => {
+      const profile = await prisma.profile.findUnique({ where: { id }, select: { calendarFeedGeneration: true } });
+      return profile && { generation: profile.calendarFeedGeneration };
+    },
+    change,
+    (from, to) => prisma.profile.updateMany({ where: { id, calendarFeedGeneration: from }, data: { calendarFeedGeneration: to } })
+  );
+
 const calendarFeedRoutes: FastifyPluginAsync = async (app) => {
   // ─── Turning it on and off: the signed-in profile's own ───
 
@@ -49,31 +59,14 @@ const calendarFeedRoutes: FastifyPluginAsync = async (app) => {
   // address stops working, which is how a link that got out is taken back.
   app.post("/calendar/feed", { preHandler: [requireLinkHolder, resolveProfile] }, async (request) => {
     const profileId = requireProfileId(request);
-    const profile = await prisma.profile.findUnique({
-      where: { id: profileId },
-      select: { calendarFeedGeneration: true },
-    });
-    await prisma.profile.update({
-      where: { id: profileId },
-      data: { calendarFeedGeneration: nextGeneration(profile?.calendarFeedGeneration) },
-    });
+    await changeFeedGeneration(profileId, nextGeneration);
     return feedState(profileId);
   });
 
   // Off. The number is kept (see `retiredGeneration`), so turning it back on
   // can never bring an old address back to life.
   app.delete("/calendar/feed", { preHandler: resolveProfile }, async (request, reply) => {
-    const profileId = requireProfileId(request);
-    const profile = await prisma.profile.findUnique({
-      where: { id: profileId },
-      select: { calendarFeedGeneration: true },
-    });
-    if (isLiveGeneration(profile?.calendarFeedGeneration)) {
-      await prisma.profile.update({
-        where: { id: profileId },
-        data: { calendarFeedGeneration: retiredGeneration(profile.calendarFeedGeneration) },
-      });
-    }
+    await changeFeedGeneration(requireProfileId(request), offGeneration);
     return reply.code(204).send();
   });
 

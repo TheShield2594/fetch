@@ -17,6 +17,7 @@ vi.mock("../lib/profile.js", () => ({
   resolveProfileParam: async (request: { profileId?: string }) => {
     request.profileId = PROFILE_ID;
   },
+  refuseHelpGrant: async () => undefined,
 }));
 
 const DEVICE: AuthPrincipal = { kind: "device", deviceId: "d1", accountId: "a1" };

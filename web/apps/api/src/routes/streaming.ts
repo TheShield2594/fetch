@@ -1,13 +1,14 @@
 import { STREAMING_PROVIDERS } from "../tmdb.js";
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
+import { isServiceRequest } from "../lib/service-request.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
 import { markDeprecated } from "../lib/deprecation.js";
 import { getRegionSetting } from "../lib/settings.js";
 import { ownerForRequest } from "../lib/integration-owner.js";
 import { upsertMetadata } from "../lib/metadata.js";
-import { getRpdbApiKey, applyRpdbToMetaList } from "../lib/rpdb.js";
-import { trendingCacheGet, trendingCacheSet } from "../lib/cache.js";
+import { rpdbKeyFor, applyRpdbToMetaList } from "../lib/rpdb.js";
+import { streamingCache, trendingCacheGet, trendingCacheSet } from "../lib/cache.js";
 import { getMetadataType } from "../lib/types.js";
 import type { StremioMetaPreview, StremioMetaType } from "../lib/types.js";
 import { stringQuery } from "../lib/request-schema.js";
@@ -17,7 +18,11 @@ const REGION_PATTERN = /^[A-Z]{2}$/;
 const streamingRoutes: FastifyPluginAsync = async (app) => {
   app.get<{ Querystring: { type?: string; provider?: string; region?: string } }>(
     "/streaming",
-    { schema: { querystring: stringQuery("type", "provider", "region") } },
+    {
+      schema: { querystring: stringQuery("type", "provider", "region") },
+      // The addon service asks for everyone with it installed.
+      config: { rateLimit: { max: (request: FastifyRequest) => (isServiceRequest(request) ? 1000 : 60), timeWindow: "1 minute" } },
+    },
     async (request, reply) => {
       const rawType = request.query.type ?? "movie";
       const type = getMetadataType(rawType);
@@ -47,8 +52,8 @@ const streamingRoutes: FastifyPluginAsync = async (app) => {
       const cacheKey = `streaming:${providerKey}:${rawType}:${region}`;
 
       const [cached, rpdbKey] = await Promise.all([
-        Promise.resolve(trendingCacheGet(cacheKey)),
-        getRpdbApiKey(),
+        Promise.resolve(streamingCache.get(cacheKey)),
+        rpdbKeyFor(request),
       ]);
       if (cached) return { metas: applyRpdbToMetaList(cached.data, rpdbKey), provider: provider.name };
 
@@ -66,7 +71,7 @@ const streamingRoutes: FastifyPluginAsync = async (app) => {
           genres: r.genres,
           rating: r.rating ?? undefined,
         }));
-        trendingCacheSet(cacheKey, { data: metas });
+        streamingCache.set(cacheKey, { data: metas });
         return { metas: applyRpdbToMetaList(metas, rpdbKey), provider: provider.name };
       } catch (error) {
         rethrowIfTmdbNotConfigured(error);
@@ -93,7 +98,7 @@ const streamingRoutes: FastifyPluginAsync = async (app) => {
     const cacheKey = `anime:${rawType}`;
     const [cached, rpdbKey] = await Promise.all([
       Promise.resolve(trendingCacheGet(cacheKey)),
-      getRpdbApiKey(),
+      rpdbKeyFor(request),
     ]);
     if (cached) return { metas: applyRpdbToMetaList(cached.data, rpdbKey) };
 

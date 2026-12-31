@@ -15,9 +15,9 @@ import {
 } from "../lib/oidc.js";
 import { prisma } from "../lib/prisma.js";
 import { recordAccountEvent, requestOrigin } from "../lib/account-events.js";
-import { verifyOwnPassword } from "../lib/own-password.js";
+import { refuseWithoutPassword, verifyOwnPassword } from "../lib/own-password.js";
 import { createSession, SESSION_COOKIE_MAX_AGE_SEC } from "../lib/sessions.js";
-import { clearAuthCookies, PROFILE_COOKIE, setSessionCookie } from "../lib/session-cookie.js";
+import { callbackCookie, clearAuthCookies, PROFILE_COOKIE, readCallbackCookie, setSessionCookie } from "../lib/session-cookie.js";
 import { mintTotpChallenge } from "../lib/totp.js";
 import { parsedFields } from "../lib/request-schema.js";
 
@@ -40,25 +40,10 @@ const SSO_RATE_LIMIT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" 
 
 const SSO_OFF = { error: "Single sign-on is not set up on this server", code: "sso_off" } as const;
 
-// Ties the callback to the browser that started the flow. Scoped to the
-// callback's own path, the only request that reads it, and set on the start
+// Ties the callback to the browser that started the flow. Set on the start
 // response, which the website fetches with credentials; `SameSite=Lax` lets it
 // ride on the provider's top-level redirect back.
 const FLOW_COOKIE = "fetch_oidc";
-
-const flowCookie = (settings: OidcSettings, value: string, maxAgeSec: number): string => {
-  const redirect = new URL(settings.redirectUri);
-  const secure = redirect.protocol === "https:";
-  return `${FLOW_COOKIE}=${value}; Max-Age=${maxAgeSec}; Path=${redirect.pathname}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
-};
-
-const readFlowCookie = (header: string | undefined): string | undefined => {
-  for (const part of (header ?? "").split(";")) {
-    const separator = part.indexOf("=");
-    if (separator !== -1 && part.slice(0, separator).trim() === FLOW_COOKIE) return part.slice(separator + 1).trim();
-  }
-  return undefined;
-};
 
 /** Adds to `Set-Cookie` rather than replacing what the session cookie already put there. */
 const appendCookie = (reply: FastifyReply, cookie: string) => {
@@ -126,10 +111,14 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
     return startFlow(request, reply, settings, "link", { accountId, sessionId });
   });
 
-  app.delete("/auth/oidc/link", async (request, reply) => {
+  // Unlinking takes the password too, and signs out the browsers it signed in.
+  app.delete<{ Body: { currentPassword?: unknown } | null }>("/auth/oidc/link", SSO_RATE_LIMIT, async (request, reply) => {
     const accountId = signedInAccount(request, reply, "unlink single sign-on");
     if (!accountId) return reply;
-    if (!(await unlinkIdentity(accountId))) return reply.code(404).send({ error: "No single sign-on is linked" });
+    const refused = await refuseWithoutPassword(request, request.body?.currentPassword);
+    if (refused) return reply.code(refused.status).send(refused.body);
+    const sessionId = request.auth?.kind === "session" ? request.auth.sessionId : "";
+    if (!(await unlinkIdentity(accountId, sessionId))) return reply.code(404).send({ error: "No single sign-on is linked" });
     await recordAccountEvent(accountId, "sso_unlinked", { request });
     return reply.code(204).send();
   });
@@ -145,12 +134,12 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
     const query = request.query;
     const callbackQuery = request.url.includes("?") ? request.url.slice(request.url.indexOf("?") + 1) : "";
 
-    const flow = await consumeOidcFlow(query.state, readFlowCookie(request.headers.cookie));
+    const flow = await consumeOidcFlow(query.state, readCallbackCookie(request, FLOW_COOKIE, settings.redirectUri));
     if (!flow) {
       request.log.warn("Rejected a single sign-on callback with a missing, unknown or expired state");
       return toWebsite(reply, settings, "/", "expired");
     }
-    appendCookie(reply, flowCookie(settings, "", 0));
+    appendCookie(reply, callbackCookie(FLOW_COOKIE, settings.redirectUri, "", 0));
     const back = flow.purpose === "link" ? SETTINGS_SECTION : "/";
 
     let identity;
@@ -173,9 +162,9 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
       return toWebsite(reply, settings, back, "linked");
     }
 
-    const accountId = await accountForIdentity(identity);
-    const account = accountId ? await prisma.account.findUnique({ where: { id: accountId } }) : null;
-    if (!account) return toWebsite(reply, settings, back, "not_linked");
+    const linkedTo = await accountForIdentity(identity);
+    const account = linkedTo ? await prisma.account.findUnique({ where: { id: linkedTo.accountId } }) : null;
+    if (!linkedTo || !account) return toWebsite(reply, settings, back, "not_linked");
     // A reset unlinks the identity (`setTemporaryPassword`), but one from
     // before it did can still be linked. The new password is chosen by whoever
     // was given the temporary one, not by whoever holds the provider account.
@@ -185,16 +174,19 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
     // still asked for, on the website, with the same challenge a right
     // password earns.
     if (account.totpSecret) {
-      return toWebsite(reply, settings, back, null, `sso-totp=${encodeURIComponent(mintTotpChallenge(account))}`);
+      return toWebsite(reply, settings, back, null, `sso-totp=${encodeURIComponent(mintTotpChallenge(account, Date.now(), linkedTo.identityId))}`);
     }
 
-    const session = await createSession(account, requestOrigin(request));
-    if (!session) return toWebsite(reply, settings, back, "password_reset");
+    const session = await createSession(account, requestOrigin(request), linkedTo.identityId);
+    if (!session) return toWebsite(reply, settings, back, "expired");
     const { token } = session;
     await recordAccountEvent(account.id, "sign_in", { request, detail: "Single sign-on" });
     // The profile unlocked in this browser was whoever was signed in before.
     clearAuthCookies(request, reply, [PROFILE_COOKIE]);
-    setSessionCookie(request, reply, token, SESSION_COOKIE_MAX_AGE_SEC);
+    // A page the provider sent the browser to says less about how it got here
+    // than the website's own requests do, so the address it was sent to does.
+    const secure = new URL(settings.redirectUri).protocol === "https:";
+    setSessionCookie(request, reply, token, SESSION_COOKIE_MAX_AGE_SEC, secure);
     return toWebsite(reply, settings, back, "signed-in");
   });
 };
@@ -216,7 +208,7 @@ const startFlow = async (
       code: "sso_unreachable",
     });
   }
-  appendCookie(reply, flowCookie(settings, started.browserNonce, Math.floor(OIDC_FLOW_TTL_MS / 1000)));
+  appendCookie(reply, callbackCookie(FLOW_COOKIE, settings.redirectUri, started.browserNonce, Math.floor(OIDC_FLOW_TTL_MS / 1000)));
   reply.header("Cache-Control", "no-store");
   return { url: started.url };
 };

@@ -21,6 +21,7 @@ vi.mock("../lib/profile.js", () => ({
     request.profileId = PROFILE_ID;
     request.viaHelpGrantOnly = helping;
   },
+  refuseHelpGrant: async () => undefined,
 }));
 
 const buildApp = (): Promise<FastifyInstance> => buildRouteApp(() => import("./profile-documents.js"));

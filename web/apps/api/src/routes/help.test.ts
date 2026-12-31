@@ -286,4 +286,13 @@ describe("help routes: the helper", () => {
       expect.objectContaining({ where: { id: SESSION_ID, helperAccountId: "helper-account" } })
     );
   });
+
+  it("sees nothing of the TV once the session is over", async () => {
+    prismaMock.helpSession.findFirst.mockResolvedValue(
+      session({ report, helperAccountId: "helper-account", endedAt: new Date() })
+    );
+    const app = await buildApp(HELPER);
+    const response = await app.inject({ method: "GET", url: `/help/sessions/${SESSION_ID}` });
+    expect(response.json()).toEqual({ session: { id: SESSION_ID, open: false } });
+  });
 });

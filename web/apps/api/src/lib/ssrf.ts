@@ -46,6 +46,7 @@ const EMBEDDED_IPV4_PREFIXES: readonly (readonly number[])[] = [
   [0, 0, 0, 0, 0xffff, 0], // IPv4-translated (SIIT), ::ffff:0:0:0/96
   [0, 0, 0, 0, 0, 0], // IPv4-compatible, ::/96 (deprecated, but parsed)
   [0x64, 0xff9b, 0, 0, 0, 0], // NAT64 well-known prefix, 64:ff9b::/96
+  [0x64, 0xff9b, 1, 0, 0, 0], // NAT64 on a local network, the usual /96 of 64:ff9b:1::/48
 ];
 
 /** The eight 16-bit groups of an IPv6 literal, or null when it is not one. */
@@ -106,6 +107,10 @@ const AI_BLOCKED_RANGES = rangeBlockList([
   "::/128", // unspecified
   "fe80::/10", // IPv6 link-local
   "fd00:ec2::254/128", // AWS IMDS over IPv6
+  "fd20:ce::254/128", // Google Cloud metadata over IPv6
+  "100.100.100.200/32", // Alibaba Cloud metadata
+  "192.0.0.192/32", // Oracle Cloud metadata
+  "2002:a9fe::/32", // 169.254.0.0/16 written as 6to4
 ]);
 
 // Everything that is not a public unicast address.
@@ -116,14 +121,19 @@ const PUSH_BLOCKED_RANGES = rangeBlockList([
   "127.0.0.0/8",
   "169.254.0.0/16",
   "172.16.0.0/12",
+  "192.0.0.0/24", // protocol assignments
   "192.168.0.0/16",
   "198.18.0.0/15", // benchmarking, used internally by some networks
   "224.0.0.0/4", // multicast
   "240.0.0.0/4", // reserved, incl. 255.255.255.255 broadcast
   "::/128",
   "::1/128",
+  "64:ff9b:1::/48", // NAT64 on a local network
+  "2001::/32", // Teredo, which holds an IPv4 address
+  "2002::/16", // 6to4, which holds an IPv4 address
   "fc00::/7", // unique-local
   "fe80::/10",
+  "fec0::/10", // site-local (deprecated)
   "ff00::/8", // multicast
 ]);
 
@@ -184,6 +194,12 @@ const hostnameResolvesSafely = async (
 };
 
 /**
+ * `https://name:password@host`: fetch refuses one, with an error that repeats
+ * the whole address, which would then reach a log.
+ */
+const hasCredentials = (url: URL): boolean => url.username !== "" || url.password !== "";
+
+/**
  * Validates the *syntax* of a user-supplied AI-provider URL. Returns the parsed
  * URL when its scheme and literal hostname are acceptable, or null when it must
  * be rejected. Use this for save-time validation; `resolveAiProviderUrl` is the
@@ -197,6 +213,7 @@ export const validateAiProviderUrl = (raw: string, scope: OutboundScope = PRIVAT
     return null;
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  if (hasCredentials(url)) return null;
   if (blockerFor(scope)(url.hostname)) return null;
   return url;
 };
@@ -249,6 +266,7 @@ export const validatePushEndpoint = (raw: string): URL | null => {
     return null;
   }
   if (url.protocol !== "https:") return null;
+  if (hasCredentials(url)) return null;
   if (isBlockedPushHostname(url.hostname)) return null;
   return url;
 };

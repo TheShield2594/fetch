@@ -345,7 +345,7 @@ describe("HelpSessionPage", () => {
     });
     expect(getHelpSession).toHaveBeenCalledTimes(2);
 
-    getHelpSession.mockResolvedValue({ session: session({ open: false }) });
+    getHelpSession.mockResolvedValue({ session: { id: SESSION_ID, open: false } });
     await act(async () => {
       vi.advanceTimersByTime(HELP_POLL_MS);
     });
@@ -361,6 +361,13 @@ describe("HelpSessionPage", () => {
       vi.advanceTimersByTime(HELP_POLL_MS * 3);
     });
     expect(getHelpSession).toHaveBeenCalledTimes(3);
+  });
+
+  it("says a session opened after it ended is over", async () => {
+    getHelpSession.mockResolvedValue({ session: { id: SESSION_ID, open: false } });
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("This help session has ended.");
+    expect(screen.getByRole("link", { name: "Type a code" })).toBeInTheDocument();
   });
 
   it("leaves after asking, and says so", async () => {

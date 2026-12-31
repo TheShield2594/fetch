@@ -5,7 +5,7 @@ const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 const LIST_ID = "22222222-2222-4222-8222-222222222222";
 
 const prismaMock = {
-  list: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), create: vi.fn() },
+  list: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), create: vi.fn(), count: vi.fn(async () => 0) },
   listItem: { findMany: vi.fn(), createMany: vi.fn() },
   metadata: { findMany: vi.fn() },
   item: { findMany: vi.fn() },
@@ -36,7 +36,7 @@ describe("shared lists", () => {
     session.signedIn = true;
     prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => unknown) => run(prismaMock));
     process.env.API_TOKEN = "a-test-token";
-    prismaMock.list.update.mockResolvedValue({});
+    prismaMock.list.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.item.findMany.mockResolvedValue([]);
   });
   afterEach(() => {
@@ -45,6 +45,7 @@ describe("shared lists", () => {
 
   it("shares a list of the calling profile and answers with its link", async () => {
     prismaMock.list.findFirst.mockResolvedValue({ id: LIST_ID, shareGeneration: null });
+    prismaMock.list.findUnique.mockResolvedValue({ shareGeneration: null });
 
     const response = await (await buildApp()).inject({ method: "POST", url: `/lists/${LIST_ID}/share` });
 
@@ -52,7 +53,10 @@ describe("shared lists", () => {
     expect(prismaMock.list.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: LIST_ID, profileId: PROFILE_ID } })
     );
-    expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { shareGeneration: 1 } });
+    expect(prismaMock.list.updateMany).toHaveBeenCalledWith({
+      where: { id: LIST_ID, shareGeneration: null },
+      data: { shareGeneration: 1 },
+    });
   });
 
   it("won't share a smart list (#1274)", async () => {
@@ -61,11 +65,12 @@ describe("shared lists", () => {
     const response = await (await buildApp()).inject({ method: "POST", url: `/lists/${LIST_ID}/share` });
 
     expect(response.statusCode).toBe(409);
-    expect(prismaMock.list.update).not.toHaveBeenCalled();
+    expect(prismaMock.list.updateMany).not.toHaveBeenCalled();
   });
 
   it("gives a re-shared list a new link rather than its old one", async () => {
     prismaMock.list.findFirst.mockResolvedValue({ id: LIST_ID, shareGeneration: -1 });
+    prismaMock.list.findUnique.mockResolvedValue({ shareGeneration: -1 });
 
     const response = await (await buildApp()).inject({ method: "POST", url: `/lists/${LIST_ID}/share` });
 
@@ -74,10 +79,14 @@ describe("shared lists", () => {
 
   it("unshares by retiring the link, and won't touch another profile's list", async () => {
     prismaMock.list.findFirst.mockResolvedValueOnce({ id: LIST_ID, shareGeneration: 3 }).mockResolvedValueOnce(null);
+    prismaMock.list.findUnique.mockResolvedValue({ shareGeneration: 3 });
     const app = await buildApp();
 
     expect((await app.inject({ method: "DELETE", url: `/lists/${LIST_ID}/share` })).statusCode).toBe(204);
-    expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { shareGeneration: -3 } });
+    expect(prismaMock.list.updateMany).toHaveBeenCalledWith({
+      where: { id: LIST_ID, shareGeneration: 3 },
+      data: { shareGeneration: -3 },
+    });
     expect((await app.inject({ method: "DELETE", url: `/lists/${LIST_ID}/share` })).statusCode).toBe(404);
   });
 

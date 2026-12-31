@@ -1025,7 +1025,7 @@
     <string name="trakt_waiting_approval">Várakozás jóváhagyásra\u2026</string>
     <string name="trakt_code_expires">A kód lejár: %1$s múlva</string>
     <string name="trakt_token_refreshes">Trakt token frissítése: %1$s múlva</string>
-    <string name="trakt_missing_credentials">Hiányzó TRAKT_CLIENT_ID / TRAKT_CLIENT_SECRET a local.properties fájlban.</string>
+    <string name="trakt_missing_credentials">Hiányzó TRAKT_CLIENT_ID a local.properties fájlban.</string>
     <string name="trakt_watch_progress_title">Megtekintési állapot</string>
     <string name="trakt_watch_progress_subtitle">Válaszd ki a lejátszás folytatásához és a Megtekintés folytatása sorhoz használt adatforrást</string>
     <string name="trakt_watch_progress_dialog_title">Megtekintési állapot</string>

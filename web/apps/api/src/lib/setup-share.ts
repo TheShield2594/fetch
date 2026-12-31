@@ -1,6 +1,7 @@
 import { MAX_TV_SETTINGS_BYTES } from "./profile-document.js";
 import { randomInt } from "node:crypto";
 import { hashSecret } from "./device-token.js";
+import { secretLookupKey, secretLookupKeyUnder } from "./secret-box.js";
 import { normalizeManifestUrl } from "./addon-manifest.js";
 import { isFetchProfileAddonUrl, prepareHomeFoldersForSharing, type HomeFolderRowJson } from "@fetch/shared/home-folders";
 import { validateCollections } from "./collections.js";
@@ -45,6 +46,8 @@ export const SETUP_CODE_LENGTH = 12;
 export const generateSetupCode = (): string =>
   Array.from({ length: SETUP_CODE_LENGTH }, () => SETUP_CODE_ALPHABET[randomInt(SETUP_CODE_ALPHABET.length)]).join("");
 
+const SETUP_CODE_HASH_CONTEXT = "SetupShare.codeHash";
+
 /** Uppercases and drops dashes, spaces and anything else typed around it. */
 export const normalizeSetupCode = (raw: string): string => raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
@@ -52,7 +55,15 @@ export const normalizeSetupCode = (raw: string): string => raw.toUpperCase().rep
 export const formatSetupCode = (code: string): string =>
   `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`;
 
-export const hashSetupCode = (code: string): string => hashSecret(`setup:${normalizeSetupCode(code)}`);
+/** What a link is found by: under the server's key, so a copy of the database can't be searched for codes. */
+export const hashSetupCode = (code: string): string => secretLookupKey(SETUP_CODE_HASH_CONTEXT, normalizeSetupCode(code));
+
+/** {@link hashSetupCode} under another key, for `fetch rotate-key`. */
+export const hashSetupCodeUnder = (root: string, code: string): string =>
+  secretLookupKeyUnder(root, SETUP_CODE_HASH_CONTEXT, normalizeSetupCode(code));
+
+/** How links were stored before; none made then is open a week later. */
+export const oldHashSetupCode = (code: string): string => hashSecret(`setup:${normalizeSetupCode(code)}`);
 
 export const isSetupCode = (code: string): boolean =>
   code.length === SETUP_CODE_LENGTH && [...code].every((c) => SETUP_CODE_ALPHABET.includes(c));

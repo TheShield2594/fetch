@@ -4,12 +4,13 @@ import { listItemOrderBy, orderedListItemKeys } from "../lib/list-sort.js";
 import { ListKind, ListSortMode, MetadataType } from "@prisma/client";
 import { backfillMissingMetadata } from "../lib/metadata.js";
 import { prisma } from "../lib/prisma.js";
+import { COPY_TOO_LONG_RESPONSE, hasMostLists, MAX_COPIED_ITEMS, TOO_MANY_LISTS_RESPONSE } from "../lib/list-limits.js";
 import { resolveProfile } from "../lib/profile.js";
 import {
-  isLiveGeneration,
+  changeGeneration,
   listSharePath,
   nextGeneration,
-  retiredGeneration,
+  offGeneration,
   shareKeyMatches,
 } from "../lib/share-keys.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
@@ -25,11 +26,18 @@ import { stringParams, stringQuery } from "../lib/request-schema.js";
  * and nothing that can be changed.
  */
 
+const changeShareGeneration = (id: string, change: (generation: number | null) => number | null) =>
+  changeGeneration(
+    async () => {
+      const list = await prisma.list.findUnique({ where: { id }, select: { shareGeneration: true } });
+      return list && { generation: list.shareGeneration };
+    },
+    change,
+    (from, to) => prisma.list.updateMany({ where: { id, shareGeneration: from }, data: { shareGeneration: to } })
+  );
+
 /** Far more than a list anyone reads top to bottom, and a bound on what an anonymous request can ask for. */
 const MAX_SHARED_ITEMS = 1000;
-
-/** How many titles a copy takes: the most one reorder can arrange (routes/lists.ts). */
-const MAX_COPIED_ITEMS = 5000;
 
 /** The cap POST /lists puts on a name (#1000). */
 const MAX_LIST_NAME = 100;
@@ -73,8 +81,8 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
     // Not in v1 (#1274): a smart list is a moving set of TMDB results.
     if (list.kind === ListKind.smart) return reply.code(409).send({ error: "Smart lists can't be shared" });
 
-    const shareGeneration = nextGeneration(list.shareGeneration);
-    await prisma.list.update({ where: { id: list.id }, data: { shareGeneration } });
+    const shareGeneration = await changeShareGeneration(list.id, nextGeneration);
+    if (shareGeneration === null) return reply.code(404).send({ error: "List not found" });
     return { sharePath: listSharePath(list.id, shareGeneration) };
   });
 
@@ -88,12 +96,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(404).send({ error: "List not found" });
     }
 
-    if (isLiveGeneration(list.shareGeneration)) {
-      await prisma.list.update({
-        where: { id: list.id },
-        data: { shareGeneration: retiredGeneration(list.shareGeneration) },
-      });
-    }
+    await changeShareGeneration(list.id, offGeneration);
     return reply.code(204).send();
   });
 
@@ -249,11 +252,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
       });
       if (!source || !shareKeyMatches(key, "list", listId, source.shareGeneration)) return notFound();
       // All of it or nothing: a copy cut short would look complete.
-      const tooLong = () =>
-        reply.code(422).send({
-          error: `This list has more than ${MAX_COPIED_ITEMS.toLocaleString("en-US")} titles, too many to copy.`,
-          code: "list_too_long",
-        });
+      const tooLong = () => reply.code(422).send(COPY_TOO_LONG_RESPONSE);
       if (source._count.items > MAX_COPIED_ITEMS) return tooLong();
 
       // The order the shared page shows (#1190), the whole list up to the cap.
@@ -270,6 +269,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
       if (items.length > MAX_COPIED_ITEMS) return tooLong();
 
       const profileId = requireProfileId(request);
+      if (await hasMostLists(prisma, profileId)) return reply.code(409).send(TOO_MANY_LISTS_RESPONSE);
       const list = await prisma.$transaction(async (tx) => {
         const taken = await tx.list.findMany({ where: { profileId }, select: { name: true } });
         const created = await tx.list.create({

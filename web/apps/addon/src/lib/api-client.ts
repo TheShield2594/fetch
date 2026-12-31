@@ -64,6 +64,23 @@ export const fetchWithTimeout = async (url: string | URL, init?: RequestInit): P
 /** An API URL, for a caller that has to make the request itself. */
 export const apiUrl = (path: string): URL => new URL(path, FETCH_API_BASE);
 
+/** An answer from the API that isn't a success. `status` tells a refusal from a fault. */
+export class ApiStatusError extends Error {
+  constructor(
+    path: string,
+    readonly status: number
+  ) {
+    super(`API ${path} returned ${status}`);
+  }
+}
+
+/**
+ * Whether the API said this caller may not have it: a PIN set since, a profile
+ * deleted, a key replaced. What was cached for them must go, not stand in.
+ */
+export const isRefusal = (error: unknown): boolean =>
+  error instanceof ApiStatusError && (error.status === 401 || error.status === 403 || error.status === 404);
+
 // Every response is run through the contract parser for its endpoint rather
 // than asserted into the expected type. An API that changes shape used to
 // surface as an empty Stremio row with nothing in the logs; now it is a named
@@ -74,7 +91,7 @@ export const apiGet = async <T>(
   parse: (value: unknown) => T
 ): Promise<T> => {
   const response = await fetchWithTimeout(apiUrl(path), { headers: apiHeaders(profile) });
-  if (!response.ok) throw new Error(`API ${path} returned ${response.status}`);
+  if (!response.ok) throw new ApiStatusError(path, response.status);
   const payload: unknown = await response.json();
   try {
     return parse(payload);

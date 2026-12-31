@@ -1,8 +1,8 @@
 import { ListItemType, ListKind } from "@prisma/client";
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { upsertMetadata } from "../lib/metadata.js";
-import { getRpdbApiKey, withRpdbPoster } from "../lib/rpdb.js";
+import { rpdbKeyFor, withRpdbPoster } from "../lib/rpdb.js";
 import { getMetadataType } from "../lib/types.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
@@ -14,6 +14,12 @@ import { resolveProfile } from "../lib/profile.js";
 import { requireProfileId } from "../lib/request-profile.js";
 import { stringQuery } from "../lib/request-schema.js";
 
+/**
+ * A new search is dozens of TMDB lookups in a queue every account shares. Room
+ * for a few people typing at once, not for one of them to fill it.
+ */
+const SEARCH_RATE_LIMIT = { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } };
+
 type Decoratable = Awaited<ReturnType<Awaited<ReturnType<typeof getTmdb>>["search"]>>[number];
 
 /**
@@ -21,7 +27,8 @@ type Decoratable = Awaited<ReturnType<Awaited<ReturnType<typeof getTmdb>>["searc
  * title added from Search has one), with the profile's list membership and the
  * RPDB poster when that is configured.
  */
-async function decorate(results: Decoratable[], profileId: string) {
+async function decorate(request: FastifyRequest, results: Decoratable[]) {
+  const profileId = requireProfileId(request);
   await Promise.allSettled(results.map((result) => upsertMetadata(result)));
 
   const imdbIds = results.map((r) => r.imdbId);
@@ -38,7 +45,7 @@ async function decorate(results: Decoratable[], profileId: string) {
           },
           include: { list: { select: { id: true, name: true, kind: true } } },
         }),
-    getRpdbApiKey(),
+    rpdbKeyFor(request),
   ]);
 
   const listInfoKey = (imdbId: string, mediaType: string) => `${mediaType}:${imdbId}`;
@@ -128,7 +135,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Querystring: { type?: string; query?: string; q?: string } }>(
     "/search",
-    { schema: { querystring: stringQuery("type", "query", "q") } },
+    { schema: { querystring: stringQuery("type", "query", "q") }, ...SEARCH_RATE_LIMIT },
     async (request, reply) => {
       const rawType = request.query.type ?? "all";
       const isAll = rawType === "all";
@@ -162,7 +169,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const results = allResults.slice(0, 20);
-      return decorate(results, requireProfileId(request));
+      return decorate(request, results);
     }
   );
   /**
@@ -209,7 +216,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
       certification?: string;
       page?: string;
     };
-  }>("/search/browse", { schema: { querystring: BROWSE_QUERY_SCHEMA } }, async (request, reply) => {
+  }>("/search/browse", { schema: { querystring: BROWSE_QUERY_SCHEMA }, ...SEARCH_RATE_LIMIT }, async (request, reply) => {
     const type = getMetadataType(request.query.type ?? "");
     if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
 
@@ -288,7 +295,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
     }
 
     return {
-      results: await decorate(found.results, requireProfileId(request)),
+      results: await decorate(request, found.results),
       page: found.page,
       nextPage: found.nextPage,
       matchedPeople: found.matchedPeople,

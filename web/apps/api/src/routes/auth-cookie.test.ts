@@ -39,11 +39,15 @@ const prismaMock = {
         : null;
     }),
     updateMany: vi.fn(async () => ({ count: 1 })),
-    deleteMany: vi.fn(async ({ where }: { where: { id: string } }) => {
-      for (const [hash, row] of sessions) if (row.id === where.id) sessions.delete(hash);
+    findMany: vi.fn(async ({ where }: { where: { id: string } }) =>
+      [...sessions.values()].filter((row) => row.id === where.id).map(({ id }) => ({ id }))
+    ),
+    deleteMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => {
+      for (const [hash, row] of sessions) if (where.id.in.includes(row.id)) sessions.delete(hash);
       return { count: 1 };
     }),
   },
+  pushSubscription: { deleteMany: vi.fn(async () => ({ count: 0 })) },
   kV: { findUnique: vi.fn(async () => null), upsert: vi.fn(), deleteMany: vi.fn() },
   accountEvent: { create: vi.fn(async () => ({})) },
   $executeRaw: vi.fn(),
@@ -179,7 +183,7 @@ describe("a cookie-authenticated browser", () => {
     const response = await withCookie(token, {
       method: "POST",
       url: "/auth/logout",
-      headers: { "x-fetch-client": "web", origin: "https://evil.example" },
+      headers: { "x-fetch-client": "web", origin: "http://evil.example" },
     });
 
     expect(response.statusCode).toBe(403);

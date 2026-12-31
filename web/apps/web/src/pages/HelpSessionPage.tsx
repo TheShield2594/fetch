@@ -145,8 +145,11 @@ export function HelpSessionPage() {
       helpApi.getHelpSession(sessionId, signal).then(
         (result) => {
           if (signal?.aborted) return;
-          setSession(result.session);
-          setLoadError(null);
+          const next = result.session;
+          // Over: the server says only that. What was on screen stays to read.
+          if (!("report" in next)) setSession((shown) => shown && { ...shown, open: false });
+          else setSession(next);
+          setLoadError("report" in next ? null : "This help session has ended.");
         },
         (err: unknown) => {
           if (signal?.aborted) return;

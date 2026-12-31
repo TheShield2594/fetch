@@ -13,6 +13,8 @@ import { inflateSync } from "node:zlib";
 import type { FastifyBaseLogger } from "fastify";
 import { fetchWithPolicy } from "./http.js";
 import { IMDB_ID_PATTERN } from "./content-id.js";
+import { boundedInt, MAX_EPISODE, MAX_IMPORT_ROWS, MAX_SEASON } from "./import-validation.js";
+import { readBodyText } from "./ssrf.js";
 import type { ImportedWatch } from "./tracker-import.js";
 import type { PlaybackImportRow } from "./playback.js";
 
@@ -154,7 +156,8 @@ const episodeOf = (videoId: string, seriesId: string, byId: Map<string, StremioV
   const parts = videoId.slice(seriesId.length + 1).split(":");
   if (parts.length !== 2) return null;
   const [season, episode] = parts.map(Number);
-  return Number.isInteger(season) && Number.isInteger(episode) ? [season!, episode!] : null;
+  const bounded = [boundedInt(season, 0, MAX_SEASON), boundedInt(episode, 0, MAX_EPISODE)] as const;
+  return bounded[0] !== null && bounded[1] !== null ? [bounded[0], bounded[1]] : null;
 };
 
 export type StremioImportPlan = {
@@ -261,11 +264,18 @@ const resumeRow = (item: StremioLibraryItem, target: PlaybackImportRow["target"]
 
 const STREMIO_POLICY = { timeoutMs: 15_000, retries: 1, concurrency: 4 };
 
+/** The most of a library, or of a series' episode list, that is read. Both are far past any real one. */
+const MAX_LIBRARY_BYTES = 64 * 1024 * 1024;
+const MAX_VIDEOS_BYTES = 8 * 1024 * 1024;
+const MAX_LIBRARY_ITEMS = 50_000;
+/** Series whose episodes are looked up; past it their watched episodes count as unreadable. */
+const MAX_SERIES_LOOKUPS = 5_000;
+
 const json = async (response: Response): Promise<unknown> => {
   // Stremio answers its own errors (bad key, a code not approved yet) as a 200
   // with an `error` object; any other status is a failure, whatever its body.
   if (!response.ok) throw new StremioError(`Stremio HTTP ${response.status}`);
-  return response.json();
+  return JSON.parse(await readBodyText(response, MAX_LIBRARY_BYTES));
 };
 
 export const createLinkCode = async (): Promise<{ code: string; link: string }> => {
@@ -309,16 +319,15 @@ export const logout = async (authKey: string): Promise<void> => {
 export const cinemetaVideos = async (imdbId: string): Promise<StremioVideo[] | null> => {
   const response = await fetchWithPolicy(`${CINEMETA}/meta/series/${encodeURIComponent(imdbId)}.json`, {}, STREMIO_POLICY);
   if (!response.ok) return null;
-  const body = (await response.json()) as { meta?: { videos?: unknown[] } };
+  const body = JSON.parse(await readBodyText(response, MAX_VIDEOS_BYTES)) as { meta?: { videos?: unknown[] } };
   const videos = body.meta?.videos;
   if (!Array.isArray(videos) || videos.length === 0) return null;
   return videos.flatMap((raw): StremioVideo[] => {
     const video = (raw ?? {}) as Record<string, unknown>;
     const id = text(video.id);
     if (!id) return [];
-    const intOrNull = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : null);
     const released = time(video.released)?.getTime() ?? null;
-    return [{ id, season: intOrNull(video.season), episode: intOrNull(video.episode ?? video.number), released }];
+    return [{ id, season: boundedInt(video.season, 0, MAX_SEASON), episode: boundedInt(video.episode ?? video.number, 0, MAX_EPISODE), released }];
   });
 };
 
@@ -408,8 +417,9 @@ const SERIES_LOOKUP_CONCURRENCY = 5;
 const runImport = async (profileId: string, authKey: string, deps: StremioImportDeps, log: StremioLog): Promise<void> => {
   try {
     const items = await deps.fetchLibrary(authKey);
+    if (items.length > MAX_LIBRARY_ITEMS) throw new StremioError("This Stremio library is too large to import.");
     // Episode lists up front, a few at a time, then the plan is built from them.
-    const series = items.filter((item) => isSeries(item) && IMDB_ID_PATTERN.test(item.id) && (item.watched || hasResumePoint(item)));
+    const series = items.filter((item) => isSeries(item) && IMDB_ID_PATTERN.test(item.id) && (item.watched || hasResumePoint(item))).slice(0, MAX_SERIES_LOOKUPS);
     const videos = new Map<string, StremioVideo[] | null>();
     for (let i = 0; i < series.length; i += SERIES_LOOKUP_CONCURRENCY) {
       await Promise.all(
@@ -424,6 +434,7 @@ const runImport = async (profileId: string, authKey: string, deps: StremioImport
       );
     }
     const plan = await planStremioImport(items, async (item) => videos.get(item.id) ?? null, new Date(deps.now()));
+    if (plan.watches.length > MAX_IMPORT_ROWS) throw new StremioError("This Stremio library is too large to import.");
     const written = await deps.write(profileId, plan, log);
     links.set(profileId, { done: { state: "done", summary: { ...written, skipped: plan.skipped, unreadable: plan.unreadable } } });
   } catch (error) {

@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
-import { deleteConnection, getConnection, listConnections, saveConnection } from "./connections.js";
+import { deleteConnection, getConnection, listConnections, replaceCredentials, saveConnection } from "./connections.js";
 import { connectionKvKey } from "./profile-connections.js";
 import { MDBLIST_ACTIVITIES_KEY, MDBLIST_DEVICE_KEY } from "./owner-keys.js";
 import { deleteSecretKv, readSecretKv, writeSecretKv } from "./secret-store.js";
@@ -271,6 +271,7 @@ export const accessTokenFor = async (profileId: string): Promise<string | null> 
   const credentials = connection?.credentials;
   if (!connection || !credentials) return null;
   if (Date.parse(credentials.expiresAt) - REFRESH_MARGIN_MS > Date.now()) return credentials.accessToken;
+  const isExchanged = (stored: MdbListCredentials) => stored.refreshToken === credentials.refreshToken;
   try {
     const refreshed = credentialsFrom(
       await mdbRequest<TokenResponse>("POST", "/oauth/token/", {
@@ -278,11 +279,13 @@ export const accessTokenFor = async (profileId: string): Promise<string | null> 
       }),
       credentials.refreshToken
     );
-    await saveConnection({ profileId, provider: "mdblist", credentials: refreshed, details: connection.details });
-    return refreshed.accessToken;
+    if (await replaceCredentials(connection.id, isExchanged, refreshed)) return refreshed.accessToken;
+    // Disconnected, signed in again or refreshed elsewhere meanwhile: what is stored now counts.
+    const latest = await getConnection<MdbListCredentials, MdbListDetails>(profileId, "mdblist");
+    return latest?.credentials?.accessToken ?? null;
   } catch (error) {
     if (error instanceof MdbListError && (error.code === "invalid_grant" || error.status === 401)) {
-      await deleteConnection(profileId, "mdblist");
+      await replaceCredentials(connection.id, isExchanged, null);
     }
     throw error;
   }
@@ -410,7 +413,29 @@ const readPages = async <T extends { pagination?: WatchedPage["pagination"] }>(
  * Skipped when MDBList's last-activities say nothing has changed since the
  * last sync, so a quiet account costs one small request per pass.
  */
-export const syncMdbList = async (
+export const syncMdbList = (
+  profileId: string,
+  logger: FastifyBaseLogger,
+  options: { full?: boolean } = {}
+): ReturnType<typeof syncMdbListOnce> => {
+  // One of a profile's at a time. A full one answers anyone who asks meanwhile;
+  // someone who wants a full one while a quick one runs waits for it.
+  const running = syncsRunning.get(profileId);
+  if (running && (running.full || !options.full)) return running.done;
+  const start = () => syncMdbListOnce(profileId, logger, options);
+  const done = running ? running.done.then(start, start) : start();
+  const entry = { full: options.full === true, done };
+  syncsRunning.set(profileId, entry);
+  const forget = () => {
+    if (syncsRunning.get(profileId) === entry) syncsRunning.delete(profileId);
+  };
+  void done.then(forget, forget);
+  return done;
+};
+
+const syncsRunning = new Map<string, { full: boolean; done: ReturnType<typeof syncMdbListOnce> }>();
+
+const syncMdbListOnce = async (
   profileId: string,
   logger: FastifyBaseLogger,
   options: { full?: boolean } = {}

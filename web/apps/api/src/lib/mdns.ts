@@ -70,9 +70,17 @@ function encodeName(name: string): Buffer {
   return Buffer.concat(parts);
 }
 
+/** The longest name DNS allows (RFC 1035 §2.3.4). */
+const MAX_NAME_BYTES = 255;
+/** Far more than a resolver asks at once; each question can point back at a whole name. */
+const MAX_QUESTIONS = 32;
+/** The largest mDNS packet (RFC 6762 §17). */
+const MAX_PACKET_BYTES = 9_000;
+
 /** Reads a possibly compressed name starting at [offset]; returns it and where the field ends. */
 function decodeName(packet: Buffer, offset: number): { name: string; end: number } {
   const labels: string[] = [];
+  let size = 0;
   let position = offset;
   let end = -1;
   // Bounded, so a pointer loop in a hostile packet can't spin forever.
@@ -90,6 +98,8 @@ function decodeName(packet: Buffer, offset: number): { name: string; end: number
     }
     const start = position + 1;
     if (start + length > packet.length) throw new Error("Label runs past the packet");
+    size += length + 1;
+    if (size > MAX_NAME_BYTES) throw new Error("Name too long");
     labels.push(packet.toString("utf8", start, start + length));
     position = start + length;
   }
@@ -136,6 +146,7 @@ export function parseQuery(packet: Buffer): MdnsQuery | null {
   const flags = packet.readUInt16BE(2);
   if (flags & 0x8000) return null; // a response, not a query
   const count = packet.readUInt16BE(4);
+  if (count > MAX_QUESTIONS) return null;
   const questions: MdnsQuestion[] = [];
   let offset = 12;
   try {
@@ -436,9 +447,10 @@ export async function startMdnsAdvertiser(config: MdnsConfig, log: Logger): Prom
   };
 
   socket.on("message", (packet, rinfo) => {
+    // Before reading any of it: nothing further away is answered.
+    if (packet.length > MAX_PACKET_BYTES || !isOnLink(rinfo.address, local)) return;
     const query = parseQuery(packet);
     if (!query?.questions.length) return;
-    if (!isOnLink(rinfo.address, local)) return;
     const addresses = addressesFor(rinfo.address, local);
     const reply = answerFor(query.questions, info(addresses));
     if (!reply) return;

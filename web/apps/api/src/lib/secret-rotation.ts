@@ -9,6 +9,7 @@ import {
   kvSecretContext,
   secretLookupKeyUnder,
 } from "./secret-box.js";
+import { hashSetupCodeUnder } from "./setup-share.js";
 
 // `fetch rotate-key`: moves every stored credential from one encryption root to
 // another (#638). Before this, the only way to change the key was to lose every
@@ -146,8 +147,7 @@ export const rotateStoredSecrets = async (oldRoot: string, newRoot: string): Pro
         else writes.push(() => tx.profileCollections.update({ where: { profileId }, data: { collections: resealed } }));
       }
 
-      // Shared setups: the code and what it shares. The code's hash, which a
-      // link is found by, isn't under the root and stays as it is. Only open
+      // Shared setups: the code, the hash a link is found by, and what it shares. Only open
       // links are moved: one that was turned off or ran out is never shown or
       // served again, so it is deleted below rather than read. Turning a link
       // off is the way Settings removes one, so an unreadable link the
@@ -157,10 +157,11 @@ export const rotateStoredSecrets = async (oldRoot: string, newRoot: string): Pro
         where: { revokedAt: null, expiresAt: { gt: now } },
         select: { id: true, label: true, code: true, snapshot: true },
       })) {
+        const plainCode = decryptSecretUnder(oldRoot, SECRET_CONTEXT.setupShareCode, share.code);
         const code = reencrypt(SECRET_CONTEXT.setupShareCode, `Shared setup code (${share.label})`, share.code);
         const snapshot = reencrypt(SECRET_CONTEXT.setupShareSnapshot, `Shared setup (${share.label})`, share.snapshot);
-        if (code !== null && snapshot !== null) {
-          writes.push(() => tx.setupShare.update({ where: { id: share.id }, data: { code, snapshot } }));
+        if (plainCode !== null && code !== null && snapshot !== null) {
+          writes.push(() => tx.setupShare.update({ where: { id: share.id }, data: { code, codeHash: hashSetupCodeUnder(newRoot, plainCode), snapshot } }));
         }
       }
 

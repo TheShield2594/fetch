@@ -10,6 +10,7 @@ const OTHER_LIST_ID = "33333333-3333-4333-8333-333333333333";
 
 const prismaMock = {
   list: {
+    count: vi.fn(async () => 0),
     create: vi.fn(),
     findMany: vi.fn(),
     findFirst: vi.fn(),
@@ -81,6 +82,7 @@ vi.mock("../lib/list-links.js", async () => {
     isListLinkProvider: actual.isListLinkProvider,
     summarizeListLink: actual.summarizeListLink,
     ListLinkError: actual.ListLinkError,
+    listLinkErrorMessage: actual.listLinkErrorMessage,
     linkList: (...args: unknown[]) => listLinks.linkList(...args),
     unlinkList: (...args: unknown[]) => listLinks.unlinkList(...args),
     listLinkTargets: (...args: unknown[]) => listLinks.listLinkTargets(...args),
@@ -226,6 +228,15 @@ describe("lists routes", () => {
   });
 
   describe("POST /lists", () => {
+    it("stops at the most lists a profile can have", async () => {
+      prismaMock.list.count.mockResolvedValueOnce(500);
+      const app = await buildApp();
+      const res = await app.inject({ method: "POST", url: "/lists", payload: { name: "One more", kind: "custom" } });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ code: "too_many_lists" });
+      expect(prismaMock.list.create).not.toHaveBeenCalled();
+    });
+
     it("creates a list scoped to the calling profile", async () => {
       prismaMock.list.create.mockResolvedValue(listRow({ name: "Weekend", kind: "custom" }));
       const app = await buildApp();
@@ -1770,6 +1781,16 @@ describe("lists routes", () => {
         Promise.resolve(createdRow(data))
       );
       prismaMock.listItem.createMany.mockResolvedValue({ count: 3 });
+    });
+
+    it("won't copy a list too long for one reorder", async () => {
+      const [item] = sourceRow().items;
+      prismaMock.list.findFirst.mockResolvedValue(sourceRow({ items: Array.from({ length: 5_001 }, () => item) }));
+      const app = await buildApp();
+      const res = await app.inject({ method: "POST", url: `/lists/${LIST_ID}/duplicate` });
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toMatchObject({ code: "list_too_long" });
+      expect(prismaMock.list.create).not.toHaveBeenCalled();
     });
 
     it("copies the description, sort, items and their places in My order into a new custom list", async () => {

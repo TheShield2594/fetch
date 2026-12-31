@@ -40,7 +40,11 @@ vi.mock("../lib/account-events.js", () => ({
 }));
 
 const verifyOwnPassword = vi.fn();
-vi.mock("../lib/own-password.js", () => ({ verifyOwnPassword: (...a: unknown[]) => verifyOwnPassword(...a) }));
+const refuseWithoutPassword = vi.fn();
+vi.mock("../lib/own-password.js", () => ({
+  verifyOwnPassword: (...a: unknown[]) => verifyOwnPassword(...a),
+  refuseWithoutPassword: (...a: unknown[]) => refuseWithoutPassword(...a),
+}));
 
 const createSession = vi.fn();
 vi.mock("../lib/sessions.js", () => ({
@@ -48,7 +52,8 @@ vi.mock("../lib/sessions.js", () => ({
   SESSION_COOKIE_MAX_AGE_SEC: 2592000,
 }));
 
-vi.mock("../lib/totp.js", () => ({ mintTotpChallenge: () => "challenge.mac" }));
+const mintTotpChallenge = vi.fn(() => "challenge.mac");
+vi.mock("../lib/totp.js", () => ({ mintTotpChallenge: (...a: unknown[]) => mintTotpChallenge(...(a as [])) }));
 
 const ACCOUNT_ID = "11111111-1111-4111-8111-111111111111";
 const ACCOUNT = { id: ACCOUNT_ID, username: "alex", passwordHash: "h", totpSecret: null };
@@ -63,7 +68,7 @@ const callback = async (query = `code=c&state=${STATE}`) =>
   (await buildApp({ kind: "token" })).inject({
     method: "GET",
     url: `/auth/oidc/callback?${query}`,
-    headers: { cookie: `other=1; fetch_oidc=${NONCE}` },
+    headers: { cookie: `other=1; __Host-fetch_oidc=${NONCE}` },
   });
 
 const setCookies = (response: { headers: Record<string, unknown> }) => {
@@ -78,6 +83,7 @@ describe("single sign-on routes", () => {
     oidc.startOidcFlow.mockResolvedValue({ url: "https://id.example/authorize?x=1", browserNonce: NONCE });
     prismaMock.account.findUnique.mockResolvedValue(ACCOUNT);
     verifyOwnPassword.mockResolvedValue({ ok: true });
+    refuseWithoutPassword.mockResolvedValue(null);
     createSession.mockResolvedValue({ token: "fs1_new", sessionId: "s2" });
   });
 
@@ -118,7 +124,7 @@ describe("single sign-on routes", () => {
     expect(response.json()).toEqual({ url: "https://id.example/authorize?x=1" });
     expect(oidc.startOidcFlow).toHaveBeenCalledWith(SETTINGS, "login", null);
     expect(setCookies(response)).toEqual([
-      `fetch_oidc=${NONCE}; Max-Age=600; Path=/api/auth/oidc/callback; HttpOnly; SameSite=Lax; Secure`,
+      `__Host-fetch_oidc=${NONCE}; Max-Age=600; Path=/; HttpOnly; SameSite=Lax; Secure`,
     ]);
     expect(response.headers["cache-control"]).toBe("no-store");
   });
@@ -174,12 +180,22 @@ describe("single sign-on routes", () => {
       expect(oidc.unlinkIdentity).not.toHaveBeenCalled();
     });
 
-    it("unlinks, and records it", async () => {
+    it("takes the password to unlink too", async () => {
+      refuseWithoutPassword.mockResolvedValue({ status: 401, body: { code: "password_incorrect" } });
+      const response = await (await buildApp()).inject({ method: "DELETE", url: "/auth/oidc/link", payload: { currentPassword: "wrong" } });
+
+      expect(response.statusCode).toBe(401);
+      expect(refuseWithoutPassword).toHaveBeenCalledWith(expect.anything(), "wrong");
+      expect(oidc.unlinkIdentity).not.toHaveBeenCalled();
+    });
+
+    it("unlinks, keeping this browser signed in, and records it", async () => {
       oidc.unlinkIdentity.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
       const app = await buildApp();
 
       expect((await app.inject({ method: "DELETE", url: "/auth/oidc/link" })).statusCode).toBe(204);
       expect((await app.inject({ method: "DELETE", url: "/auth/oidc/link" })).statusCode).toBe(404);
+      expect(oidc.unlinkIdentity).toHaveBeenCalledWith(ACCOUNT_ID, "s1");
       expect(recordAccountEvent).toHaveBeenCalledTimes(1);
       expect(recordAccountEvent).toHaveBeenCalledWith(ACCOUNT_ID, "sso_unlinked", expect.anything());
     });
@@ -204,7 +220,7 @@ describe("single sign-on routes", () => {
       });
 
       it("doesn't sign in an account waiting on a new password: that is for whoever has the temporary one", async () => {
-        oidc.accountForIdentity.mockResolvedValue(ACCOUNT_ID);
+        oidc.accountForIdentity.mockResolvedValue({ accountId: ACCOUNT_ID, identityId: "i1" });
         prismaMock.account.findUnique.mockResolvedValue({ ...ACCOUNT, mustChangePassword: true });
 
         const response = await callback();
@@ -214,30 +230,32 @@ describe("single sign-on routes", () => {
       });
 
       it("signs the linked account in with a session cookie", async () => {
-        oidc.accountForIdentity.mockResolvedValue(ACCOUNT_ID);
+        oidc.accountForIdentity.mockResolvedValue({ accountId: ACCOUNT_ID, identityId: "i1" });
 
         const response = await callback();
 
         expect(oidc.finishOidcFlow).toHaveBeenCalledWith(SETTINGS, expect.objectContaining({ purpose: "login" }), STATE, `code=c&state=${STATE}`);
-        expect(createSession).toHaveBeenCalledWith(ACCOUNT, expect.anything());
+        expect(createSession).toHaveBeenCalledWith(ACCOUNT, expect.anything(), "i1");
         expect(recordAccountEvent).toHaveBeenCalledWith(ACCOUNT_ID, "sign_in", expect.objectContaining({ detail: "Single sign-on" }));
         const cookies = setCookies(response);
-        expect(cookies.some((c) => c.startsWith("fetch_session=fs1_new;"))).toBe(true);
+        expect(cookies.some((c) => c.startsWith("__Host-fetch_session=fs1_new;"))).toBe(true);
         // The flow's cookie is spent, and the last person's profile cookie goes.
-        expect(cookies.some((c) => c.startsWith("fetch_oidc=; Max-Age=0"))).toBe(true);
+        expect(cookies.some((c) => c.startsWith("__Host-fetch_oidc=; Max-Age=0"))).toBe(true);
         expect(cookies.some((c) => c.startsWith("fetch_profile=;"))).toBe(true);
         expect(response.headers.location).toBe("https://fetch.example/#sso=signed-in");
         expect(response.headers["referrer-policy"]).toBe("no-referrer");
       });
 
       it("asks for the second factor when the account has one, with no session yet", async () => {
-        oidc.accountForIdentity.mockResolvedValue(ACCOUNT_ID);
+        oidc.accountForIdentity.mockResolvedValue({ accountId: ACCOUNT_ID, identityId: "i1" });
         prismaMock.account.findUnique.mockResolvedValue({ ...ACCOUNT, totpSecret: "enc" });
 
         const response = await callback();
 
         expect(createSession).not.toHaveBeenCalled();
         expect(response.headers.location).toBe("https://fetch.example/#sso-totp=challenge.mac");
+        // It says which link it came through, so an unlink meanwhile ends it.
+        expect(mintTotpChallenge).toHaveBeenCalledWith(expect.objectContaining({ id: ACCOUNT_ID }), expect.any(Number), "i1");
       });
 
       it("signs nobody in for an identity no account has linked", async () => {

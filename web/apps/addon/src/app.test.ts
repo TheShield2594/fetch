@@ -43,6 +43,7 @@ let addonConfig: AddonConfigStub;
 let addonConfigStatus = 200;
 let lists: { id: string; name: string; kind: string }[];
 let genresBody: unknown;
+let rpdbKey: string | null = null;
 /** What `GET /auth/status` says to the API token: a status, or the field's value. */
 let multipleAccounts: boolean | "error" = false;
 /** Each profile's Stremio key generation, as the API holds it; unknown ids 404. */
@@ -89,7 +90,7 @@ const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
       aiConfigured: addonConfig.aiConfigured,
     });
   }
-  if (pathname === "/rpdb/config") return jsonResponse({ enabled: false, apiKey: null });
+  if (pathname === "/rpdb/config") return jsonResponse({ enabled: rpdbKey !== null, apiKey: rpdbKey });
   if (pathname === "/settings/preferences") return jsonResponse({ spoilerProtection: false });
   if (pathname.startsWith("/lists/") && pathname.endsWith("/items")) {
     // Mirrors the real route: the list holds one of each type, and ?type=
@@ -133,6 +134,7 @@ beforeEach(async () => {
   lists = [{ id: WATCHLIST_ID, name: "Watchlist", kind: "watchlist" }];
   genresBody = { genres: ["Drama"] };
   multipleAccounts = false;
+  rpdbKey = null;
   keyGenerations = { [DEFAULT_PROFILE_ID]: 0, [OTHER_PROFILE_ID]: 0 };
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
@@ -727,6 +729,42 @@ describe("signed addon URLs", () => {
     }
   });
 
+  it("stops asking the API about wrong keys past its limit, and still serves a known install", async () => {
+    const known = `${signedPrefix(OTHER_PROFILE_ID)}/manifest.json`;
+    expect((await app.inject({ method: "GET", url: known })).statusCode).toBe(200);
+    const verifyCalls = () => calls.filter((call) => call.url.includes("/addon-url/verify")).length;
+    const before = verifyCalls();
+
+    for (let i = 0; i < 120; i++) {
+      const wrong = await app.inject({
+        method: "GET",
+        url: `/u/${DEFAULT_PROFILE_ID}/${i.toString(16).padStart(64, "0")}/manifest.json`,
+      });
+      expect(wrong.statusCode).toBe(404);
+    }
+
+    expect(verifyCalls() - before).toBe(100);
+    expect((await app.inject({ method: "GET", url: known })).statusCode).toBe(200);
+  });
+
+  // Every RPDB poster address has the server's key in it.
+  it("puts RPDB's posters in a signed URL's answers only", async () => {
+    rpdbKey = "the-rpdb-key";
+    addonConfig = { enabledCatalogs: ["fetch-trending-movie"], aiConfigured: false };
+    for (const path of ["catalog/movie/fetch-trending-movie.json", "meta/movie/tt0111161.json"]) {
+      const signed = await app.inject({ method: "GET", url: `${signedPrefix(OTHER_PROFILE_ID)}/${path}` });
+      if (path.startsWith("catalog")) expect(signed.body).toContain("the-rpdb-key");
+      const keyless = await app.inject({ method: "GET", url: `/p/${OTHER_PROFILE_ID}/${path}` });
+      expect(keyless.body).not.toContain("the-rpdb-key");
+    }
+  });
+
+  it("answers an address it has no route for without repeating it", async () => {
+    const response = await app.inject({ method: "GET", url: `${signedPrefix(OTHER_PROFILE_ID)}/stream/movie/tt1.json` });
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: "Not found" });
+  });
+
   it("answers a profile the API doesn't know as unknown", async () => {
     delete keyGenerations[OTHER_PROFILE_ID];
     const response = await app.inject({ method: "GET", url: `${signedPrefix(OTHER_PROFILE_ID)}/manifest.json` });
@@ -751,6 +789,7 @@ describe("signed addon URLs", () => {
         }
         return stubbedFetch(input, init);
       });
+      return () => fetchMock.mockImplementation(stubbedFetch);
     });
 
     it("forwards the signed URL's key, so the install works", async () => {
@@ -808,6 +847,44 @@ describe("signed addon URLs", () => {
       });
       expect(unsignedCatalog.json()).toEqual({ metas: [] });
     });
+  });
+
+  it("drops what a keyless URL had cached once the API refuses it", async () => {
+    addonConfig = { enabledCatalogs: ["fetch-trending-movie"], aiConfigured: false };
+    const url = `/p/${OTHER_PROFILE_ID}/catalog/movie/fetch-trending-movie.json`;
+    const row = async () => (await app.inject({ method: "GET", url })).json<{ metas: unknown[] }>().metas.length;
+    expect(await row()).toBe(1);
+
+    const stubbedFetch = fetchMock.getMockImplementation()!;
+    const answerWith = (status: number) =>
+      fetchMock.mockImplementation(async (input: string | URL, init?: RequestInit) =>
+        String(input).includes("/trending") ? jsonResponse({ error: "no" }, status) : stubbedFetch(input, init)
+      );
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 31 * 60_000);
+      answerWith(503);
+      expect(await row()).toBe(1);
+      answerWith(401);
+      expect(await row()).toBe(0);
+      answerWith(503);
+      expect(await row()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+      fetchMock.mockImplementation(stubbedFetch);
+    }
+  });
+
+  it("refuses a keyless URL when a second account may have appeared since the last answer", async () => {
+    expect((await app.inject({ method: "GET", url: "/manifest.json" })).statusCode).toBe(200);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 61_000);
+      multipleAccounts = "error";
+      expect((await app.inject({ method: "GET", url: "/manifest.json" })).statusCode).toBe(404);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe("by default, once a second account exists", () => {

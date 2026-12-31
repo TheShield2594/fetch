@@ -39,6 +39,7 @@ export const IMPORT_TRANSACTION_TIMEOUT_MS = 10 * 60_000;
 export const IMPORT_TRANSACTION_MAX_WAIT_MS = 10_000;
 
 /** The caps PATCH /lists/:id and POST /tags put on what a person types. */
+export const MAX_LIST_NAME = 100;
 export const MAX_LIST_DESCRIPTION = 280;
 export const MAX_TAG_NAME = 50;
 /** The largest position the 32-bit column holds. */

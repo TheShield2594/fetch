@@ -1423,7 +1423,7 @@
     <string name="trakt_waiting_approval">Waiting for approval…</string>
     <string name="trakt_code_expires">Code expires in %1$s</string>
     <string name="trakt_token_refreshes">Trakt access token refreshes in %1$s</string>
-    <string name="trakt_missing_credentials">Missing TRAKT_CLIENT_ID / TRAKT_CLIENT_SECRET in local.properties.</string>
+    <string name="trakt_missing_credentials">Missing TRAKT_CLIENT_ID in local.properties.</string>
     <string name="trakt_watch_progress_title">Watch progress</string>
     <string name="trakt_watch_progress_subtitle">Choose which progress source powers resume and continue watching</string>
     <string name="trakt_watch_progress_dialog_title">Watch progress</string>

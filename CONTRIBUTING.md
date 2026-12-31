@@ -130,6 +130,8 @@ adb logcat -d | tail -n 300
 
 If the issue is a crash, include a stack trace or log snippet from Android Studio or `adb logcat`.
 
+**Issues are public.** Before pasting, remove addon, stream and server addresses, API keys, tokens and passwords: a log can hold them, and an addon's address often contains a key.
+
 ---
 
 ## Feature requests (rules)

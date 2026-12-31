@@ -41,15 +41,23 @@ const passwordStillCurrent = async (
  * keeps it to partition its offline cache per sign-in, since it can no longer
  * read the token itself. Null when the account's password changed since
  * `account` was read, so the sign-in it was checked for no longer counts.
+ *
+ * `ssoIdentityId` is the linked identity a single sign-on came through. Null is
+ * returned when it has been unlinked since; the session is marked, so
+ * unlinking can end it (lib/oidc.ts).
  */
 export const createSession = async (
   account: { id: string; passwordHash: string },
-  origin?: RequestOrigin
+  origin?: RequestOrigin,
+  ssoIdentityId: string | null = null
 ): Promise<{ token: string; sessionId: string } | null> => {
   const token = `${SESSION_TOKEN_PREFIX}${randomSecret()}`;
   const now = Date.now();
   const session = await prisma.$transaction(async (tx) => {
     if (!(await passwordStillCurrent(tx, account))) return null;
+    if (ssoIdentityId && (await tx.oidcIdentity.count({ where: { id: ssoIdentityId, accountId: account.id } })) === 0) {
+      return null;
+    }
     return tx.session.create({
       data: {
         accountId: account.id,
@@ -57,6 +65,7 @@ export const createSession = async (
         expiresAt: sessionExpiry(now, now),
         userAgent: origin?.userAgent ?? null,
         ipAddress: origin?.ipAddress ?? null,
+        singleSignOn: ssoIdentityId !== null,
       },
       select: { id: true },
     });
@@ -137,4 +146,18 @@ export const findAdminAccountId = async (
     select: { id: true },
   });
   return admin?.id ?? null;
+};
+
+/**
+ * Signs browsers out for good, and with each the push alerts it turned on,
+ * which would otherwise keep arriving there. How many were signed out.
+ */
+export const endSessions = async (
+  tx: Pick<Prisma.TransactionClient, "session" | "pushSubscription">,
+  where: Prisma.SessionWhereInput
+): Promise<number> => {
+  const ids = (await tx.session.findMany({ where, select: { id: true } })).map((session) => session.id);
+  if (ids.length === 0) return 0;
+  await tx.pushSubscription.deleteMany({ where: { sessionId: { in: ids } } });
+  return (await tx.session.deleteMany({ where: { id: { in: ids } } })).count;
 };

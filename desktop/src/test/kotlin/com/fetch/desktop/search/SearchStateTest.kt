@@ -9,12 +9,18 @@ import com.fetch.tv.domain.search.LibraryIds
 import com.fetch.tv.domain.search.SearchTypeFilter
 import com.fetch.tv.domain.search.libraryIdSet
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -159,5 +165,20 @@ class SearchStateTest {
         assertTrue(search.people.isEmpty())
         assertTrue(search.results.rows.isEmpty())
         assertFalse(search.searching)
+    }
+
+    @Test
+    fun `failures that arrive together all count`() = runBlocking {
+        // On several threads at once, as a scope that doesn't come back to one thread gives them.
+        val sources = List(5_000) { addon("A$it") { error("down") } }
+        val scope = CoroutineScope(Dispatchers.Default)
+        try {
+            val search = SearchState(scope, { sources }, { emptyList() }, { emptySet() }, { true })
+            search.search("inception")
+            withTimeout(30_000) { while (search.searching) delay(10) }
+            assertTrue(search.failed)
+        } finally {
+            scope.cancel()
+        }
     }
 }

@@ -4,7 +4,7 @@ import { prisma } from "./prisma.js";
 import { aiRecsCache, aiRecsCacheDeleteForProfiles, watchedImdbIdsCache } from "./cache.js";
 import { getTmdb } from "./tmdb-client.js";
 import { isTmdbNotConfiguredError } from "./tmdb-errors.js";
-import { getRpdbApiKey, withRpdbPoster } from "./rpdb.js";
+import { coalesce } from "./coalesce.js";
 import { upsertMetadata } from "./metadata.js";
 import { guardedFetch, readBodyText, resolveAiProviderUrl } from "./ssrf.js";
 import { readSecretKv } from "./secret-store.js";
@@ -532,16 +532,43 @@ const parseRecsFromContent = (content: string): AiRecItem[] => {
 // requests both finding a just-filtered-short cached list).
 const regeneratingCacheKeys = new Set<string>();
 
+type AiRecommendations = { metas: StremioMetaPreview[]; reasons: Record<string, string> };
+
+/** How many picks Discover and the Stremio catalogs ask for, and the most anything may. */
+const LISTED_RECS = 20;
+const MAX_RECS = 40;
+/** Titles looked up for each one wanted: some are unknown to TMDB or already watched. */
+const LOOKUPS_PER_REC = 2;
+
+/** Without RPDB's posters, which carry its key: whoever answers a request adds them (lib/rpdb.ts). */
 export const getAiRecommendations = async (
   type: "movie" | "series",
   limit: number,
   profileId: string,
   logger?: FastifyBaseLogger
-): Promise<{ metas: StremioMetaPreview[]; reasons: Record<string, string> } | null> => {
+): Promise<AiRecommendations | null> => {
   // Checked here as well as by the callers, and before the cache: picks made
   // before a profile became a kids profile aren't shown to it either.
   if (await isKidsProfile(profileId)) return null;
 
+  // Made in two sizes and cut to what was asked: each size is a paid call to the
+  // provider, so a caller can't start one for every number there is. Requests
+  // that miss the cache together share the call.
+  const size = limit <= LISTED_RECS ? LISTED_RECS : MAX_RECS;
+  const made = await coalesce(`ai-recs:${type}:${size}:${profileId}`, () =>
+    getRecommendationsOfSize(type, size, profileId, logger)
+  );
+  if (!made) return null;
+  const metas = made.metas.slice(0, limit);
+  return { metas, reasons: Object.fromEntries(metas.flatMap(({ id }) => (made.reasons[id] ? [[id, made.reasons[id]]] : []))) };
+};
+
+const getRecommendationsOfSize = async (
+  type: "movie" | "series",
+  limit: number,
+  profileId: string,
+  logger?: FastifyBaseLogger
+): Promise<AiRecommendations | null> => {
   const cacheKey = `ai-recs:${type}:${limit}:${profileId}`;
   const cached = aiRecsCache.get(cacheKey);
   if (cached) {
@@ -561,7 +588,7 @@ export const getAiRecommendations = async (
     if (metas.length < limit && metas.length < cached.data.length && !regeneratingCacheKeys.has(cacheKey)) {
       regeneratingCacheKeys.add(cacheKey);
       aiRecsCache.delete(cacheKey);
-      void getAiRecommendations(type, limit, profileId, logger)
+      void getRecommendationsOfSize(type, limit, profileId, logger)
         .catch((error) => logger?.debug({ error }, "Background AI recs top-up failed"))
         .finally(() => regeneratingCacheKeys.delete(cacheKey));
     }
@@ -607,11 +634,11 @@ Return ONLY a JSON array, no other text, no markdown:
     const content = await callAiProvider(config, await outboundScopeForOwner(owner), prompt, minTokens, () =>
       refuseKidsProfile(profileId)
     );
-    const recs = parseRecsFromContent(content);
+    // The provider decides how many it answers with, and each is a TMDB search.
+    const recs = parseRecsFromContent(content).slice(0, limit * LOOKUPS_PER_REC);
 
     const tmdb = await getTmdb();
     const metaType = type === "movie" ? MetadataType.movie : MetadataType.series;
-    const rpdbKey = await getRpdbApiKey();
     const metas: StremioMetaPreview[] = [];
     const reasons: Record<string, string> = {};
 
@@ -627,7 +654,7 @@ Return ONLY a JSON array, no other text, no markdown:
           id: first.imdbId,
           type,
           name: first.name,
-          poster: withRpdbPoster(first.imdbId, first.poster, rpdbKey) ?? undefined,
+          poster: first.poster ?? undefined,
           year: first.year ?? undefined,
           description: first.description ?? undefined,
           genres: first.genres,
@@ -658,9 +685,6 @@ Return ONLY a JSON array, no other text, no markdown:
     return null;
   }
 };
-
-/** How many picks Discover and the Stremio catalogs ask for; the cache is per size. */
-const LISTED_RECS = 20;
 
 // The lists an account's last scheduled refresh couldn't make. The account's
 // timestamp moves when either list is made, so it can't say this. In memory,

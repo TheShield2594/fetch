@@ -503,7 +503,7 @@ Fetch is invite-only. There is no public sign-up page: the first account (create
 
 - **Inviting someone:** **Settings → Invites & Accounts → Create invite link**. Send them the link. It works once and expires after 7 days, and it is shown only when it is made. Lost it? Revoke it and make another. Links are built from `FETCH_WEB_PUBLIC`, so set that to the address people actually open (your domain).
 - **What they get:** their own account and profile, with their own lists, watch history and ratings. They can make more profiles inside their account. Nobody else's profiles are visible to them, and theirs aren't visible to you in the app either.
-- **What stays shared:** the server's own setup is the admin's to change and applies to everyone: the TMDB, OMDb and RPDB keys and the metadata language (titles are fetched once and shared, so they are in one language). Other accounts don't see those sections in Settings.
+- **What stays shared:** the server's own setup is the admin's to change and applies to everyone: the TMDB, OMDb and RPDB keys and the metadata language (titles are fetched once and shared, so they are in one language). The one key they could read is RPDB's: it is part of every RPDB poster's address, so anyone signed in sees it in the posters their browser loads. Other accounts don't see those sections in Settings.
 - **Their own preferences and AI:** each account has its own streaming region and spoiler protection, and can connect its own AI provider for recommendations, with its own API key. What a kids profile watches and rates is never sent to it. Only the admin's AI provider and notification channels may point at an address on your home network; everyone else's must be a public service, so an account can't make your server send requests into your LAN.
 - **Their own connections:** each profile connects its own Trakt account under **Settings → Integrations & Data**, as on the TV, and each account makes its own Plex/Jellyfin/Emby webhook link. What those bring in lands in that profile, and what they watch goes to their own Trakt, never yours. The Trakt app itself (`TRAKT_CLIENT_ID`) is the server's and is shared; each person signs in to their own Trakt account through it. A connection made before connections were per profile moved to its account's first profile.
 - **Signing out, passwords:** **Settings → Account**. Changing your password signs out your other devices. A sign-in lasts 30 days from when it was last used. Five wrong passwords lock the account for a few minutes, longer each time.
@@ -519,7 +519,7 @@ If your household already signs in through an OpenID Connect provider (Authelia,
 2. Set `OIDC_ISSUER` (the provider's issuer URL, exactly as its `/.well-known/openid-configuration` states it), `OIDC_CLIENT_ID` and, for a confidential client, `OIDC_CLIENT_SECRET` in `.env`. `OIDC_PROVIDER_NAME` is the name on the button. `FETCH_PUBLIC_URL` has to be set, since the callback and the way back to the website are built from it; `OIDC_REDIRECT_URI` overrides the callback. Restart the API: it logs `Single sign-on is on` with the callback it uses, or why it stayed off.
 3. Each person signs in with their password once and links their provider account under **Settings → Single sign-on**, entering their password again. From then on either way of signing in works.
 
-How it is kept safe: a provider account reaches only the Fetch account that linked it, and nothing is matched by name or email, so whoever controls a name at the provider can't claim the Fetch account of the same name. Each sign-in is bound to the browser that started it (`state`, a cookie and a `nonce`), and the ID token's signature, issuer, audience and expiry are checked. An account with two-factor sign-in on is still asked for its code after the provider. Unlinking is in the same place; deleting an account removes its link.
+How it is kept safe: a provider account reaches only the Fetch account that linked it, and nothing is matched by name or email, so whoever controls a name at the provider can't claim the Fetch account of the same name. Each sign-in is bound to the browser that started it (`state`, a cookie and a `nonce`), and the ID token's signature, issuer, audience and expiry are checked. An account with two-factor sign-in on is still asked for its code after the provider. Unlinking is in the same place, takes your password, and signs out the other browsers that signed in through the provider; deleting an account removes its link.
 
 ## Reverse proxy setup
 
@@ -527,7 +527,7 @@ Behind a reverse proxy, everything lives on one address: the website at `/`, the
 
 ```bash
 FETCH_PUBLIC_URL=https://fetch.example.com
-TRUST_PROXY=172.16.0.0/12          # the proxy's address as the api container sees it; see below
+TRUST_PROXY=web,npm                 # the web service, and your proxy's container; see below
 ADDON_REQUIRE_SIGNED_URLS=true     # before the add-on faces the internet
 ```
 
@@ -560,7 +560,7 @@ With one address for everything, the TV only needs that one URL too: type `fetch
 
 There is nothing to set on the `web` service for the domain itself. The web container's server (`apps/web/scripts/server.mjs`) answers whatever `Host` it is given and has no allowlist to configure — so restricting which hostnames reach Fetch is the proxy's job, and Nginx Proxy Manager already does it: it forwards only the domains you have configured as Proxy Hosts. If you want everything else refused rather than falling through to whichever host happens to be first, add a default/catch-all Proxy Host that returns a 404.
 
-Also set `TRUST_PROXY` to the address the `api` container sees Nginx Proxy Manager connect from — its address on the Docker network, not its LAN address. `TRUST_PROXY=172.16.0.0/12` covers the default Docker bridge range and is the usual working answer. Unset, only the `web` container is trusted (`TRUST_PROXY=web`), so a list of your own that doesn't cover it should include it: `TRUST_PROXY=web,10.0.5.2`. Without your proxy in it the api and addon ignore the `X-Forwarded-For` header the proxy sends, so every request looks like it came from the proxy itself: one shared per-address rate-limit budget and one count of wrong passwords for the whole household, and `WEBHOOK_ALLOWED_IPS` can never match. The add-on service reads the same variable: its keyless URLs share one 300/min budget per client address (a signed `/u/` install URL gets its own budget whatever the address), so behind a proxy without `TRUST_PROXY` every Stremio client on an older URL shares one.
+Also set `TRUST_PROXY` to the address the `api` container sees Nginx Proxy Manager connect from — its address on the Docker network, not its LAN address. The simplest is its container name, when it is on the same Docker network: `TRUST_PROXY=web,npm`. A range such as `172.16.0.0/12` works too, but it also covers the gateway Docker passes direct connections on from, so anyone who can reach ports 7000–7002 directly could then choose their own address and get round the limits on wrong passwords. With a range, publish those ports on `127.0.0.1` only, or block them in the firewall. Unset, only the `web` container is trusted (`TRUST_PROXY=web`), so a list of your own that doesn't cover it should include it: `TRUST_PROXY=web,10.0.5.2`. Without your proxy in it the api and addon ignore the `X-Forwarded-For` header the proxy sends, so every request looks like it came from the proxy itself: one shared per-address rate-limit budget and one count of wrong passwords for the whole household, and `WEBHOOK_ALLOWED_IPS` can never match. The add-on service reads the same variable: its keyless URLs share one 300/min budget per client address (a signed `/u/` install URL gets its own budget whatever the address), so behind a proxy without `TRUST_PROXY` every Stremio client on an older URL shares one.
 
 Name the proxy rather than setting `TRUST_PROXY=true`. `true` trusts the whole forwarded chain, and Nginx's `$proxy_add_x_forwarded_for` *appends* to the `X-Forwarded-For` a client sent rather than replacing it — so a client that sends its own header picks its own `request.ip`, which is enough to sidestep the rate limit and to satisfy `WEBHOOK_ALLOWED_IPS` with a Plex server's address it doesn't have. Naming the proxy bounds the trust to the hop you control, which is also why only the `web` container is trusted by default.
 
@@ -594,7 +594,7 @@ fetch.example.com {
 }
 ```
 
-`handle` passes the path on unchanged; `handle_path` would strip the prefix, which also works, since the services answer with or without it. `TRUST_PROXY` is Caddy's address on the Docker network (`172.16.0.0/12` covers the default range).
+`handle` passes the path on unchanged; `handle_path` would strip the prefix, which also works, since the services answer with or without it. `TRUST_PROXY` is Caddy's address on the Docker network (its container name, `TRUST_PROXY=web,caddy`, or a range with the ports published on `127.0.0.1` only).
 
 ### Traefik
 
@@ -637,7 +637,7 @@ tailscale serve --bg --set-path /addon http://127.0.0.1:7001
 tailscale serve --bg http://127.0.0.1:7002
 ```
 
-The api and add-on answer with or without their prefix, so it doesn't matter that `--set-path` strips it. Then set `FETCH_PUBLIC_URL=https://nas.your-tailnet.ts.net`, and `TRUST_PROXY=172.16.0.0/12`: Tailscale connects from the host itself, but Docker hands a connection to a published port on to the container from its bridge gateway (an address such as `172.18.0.1`), not from `127.0.0.1`.
+The api and add-on answer with or without their prefix, so it doesn't matter that `--set-path` strips it. Then set `FETCH_PUBLIC_URL=https://nas.your-tailnet.ts.net`, and `TRUST_PROXY=172.16.0.0/12`: Tailscale connects from the host itself, but Docker hands a connection to a published port on to the container from its bridge gateway (an address such as `172.18.0.1`), not from `127.0.0.1`. That gateway also passes on everyone who connects to ports 7000–7002 directly, and with it trusted they can choose the address Fetch counts their wrong passwords under, so publish the ports on loopback as below unless you trust everyone who can reach them.
 
 Serve only adds the tailnet address: compose still publishes ports 7000–7002 on every interface of the host, which your LAN (and your TVs) use. On a host reachable from the internet, block those ports in its firewall, or publish them on loopback only (`127.0.0.1:7000:7000`, and the same for 7001 and 7002) so that only Tailscale reaches Fetch — a TV then has to be on the tailnet too. Use [Funnel](https://tailscale.com/kb/1223/funnel) instead of Serve only if something outside it needs to, and set `ADDON_REQUIRE_SIGNED_URLS=true` first.
 
@@ -664,7 +664,7 @@ services:
       - fetch
 ```
 
-Then set `FETCH_PUBLIC_URL=https://fetch.example.com`, `TRUST_PROXY=172.16.0.0/12` (cloudflared's address on the Docker network), and `ADDON_REQUIRE_SIGNED_URLS=true`, since the add-on now faces the internet. Pin the `cloudflared` image to a version once it works, as with the Fetch images.
+Then set `FETCH_PUBLIC_URL=https://fetch.example.com`, `TRUST_PROXY=web,cloudflared` (cloudflared's name on the Docker network), and `ADDON_REQUIRE_SIGNED_URLS=true`, since the add-on now faces the internet. Pin the `cloudflared` image to a version once it works, as with the Fetch images.
 
 ## Backup & Restore
 

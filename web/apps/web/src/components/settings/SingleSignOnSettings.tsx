@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Link2, Unlink } from "lucide-react";
 import { ssoApi as api, ssoErrorMessage, type SsoStatus, takeSsoOutcome } from "../../api/sso";
 import { timeAgo } from "../../utils/timeAgo";
 import { PasswordField } from "../PasswordField";
+import { ConfirmReview } from "../ConfirmReview";
 import { DotSpinner } from "../DotSpinner";
 import { userMessage } from "../../utils/userMessage";
 import { useResource } from "../../hooks/useResource";
@@ -14,8 +15,8 @@ const README_SSO_URL = "https://github.com/TheShield2594/fetch/blob/main/web/REA
 /**
  * Settings → Single sign-on: links this account to an account at the server's
  * OpenID Connect provider (Authelia, Authentik, Pocket-ID…), so the sign-in
- * screen's "Sign in with …" opens it. Linking takes the password, since it
- * adds a way in; unlinking doesn't.
+ * screen's "Sign in with …" opens it. Linking and unlinking both take the
+ * password; unlinking also signs out the browsers it signed in.
  */
 export function SingleSignOnSettings() {
   const loaded = useResource(api.getSso, SSO_LOAD_MESSAGE);
@@ -25,7 +26,8 @@ export function SingleSignOnSettings() {
   const loadError = loaded.error;
   // Back from the provider after linking: said once, then out of the address.
   const [outcome] = useState(() => takeSsoOutcome(["linked", "error"]));
-  const [linking, setLinking] = useState(false);
+  // The password form that is open, if either is.
+  const [asking, setAsking] = useState<"link" | "unlink" | null>(null);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,11 +46,19 @@ export function SingleSignOnSettings() {
     }
   };
 
+  const close = () => {
+    setAsking(null);
+    setPassword("");
+    setError(null);
+  };
+
   const unlink = async () => {
+    if (!password || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await api.unlinkSso();
+      await api.unlinkSso(password);
+      close();
       if (status) setChanged({ ...status, linked: null });
     } catch (err) {
       setError(userMessage(err, "Couldn't unlink."));
@@ -121,11 +131,13 @@ export function SingleSignOnSettings() {
               {status.linked.lastUsedAt ? `Last used ${timeAgo(status.linked.lastUsedAt)}` : "Not used to sign in yet"}
             </p>
           </div>
-          <button type="button" onClick={() => void unlink()} disabled={busy} className="btn-secondary flex-none">
-            <Unlink size={16} /> Unlink
-          </button>
+          {asking !== "unlink" && (
+            <button type="button" onClick={() => setAsking("unlink")} className="btn-secondary flex-none">
+              <Unlink size={16} /> Unlink
+            </button>
+          )}
         </div>
-      ) : linking ? (
+      ) : asking === "link" ? (
         <form onSubmit={(event) => void link(event)} className="space-y-3">
           <PasswordField
             label="Current password"
@@ -139,11 +151,7 @@ export function SingleSignOnSettings() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setLinking(false);
-                setPassword("");
-                setError(null);
-              }}
+              onClick={close}
               disabled={busy}
               className="btn-secondary"
             >
@@ -152,12 +160,33 @@ export function SingleSignOnSettings() {
           </div>
         </form>
       ) : (
-        <button type="button" onClick={() => setLinking(true)} className="btn-secondary">
+        <button type="button" onClick={() => setAsking("link")} className="btn-secondary">
           <Link2 size={16} /> Link {provider}
         </button>
       )}
 
-      {error && (
+      {status.linked && asking === "unlink" && (
+        <ConfirmReview
+          label={`Unlink ${provider}?`}
+          message={`You won't be able to sign in with ${provider} any more, and other browsers signed in with it are signed out.`}
+          confirmLabel="Unlink"
+          icon={<Unlink size={14} />}
+          onConfirm={() => void unlink()}
+          onCancel={close}
+          busy={busy}
+          disabled={!password}
+          error={error}
+        >
+          <PasswordField
+            label="Current password"
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+          />
+        </ConfirmReview>
+      )}
+
+      {error && asking !== "unlink" && (
         <p role="alert" className="flex items-center gap-2 text-danger"><AlertCircle size={16} /> {error}</p>
       )}
     </div>

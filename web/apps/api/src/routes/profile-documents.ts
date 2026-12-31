@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import type { Prisma } from "@prisma/client";
-import { resolveProfileParam } from "../lib/profile.js";
+import { refuseHelpGrant, resolveProfileParam } from "../lib/profile.js";
 import {
   MAX_TV_SETTINGS_BYTES,
   etagFor,
@@ -287,7 +287,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
   // Which keys are set, by name, for the website's forms. Never the keys.
   app.get<{ Params: { id: string } }>(
     "/profiles/:id/provider-keys/names",
-    { preHandler: requireSessionOrDevice },
+    { preHandler: [requireSessionOrDevice, refuseHelpGrant] },
     async (request, reply) => {
       const stored = await getProfileDocument(requireProfileId(request), "provider-keys");
       reply.header("Cache-Control", "no-store");
@@ -303,7 +303,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
   app.patch<{ Params: { id: string }; Body: { set?: Record<string, unknown>; remove?: string[] } }>(
     "/profiles/:id/provider-keys",
     {
-      preHandler: requireSessionOrDevice,
+      preHandler: [requireSessionOrDevice, refuseHelpGrant],
       schema: { body: providerKeysPatchSchema },
       config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
     },

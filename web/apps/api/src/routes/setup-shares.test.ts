@@ -17,7 +17,7 @@ const prismaMock = {
     count: vi.fn(),
     findMany: vi.fn(),
     findUnique: vi.fn(),
-    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
   },
   profile: { findUnique: vi.fn(), findFirst: vi.fn() },
   profileAddon: { findMany: vi.fn() },
@@ -354,10 +354,7 @@ describe("setup shares: the sharer", () => {
     const app = await buildApp(SHARER);
     const response = await app.inject({ method: "DELETE", url: `/setup-shares/${SHARE_ID}` });
     expect(response.statusCode).toBe(204);
-    expect(prismaMock.setupShare.updateMany).toHaveBeenCalledWith({
-      where: { id: SHARE_ID, accountId: "sharer", revokedAt: null },
-      data: { revokedAt: expect.any(Date) },
-    });
+    expect(prismaMock.setupShare.deleteMany).toHaveBeenCalledWith({ where: { id: SHARE_ID, accountId: "sharer" } });
   });
 });
 

@@ -1,3 +1,4 @@
+import { rpdbKeyFor } from "../lib/rpdb.js";
 import type { FastifyPluginAsync } from "fastify";
 import type { EpisodesResponse, SeasonsResponse } from "@fetch/shared";
 import { requireAdmin } from "../lib/request-auth.js";
@@ -77,7 +78,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
       }
 
       try {
-        const meta = await loadMeta(type, imdbId, request.log);
+        const meta = await loadMeta(type, imdbId, await rpdbKeyFor(request), request.log);
         if (!meta) return reply.code(404).send({ error: "Metadata not found" });
         return meta;
       } catch (error) {
@@ -158,7 +159,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
   // it isn't, the bundle says `collectionPending` and the panel asks here.
   app.get<{ Params: { imdbId: string } }>(
     "/meta/movie/:imdbId/collection",
-    { schema: { params: stringParams("imdbId") } },
+    { schema: { params: stringParams("imdbId") }, config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const imdbId = request.params.imdbId.trim();
       if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
@@ -182,7 +183,12 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
     "/meta/:type/:imdbId/bundle",
     // Needed for the dropped flag, which is per-profile. The rest of this
     // plugin is profile-agnostic, so the hook is scoped to this one route.
-    { preHandler: resolveProfile, schema: { params: titleParamsSchema } },
+    {
+      preHandler: resolveProfile,
+      schema: { params: titleParamsSchema },
+      // One is dozens of TMDB requests when nothing about the title is cached.
+      config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
+    },
     async (request, reply) => {
       const { type } = request.params;
 
@@ -204,7 +210,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
       // that had finished.
       const recommendationsWork = settled(loadRecommendations(request.params.type, type, imdbId, request.log), { metas: [] });
       const [meta, cast, providers, seasons, specials, dropped, recommendations, logo, nextEpisode, collection] = await Promise.all([
-        loadMeta(type, imdbId, request.log),
+        loadMeta(type, imdbId, await rpdbKeyFor(request), request.log),
         settled(loadCast(type, imdbId, request.log), { cast: [], director: null }),
         settled(
           ownerForRequest(request).then((owner) => loadProviders(type, imdbId, owner, request.log)),

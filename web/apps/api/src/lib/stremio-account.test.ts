@@ -140,6 +140,14 @@ describe("planStremioImport", () => {
     expect(plan.playback[0]!.target).toEqual({ type: "episode", imdbId: "tt2934286", seriesImdbId: "tt2934286", season: 1, episode: 6 });
   });
 
+  it("won't place an episode number the database can't hold", async () => {
+    const plan = await planStremioImport(
+      [item({ id: "tt1", type: "series", timeOffsetMs: 10, durationMs: 100, videoId: "tt1:1:99999999999" })],
+      async () => null
+    );
+    expect(plan.playback).toEqual([]);
+  });
+
   it("skips titles Fetch can't hold and resume points Stremio no longer shows", async () => {
     const plan = await planStremioImport(
       [
@@ -211,6 +219,16 @@ describe("the link flow", () => {
     clock += 11 * 60_000;
     expect(await pollStremioLink("profile-a", deps, log)).toEqual({ state: "expired" });
     expect(deps.readLinkCode).not.toHaveBeenCalled();
+  });
+
+  it("refuses a library far past any real one, writing nothing", async () => {
+    deps.fetchLibrary = vi.fn(async () => Array.from({ length: 50_001 }, () => item({ id: "tt1", timesWatched: 1 })));
+    approved = true;
+    await startStremioLink("profile-a", deps);
+    await pollStremioLink("profile-a", deps, log);
+    await vi.waitFor(async () => expect((await pollStremioLink("profile-a", deps, log)).state).toBe("failed"));
+    expect(deps.write).not.toHaveBeenCalled();
+    expect(deps.logout).toHaveBeenCalledWith("auth-key");
   });
 
   it("reports a failed import and still signs out", async () => {

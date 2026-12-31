@@ -1,9 +1,9 @@
 import { randomInt } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import type { FastifyRequest } from "fastify";
 import { prisma } from "./prisma.js";
-import { hashSecret } from "./device-token.js";
 import { normalizeManifestUrl } from "./addon-manifest.js";
-import { decryptSecret, SECRET_CONTEXT } from "./secret-box.js";
+import { decryptSecret, SECRET_CONTEXT, secretLookupKey } from "./secret-box.js";
 
 /**
  * Ask a helper. The person at a TV presses Get help and reads out a short code;
@@ -41,7 +41,8 @@ export const normalizeHelpCode = (raw: string): string => raw.toUpperCase().repl
 /** `ABC-DEF`, the way the TV and the website show it. */
 export const formatHelpCode = (code: string): string => `${code.slice(0, 3)}-${code.slice(3)}`;
 
-export const hashHelpCode = (code: string): string => hashSecret(`help:${normalizeHelpCode(code)}`);
+/** What a session is found by: under the server's key, as six characters are quickly searched without one. */
+export const hashHelpCode = (code: string): string => secretLookupKey("HelpSession.codeHash", normalizeHelpCode(code));
 
 /** Open: not stopped and not past its hour. */
 export const isOpen = (session: { endedAt: Date | null; expiresAt: Date }, now: Date = new Date()): boolean =>
@@ -208,6 +209,29 @@ export const findHelpGrant = async (
     return (await hasPin(profileId)) ? null : { id: session.id };
   }
   return null;
+};
+
+/** A helper's change that was still being made when their help session ended. */
+export class HelpEndedError extends Error {}
+
+export const HELP_ENDED_RESPONSE = { error: "This help session has ended.", code: "help_session" } as const;
+
+/**
+ * In the transaction that writes a helper's change: throws `HelpEndedError` if
+ * the session was stopped since the request was let in, which can be minutes
+ * ago when addons had to be fetched first. A stop waits for the write, so
+ * nothing lands after one. Does nothing for anyone who isn't helping.
+ */
+export const assertHelpStillOpen = async (
+  tx: Pick<Prisma.TransactionClient, "$queryRaw">,
+  request: Pick<FastifyRequest, "helpChangeSessionId">
+): Promise<void> => {
+  if (!request.helpChangeSessionId) return;
+  const open = await tx.$queryRaw<unknown[]>`
+    SELECT 1 FROM "HelpSession"
+    WHERE id = ${request.helpChangeSessionId}::uuid AND "endedAt" IS NULL AND "expiresAt" > ${new Date()}
+    FOR SHARE`;
+  if (open.length === 0) throw new HelpEndedError();
 };
 
 /** Whether a profile has a PIN. One that doesn't exist answers as if it had. */

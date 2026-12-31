@@ -30,7 +30,12 @@ vi.mock("../lib/seasons.js", () => seasonsMock);
 const tmdbClientMock = { getTmdb: vi.fn() };
 vi.mock("../lib/tmdb-client.js", () => tmdbClientMock);
 
-const metadataLibMock = { upsertMetadata: vi.fn() };
+const metadataLibMock = {
+  upsertMetadata: vi.fn(),
+  backfillMissingMetadata: vi.fn(),
+  hasNoMetadataMatch: vi.fn(() => false),
+  rememberNoMetadataMatch: vi.fn(),
+};
 vi.mock("../lib/metadata.js", () => metadataLibMock);
 
 const seriesProgressLibMock = { upsertSeriesProgressIfNewer: vi.fn() };
@@ -52,7 +57,8 @@ const resetMocks = () => {
   vi.clearAllMocks();
   prismaMock.kV.findMany.mockResolvedValue([]);
   prismaMock.profileDocument.findUnique.mockResolvedValue(null);
-  seasonsMock.getSeasonsForImdbId.mockResolvedValue([]);
+  seasonsMock.getSeasonsForImdbId.mockReset().mockResolvedValue([]);
+  metadataLibMock.hasNoMetadataMatch.mockImplementation(() => false);
 };
 
 const buildApp = (): Promise<FastifyInstance> =>
@@ -143,6 +149,39 @@ describe("series routes — completion drops from Continue Watching", () => {
       expect(progress).toHaveLength(1);
       expect(progress[0].nextSeason).toBe(8);
       expect(progress[0].nextEpisode).toBe(11);
+    });
+
+    it("asks TMDB about a large library a few shows at a time, keeping every show and its order", async () => {
+      const ids = Array.from({ length: 60 }, (_, i) => `tt${i}`);
+      prismaMock.seriesProgress.findMany.mockResolvedValue(
+        ids.map((seriesImdbId) => ({ seriesImdbId, lastSeason: 1, lastEpisode: 1, lastWatchedAt: new Date(), updatedAt: new Date() }))
+      );
+      prismaMock.metadata.findMany.mockResolvedValue([]);
+      prismaMock.watchEvent.groupBy.mockResolvedValue([]);
+      const findByImdbId = vi.fn(async () => null);
+      tmdbClientMock.getTmdb.mockResolvedValue({ findByImdbId });
+      // One TMDB was asked about not long ago, and had nothing for.
+      metadataLibMock.hasNoMetadataMatch.mockImplementation(((id: string) => id === "tt0") as never);
+      nextEpisodeMock.computeNextEpisode.mockResolvedValue({ season: 1, episode: 2 });
+      let running = 0;
+      let most = 0;
+      seasonsMock.getSeasonsForImdbId.mockImplementation(async () => {
+        most = Math.max(most, ++running);
+        await new Promise((resolve) => setImmediate(resolve));
+        running -= 1;
+        return [];
+      });
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/series/progress" });
+
+      expect(response.json<{ progress: { imdbId: string }[] }>().progress.map((p) => p.imdbId)).toEqual(ids);
+      expect(most).toBe(8);
+      expect(findByImdbId).toHaveBeenCalledTimes(10);
+      expect(findByImdbId).not.toHaveBeenCalledWith(expect.anything(), "tt0");
+      expect(metadataLibMock.rememberNoMetadataMatch).toHaveBeenCalledTimes(10);
+      const [rest] = metadataLibMock.backfillMissingMetadata.mock.calls[0] as unknown as [{ imdbId: string }[]];
+      expect(rest).toHaveLength(49);
     });
   });
 

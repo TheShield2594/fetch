@@ -440,7 +440,7 @@
     <string name="trakt_waiting_approval">स्वीकृति की प्रतीक्षा हो रही है…</string>
     <string name="trakt_code_expires">कोड %1$s में समाप्त होगा</string>
     <string name="trakt_token_refreshes">Trakt एक्सेस टोकन %1$s में रिफ्रेश होगा</string>
-    <string name="trakt_missing_credentials">local.properties में TRAKT_CLIENT_ID / TRAKT_CLIENT_SECRET नहीं मिला।</string>
+    <string name="trakt_missing_credentials">local.properties में TRAKT_CLIENT_ID नहीं मिला।</string>
     <string name="trakt_continue_watching_window">कंटिन्यू वॉचिंग विंडो</string>
     <string name="trakt_continue_watching_subtitle">कंटिन्यू वॉचिंग के लिए Trakt इतिहास का उपयोग</string>
     <string name="trakt_cached_label">कैश्ड</string>

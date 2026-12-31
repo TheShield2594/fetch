@@ -13,7 +13,6 @@ import java.util.Properties
  */
 data class TrackingCredentials(
     val traktClientId: String,
-    val traktClientSecret: String,
     val simklClientId: String,
     val simklAppName: String = DEFAULT_SIMKL_APP_NAME,
     /** The redirect URI registered for the Trakt app; a token refresh must send the same one. */
@@ -24,14 +23,11 @@ data class TrackingCredentials(
     /** The callback page registered for the MyAnimeList app, which shows its code to paste. */
     val malRedirectUri: String = MalClient.DEFAULT_REDIRECT_URI,
 ) {
-    /**
-     * Trakt needs only the client id, as on the TV app: it no longer issues a client secret to
-     * new apps, so [traktClientSecret] is blank for those and sent only by older apps that have one.
-     */
+    /** Trakt needs only the client id, as on the TV app. */
     val traktAvailable: Boolean get() = traktClientId.isNotBlank()
 
     /** The Trakt registration as the shared [TraktClient] takes it. */
-    val trakt: TraktConfig get() = TraktConfig(traktClientId, traktClientSecret, traktRedirectUri)
+    val trakt: TraktConfig get() = TraktConfig(traktClientId, traktRedirectUri)
 
     /** Simkl's PIN flow needs only the client id. */
     val simklAvailable: Boolean get() = simklClientId.isNotBlank()
@@ -47,7 +43,7 @@ data class TrackingCredentials(
 
         /**
          * Reads `/fetch-desktop.properties` from the classpath, falling back to the environment
-         * variables `TRAKT_CLIENT_ID`, `TRAKT_CLIENT_SECRET`, `TRAKT_REDIRECT_URI`, `SIMKL_CLIENT_ID`,
+         * variables `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI`, `SIMKL_CLIENT_ID`,
          * `SIMKL_APP_NAME`, `ANILIST_CLIENT_ID`, `MAL_CLIENT_ID` and `MAL_REDIRECT_URI`.
          */
         fun load(): TrackingCredentials {
@@ -64,7 +60,6 @@ data class TrackingCredentials(
                 props.getProperty(key).usable() ?: env(envKey).usable() ?: ""
             return TrackingCredentials(
                 traktClientId = value("traktClientId", "TRAKT_CLIENT_ID"),
-                traktClientSecret = value("traktClientSecret", "TRAKT_CLIENT_SECRET"),
                 simklClientId = value("simklClientId", "SIMKL_CLIENT_ID"),
                 simklAppName = value("simklAppName", "SIMKL_APP_NAME").ifBlank { DEFAULT_SIMKL_APP_NAME },
                 traktRedirectUri = value("traktRedirectUri", "TRAKT_REDIRECT_URI").ifBlank { DEFAULT_TRAKT_REDIRECT_URI },

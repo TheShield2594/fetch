@@ -349,7 +349,7 @@
     <string name="trakt_waiting_approval">Aștept aprobare…</string>
     <string name="trakt_code_expires">Codul expiră în %1$s</string>
     <string name="trakt_token_refreshes">Tokenul de acces Trakt se reînnoiește în %1$s</string>
-    <string name="trakt_missing_credentials">Lipsă TRAKT_CLIENT_ID / TRAKT_CLIENT_SECRET în local.properties.</string>
+    <string name="trakt_missing_credentials">Lipsă TRAKT_CLIENT_ID în local.properties.</string>
     <string name="trakt_continue_watching_window">Fereastră de continuare a vizionării</string>
     <string name="trakt_continue_watching_subtitle">Istoricul Trakt este luat în considerare pentru continuarea vizionării</string>
     <string name="trakt_cached_label">Cacheat</string>

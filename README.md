@@ -147,7 +147,7 @@ developer. Without them the build works but the integration says its credentials
 
 | Key | Where to get it |
 | --- | --- |
-| `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI` | [trakt.tv/oauth/applications](https://trakt.tv/oauth/applications). Trakt only accepts https redirect URIs; any https page works, e.g. this repo's URL. Fetch signs in with a device code and never opens it, but `TRAKT_REDIRECT_URI` must match the registered value or token refresh fails. New apps get no client secret; `TRAKT_CLIENT_SECRET` is only for older apps that have one |
+| `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI` | [trakt.tv/oauth/applications](https://trakt.tv/oauth/applications). Trakt only accepts https redirect URIs; any https page works, e.g. this repo's URL. Fetch signs in with a device code and never opens it, but `TRAKT_REDIRECT_URI` must match the registered value or token refresh fails. No client secret is needed or used |
 | `SIMKL_CLIENT_ID` | [simkl.com/settings/developer](https://simkl.com/settings/developer/), app type "TV, devices & command line" (PIN sign-in, no secret or redirect URL) |
 | `ANILIST_CLIENT_ID` | [anilist.co/settings/developer](https://anilist.co/settings/developer), with redirect URL `https://anilist.co/api/v2/oauth/pin` (AniList then shows the sign-in token to paste into the phone page; no client secret is used) |
 | `MAL_CLIENT_ID`, `MAL_REDIRECT_URI` | [myanimelist.net/apiconfig](https://myanimelist.net/apiconfig), app type "other" (no secret). Its App Redirect URL must equal `MAL_REDIRECT_URI`, which defaults to `https://theshield2594.github.io/fetch/mal-callback.html`: the page in `site/` that the Pages workflow publishes once Pages is on (Settings → Pages → Source: GitHub Actions). A fork sets its own Pages address here |

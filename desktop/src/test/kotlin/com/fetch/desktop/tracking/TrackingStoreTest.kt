@@ -41,12 +41,12 @@ class TrackingStoreTest {
     fun `credentials prefer properties, fall back to env, and skip placeholders`() {
         val props = Properties().apply {
             setProperty("traktClientId", "from-props")
-            setProperty("traktClientSecret", "\${traktClientSecret}")
-            setProperty("simklClientId", " ")
+            setProperty("simklClientId", "\${simklClientId}")
+            setProperty("anilistClientId", " ")
         }
-        val env = mapOf("TRAKT_CLIENT_SECRET" to "env-secret", "SIMKL_CLIENT_ID" to "env-simkl")
+        val env = mapOf("SIMKL_CLIENT_ID" to "env-simkl")
         val creds = TrackingCredentials.from(props, env::get)
-        assertEquals(TrackingCredentials("from-props", "env-secret", "env-simkl", "fetch"), creds)
+        assertEquals(TrackingCredentials("from-props", "env-simkl", "fetch"), creds)
         assertEquals(true, creds.traktAvailable)
         assertEquals(false, TrackingCredentials.from(Properties()) { null }.simklAvailable)
     }
@@ -54,7 +54,6 @@ class TrackingStoreTest {
     @Test
     fun `Trakt needs only a client id, and takes its redirect URI from the build`() {
         val creds = TrackingCredentials.from(Properties()) { mapOf("TRAKT_CLIENT_ID" to "id", "TRAKT_REDIRECT_URI" to "https://example.test/cb")[it] }
-        assertEquals("", creds.traktClientSecret)
         assertEquals(true, creds.traktAvailable)
         assertEquals("https://example.test/cb", creds.traktRedirectUri)
         assertEquals(false, TrackingCredentials.from(Properties()) { null }.traktAvailable)

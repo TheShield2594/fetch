@@ -194,9 +194,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   library also adds to the Trakt watchlist and Simkl Plan to Watch; removing only removes from
   Trakt, since Simkl's remove also clears that title's history there. Builds need the TV app's
   client IDs: `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI` and `SIMKL_CLIENT_ID` from the environment
-  (the release workflow passes the repository secrets) or the root `local.properties`. As on TV,
-  `TRAKT_CLIENT_SECRET` is only for older Trakt apps that have one; new apps get none. Shows Trakt
-  numbers unlike your addon (anime above all) are matched episode by episode, as on TV
+  (the release workflow passes the repository secrets) or the root `local.properties`. Shows
+  Trakt numbers unlike your addon (anime above all) are matched episode by episode, as on TV
   ([watch-sync.md](architecture/watch-sync.md)).
 - **AniList and MyAnimeList** (Settings › Tracking › Anime lists): connect in the browser and paste
   back the token or code. Finishing an episode moves your list forward, and Import watched

@@ -390,7 +390,7 @@ class FetchKit internal constructor(
      * Keeps profiles, their addons and watch progress in [storageDirectory] (the app's
      * Application Support folder), and the sign-ins to a Fetch website, Trakt and Simkl in
      * [secrets] (the Keychain). [deviceName] is what the website calls this Apple TV until renamed
-     * there. [traktClientId] (and [traktClientSecret], which newer Trakt apps don't have),
+     * there. [traktClientId],
      * [simklClientId], [mdbListClientId], [aniListClientId] and [malClientId] come from the build;
      * blank leaves that service out. [malRedirectUri] is MyAnimeList's callback page; blank is
      * this repository's.
@@ -401,7 +401,6 @@ class FetchKit internal constructor(
         secrets: SecretStore,
         deviceName: String,
         traktClientId: String,
-        traktClientSecret: String,
         simklClientId: String,
         mdbListClientId: String,
         aniListClientId: String,
@@ -410,7 +409,7 @@ class FetchKit internal constructor(
         appVersion: String
     ) : this(
         AddonClient.create(), MainScope(), FolderFiles(storageDirectory), SecretStoreAdapter(secrets), KtorTransport(), deviceName,
-        traktConfig = TraktConfig(clientId = traktClientId.trim(), clientSecret = traktClientSecret.trim()),
+        traktConfig = TraktConfig(clientId = traktClientId.trim()),
         simklConfig = SimklConfig(clientId = simklClientId.trim()),
         appVersion = appVersion,
         mdbListClientId = mdbListClientId.trim(),

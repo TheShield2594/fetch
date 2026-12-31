@@ -36,15 +36,13 @@ data class TraktDeviceCodeResponseDto(
 @Serializable
 data class TraktDeviceTokenRequestDto(
     @SerialName("code") val code: String,
-    @SerialName("client_id") val clientId: String,
-    @SerialName("client_secret") val clientSecret: String? = null
+    @SerialName("client_id") val clientId: String
 )
 
 @Serializable
 data class TraktRefreshTokenRequestDto(
     @SerialName("refresh_token") val refreshToken: String,
     @SerialName("client_id") val clientId: String,
-    @SerialName("client_secret") val clientSecret: String? = null,
     @SerialName("redirect_uri") val redirectUri: String,
     @SerialName("grant_type") val grantType: String = "refresh_token"
 )
@@ -52,8 +50,7 @@ data class TraktRefreshTokenRequestDto(
 @Serializable
 data class TraktRevokeRequestDto(
     @SerialName("token") val token: String,
-    @SerialName("client_id") val clientId: String,
-    @SerialName("client_secret") val clientSecret: String? = null
+    @SerialName("client_id") val clientId: String
 )
 
 @Serializable

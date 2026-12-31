@@ -720,8 +720,8 @@ exists there.
   - Continue Watching takes Trakt's resume points, watched marks and Next Up as the desktop does
     (shared `TrackingProgress`), by the profile's synced watch progress source
     (`trakt_settings.watch_progress_source`); Trakt is read at most every five minutes.
-  - `TRAKT_CLIENT_ID` (and `TRAKT_CLIENT_SECRET`) reach Info.plist from the repository secrets in
-    `tvos.yml` and `release.yml`; without them Settings says this build has no Trakt.
+  - `TRAKT_CLIENT_ID` reaches Info.plist from the repository secrets in
+    `tvos.yml` and `release.yml`; without it Settings says this build has no Trakt.
   - Home has the profile's Trakt watchlist and lists (up to 20) as rows; a title's page adds it
     to or takes it off the watchlist and each list. Read at most every five minutes; a change made
     on the TV shows at once without reading Trakt again.

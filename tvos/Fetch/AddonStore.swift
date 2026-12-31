@@ -127,7 +127,6 @@ final class AddonStore: ObservableObject {
             secrets: Keychain(),
             deviceName: UIDevice.current.name,
             traktClientId: Self.buildSetting("FetchTraktClientId"),
-            traktClientSecret: Self.buildSetting("FetchTraktClientSecret"),
             simklClientId: Self.buildSetting("FetchSimklClientId"),
             mdbListClientId: Self.buildSetting("FetchMdbListClientId"),
             aniListClientId: Self.buildSetting("FetchAniListClientId"),

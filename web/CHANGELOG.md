@@ -21,6 +21,10 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ### Security
 
+- **A password reset stops the account's links too.** Stremio addon and calendar addresses, shared list and setup links, the media server webhook key and unused invites used to go on working. Changing your own password, or signing out everywhere else, offers the same as a choice.
+- **Setting or changing a PIN stops the profile's Stremio addon and calendar addresses.** Both open without the PIN, so one copied earlier read past it. Get new ones in Settings.
+- **Access tokens and TVs can no longer read or make those addresses,** which would have gone on working after the token or TV was removed. An admin's unused invites end when the role is handed on.
+- **One account can no longer rename a title for everyone.** A name sent with a list add or a sync only fills in a missing one, and the Stremio catalogs use TMDB's name when there is one.
 - **One signed-in account can no longer stall or crash the server for everyone** with a crafted cover picture, an oversized answer from its own AI or image provider, or a very long address. Pictures, provider answers and addresses now have limits that hold before the work starts. Anyone who lets others sign in should update.
 - **Large imports, exports and syncs no longer hold up everyone else.** An account runs two imports or exports at a time and the server four; Trakt and media server syncs no longer pile up; and a long season, a long history or a file full of blank lines is handled in small steps or refused early. Notes on ratings are limited to 2,000 characters, and longer ones in a backup are cut to that.
 - **One Stremio user opening long shows can't shut the others out.** The addon keeps each show's episode list for half an hour and limits how fast it asks for more.

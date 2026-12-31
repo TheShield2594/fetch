@@ -1,4 +1,5 @@
 import { ItemType, ListItemType, MetadataType, WatchEventType } from "@prisma/client";
+import { ensureItems } from "./item-titles.js";
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
 import { watchEventDedupWhere } from "./watch-event-dedup.js";
@@ -42,12 +43,7 @@ export type ImportSummary = { movies: number; episodes: number; watchlist: numbe
 const IMDB_ID = /^tt\d+$/;
 
 const upsertItem = async (type: ItemType, imdbId: string, title: string | null | undefined) => {
-  const name = title?.trim();
-  await prisma.item.upsert({
-    where: { type_imdbId: { type, imdbId } },
-    create: { type, imdbId, ...(name ? { title: name } : {}) },
-    update: name ? { title: name } : {},
-  });
+  await ensureItems(prisma, [{ type, imdbId, title }]);
 };
 
 /**

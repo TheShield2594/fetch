@@ -127,7 +127,7 @@ describe("where you're signed in", () => {
     await user.click(within(review).getByRole("checkbox", { name: /sign out the tv too/i }));
     await user.click(within(review).getByRole("button", { name: /sign out everywhere else/i }));
 
-    await waitFor(() => expect(api.revokeOtherSessions).toHaveBeenCalledWith({ includeTvs: true, revokeAccessTokens: true }));
+    await waitFor(() => expect(api.revokeOtherSessions).toHaveBeenCalledWith({ includeTvs: true, revokeAccessTokens: true, replaceLinks: false }));
   });
 });
 
@@ -157,7 +157,7 @@ describe("where you're signed in, edge cases", () => {
     // Focus moves into the panel, to Cancel, rather than falling to the page.
     expect(within(review).getByRole("button", { name: "Cancel" })).toHaveFocus();
     await user.click(within(review).getByRole("button", { name: "Sign out all TVs" }));
-    await waitFor(() => expect(api.revokeOtherSessions).toHaveBeenCalledWith({ includeTvs: true, revokeAccessTokens: false }));
+    await waitFor(() => expect(api.revokeOtherSessions).toHaveBeenCalledWith({ includeTvs: true, revokeAccessTokens: false, replaceLinks: false }));
   });
 
   it("offers to try again when the list can't be loaded", async () => {
@@ -197,6 +197,7 @@ describe("changing the password", () => {
       expect(api.changePassword).toHaveBeenCalledWith("old-password", "new-password-1", {
         signOutTvs: true,
         revokeAccessTokens: true,
+        replaceLinks: false,
       })
     );
     expect(await screen.findByText(/every tv have been signed out/i)).toBeInTheDocument();

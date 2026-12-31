@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { prisma } from "./prisma.js";
 import { hashPin } from "./pin-hash.js";
+import { deleteOpenInvites, retireAccountLinks } from "./account-links.js";
 import { clearAttempts } from "./attempt-lockout.js";
 import { invalidateDeviceCache } from "./device-token.js";
 import { invalidateProfileCache } from "./profile.js";
@@ -38,24 +39,27 @@ export const totpAttemptKey = (accountId: string) => `totpattempts:${accountId}`
  * how someone takes an account back, so every other way in that an intruder
  * could have left behind goes with it: access tokens, a linked single sign-on
  * identity (which could otherwise sign in and choose the new password), a TV
- * confirmed but not yet signed in, and a half-finished two-factor setup. Its
- * TVs stay signed in, because the person who forgot a password still owns
+ * confirmed but not yet signed in, a half-finished two-factor setup, and every
+ * address that works without signing in (`retireAccountLinks`). Its TVs stay
+ * signed in, because the person who forgot a password still owns
  * those.
  */
 export const setTemporaryPassword = async (accountId: string, password: string): Promise<void> => {
   const passwordHash = await hashPin(password);
-  await prisma.$transaction([
+  await prisma.$transaction(async (tx) => {
     // First: it locks the account row, which making a session or an access
     // token waits on, so none made meanwhile outlives the deletes below.
-    prisma.account.update({
+    await tx.account.update({
       where: { id: accountId },
       data: { passwordHash, mustChangePassword: true, totpPendingSecret: null },
-    }),
-    prisma.session.deleteMany({ where: { accountId } }),
-    prisma.accessToken.deleteMany({ where: { accountId } }),
-    prisma.oidcIdentity.deleteMany({ where: { accountId } }),
-    prisma.devicePairing.deleteMany({ where: { accountId } }),
-  ]);
+    });
+    await tx.session.deleteMany({ where: { accountId } });
+    await tx.accessToken.deleteMany({ where: { accountId } });
+    await tx.oidcIdentity.deleteMany({ where: { accountId } });
+    await tx.devicePairing.deleteMany({ where: { accountId } });
+    await retireAccountLinks(tx, accountId);
+  });
+  invalidateProfileCache();
   // Whoever knew the old password could have locked the code step with it.
   await clearAttempts(totpAttemptKey(accountId));
 };
@@ -96,6 +100,8 @@ export const deleteAccountAndData = async (accountId: string): Promise<void> => 
     // Kept in KV, keyed by id rather than tied to the rows by a foreign key.
     await deleteOwnerIntegrations(tx, accountId);
     await deleteProfileConnectionState(tx, ids);
+    // Kept without their maker otherwise, and still good for a new account.
+    await deleteOpenInvites(tx, [accountId]);
     await tx.account.delete({ where: { id: accountId } });
     return ids;
   });

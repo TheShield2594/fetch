@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { mayHoldLinks, requireLinkHolder } from "../lib/account-links.js";
 import { getCalendar } from "../lib/calendar.js";
 import { buildCalendarFeed } from "../lib/ical.js";
 import { accountOwnerForProfile } from "../lib/integration-owner.js";
@@ -31,20 +32,22 @@ const feedPath = (profileId: string, generation: number | null): string | null =
 const calendarFeedRoutes: FastifyPluginAsync = async (app) => {
   // ─── Turning it on and off: the signed-in profile's own ───
 
-  const feedState = async (profileId: string) => {
+  const feedState = async (profileId: string, showPath = true) => {
     const profile = await prisma.profile.findUnique({
       where: { id: profileId },
       select: { calendarFeedGeneration: true },
     });
     const path = feedPath(profileId, profile?.calendarFeedGeneration ?? null);
-    return { enabled: path !== null, path };
+    return { enabled: path !== null, path: showPath ? path : null };
   };
 
-  app.get("/calendar/feed", { preHandler: resolveProfile }, async (request) => feedState(requireProfileId(request)));
+  app.get("/calendar/feed", { preHandler: resolveProfile }, async (request) => 
+    feedState(requireProfileId(request), mayHoldLinks(request))
+  );
 
   // Turns the feed on, or replaces its address when it is already on: the old
   // address stops working, which is how a link that got out is taken back.
-  app.post("/calendar/feed", { preHandler: resolveProfile }, async (request) => {
+  app.post("/calendar/feed", { preHandler: [requireLinkHolder, resolveProfile] }, async (request) => {
     const profileId = requireProfileId(request);
     const profile = await prisma.profile.findUnique({
       where: { id: profileId },

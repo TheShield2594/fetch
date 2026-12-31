@@ -6,6 +6,7 @@ import {
   setProfileCookie,
   setSessionCookie,
 } from "../lib/session-cookie.js";
+import { deleteOpenInvites, retireAccountLinks } from "../lib/account-links.js";
 import { PROFILE_TOKEN_TTL_MS, verifyProfileToken } from "../lib/profile-token.js";
 import { prisma } from "../lib/prisma.js";
 import { bearerToken, isApiToken } from "../lib/auth.js";
@@ -511,7 +512,8 @@ const authRoutes: FastifyPluginAsync = async (app) => {
 
   // Changing the password signs out every other browser and deletes the
   // account's access tokens, which would otherwise go on working for whoever
-  // made one; `revokeAccessTokens: false` keeps them. TVs stay signed in
+  // made one; `revokeAccessTokens: false` keeps them. `replaceLinks` also stops
+  // every address that works without signing in. TVs stay signed in
   // unless `signOutTvs` says otherwise: the password is not what they hold.
   app.post("/auth/password", CREDENTIAL_RATE_LIMIT, async (request, reply) => {
     if (request.auth?.kind !== "session") return reply.code(400).send({ error: "Sign in to change a password" });
@@ -549,6 +551,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     const { sessionId } = request.auth;
     const accountId = account.id;
     const signOutTvs = body.signOutTvs === true;
+    const replaceLinks = body.replaceLinks === true;
     const passwordHash = await hashPin(body.newPassword);
     const accessTokens = await prisma
       .$transaction(async (tx) => {
@@ -564,6 +567,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         }
         await tx.session.deleteMany({ where: { accountId, id: { not: sessionId } } });
         if (signOutTvs) await signOutDevices(tx, accountId);
+        if (replaceLinks) await retireAccountLinks(tx, accountId);
         return body.revokeAccessTokens === false ? 0 : (await tx.accessToken.deleteMany({ where: { accountId } })).count;
       })
       .catch((error: unknown) => {
@@ -577,11 +581,15 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       });
     }
     if (signOutTvs) invalidateDeviceCache();
+    if (replaceLinks) invalidateProfileCache();
     await clearAttempts(attemptKey);
     await clearAttempts(totpAttemptKey(accountId));
     await recordAccountEvent(accountId, "password_changed", {
       request,
-      detail: [signOutTvs && "TVs signed out", accessTokens > 0 && "Access tokens deleted"].filter(Boolean).join(" · ") || null,
+      detail:
+        [signOutTvs && "TVs signed out", accessTokens > 0 && "Access tokens deleted", replaceLinks && "Links stopped"]
+          .filter(Boolean)
+          .join(" · ") || null,
     });
     return reply.code(204).send();
   });
@@ -655,6 +663,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     const { accountId, sessionId } = request.auth;
     const includeTvs = bodyOf(request).includeTvs === true;
     const includeTokens = bodyOf(request).revokeAccessTokens !== false;
+    const replaceLinks = bodyOf(request).replaceLinks === true;
     const ended = await prisma.$transaction(async (tx) => {
       // Making an access token takes this row too, so one being made by a
       // browser this ends is either deleted here or refused.
@@ -662,13 +671,21 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       const browsers = (await tx.session.deleteMany({ where: { accountId, id: { not: sessionId } } })).count;
       const tvs = includeTvs ? await signOutDevices(tx, accountId) : 0;
       const accessTokens = includeTokens ? (await tx.accessToken.deleteMany({ where: { accountId } })).count : 0;
+      if (replaceLinks) await retireAccountLinks(tx, accountId);
       return { browsers, tvs, accessTokens };
     });
     // Cleared so a signed-out TV's next request is looked up again and refused.
     if (includeTvs) invalidateDeviceCache();
+    if (replaceLinks) invalidateProfileCache();
     await recordAccountEvent(accountId, "signed_out_everywhere", {
       request,
-      detail: `${includeTvs ? "Browsers and TVs" : "Browsers"}${ended.accessTokens > 0 ? " · Access tokens deleted" : ""}`,
+      detail: [
+        includeTvs ? "Browsers and TVs" : "Browsers",
+        ended.accessTokens > 0 && "Access tokens deleted",
+        replaceLinks && "Links stopped",
+      ]
+        .filter(Boolean)
+        .join(" · "),
     });
     return ended;
   });
@@ -854,7 +871,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     const body = bodyOf(request);
     const code = typeof body.inviteCode === "string" ? body.inviteCode.trim() : "";
     if (!code) return reply.code(400).send({ error: "inviteCode is required" });
-    const invite = await prisma.invite.findUnique({ where: { codeHash: hashSecret(code) } });
+    const invite = await prisma.invite.findFirst({ where: { codeHash: hashSecret(code), ...FROM_ADMIN } });
     if (!invite) return { valid: false, reason: "unknown" };
     if (invite.usedAt) return { valid: false, reason: "used" };
     if (invite.expiresAt.getTime() <= Date.now()) return { valid: false, reason: "expired" };
@@ -872,7 +889,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     if (!isValidPassword(body.password)) return reply.code(400).send({ error: PASSWORD_ERROR });
 
     const invalidInvite = { error: "This invite link is invalid, expired or already used", code: "invite_invalid" };
-    const invite = await prisma.invite.findUnique({ where: { codeHash: hashSecret(code) } });
+    const invite = await prisma.invite.findFirst({ where: { codeHash: hashSecret(code), ...FROM_ADMIN } });
     if (!invite || invite.usedAt || invite.expiresAt.getTime() <= Date.now()) {
       return reply.code(400).send(invalidInvite);
     }
@@ -885,7 +902,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         // Claimed with a condition rather than read-then-write, so two people
         // racing one link can't both get an account from it.
         const claimed = await tx.invite.updateMany({
-          where: { id: invite.id, usedAt: null, expiresAt: { gt: new Date() } },
+          where: { id: invite.id, usedAt: null, expiresAt: { gt: new Date() }, ...FROM_ADMIN },
           data: { usedAt: new Date(), usedByAccountId: created.id },
         });
         if (claimed.count !== 1) throw new InviteAlreadyUsed();
@@ -1008,6 +1025,8 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         const demoted = await tx.account.findMany({ where: { isAdmin: true }, select: { id: true, username: true } });
         await tx.account.updateMany({ where: { isAdmin: true }, data: { isAdmin: false } });
         await tx.account.update({ where: { id: target.id }, data: { isAdmin: true } });
+        // Only the admin may let people in, so what the last one handed out ends with the role.
+        await deleteOpenInvites(tx, demoted.map((account) => account.id));
         return demoted;
       });
       if (outcome === "not_admin") return reply.code(403).send(ADMIN_REQUIRED_RESPONSE);
@@ -1025,6 +1044,12 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 };
+
+/**
+ * An invite lets someone in only while its maker is still the admin. One made
+ * with `API_TOKEN` before there was an admin has no maker.
+ */
+const FROM_ADMIN = { OR: [{ createdById: null }, { createdBy: { isAdmin: true } }] };
 
 class InviteAlreadyUsed extends Error {}
 

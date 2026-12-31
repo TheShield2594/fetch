@@ -199,7 +199,7 @@ function TemporaryPasswordForm({
       <p className="text-sm text-ink">
         Give <strong>{account.username}</strong> a temporary password. They&apos;re signed out of every browser and asked
         to choose their own when they next sign in. Their access tokens are deleted and single sign-on is unlinked. Their
-        TVs stay signed in. Pass the password on to them yourself.
+        Stremio addon and calendar addresses, shared links and webhook key stop working. Their TVs stay signed in. Pass the password on to them yourself.
       </p>
       <PasswordField
         label="Temporary password"

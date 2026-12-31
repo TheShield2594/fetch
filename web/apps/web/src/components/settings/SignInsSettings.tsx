@@ -99,6 +99,11 @@ function SignInRow({ signIn, onEnded }: { signIn: SignIn; onEnded: () => void })
   );
 }
 
+/** What stopping an account's links means, wherever it is offered. */
+export const STOP_LINKS =
+  "Also stop my old links: Stremio addon and calendar addresses, shared lists and setups, the media server webhook key " +
+  "and unused invites. Choose this if someone else may have copied them. You'll need to add the new ones where you use them.";
+
 /**
  * Settings → Account → "Where you're signed in": every browser session and
  * every paired TV, each of which can be signed out, and a way to sign out
@@ -114,6 +119,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
   const [confirmingAll, setConfirmingAll] = useState(false);
   const [includeTvs, setIncludeTvs] = useState(false);
   const [revokeAccessTokens, setRevokeAccessTokens] = useState(true);
+  const [replaceLinks, setReplaceLinks] = useState(false);
   const [endingAll, setEndingAll] = useState(false);
   const [allError, setAllError] = useState<string | null>(null);
   const { showToast } = useToast();
@@ -134,6 +140,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
         includeTvs: tvsOnly || includeTvs,
         // "Sign out all TVs" says nothing about tokens, so it leaves them.
         revokeAccessTokens: !tvsOnly && revokeAccessTokens,
+        replaceLinks: !tvsOnly && replaceLinks,
       });
       const parts = [
         result.browsers > 0 && `${result.browsers} ${result.browsers === 1 ? "browser" : "browsers"}`,
@@ -143,6 +150,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
         parts.length > 0 && `signed out ${parts.join(" and ")}`,
         result.accessTokens > 0 &&
           `deleted ${result.accessTokens} access ${result.accessTokens === 1 ? "token" : "tokens"}`,
+        !tvsOnly && replaceLinks && "stopped your old links",
       ]
         .filter(Boolean)
         .join(", ");
@@ -150,6 +158,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
       setConfirmingAll(false);
       setIncludeTvs(false);
       setRevokeAccessTokens(true);
+      setReplaceLinks(false);
       load();
       onChanged?.();
     } catch (err) {
@@ -216,6 +225,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
               setConfirmingAll(false);
               setIncludeTvs(false);
               setRevokeAccessTokens(true);
+              setReplaceLinks(false);
             }}
             busy={endingAll}
             error={allError}
@@ -226,6 +236,12 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
                 <span>
                   Sign out {tvs === 1 ? "the TV" : `all ${tvs} TVs`} too. {tvs === 1 ? "It" : "They"} will need pairing again.
                 </span>
+              </label>
+            )}
+            {!tvsOnly && (
+              <label className="flex items-start gap-2 text-sm text-ink-dim">
+                <input type="checkbox" checked={replaceLinks} onChange={(e) => setReplaceLinks(e.target.checked)} className="mt-0.5" />
+                <span>{STOP_LINKS}</span>
               </label>
             )}
             {!tvsOnly && (

@@ -149,7 +149,8 @@ const resetPassword = async (username: string | undefined, chosen: string | unde
   out(`${account.username} has a temporary password and has been signed out of every browser.`);
   out("Their access tokens are deleted and single sign-on is unlinked.");
   out("Their TVs stay signed in; they can sign those out in Settings → Account.");
-  out("Their profiles' Stremio addon URLs keep working; they can replace those in Settings → Stremio addon.");
+  out("Their profiles' Stremio addon and calendar addresses, shared links, webhook key and unused invites have stopped");
+  out("working. They can make new ones in Settings, and in each list's sharing options.");
   if (chosen === undefined) out(`Temporary password: ${password}`);
   out("They'll be asked to choose a new one when they sign in.");
 };

@@ -57,6 +57,7 @@ const resetMocks = () => {
   prismaMock.kV.findUnique.mockResolvedValue(null);
   prismaMock.kV.upsert.mockResolvedValue({});
   prismaMock.kV.deleteMany.mockResolvedValue({});
+  prismaMock.profile.updateMany.mockResolvedValue({ count: 0 });
   prismaMock.$transaction.mockImplementation(async (callback: (tx: typeof prismaMock) => unknown) =>
     callback({ ...prismaMock, $executeRaw: vi.fn() })
   );
@@ -490,6 +491,11 @@ describe("profiles routes", () => {
         })
       );
       expect(prismaMock.kV.deleteMany).toHaveBeenCalled();
+      // The addon address it had before the PIN stops.
+      expect(prismaMock.profile.updateMany).toHaveBeenCalledWith({
+        where: { id: PROFILE_ID },
+        data: { stremioKeyGeneration: { increment: 1 } },
+      });
     });
 
     it("removes a PIN when pin is explicitly null and the correct currentPin is given", async () => {

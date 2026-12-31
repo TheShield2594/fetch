@@ -325,12 +325,13 @@ export const authApi = {
   },
   /**
    * Signs every other browser out; with `signOutTvs`, every TV too. Deletes
-   * the account's access tokens unless `revokeAccessTokens` is false.
+   * the account's access tokens unless `revokeAccessTokens` is false, and with
+   * `replaceLinks` stops every address that works without signing in.
    */
   changePassword(
     currentPassword: string,
     newPassword: string,
-    options: { signOutTvs?: boolean; revokeAccessTokens?: boolean } = {}
+    options: { signOutTvs?: boolean; revokeAccessTokens?: boolean; replaceLinks?: boolean } = {}
   ) {
     return request<void>("/auth/password", {
       method: "POST",
@@ -357,7 +358,7 @@ export const authApi = {
     return request<void>(`/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
   },
   /** Ends every other browser's sign-in, and if asked every TV's and every access token. */
-  revokeOtherSessions(also: { includeTvs: boolean; revokeAccessTokens: boolean }) {
+  revokeOtherSessions(also: { includeTvs: boolean; revokeAccessTokens: boolean; replaceLinks: boolean }) {
     return request<{ browsers: number; tvs: number; accessTokens: number }>("/auth/sessions/revoke-others", {
       method: "POST",
       body: JSON.stringify(also),

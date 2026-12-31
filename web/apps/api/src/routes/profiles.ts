@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { requireLinkHolder, retireProfileLinks } from "../lib/account-links.js";
 import { resolveKidsRulesWrite } from "../lib/kids-rules.js";
 import { accountScope } from "../lib/request-auth.js";
 import { createProfileForRequest } from "../lib/profile-create.js";
@@ -324,15 +325,18 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     // In a transaction that locks the acting profile while authority is
     // asked, so a PIN set on it (or kids mode turned on) meanwhile waits for
     // the write instead of slipping in between (#678).
-    const written = await prisma.$transaction((tx) =>
-      writeProfileGuarded(profile.id, data, {
+    const written = await prisma.$transaction(async (tx) => {
+      const result = await writeProfileGuarded(profile.id, data, {
         checkAuthority: () => hasParentalAuthority(request, tx, { lockIn: tx, lockTarget: profile.id }),
         strict: true,
         initial: profile,
         client: tx,
         ...(data.pinHash !== undefined ? { expectedPinHash: profile.pinHash } : {}),
-      })
-    );
+      });
+      // An addon or calendar address copied before this PIN would read past it.
+      if (data.pinHash && result.status === "ok") await retireProfileLinks(tx, { id: profile.id });
+      return result;
+    });
     if (written.status === "missing") return reply.code(404).send({ error: "Profile not found" });
     if (written.status === "forbidden") return reply.code(403).send(PARENTAL_AUTHORITY_RESPONSE);
     if (written.status === "last_grown_up") return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
@@ -412,7 +416,11 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   // change to it.
   app.post<{ Params: { id: string }; Body: { currentPin?: unknown } | undefined }>(
     "/profiles/:id/addon-url/rotate",
-    { ...withBody(["currentPin"], idParamsSchema), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    {
+      ...withBody(["currentPin"], idParamsSchema),
+      preHandler: requireLinkHolder,
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+    },
     async (request, reply) => {
       const profile = await findOwnedProfileRow(request, request.params.id);
       if (!profile) return reply.code(404).send({ error: "Profile not found" });

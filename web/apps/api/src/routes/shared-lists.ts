@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { requireLinkHolder } from "../lib/account-links.js";
 import { listItemOrderBy, orderedListItemKeys } from "../lib/list-sort.js";
 import { ListKind, ListSortMode, MetadataType } from "@prisma/client";
 import { backfillMissingMetadata } from "../lib/metadata.js";
@@ -60,7 +61,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
   // Shares the list, or replaces the link when it is already shared: the old
   // link stops working, which is how one that went further than intended is
   // taken back without unsharing.
-  app.post<{ Params: { id: string } }>("/lists/:id/share", { preHandler: resolveProfile, schema: { params: stringParams("id") } }, async (request, reply) => {
+  app.post<{ Params: { id: string } }>("/lists/:id/share", { preHandler: [requireLinkHolder, resolveProfile], schema: { params: stringParams("id") } }, async (request, reply) => {
     const list = await ownList(requireProfileId(request), request.params.id);
     if (!list) {
       // A public link is the owner's to make or take back (#1016).

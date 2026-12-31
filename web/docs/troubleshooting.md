@@ -206,20 +206,23 @@ docker compose exec api fetch reset-password <username>
 
 It prints a temporary password, signs the account out of every browser, deletes
 its access tokens, unlinks single sign-on and asks for a new password at the
-next sign-in; until then that sign-in can do nothing else. Two things keep
-working, so check them if someone else may have used the account:
+next sign-in; until then that sign-in can do nothing else. It also stops every
+address that works without signing in: Stremio addon and calendar addresses,
+shared list and setup links, the media server webhook key and unused invites.
+Make new ones in Settings and put them where you used the old ones, a TV
+running this server's own addon included.
 
-- Paired TVs. Sign them out from Settings → Account → Where you're signed in
-  once signed in again (or TV → Sign out all devices).
-- Each profile's Stremio addon URL. Replace it from Settings → Stremio addon →
-  **Change this profile's addon URL**.
+Paired TVs keep working. If someone else may have used the account, sign them
+out from Settings → Account → Where you're signed in (or TV → Sign out all
+devices).
 
 Add `--password '<new password>'` to choose
 it yourself. `docker compose exec api fetch accounts` lists the accounts and
 their profiles if you're not sure of a username.
 
 **Changing your own password** (Settings → Account) signs out your other
-browsers and deletes your access tokens, unless you untick that. It keeps single
+browsers and deletes your access tokens, unless you untick that. Tick **Also stop
+my old links** if someone else may have copied one. It keeps single
 sign-on linked: unlink it in Settings → Single sign-on if someone else may have
 linked theirs.
 
@@ -258,8 +261,8 @@ since the secret is encrypted under it: recovery codes still work, and so does
 this command.
 
 **A Stremio addon URL got out.** Anyone holding a profile's addon URL can read
-that profile's lists in Stremio, and setting a PIN on the profile doesn't stop
-an address made before it. Replace it from Settings → Stremio addon →
+that profile's lists in Stremio. Setting or changing the profile's PIN stops it,
+as does a password reset. Otherwise, replace it from Settings → Stremio addon →
 **Change this profile's addon URL** while using that profile: the old URL stops
 working at once, and Stremio needs the new one installed to keep syncing. Other
 profiles' URLs are unchanged.

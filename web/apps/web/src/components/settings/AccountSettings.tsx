@@ -5,7 +5,7 @@ import { api, ApiError } from "../../api";
 import { useAccount } from "../../hooks/useAccount";
 import { ConfirmReview } from "../ConfirmReview";
 import { newPasswordProblem, PasswordField } from "../PasswordField";
-import { SignInsSettings } from "./SignInsSettings";
+import { SignInsSettings, STOP_LINKS } from "./SignInsSettings";
 import { ActivitySettings } from "./ActivitySettings";
 import { SecondFactorField, TwoFactorSettings } from "./TwoFactorSettings";
 import { USERNAME_PATTERN, USERNAME_RULE } from "../../utils/username";
@@ -95,6 +95,8 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
   // A token is a way in that a new password alone would leave open, so
   // keeping them is the choice to make.
   const [revokeAccessTokens, setRevokeAccessTokens] = useState(true);
+  // These are in use somewhere (Stremio, a calendar, Plex), so stopping them is a choice.
+  const [replaceLinks, setReplaceLinks] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
   const submit = async (e: FormEvent) => {
@@ -111,17 +113,18 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
     setSaving(true);
     setError(null);
     try {
-      await api.changePassword(current, next, { signOutTvs, revokeAccessTokens });
+      await api.changePassword(current, next, { signOutTvs, revokeAccessTokens, replaceLinks });
       setCurrent("");
       setNext("");
       setConfirm("");
       setDone(
-        signOutTvs
-          ? "Password changed. Your other browsers and every TV have been signed out."
-          : "Password changed. Your other browsers have been signed out."
+        `Password changed. Your other browsers ${signOutTvs ? "and every TV " : ""}have been signed out.${
+          replaceLinks ? " Your old links have stopped working." : ""
+        }`
       );
       setSignOutTvs(false);
       setRevokeAccessTokens(true);
+      setReplaceLinks(false);
       onChanged();
     } catch (err) {
       setError(passwordError(err, "Could not change the password."));
@@ -169,6 +172,15 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
           className="mt-0.5 h-4 w-4 flex-none"
         />
         <span>Also delete my access tokens. Any script using one stops working until you give it a new one.</span>
+      </label>
+      <label className="flex cursor-pointer items-start gap-2 text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-1 text-ink-dim">
+        <input
+          type="checkbox"
+          checked={replaceLinks}
+          onChange={(e) => setReplaceLinks(e.target.checked)}
+          className="mt-0.5 h-4 w-4 flex-none"
+        />
+        <span>{STOP_LINKS}</span>
       </label>
       {error && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>

@@ -98,7 +98,7 @@ describe("AccountSettings", () => {
     await user.click(screen.getByRole("button", { name: "Change password" }));
 
     expect(await screen.findByText(/password changed/i)).toBeInTheDocument();
-    expect(api.changePassword).toHaveBeenCalledWith("old-password", "new-password", { signOutTvs: false, revokeAccessTokens: true });
+    expect(api.changePassword).toHaveBeenCalledWith("old-password", "new-password", { signOutTvs: false, revokeAccessTokens: true, replaceLinks: false });
   });
 
   it("keeps access tokens with a new password only when that is chosen", async () => {
@@ -111,7 +111,21 @@ describe("AccountSettings", () => {
     await user.click(screen.getByRole("button", { name: "Change password" }));
 
     expect(await screen.findByText(/password changed/i)).toBeInTheDocument();
-    expect(api.changePassword).toHaveBeenCalledWith("old-password", "new-password", { signOutTvs: false, revokeAccessTokens: false });
+    expect(api.changePassword).toHaveBeenCalledWith("old-password", "new-password", { signOutTvs: false, revokeAccessTokens: false, replaceLinks: false });
+  });
+
+  it("stops the account's links with a new password only when that is chosen", async () => {
+    const user = userEvent.setup();
+    render(<AccountSettings />);
+    await user.type(await screen.findByLabelText("Current password"), "old-password");
+    await user.type(screen.getByLabelText("New password"), "new-password");
+    await user.type(screen.getByLabelText("Confirm new password"), "new-password");
+    await user.click(screen.getByRole("checkbox", { name: /stop my old links/i }));
+    await user.click(screen.getByRole("button", { name: "Change password" }));
+
+    expect(await screen.findByText(/your old links have stopped working/i)).toBeInTheDocument();
+    expect(api.changePassword).toHaveBeenCalledWith("old-password", "new-password", { signOutTvs: false, revokeAccessTokens: true, replaceLinks: true });
+    expect(screen.getByRole("checkbox", { name: /stop my old links/i })).not.toBeChecked();
   });
 
   // #1146: the same rule as the temporary-password screen.

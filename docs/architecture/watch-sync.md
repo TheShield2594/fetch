@@ -161,7 +161,9 @@ or a resume point is never cleared by the watch that finishes it.
    library when one of those happened while it was out (`watchWrites`). On a first visit, with
    nothing on the page yet, that load shows Up next once progress, the check-in and the resume
    points have all answered, ahead of the library (#1735), under the same `watchWrites` check;
-   over anything already shown, or when one of the three failed, it waits for the whole load.
+   a change made before the library is in keeps that load's watched marks, added to what was just
+   marked, since there were none before it. Over anything already shown, or
+   when one of the three failed, it waits for the whole load.
 4. Watch-domain invalidation clears `shelf:playback` along with progress and history.
 
 ### Desktop (desktop/) and Apple TV (tvos/)

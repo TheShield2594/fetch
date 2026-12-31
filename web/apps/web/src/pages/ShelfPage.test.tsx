@@ -873,6 +873,39 @@ describe("ShelfPage", () => {
       expect(await screen.findByText("Understudy")).toBeInTheDocument();
     });
 
+    it("keeps the watched marks when a title is dismissed before the library answered", async () => {
+      const user = userEvent.setup();
+      let answer!: (value: { items: ListItemWithMeta[] }) => void;
+      getAllListItems.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      getPlayback.mockResolvedValueOnce({ playback: [paused()] });
+      getWatchedTitles.mockResolvedValue({ movies: ["tt2"], series: [] });
+      renderShelf("/?unwatched=1");
+      await user.click(await screen.findByRole("button", { name: "Remove Understudy from Up next" }));
+      await waitFor(() => expect(deletePlayback).toHaveBeenCalledWith("p1"));
+
+      answer({ items: [item("tt2", "Seen Already"), item("tt3", "Nightjar")] });
+      const library = await screen.findByRole("region", { name: /^Library/ });
+      expect(await within(library).findByText("Nightjar")).toBeInTheDocument();
+      expect(within(library).queryByText("Seen Already")).toBeNull();
+    });
+
+    it("comes back with Undo when its one title was dismissed before an empty library answered", async () => {
+      const user = userEvent.setup();
+      let answer!: (value: { items: ListItemWithMeta[] }) => void;
+      getAllListItems.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      getPlayback.mockResolvedValueOnce({ playback: [paused()] });
+      savePlayback.mockResolvedValue({ playback: paused({ id: "p2" }) });
+      renderShelf();
+      await user.click(await screen.findByRole("button", { name: "Remove Understudy from Up next" }));
+      await waitFor(() => expect(deletePlayback).toHaveBeenCalledWith("p1"));
+      answer({ items: [] });
+      expect(await screen.findByText("Nothing on the shelf yet")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+      expect(await screen.findByRole("button", { name: "Remove Understudy from Up next" })).toBeInTheDocument();
+      expect(screen.queryByText("Nothing on the shelf yet")).toBeNull();
+    });
+
     it("doesn't wait for the library because the last watch couldn't be read", async () => {
       getAllListItems.mockReturnValue(new Promise(() => {}));
       getWatchHistory.mockRejectedValue(new Error("nope"));

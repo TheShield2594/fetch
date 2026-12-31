@@ -414,6 +414,8 @@ export function ShelfPage() {
   const watchWrites = useRef(0);
   // Whether anything is on the page yet, from the cache or a load.
   const shown = useRef(hadLibrary);
+  // Whether a whole load has been put on the page, now or in the cache.
+  const hadLoad = useRef(hadLibrary);
   const load = useCallback(async () => {
     loadAbortRef.current?.abort();
     const controller = new AbortController();
@@ -482,6 +484,10 @@ export function ShelfPage() {
         setLastEvent(historyRes[0] ?? null);
         setPlayback(playbackRes.playback ?? []);
         if (watchedRes) setWatchedTitles([...watchedRes.movies, ...watchedRes.series]);
+      } else if (!hadLoad.current && watchedRes) {
+        // Something in an early Up next was marked or dismissed: there are no
+        // marks yet for this to be older than, but for what was just marked.
+        setWatchedTitles((prev) => [...new Set([...prev, ...watchedRes.movies, ...watchedRes.series])]);
       }
       // The setters wrote the stand-ins through; drop those entries so the keys
       // read as missing. What is on screen stays — an empty read is ignored by
@@ -492,6 +498,7 @@ export function ShelfPage() {
       }
       setLoaded(true);
       shown.current = true;
+      hadLoad.current = true;
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       if (loadAbortRef.current !== controller) return;
@@ -1117,23 +1124,26 @@ export function ShelfPage() {
    * and the error is a banner above it.
    */
   const failedEmpty = error != null && everything.length === 0;
+  const somethingShown = everything.length > 0;
   const nothingAtAll = !loading && !failedEmpty && everything.length === 0;
 
   /*
    * When the page opens on an empty shelf, "Start your shelf" stays until
    * "Show my shelf". A reload underneath it — after adding from a title's
    * panel, say — would otherwise find one title on the shelf and pull the
-   * starter away mid-pick. Judged once, on the first load that answers: a
-   * shelf emptied later (the last title removed, with an Undo on offer) is
+   * starter away mid-pick. Judged once, on the first load that answers, or
+   * as soon as Up next has something, which can be before it: a shelf emptied
+   * later (the last title removed, with an Undo on offer) is
    * not a first run.
    */
   const [starterHeld, setStarterHeld] = useState(false);
   const starterJudgedRef = useRef(false);
   useEffect(() => {
-    if (!loaded || loading || starterJudgedRef.current) return;
+    if (starterJudgedRef.current) return;
+    if (!somethingShown && (!loaded || loading)) return;
     starterJudgedRef.current = true;
     if (nothingAtAll) setStarterHeld(true);
-  }, [loaded, loading, nothingAtAll]);
+  }, [loaded, loading, nothingAtAll, somethingShown]);
   const showStarter = !failedEmpty && (nothingAtAll || starterHeld);
 
   return (

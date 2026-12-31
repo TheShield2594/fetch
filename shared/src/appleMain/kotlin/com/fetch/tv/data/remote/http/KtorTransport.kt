@@ -18,7 +18,7 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * [HttpTransport] on Ktor's Darwin engine (NSURLSession). Any status is an answer, as on OkHttp.
- * Redirects are followed here, within the request's origin only ([HttpRedirects]).
+ * Redirects are followed here, within the request's origin only, a file's anywhere ([HttpRedirects]).
  */
 class KtorTransport(private val client: HttpClient = defaultHttpClient()) : HttpTransport, ByteTransport {
     override suspend fun execute(request: HttpRequest): HttpResponse {
@@ -32,8 +32,16 @@ class KtorTransport(private val client: HttpClient = defaultHttpClient()) : Http
     }
 
     override suspend fun stream(url: String, maxBytes: Long, onBytes: suspend (ByteArray, Int) -> Unit) {
+        var address = url
+        repeat(HttpRedirects.MAX) { address = streamOnce(address, maxBytes, onBytes) ?: return }
+        streamOnce(address, maxBytes, onBytes)?.let { throw IllegalStateException("Too many redirects") }
+    }
+
+    /** Reads the file at [url]; or, when it is elsewhere, reads nothing and returns that address. */
+    private suspend fun streamOnce(url: String, maxBytes: Long, onBytes: suspend (ByteArray, Int) -> Unit): String? =
         client.prepareGet(url).execute { response ->
             val status = response.status.value
+            HttpRedirects.nextFile(url, status, response.headers["Location"])?.let { return@execute it }
             if (status !in 200..299) throw IllegalStateException("HTTP $status")
             response.headers["Content-Length"]?.toLongOrNull()?.let { if (it > maxBytes) throw IllegalStateException("Too large") }
             val channel = response.bodyAsChannel()
@@ -47,8 +55,8 @@ class KtorTransport(private val client: HttpClient = defaultHttpClient()) : Http
                 if (total > maxBytes) throw IllegalStateException("Too large")
                 onBytes(buffer, read)
             }
+            null
         }
-    }
 
     private suspend fun once(request: HttpRequest): HttpResponse =
         client.prepareRequest(request.url) {

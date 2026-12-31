@@ -56,6 +56,18 @@ class HttpRedirectsTest {
     }
 
     @Test
+    fun aFileIsFollowedToAnotherHostButNeverDownToHttp() {
+        val url = "https://gist.example.com/raw/badges.json"
+        assertEquals("https://files.example.net/badges.json", HttpRedirects.nextFile(url, 302, "https://files.example.net/badges.json"))
+        assertEquals("https://gist.example.com/v2/badges.json", HttpRedirects.nextFile(url, 301, "/v2/badges.json"))
+        assertEquals("http://b.example/x", HttpRedirects.nextFile("http://a.example/x", 307, "http://b.example/x"))
+        assertNull(HttpRedirects.nextFile(url, 302, "http://gist.example.com/raw/badges.json"))
+        assertNull(HttpRedirects.nextFile(url, 302, "file:///etc/hosts"))
+        assertNull(HttpRedirects.nextFile(url, 302, null))
+        assertNull(HttpRedirects.nextFile(url, 200, "https://files.example.net/badges.json"))
+    }
+
+    @Test
     fun anAnswerThatIsntARedirectIsTheAnswer() {
         assertNull(HttpRedirects.next(HttpRequest.get("https://fetch.example.com/a"), HttpResponse(200, "", mapOf("Location" to "/b"))))
         assertNull(HttpRedirects.next(HttpRequest.get("https://fetch.example.com/a"), HttpResponse(302, "")))

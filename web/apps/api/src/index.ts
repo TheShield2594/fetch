@@ -39,7 +39,7 @@ import { sweepExpiredSessions } from "./lib/sessions.js";
 import { sweepExpiredAccessTokens } from "./lib/access-tokens.js";
 import { sweepOldAccountEvents } from "./lib/account-events.js";
 import { sweepClosedSetupShares } from "./lib/account-links.js";
-import { sweepCoverImages } from "./lib/cover-images.js";
+import { markStoredGeneratedCovers, sweepCoverImages } from "./lib/cover-images.js";
 import { everyInterval, parseIntervalSec, runForEach } from "./lib/scheduler.js";
 import { trackerJobNames, trackerTick, type TrackerSchedule } from "./lib/tracker-schedule.js";
 import { registerSchedule } from "./lib/job-registry.js";
@@ -553,6 +553,7 @@ const start = async () => {
   // Sign-in and PIN attempt records past their decay window, sessions past
   // their expiry, and account activity past its 90 days. Neither is removed by anything a visitor does, so without
   // this the usernames and addresses of failed sign-ins were kept for good.
+  let generatedCoversMarked = false;
   registerSchedule(["auth-cleanup"], everyInterval({
     ...scheduler,
     label: "sign-in record cleanup",
@@ -572,6 +573,12 @@ const start = async () => {
         // Folder covers nobody picked, or no folder has used for a week (#1647).
         const covers = await sweepCoverImages();
         if (covers > 0) app.log.info(`Removed ${covers} unused Home folder covers`);
+        // Once per start: covers made since are marked as they are made.
+        if (!generatedCoversMarked) {
+          const marked = await markStoredGeneratedCovers();
+          generatedCoversMarked = true;
+          if (marked > 0) app.log.info(`Marked ${marked} stored Home folder covers as made by AI`);
+        }
         if (attempts + sessions + events > 0) {
           app.log.info(
             `Removed ${attempts} stale sign-in attempt records, ${sessions} expired sessions and ${events} old account events`

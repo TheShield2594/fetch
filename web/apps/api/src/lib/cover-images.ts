@@ -58,6 +58,27 @@ export const AI_GENERATED_XMP = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNT
 <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"/></rdf:RDF></x:xmpmeta>
 <?xpacket end="w"?>`;
 
+const XMP_HEADER = Buffer.from("http://ns.adobe.com/xap/1.0/\0", "latin1");
+/** Present in a file that carries the mark, whoever wrote it. */
+const AI_GENERATED_TERM = Buffer.from("digitalsourcetype/trainedAlgorithmicMedia", "latin1");
+
+/**
+ * `jpeg` with AI_GENERATED_XMP put in its header, or null when it is already
+ * marked or isn't a JPEG. The picture itself is copied byte for byte, so
+ * nothing is lost to another round of compression.
+ */
+export const withAiGeneratedMark = (jpeg: Buffer): Buffer | null => {
+  if (jpeg.length < 4 || jpeg.readUInt16BE(0) !== 0xffd8 || jpeg.includes(AI_GENERATED_TERM)) return null;
+  // JFIF asks for its own segment (APP0) to come straight after the start.
+  const at = jpeg.readUInt16BE(2) === 0xffe0 && jpeg.length >= 6 ? 4 + jpeg.readUInt16BE(4) : 2;
+  if (at > jpeg.length) return null;
+  const body = Buffer.concat([XMP_HEADER, Buffer.from(AI_GENERATED_XMP, "utf8")]);
+  const segment = Buffer.alloc(4);
+  segment.writeUInt16BE(0xffe1, 0);
+  segment.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([jpeg.subarray(0, at), segment, body, jpeg.subarray(at)]);
+};
+
 /**
  * Whether the file starts as a JPEG, PNG, GIF, WebP or AVIF does. sharp would
  * also read an SVG, a document whose drawing time neither its size nor its
@@ -195,4 +216,22 @@ export const sweepCoverImages = async (now: Date = new Date()): Promise<number> 
     },
   });
   return result.count;
+};
+
+/**
+ * Marks the generated covers stored before they were marked when made (#1727).
+ * One picture is read at a time, and a marked one is left as it is, so it can
+ * be stopped and run again. Returns how many it marked.
+ */
+export const markStoredGeneratedCovers = async (): Promise<number> => {
+  const rows = await prisma.coverImage.findMany({ where: { source: "generated" }, select: { id: true } });
+  let marked = 0;
+  for (const { id } of rows) {
+    const cover = await readCover(id);
+    const data = cover && withAiGeneratedMark(Buffer.from(cover.data));
+    if (!data) continue;
+    // updateMany, as the cover may have been swept since it was read.
+    marked += (await prisma.coverImage.updateMany({ where: { id }, data: { data: new Uint8Array(data) } })).count;
+  }
+  return marked;
 };

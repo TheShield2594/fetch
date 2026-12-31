@@ -89,13 +89,22 @@ export const clearProfilePin = async (profileId: string): Promise<void> => {
   await clearAttempts(`pinattempts:${profileId}`);
 };
 
-/** Deletes an account and everything its profiles own, TVs included. */
+/** The account was made the admin while its deletion was being checked. */
+export class AdminAccountError extends Error {}
+
+/**
+ * Deletes an account and everything its profiles own, TVs included. Throws
+ * `AdminAccountError` for the admin's, asked again here because the role can
+ * change hands after a caller looked: the install would have nobody to run it.
+ */
 export const deleteAccountAndData = async (accountId: string): Promise<void> => {
   const profileIds = await prisma.$transaction(async (tx) => {
     // Locking the account row holds off a profile being created for it until
     // this commits (the insert's foreign-key check waits on the lock), so the
     // profiles read next are every profile the delete below takes with it.
     await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR UPDATE`;
+    const current = await tx.account.findUnique({ where: { id: accountId }, select: { isAdmin: true } });
+    if (current?.isAdmin) throw new AdminAccountError();
     const ids = (await tx.profile.findMany({ where: { accountId }, select: { id: true } })).map((profile) => profile.id);
     // Kept in KV, keyed by id rather than tied to the rows by a foreign key.
     await deleteOwnerIntegrations(tx, accountId);

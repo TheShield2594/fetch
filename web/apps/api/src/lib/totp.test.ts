@@ -3,6 +3,7 @@ import {
   base32Decode,
   base32Encode,
   challengeMatchesAccount,
+  challengeSsoIdentity,
   generateRecoveryCodes,
   generateTotpSecret,
   hashRecoveryCode,
@@ -81,12 +82,18 @@ describe("recovery codes", () => {
     const codes = generateRecoveryCodes();
     expect(codes).toHaveLength(10);
     expect(new Set(codes).size).toBe(10);
-    for (const code of codes) expect(code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/);
+    for (const code of codes) expect(code).toMatch(/^[a-z2-9]{5}(-[a-z2-9]{5}){3}$/);
     const [code] = codes;
-    const typed = normalizeRecoveryCode(` ${code!.toUpperCase().replace("-", " ")} `);
+    const typed = normalizeRecoveryCode(` ${code!.toUpperCase().replaceAll("-", " ")} `);
     expect(typed).not.toBeNull();
     expect(hashRecoveryCode(typed!)).toBe(hashRecoveryCode(normalizeRecoveryCode(code)!));
     expect(normalizeRecoveryCode("short")).toBeNull();
+  });
+
+  it("still takes the shorter codes made before", () => {
+    expect(normalizeRecoveryCode("ABCDE-fghjk")).toBe(normalizeRecoveryCode("abcdefghjk"));
+    expect(normalizeRecoveryCode("abcde-fghjk")).not.toBeNull();
+    expect(normalizeRecoveryCode("abcde-fghjk-mnpqr")).toBeNull();
   });
 });
 
@@ -97,6 +104,8 @@ describe("sign-in challenge", () => {
     const now = Date.now();
     const challenge = mintTotpChallenge(account, now);
     expect(readTotpChallenge(challenge, now)).toBe(account.id);
+    expect(challengeSsoIdentity(challenge)).toBeNull();
+    expect(challengeSsoIdentity(mintTotpChallenge(account, now, "i1"))).toBe("i1");
     expect(challengeMatchesAccount(challenge, account)).toBe(true);
     expect(readTotpChallenge(challenge, now + TOTP_CHALLENGE_TTL_MS + 1)).toBeNull();
   });

@@ -726,7 +726,7 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `POST` | `/auth/login/totp` | Public. `{ challenge, code }` or `{ challenge, recoveryCode }` → what `/auth/login` answers on success. `challenge` is good for five minutes and only while the password and two-factor setup are unchanged (`401 totp_challenge_invalid` otherwise: sign in again). `401 totp_incorrect` for a wrong code, a code already used, or a used recovery code; five wrong codes from one address, or ten for one account from anywhere, lock the step for a while (`429`). |
 | `GET` | `/auth/totp` | `{ enabled, enabledAt, recoveryCodesLeft }`. Session only. |
 | `POST` | `/auth/totp/setup` | `{ currentPassword }` → `{ secret, uri }`: a new secret (base32) and its `otpauth://` URI for a QR code. Two-factor stays off until `/auth/totp/enable`. `409 totp_already_enabled` when it is on. Session only. |
-| `POST` | `/auth/totp/enable` | `{ code }` → `{ recoveryCodes }`. A code from the new secret turns two-factor on. The ten recovery codes are shown only here; only their hashes are stored. `400 totp_incorrect`, `400 totp_setup_missing`. Session only. |
+| `POST` | `/auth/totp/enable` | `{ code }` → `{ recoveryCodes }`. A code from the new secret turns two-factor on. The ten recovery codes are shown only here; only their hashes are stored. A setup not finished within 15 minutes, or before the password changes, has to be started again. `400 totp_incorrect`, `400 totp_setup_missing`. Session only. |
 | `POST` | `/auth/totp/disable` | `{ currentPassword, code }` (or `recoveryCode`). Turns two-factor off. `204`. Session only. |
 | `POST` | `/auth/totp/recovery-codes` | `{ currentPassword, code }` (or `recoveryCode`) → `{ recoveryCodes }`. Replaces the recovery codes. Session only. |
 | `POST` | `/auth/logout` | Ends this session and expires the website's cookies. `204`. |
@@ -738,14 +738,14 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `POST` | `/auth/tokens` | `{ name, currentPassword, readOnly?, expiresInDays? }` → `201 { token, accessToken }`. `name` is up to 60 characters; `expiresInDays` is 1 to 3650, or left out for a token that doesn't expire. `token` is in this response only. The password is the account's own: `422 password_required` without it, `401 password_incorrect` for a wrong one, which counts towards the sign-in lockout. At most 25 per account (`409 access_token_limit`). |
 | `DELETE` | `/auth/tokens/:id` | Revokes one of the account's tokens. `204`; it stops working at once. |
 | `GET` | `/auth/oidc` | `{ enabled, providerName, linked }`; `linked` is `{ label, createdAt, lastUsedAt }` for the provider account this account linked, or null. Session only, as are the two below. |
-| `POST` | `/auth/oidc/link` | `{ currentPassword }` → `{ url }`: the provider's sign-in page, for the browser to go to. On the way back the provider account is linked to this one, replacing any linked before; one already linked to another account comes back as `#sso-error=taken` instead. `401 password_incorrect`; `404 sso_off`; `502 sso_unreachable`. |
-| `DELETE` | `/auth/oidc/link` | Unlinks the provider account. `204`, or `404` when none is linked. |
+| `POST` | `/auth/oidc/link` | `{ currentPassword }` → `{ url }`: the provider's sign-in page, for the browser to go to. On the way back the provider account is linked to this one, replacing any linked before (and signing out the browsers that one signed in); one already linked to another account comes back as `#sso-error=taken` instead. `401 password_incorrect`; `404 sso_off`; `502 sso_unreachable`. |
+| `DELETE` | `/auth/oidc/link` | `{ currentPassword }`. Unlinks the provider account and signs out the browsers it signed in, but not the one asking. `204`, `422 password_required`, `401 password_incorrect`, or `404` when none is linked. |
 | `POST` | `/auth/oidc/login` | Public. → `{ url }`: the provider's sign-in page, with a cookie that ties the flow to this browser. `404 sso_off` when single sign-on isn't set up. |
 | `GET` | `/auth/oidc/callback` | Public; where the provider sends the browser back. Always a `302` to the website: `#sso=signed-in` with the session cookie set, `#sso-totp=<challenge>` for an account with two-factor on (finish with `POST /auth/login/totp`), `#sso=linked` after linking, or `#sso-error=` one of `not_linked`, `taken`, `denied`, `failed`, `expired`, `account_gone`, `password_reset` (the account has a temporary password: sign in with that first). |
 | `GET` | `/auth/sessions` | Where the account is signed in: `{ sessions: [...] }`, browsers (`kind: "browser"`, `id`, `current`, `userAgent`, `ipAddress`, `createdAt`, `lastUsedAt`, `expiresAt`) then TVs (`kind: "tv"`, `id`, `name`, `appVersion`, `createdAt`, `lastUsedAt`). Session only. |
 | `DELETE` | `/auth/sessions/:id` | Ends one of the account's browser sessions. A TV is ended with `DELETE /devices/:id`. Session only. Ending this browser's own session also expires its cookies. |
 | `POST` | `/auth/sessions/revoke-others` | `{ includeTvs?, revokeAccessTokens?, replaceLinks? }` → `{ browsers, tvs, accessTokens }`. Ends every other browser session, and every TV with `includeTvs: true`. Deletes the account's access tokens unless `revokeAccessTokens: false`. `replaceLinks` as for a password change. The calling session stays. Session only. |
-| `GET` | `/auth/activity` | `{ events: [{ id, kind, detail, ipAddress, userAgent, createdAt }] }`, newest first, at most 50, kept 90 days. `kind` is one of `sign_in`, `sign_in_failed`, `password_changed`, `password_reset`, `pin_changed`, `pin_removed`, `pin_cleared`, `pin_locked`, `tv_paired`, `tv_signed_out`, `session_revoked`, `signed_out_everywhere`, `username_changed`, `admin_granted`, `admin_transferred`, `addon_url_rotated`, `totp_enabled`, `totp_disabled`, `totp_failed`, `recovery_code_used`, `access_token_created`, `access_token_revoked`, `sso_linked`, `sso_unlinked`. A sign-in through single sign-on is `sign_in` with `detail: "Single sign-on"`. Session only. |
+| `GET` | `/auth/activity` | `{ events: [{ id, kind, detail, ipAddress, userAgent, createdAt }], more }`, newest first, at most 50, kept 90 days. `more` says there are older ones: `?before=<id>` with the last event's id returns the next page. `kind` is one of `sign_in`, `sign_in_failed`, `password_changed`, `password_reset`, `pin_changed`, `pin_removed`, `pin_cleared`, `pin_locked`, `tv_paired`, `tv_signed_out`, `session_revoked`, `signed_out_everywhere`, `username_changed`, `admin_granted`, `admin_transferred`, `addon_url_rotated`, `totp_enabled`, `totp_disabled`, `totp_failed`, `recovery_code_used`, `access_token_created`, `access_token_revoked`, `sso_linked`, `sso_unlinked`, `password_check_failed` (a wrong password typed while signed in), `recovery_codes_replaced`, `webhook_key_created`, `webhook_key_removed`. A sign-in through single sign-on is `sign_in` with `detail: "Single sign-on"`. Session only. |
 | `POST` | `/auth/invites` | Admin. `{ expiresInDays? }` (1–30, default 7) → `{ invite: { id, code, expiresAt }, url }`. The code is shown only here; only its hash is stored. `url` is built from `FETCH_WEB_PUBLIC`, or null when that is unset. An invite works only while the account that made it is the admin. |
 | `GET` | `/auth/invites` | Admin. `{ invites: [{ id, createdAt, expiresAt, usedAt, usedBy }] }`. |
 | `DELETE` | `/auth/invites/:id` | Admin. Revokes an invite. |
@@ -1018,7 +1018,8 @@ doesn't (Plex). A key limits the play to its account's profiles, and
 that account is a 404, and the account-name match only looks inside it. Prefer
 the header: Fetch redacts `token` from its own application logs
 (`?token=REDACTED`), but a reverse proxy or any other hop in front of it keeps
-its own access log, and that copy still carries the query string.
+its own access log, and that copy still carries the query string. The answer is
+`{ status }` and says nothing about the profile or the title.
 
 | Method | Path |
 | --- | --- |
@@ -1034,8 +1035,9 @@ The `/auth/webhook-key` routes take a signed-in session (400 otherwise) and
 manage that account's key: `GET` returns `{ configured, createdAt, lastUsedAt }`
 (`lastUsedAt` is when a media server last reached a webhook with the key, kept
 to the minute, and `null` until one has; a new key starts at `null`), `POST`
-makes a key and returns `{ key, createdAt }` with a 201, replacing any earlier
-key, and `DELETE` removes it (204). The key is stored as a SHA-256 hash, so
+takes `{ currentPassword }`, makes a key and returns `{ key, createdAt }` with a
+201, replacing any earlier key (`422 password_required`, `401
+password_incorrect`), and `DELETE` removes it (204). The key is stored as a SHA-256 hash, so
 `POST` is the only time it is returned.
 
 Set `WEBHOOK_ALLOWED_IPS` to also restrict `WEBHOOK_SECRET` by source address;

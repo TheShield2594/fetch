@@ -63,7 +63,7 @@ export function CodeField({
         autoComplete="one-time-code"
         autoCapitalize="none"
         spellCheck={false}
-        maxLength={recovery ? 16 : 7}
+        maxLength={recovery ? 28 : 7}
         className={`mt-1.5 ${PASSWORD_INPUT_CLASS} font-mono tracking-widest`}
       />
     </div>

@@ -370,7 +370,7 @@ describe("verifyToken", () => {
       const reply = new FakeReply();
       const request = makeRequest(undefined, {
         method: "PATCH",
-        headers: { ...cookie, "x-fetch-client": "web", origin: "https://evil.example" },
+        headers: { ...cookie, "x-fetch-client": "web", origin: "http://evil.example" },
       });
 
       await verifyToken(request, reply as unknown as FastifyReply);

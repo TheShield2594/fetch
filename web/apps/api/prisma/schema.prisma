@@ -140,6 +140,8 @@ model Session {
   // can tell its sign-ins apart in Settings → Account.
   userAgent  String?
   ipAddress  String?
+  // Opened through single sign-on, so unlinking the identity ends it.
+  singleSignOn Boolean @default(false)
 
   accountId String  @db.Uuid
   account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)

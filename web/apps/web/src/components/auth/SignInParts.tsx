@@ -161,7 +161,7 @@ export function SecondFactorStep({
           autoComplete="one-time-code"
           autoCapitalize="none"
           spellCheck={false}
-          maxLength={useRecovery ? 16 : 7}
+          maxLength={useRecovery ? 28 : 7}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           className={`mt-1.5 ${INPUT_CLASS} font-mono tracking-widest`}

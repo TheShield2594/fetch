@@ -229,8 +229,9 @@ export const authApi = {
   startSsoLink(currentPassword: string) {
     return request<{ url: string }>("/auth/oidc/link", { method: "POST", body: JSON.stringify({ currentPassword }) });
   },
-  unlinkSso() {
-    return request<void>("/auth/oidc/link", { method: "DELETE" });
+  /** Also signs out the other browsers that signed in with it. */
+  unlinkSso(currentPassword: string) {
+    return request<void>("/auth/oidc/link", { method: "DELETE", body: JSON.stringify({ currentPassword }) });
   },
   /** The first account, which becomes the admin. Needs the server's API token. */
   async bootstrapAdmin(apiToken: string, username: string, password: string) {
@@ -364,8 +365,11 @@ export const authApi = {
       body: JSON.stringify(also),
     });
   },
-  getActivity() {
-    return request<{ events: AccountEvent[] }>("/auth/activity");
+  /** A page of events, newest first; `before`, an event's id, asks for the ones older than it. */
+  getActivity(before?: string) {
+    return request<{ events: AccountEvent[]; more?: boolean }>(
+      `/auth/activity${before ? `?before=${encodeURIComponent(before)}` : ""}`
+    );
   },
   createInvite(expiresInDays?: number) {
     return request<{ invite: { id: string; code: string; expiresAt: string }; url: string | null }>(
@@ -398,8 +402,11 @@ export const authApi = {
     return request<{ configured: boolean; createdAt: string | null; lastUsedAt?: string | null }>("/auth/webhook-key");
   },
   /** Makes this account's webhook key, replacing any it had. The key is shown this once. */
-  createWebhookKey() {
-    return request<{ key: string; createdAt: string }>("/auth/webhook-key", { method: "POST" });
+  createWebhookKey(currentPassword: string) {
+    return request<{ key: string; createdAt: string }>("/auth/webhook-key", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword }),
+    });
   },
   removeWebhookKey() {
     return request<void>("/auth/webhook-key", { method: "DELETE" });

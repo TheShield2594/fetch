@@ -153,7 +153,7 @@ const embyWebhookRoutes: FastifyPluginAsync = async (app) => {
         profileId: profile.profileId,
         log: request.log,
       });
-      return reply.code(201).send(result);
+      return reply.code(201).send({ status: result.status });
     }
 
     const result = await recordWatchEvent({
@@ -164,7 +164,7 @@ const embyWebhookRoutes: FastifyPluginAsync = async (app) => {
       profileId: profile.profileId,
       log: request.log,
     });
-    return reply.code(201).send(result);
+    return reply.code(201).send({ status: result.status });
   });
 };
 

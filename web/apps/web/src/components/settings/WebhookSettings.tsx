@@ -10,6 +10,7 @@ import { copyText } from "../../utils/copyText";
 import { loadErrorMessage } from "../../utils/loadError";
 import { LoadErrorBanner } from "../LoadErrorBanner";
 import { ConfirmReview } from "../ConfirmReview";
+import { PasswordField } from "../PasswordField";
 import { useResource } from "../../hooks/useResource";
 
 type WebhookStatus = { configured: boolean; createdAt: string | null; lastUsedAt?: string | null };
@@ -87,7 +88,17 @@ export function WebhookSettings() {
 
   // Replacing or removing a link that exists is confirmed first (#1168): the
   // old link stops working at once, and the media server pointed at it with it.
-  const [confirming, setConfirming] = useState<"replace" | "remove" | null>(null);
+  // Making one, the first included, takes the password: the link goes on
+  // working after this browser is signed out.
+  const [confirming, setConfirming] = useState<"create" | "replace" | "remove" | null>(null);
+  const [password, setPassword] = useState("");
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+
+  const closeConfirm = () => {
+    setConfirming(null);
+    setPassword("");
+    setConfirmError(null);
+  };
 
   // "Check now" (#1323): after pointing a media server at the link and playing
   // something, re-read the last delivery without reloading the page. Only
@@ -118,18 +129,20 @@ export function WebhookSettings() {
   };
 
   const create = async () => {
+    if (!password || busy) return;
     generation.current += 1;
-    setConfirming(null);
     setBusy(true);
     setError(null);
+    setConfirmError(null);
     setUnchanged(false);
     try {
-      const made = await api.createWebhookKey();
+      const made = await api.createWebhookKey(password);
+      closeConfirm();
       setNewKey(made.key);
       setStatus({ configured: true, createdAt: made.createdAt, lastUsedAt: null });
       refreshHealth();
     } catch (err) {
-      setError(userMessage(err, "Couldn't make a webhook link."));
+      setConfirmError(userMessage(err, "Couldn't make a webhook link."));
     } finally {
       setBusy(false);
     }
@@ -137,7 +150,7 @@ export function WebhookSettings() {
 
   const remove = async () => {
     generation.current += 1;
-    setConfirming(null);
+    closeConfirm();
     setBusy(true);
     setError(null);
     try {
@@ -200,23 +213,43 @@ export function WebhookSettings() {
 
       {confirming ? (
         <ConfirmReview
-          label={confirming === "replace" ? "Make a new webhook link?" : "Remove the webhook link?"}
+          label={
+            confirming === "create"
+              ? "Make a webhook link?"
+              : confirming === "replace"
+                ? "Make a new webhook link?"
+                : "Remove the webhook link?"
+          }
           message={
-            confirming === "replace"
+            confirming === "create"
+              ? "Anyone with the link can add plays to your profiles, so it takes your password."
+              : confirming === "replace"
               ? "Make a new link? The one you have stops working at once: until your media server has the new one, nothing you watch there reaches Fetch."
               : "Remove the webhook link? It stops working at once, and nothing you watch on a media server pointed at it reaches Fetch any more."
           }
-          confirmLabel={confirming === "replace" ? "Make a new link" : "Remove link"}
-          icon={confirming === "replace" ? <RefreshCw size={14} /> : undefined}
-          onConfirm={() => void (confirming === "replace" ? create() : remove())}
-          onCancel={() => setConfirming(null)}
+          confirmLabel={confirming === "create" ? "Make link" : confirming === "replace" ? "Make a new link" : "Remove link"}
+          icon={confirming === "create" ? <KeyRound size={14} /> : confirming === "replace" ? <RefreshCw size={14} /> : undefined}
+          tone={confirming === "create" ? "primary" : "danger"}
+          onConfirm={() => void (confirming === "remove" ? remove() : create())}
+          onCancel={closeConfirm}
           busy={busy}
-        />
+          disabled={confirming !== "remove" && !password}
+          error={confirmError}
+        >
+          {confirming !== "remove" && (
+            <PasswordField
+              label="Current password"
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+            />
+          )}
+        </ConfirmReview>
       ) : (
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => (status.configured ? setConfirming("replace") : void create())}
+            onClick={() => setConfirming(status.configured ? "replace" : "create")}
             disabled={busy}
             className="btn-secondary"
           >

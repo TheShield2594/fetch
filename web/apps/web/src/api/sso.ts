@@ -110,5 +110,5 @@ export const ssoApi = {
   startSsoSignIn: () => api.startSsoSignIn(),
   getSso: () => api.getSso(),
   startSsoLink: (currentPassword: string) => api.startSsoLink(currentPassword),
-  unlinkSso: () => api.unlinkSso(),
+  unlinkSso: (currentPassword: string) => api.unlinkSso(currentPassword),
 };

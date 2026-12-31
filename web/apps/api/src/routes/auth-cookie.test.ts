@@ -179,7 +179,7 @@ describe("a cookie-authenticated browser", () => {
     const response = await withCookie(token, {
       method: "POST",
       url: "/auth/logout",
-      headers: { "x-fetch-client": "web", origin: "https://evil.example" },
+      headers: { "x-fetch-client": "web", origin: "http://evil.example" },
     });
 
     expect(response.statusCode).toBe(403);

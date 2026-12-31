@@ -11,6 +11,7 @@ const prismaMock = {
   kV: { create: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
   traktToken: { findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
   profile: { findUnique: vi.fn() },
+  session: { count: vi.fn() },
 };
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -275,8 +276,8 @@ describe("trakt OAuth — the callback is bound to the flow that started it", ()
     const response = await app.inject({ method: "GET", url: "/trakt/oauth/authorize" });
 
     const cookie = String(response.headers["set-cookie"]);
-    expect(cookie).toMatch(/^fetch_trakt_oauth=[A-Za-z0-9_-]{43}; Max-Age=600; /);
-    expect(cookie).toContain("Path=/api/trakt/oauth/callback");
+    expect(cookie).toMatch(/^__Host-fetch_trakt_oauth=[A-Za-z0-9_-]{43}; Max-Age=600; /);
+    expect(cookie).toContain("Path=/; HttpOnly");
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("SameSite=Lax");
     expect(cookie).toContain("Secure");
@@ -296,6 +297,26 @@ describe("trakt OAuth — the callback is bound to the flow that started it", ()
       });
       expect(response.statusCode).toBe(403);
     }
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(prismaMock.traktToken.upsert).not.toHaveBeenCalled();
+  });
+
+  it("refuses a flow whose browser was signed out while it was on trakt.tv", async () => {
+    prismaMock.kV.findFirst.mockResolvedValue({
+      value: JSON.stringify({ ...JSON.parse(FLOW), startedBy: { kind: "session", id: "s1" } }),
+    });
+    prismaMock.kV.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.session.count.mockResolvedValueOnce(0);
+    const app = await buildApp();
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/trakt/oauth/callback?code=real-code&state=${STATE}`,
+      headers: STARTING_BROWSER,
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(prismaMock.session.count).toHaveBeenCalledWith({ where: { id: "s1" } });
     expect(globalThis.fetch).not.toHaveBeenCalled();
     expect(prismaMock.traktToken.upsert).not.toHaveBeenCalled();
   });

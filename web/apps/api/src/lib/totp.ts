@@ -127,27 +127,30 @@ export const totpUri = (secretBase32: string, accountName: string, issuer: strin
 // ─── Recovery codes ───
 //
 // Ten single-use codes, shown once when two-factor is turned on. Only their
-// hashes are kept. They are 50 random bits each, far beyond guessing within the
-// sign-in lockout, so a plain SHA-256 is enough: there is no low-entropy input
-// for a slow hash to protect.
+// hashes are kept, under no key, because a recovery code is what still works
+// after the server's key has changed. So the codes themselves are long: 99
+// random bits each, out of reach even for someone trying them against a copy of
+// the database. Ones made before 2027 are half that length and still accepted.
 
 export const RECOVERY_CODE_COUNT = 10;
 const RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-const RECOVERY_CODE_LENGTH = 10;
+const RECOVERY_CODE_LENGTH = 20;
+const OLD_RECOVERY_CODE_LENGTH = 10;
 
-/** `abcde-fghjk`: no 0/o or 1/l/i to misread. */
+/** `abcde-fghjk-mnpqr-stuvw`: no 0/o or 1/l/i to misread. */
 export const generateRecoveryCodes = (count: number = RECOVERY_CODE_COUNT): string[] =>
   Array.from({ length: count }, () => {
     let code = "";
     for (let i = 0; i < RECOVERY_CODE_LENGTH; i += 1) code += RECOVERY_ALPHABET[randomInt(RECOVERY_ALPHABET.length)];
-    return `${code.slice(0, 5)}-${code.slice(5)}`;
+    return code.match(/.{5}/g)!.join("-");
   });
 
 /** A recovery code as typed, reduced to what is hashed: lowercase, no dash or spaces. */
 export const normalizeRecoveryCode = (raw: unknown): string | null => {
   if (typeof raw !== "string") return null;
   const code = raw.toLowerCase().replace(/[\s-]/g, "");
-  return code.length === RECOVERY_CODE_LENGTH && [...code].every((c) => RECOVERY_ALPHABET.includes(c)) ? code : null;
+  const rightLength = code.length === RECOVERY_CODE_LENGTH || code.length === OLD_RECOVERY_CODE_LENGTH;
+  return rightLength && [...code].every((c) => RECOVERY_ALPHABET.includes(c)) ? code : null;
 };
 
 export const hashRecoveryCode = (normalized: string): string =>
@@ -162,7 +165,8 @@ export const hashRecoveryCode = (normalized: string): string =>
 // It is stateless, signed with a key derived from `API_TOKEN`, and it is bound
 // to the account's password hash and second-factor state as they were, so a
 // password change or turning two-factor off and on again voids challenges
-// already handed out. A challenge does not by itself make guessing codes any
+// already handed out. One earned through single sign-on also names the linked
+// identity, so unlinking that voids it. A challenge does not by itself make guessing codes any
 // cheaper: wrong codes count towards the same lockout as wrong passwords.
 
 export const TOTP_CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -184,8 +188,12 @@ const bindingDigest = (account: ChallengeBinding): string =>
 
 const sign = (payload: string): string => createHmac("sha256", challengeKey()).update(payload).digest("base64url");
 
-export const mintTotpChallenge = (account: ChallengeBinding, nowMs: number = Date.now()): string => {
-  const payload = `${account.id}.${nowMs + TOTP_CHALLENGE_TTL_MS}.${bindingDigest(account)}`;
+export const mintTotpChallenge = (
+  account: ChallengeBinding,
+  nowMs: number = Date.now(),
+  ssoIdentityId: string | null = null
+): string => {
+  const payload = [account.id, nowMs + TOTP_CHALLENGE_TTL_MS, bindingDigest(account), ssoIdentityId ?? ""].join(".");
   return `${Buffer.from(payload).toString("base64url")}.${sign(payload)}`;
 };
 
@@ -202,6 +210,10 @@ export const readTotpChallenge = (raw: unknown, nowMs: number = Date.now()): str
   if (!id || !expiry || !(Number(expiry) > nowMs)) return null;
   return id;
 };
+
+/** The linked identity a genuine challenge was earned through; null for a password. */
+export const challengeSsoIdentity = (raw: string): string | null =>
+  Buffer.from(raw.split(".")[0] ?? "", "base64url").toString().split(".")[3] || null;
 
 /** Whether a genuine challenge still matches the account's password and second factor. */
 export const challengeMatchesAccount = (raw: string, account: ChallengeBinding): boolean => {

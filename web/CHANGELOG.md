@@ -33,6 +33,9 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Guesses sent all at once no longer get around the limits.** Passwords, PINs, two-factor codes, help codes and setup codes are counted before they are checked, two-factor codes per account as well as per address, and IPv6 addresses by network. Wrong PINs that lock a profile show in Recent activity.
 - **Removing an account asks for the admin's password,** and every action on someone else's account asks for a code too when the admin has two-factor sign-in on.
 - **A profile's PIN holds in more places.** A helper on a profile that shares the main profile's addons is kept out of them when the main profile has a PIN, setup links made from those addons are hidden, and changing the AI provider takes a profile opened with its PIN when one has one. Setting a PIN ends help on that profile.
+- **Unlinking single sign-on and making a webhook link ask for your password.** Unlinking also signs out the other browsers that signed in through the provider, which used to stay signed in for up to 30 days.
+- **Recent activity shows more.** Wrong passwords typed while signed in, replaced recovery codes and webhook links are listed, and older pages can be reached, so a flood of failed attempts can't hide what came before.
+- **Recovery codes are longer.** Codes you already have keep working.
 - **Saved keys stay on the server.** AI provider keys in other headers or in the address are masked, a notification channel's token isn't sent to a new address, and a read-only access token can no longer connect a Trakt account.
 
 ## [2.0.0-beta.8] - 2026-12-27

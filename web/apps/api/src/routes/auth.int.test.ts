@@ -551,7 +551,7 @@ describe("media-server webhooks", () => {
     const friend = await inviteFriend(admin.token);
     const [friendProfile] = await profilesOf(friend.token);
 
-    const made = await call(friend.token, { method: "POST", url: "/auth/webhook-key" });
+    const made = await call(friend.token, { method: "POST", url: "/auth/webhook-key", payload: { currentPassword: "friend-password" } });
     expect(made.statusCode).toBe(201);
     const { key } = made.json() as { key: string };
     expect(key).toMatch(/^fwh_/);
@@ -567,7 +567,7 @@ describe("media-server webhooks", () => {
     const [adminProfile] = await profilesOf(admin.token);
     const friend = await inviteFriend(admin.token);
     const [friendProfile] = await profilesOf(friend.token);
-    const { key } = (await call(friend.token, { method: "POST", url: "/auth/webhook-key" })).json() as { key: string };
+    const { key } = (await call(friend.token, { method: "POST", url: "/auth/webhook-key", payload: { currentPassword: "friend-password" } })).json() as { key: string };
 
     expect((await jellyfinStop(key, `&profile=${adminProfile!.id}`)).statusCode).toBe(404);
     expect((await jellyfinStop(WEBHOOK_SECRET, `&profile=${friendProfile!.id}`)).statusCode).toBe(404);
@@ -582,10 +582,25 @@ describe("media-server webhooks", () => {
     expect(await prisma.watchEvent.count({ where: { profileId: friendProfile!.id } })).toBe(1);
   });
 
+  it("take the account's password to make, and the wrong one shows in its activity", async () => {
+    const admin = await bootstrapAdmin();
+    const make = (payload?: object) => call(admin.token, { method: "POST", url: "/auth/webhook-key", ...(payload ? { payload } : {}) });
+    expect((await make()).json().code).toBe("password_required");
+    expect((await make({ currentPassword: "wrong" })).statusCode).toBe(401);
+    expect((await call(admin.token, { method: "GET", url: "/auth/webhook-key" })).json().configured).toBe(false);
+    type Activity = { events: { id: string; kind: string }[]; more: boolean };
+    const activity = (await call(admin.token, { method: "GET", url: "/auth/activity" })).json<Activity>();
+    expect(activity.events[0]!.kind).toBe("password_check_failed");
+    expect(activity.more).toBe(false);
+    // The page after the newest event starts with the one before it.
+    const older = (await call(admin.token, { method: "GET", url: `/auth/activity?before=${activity.events[0]!.id}` })).json<Activity>();
+    expect(older.events.map((event) => event.id)).toEqual(activity.events.slice(1).map((event) => event.id));
+  });
+
   it("stop working once the key is replaced or removed", async () => {
     const admin = await bootstrapAdmin();
-    const { key: first } = (await call(admin.token, { method: "POST", url: "/auth/webhook-key" })).json() as { key: string };
-    const { key: second } = (await call(admin.token, { method: "POST", url: "/auth/webhook-key" })).json() as { key: string };
+    const { key: first } = (await call(admin.token, { method: "POST", url: "/auth/webhook-key", payload: { currentPassword: "owner-password" } })).json() as { key: string };
+    const { key: second } = (await call(admin.token, { method: "POST", url: "/auth/webhook-key", payload: { currentPassword: "owner-password" } })).json() as { key: string };
 
     expect((await jellyfinStop(first)).statusCode).toBe(403);
     expect((await jellyfinStop(second)).statusCode).toBe(201);
@@ -597,7 +612,7 @@ describe("media-server webhooks", () => {
 
   it("note when a media server last got through with the key, and forget it with the key", async () => {
     const admin = await bootstrapAdmin();
-    const { key } = (await call(admin.token, { method: "POST", url: "/auth/webhook-key" })).json() as { key: string };
+    const { key } = (await call(admin.token, { method: "POST", url: "/auth/webhook-key", payload: { currentPassword: "owner-password" } })).json() as { key: string };
     const status = async () => (await call(admin.token, { method: "GET", url: "/auth/webhook-key" })).json() as { lastUsedAt: string | null };
 
     expect((await status()).lastUsedAt).toBeNull();
@@ -610,7 +625,7 @@ describe("media-server webhooks", () => {
     expect((await status()).lastUsedAt).toBe(first);
 
     // A new key starts with nothing received.
-    await call(admin.token, { method: "POST", url: "/auth/webhook-key" });
+    await call(admin.token, { method: "POST", url: "/auth/webhook-key", payload: { currentPassword: "owner-password" } });
     expect((await status()).lastUsedAt).toBeNull();
   });
 

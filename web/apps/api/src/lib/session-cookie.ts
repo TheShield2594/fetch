@@ -75,10 +75,14 @@ export const parseCookies = (header: string | undefined): Record<string, string>
   return cookies;
 };
 
-/** The named cookie on this request, preferring the `__Host-` variant. */
+/**
+ * The named cookie on this request. Over HTTPS only the `__Host-` one counts:
+ * a sibling subdomain can set the plain name, and a browser with no sign-in of
+ * its own would be signed in with whatever that held.
+ */
 export const readCookie = (request: FastifyRequest, name: string): string | null => {
   const cookies = parseCookies(headerValue(request.headers.cookie));
-  return cookies[`${SECURE_PREFIX}${name}`] || cookies[name] || null;
+  return cookies[`${SECURE_PREFIX}${name}`] || (isSecureRequest(request) ? null : cookies[name]) || null;
 };
 
 /** Whether the browser reached this API over HTTPS, as far as can be told. */
@@ -89,7 +93,11 @@ export const isSecureRequest = (request: FastifyRequest): boolean => {
   // An HTTPS page cannot call an HTTP API (mixed content), so an https Origin
   // means this request is HTTPS end to end even if no proxy said so.
   const origin = headerValue(request.headers.origin);
-  return Boolean(origin?.toLowerCase().startsWith("https://"));
+  if (origin?.toLowerCase().startsWith("https://")) return true;
+  // A browser only ever sends a `__Host-` cookie over HTTPS. A page load, which
+  // has no Origin, says so this way when no proxy does.
+  const cookies = parseCookies(headerValue(request.headers.cookie));
+  return `${SECURE_PREFIX}${SESSION_COOKIE}` in cookies;
 };
 
 type CookieOptions = { maxAgeSec: number; secure: boolean };
@@ -112,13 +120,25 @@ const appendSetCookie = (reply: FastifyReply, cookies: string[]) => {
   reply.header("set-cookie", [...current, ...cookies]);
 };
 
-const setCookie = (request: FastifyRequest, reply: FastifyReply, name: string, value: string, maxAgeSec: number) => {
-  const secure = isSecureRequest(request);
+const setCookie = (
+  request: FastifyRequest,
+  reply: FastifyReply,
+  name: string,
+  value: string,
+  maxAgeSec: number,
+  secure = isSecureRequest(request)
+) => {
   appendSetCookie(reply, [serialize(secure ? `${SECURE_PREFIX}${name}` : name, value, { maxAgeSec, secure })]);
 };
 
-export const setSessionCookie = (request: FastifyRequest, reply: FastifyReply, token: string, maxAgeSec: number) =>
-  setCookie(request, reply, SESSION_COOKIE, token, maxAgeSec);
+/** `secure` says the browser is on HTTPS where the request alone might not show it. */
+export const setSessionCookie = (
+  request: FastifyRequest,
+  reply: FastifyReply,
+  token: string,
+  maxAgeSec: number,
+  secure = false
+) => setCookie(request, reply, SESSION_COOKIE, token, maxAgeSec, secure || isSecureRequest(request));
 
 export const setProfileCookie = (request: FastifyRequest, reply: FastifyReply, token: string, maxAgeSec: number) =>
   setCookie(request, reply, PROFILE_COOKIE, token, maxAgeSec);
@@ -137,6 +157,34 @@ export const clearAuthCookies = (request: FastifyRequest, reply: FastifyReply, n
     if (secure) cookies.push(serialize(`${SECURE_PREFIX}${name}`, "", { maxAgeSec: 0, secure: true }));
   }
   appendSetCookie(reply, cookies);
+};
+
+/**
+ * The cookie that ties a sign-in at another service (single sign-on, Trakt) to
+ * the browser that started it, as a `Set-Cookie` value. An https callback
+ * address gets the `__Host-` name, for the reason the session cookie does: one
+ * planted by a sibling subdomain would finish someone else's flow in this
+ * browser. Otherwise it is scoped to the callback's own path.
+ */
+export const callbackCookie = (name: string, redirectUri: string, value: string, maxAgeSec: number): string => {
+  const { secure, path } = callbackCookieScope(redirectUri);
+  const attributes = `Max-Age=${maxAgeSec}; Path=${path}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+  return `${secure ? SECURE_PREFIX : ""}${name}=${value}; ${attributes}`;
+};
+
+export const readCallbackCookie = (request: FastifyRequest, name: string, redirectUri: string): string | undefined =>
+  parseCookies(headerValue(request.headers.cookie))[
+    `${callbackCookieScope(redirectUri).secure ? SECURE_PREFIX : ""}${name}`
+  ];
+
+const callbackCookieScope = (redirectUri: string): { secure: boolean; path: string } => {
+  try {
+    const redirect = new URL(redirectUri);
+    return redirect.protocol === "https:" ? { secure: true, path: "/" } : { secure: false, path: redirect.pathname };
+  } catch {
+    // An unparseable address fails at the other service anyway.
+    return { secure: false, path: "/" };
+  }
 };
 
 /** Whether the caller is the website, which wants cookies rather than tokens. */

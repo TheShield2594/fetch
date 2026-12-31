@@ -14,7 +14,7 @@ struct SettingsSearchView: View {
         case ambient, theme, appIcon, check, playback, skipMarkers, layout, details, tmdb, mdbListRatings, animeSkip, tracking
         case homeRows, homeFolders, phone, filterRows, licenses, website, profile, hiddenTitles, mediaServers, liveTv
         case trakt, simkl, mdbList, aniList, mal, advanced, importHistory
-        case playerInterface, subtitles, streams, ranking
+        case playerInterface, subtitles, streams, ranking, badgePacks
     }
 
     /// Each page with its English title, and the English settings on it.
@@ -42,6 +42,7 @@ struct SettingsSearchView: View {
             "Skip audio formats", "Skip release groups", "Skip keywords", "Maximum quality", "Maximum file size", "Minimum file size",
             "Only these audio languages", "Results to keep", "Results per resolution",
         ]),
+        (.badgePacks, "Badge packs", ["Badge pack address"]),
         (.skipMarkers, "Skip markers", ["IntroDB"]),
         (.layout, "Layout", ["Hidden from Up Next"]),
         (.details, "Details", []),
@@ -79,7 +80,7 @@ struct SettingsSearchView: View {
 
     /// Pages Essential mode leaves out of Settings (docs/essential-mode.md).
     private static let advancedPages: Set<Page> = [
-        .playerInterface, .streams, .ranking, .skipMarkers, .details, .animeSkip, .tracking, .homeRows, .homeFolders, .filterRows,
+        .playerInterface, .streams, .ranking, .badgePacks, .skipMarkers, .details, .animeSkip, .tracking, .homeRows, .homeFolders, .filterRows,
     ]
 
     /// The settings on a page Essential shows only in part.
@@ -165,6 +166,7 @@ struct SettingsSearchView: View {
         case .subtitles: SyncedSettingsView(page: "subtitles", title: "Subtitles")
         case .streams: SyncedSettingsView(page: "streams", title: "Streams")
         case .ranking: RankingRulesView()
+        case .badgePacks: BadgePacksView()
         case .skipMarkers: SkipMarkerSettingsView()
         case .advanced: AdvancedSettingsView()
         case .importHistory: ImportView()

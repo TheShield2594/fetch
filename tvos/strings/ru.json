@@ -547,5 +547,18 @@
   "Show its tab at the top of the screen.": "Показывать вкладку в верхней части экрана.",
   "Live now": "Сейчас в эфире",
   "Emerald": "Изумрудный",
-  "Amber": "Янтарный"
+  "Amber": "Янтарный",
+  "Badge packs": "Наборы значков",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Наборы добавляют к источникам значки с картинками, например Dolby Vision или Remux. Одновременно используется один набор.",
+  "Use this pack": "Использовать этот набор",
+  "Update this pack": "Обновить этот набор",
+  "Custom badges": "Свои значки",
+  "Pasted pack %@": "Вставленный набор %@",
+  "This badge pack is too large to sync.": "Этот набор значков слишком велик для синхронизации.",
+  "Couldn’t read a badge pack at that address.": "Не удалось прочитать набор значков по этому адресу.",
+  "No badge packs yet.": "Наборов значков пока нет.",
+  "Badge pack address": "Адрес набора значков",
+  "You can add up to 3 badge packs.": "Можно добавить до 3 наборов значков.",
+  "The address must start with http:// or https://.": "Адрес должен начинаться с http:// или https://.",
+  "This pack has no pictures.": "В этом наборе нет картинок."
 }

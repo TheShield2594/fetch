@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Sekmesini ekranın üstünde göster.",
   "Live now": "Şu anda canlı",
   "Emerald": "Zümrüt",
-  "Amber": "Kehribar"
+  "Amber": "Kehribar",
+  "Badge packs": "Rozet paketleri",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Rozet paketleri kaynaklarınıza Dolby Vision veya Remux gibi resimli rozetler ekler. Aynı anda tek bir paket kullanılır.",
+  "Use this pack": "Bu paketi kullan",
+  "Update this pack": "Bu paketi güncelle",
+  "Custom badges": "Özel rozetler",
+  "Pasted pack %@": "Yapıştırılan paket %@",
+  "This badge pack is too large to sync.": "Bu rozet paketi eşitlenemeyecek kadar büyük.",
+  "Couldn’t read a badge pack at that address.": "Bu adresteki rozet paketi okunamadı.",
+  "No badge packs yet.": "Henüz rozet paketi yok.",
+  "Badge pack address": "Rozet paketinin adresi",
+  "You can add up to 3 badge packs.": "En fazla 3 rozet paketi ekleyebilirsiniz.",
+  "The address must start with http:// or https://.": "Adres http:// veya https:// ile başlamalıdır.",
+  "This pack has no pictures.": "Bu pakette resim yok."
 }

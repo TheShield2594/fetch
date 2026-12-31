@@ -547,5 +547,18 @@
   "Show its tab at the top of the screen.": "הצגת הכרטיסייה בחלק העליון של המסך.",
   "Live now": "בשידור חי עכשיו",
   "Emerald": "אזמרגד",
-  "Amber": "ענבר"
+  "Amber": "ענבר",
+  "Badge packs": "חבילות תגים",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "חבילות תגים מוסיפות תגים עם תמונה למקורות שלך, כמו Dolby Vision או Remux. נעשה שימוש בחבילה אחת בכל פעם.",
+  "Use this pack": "שימוש בחבילה הזו",
+  "Update this pack": "עדכון החבילה הזו",
+  "Custom badges": "תגים מותאמים אישית",
+  "Pasted pack %@": "חבילה מודבקת %@",
+  "This badge pack is too large to sync.": "חבילת התגים הזו גדולה מדי לסנכרון.",
+  "Couldn’t read a badge pack at that address.": "לא ניתן היה לקרוא חבילת תגים בכתובת הזו.",
+  "No badge packs yet.": "אין עדיין חבילות תגים.",
+  "Badge pack address": "כתובת חבילת התגים",
+  "You can add up to 3 badge packs.": "ניתן להוסיף עד 3 חבילות תגים.",
+  "The address must start with http:// or https://.": "הכתובת חייבת להתחיל ב-http:// או ב-https://.",
+  "This pack has no pictures.": "אין תמונות בחבילה הזו."
 }

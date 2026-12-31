@@ -28,6 +28,19 @@ object HttpRedirects {
         else HttpRequest(request.method, target, request.headers, request.body, request.contentType)
     }
 
+    /**
+     * Where a file asked for at [url] is instead, when the answer [code] with [location] sends it
+     * on; else null. To another host too, as a file host's addresses often do: a file is asked
+     * for without headers, so there is nothing to take along. Never from https:// down to http://.
+     */
+    fun nextFile(url: String, code: Int, location: String?): String? {
+        if (code !in CODES) return null
+        val target = resolve(url, location?.trim()?.takeIf(String::isNotEmpty) ?: return null) ?: return null
+        val from = origin(url)?.first ?: return null
+        val to = origin(target)?.first ?: return null
+        return target.takeIf { to == "https" || (to == "http" && from == "http") }
+    }
+
     private fun resolve(base: String, location: String): String? {
         if (ORIGIN.containsMatchIn(location)) return location
         val match = ORIGIN.find(base) ?: return null

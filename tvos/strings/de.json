@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Den Tab oben auf dem Bildschirm anzeigen.",
   "Live now": "Jetzt live",
   "Emerald": "Smaragd",
-  "Amber": "Bernstein"
+  "Amber": "Bernstein",
+  "Badge packs": "Badge-Pakete",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Badge-Pakete fügen deinen Quellen Bild-Badges hinzu, etwa Dolby Vision oder Remux. Es wird immer nur ein Paket verwendet.",
+  "Use this pack": "Dieses Paket verwenden",
+  "Update this pack": "Dieses Paket aktualisieren",
+  "Custom badges": "Eigene Badges",
+  "Pasted pack %@": "Eingefügtes Paket %@",
+  "This badge pack is too large to sync.": "Dieses Badge-Paket ist zu groß zum Synchronisieren.",
+  "Couldn’t read a badge pack at that address.": "Unter dieser Adresse konnte kein Badge-Paket gelesen werden.",
+  "No badge packs yet.": "Noch keine Badge-Pakete.",
+  "Badge pack address": "Adresse des Badge-Pakets",
+  "You can add up to 3 badge packs.": "Du kannst bis zu 3 Badge-Pakete hinzufügen.",
+  "The address must start with http:// or https://.": "Die Adresse muss mit http:// oder https:// beginnen.",
+  "This pack has no pictures.": "Dieses Paket enthält keine Bilder."
 }

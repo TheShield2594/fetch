@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Mostrar a aba na parte superior da tela.",
   "Live now": "Ao vivo agora",
   "Emerald": "Esmeralda",
-  "Amber": "Âmbar"
+  "Amber": "Âmbar",
+  "Badge packs": "Pacotes de selos",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Os pacotes de selos adicionam selos com imagem às suas fontes, como Dolby Vision ou Remux. Um pacote é usado por vez.",
+  "Use this pack": "Usar este pacote",
+  "Update this pack": "Atualizar este pacote",
+  "Custom badges": "Selos personalizados",
+  "Pasted pack %@": "Pacote colado %@",
+  "This badge pack is too large to sync.": "Este pacote de selos é grande demais para sincronizar.",
+  "Couldn’t read a badge pack at that address.": "Não foi possível ler um pacote de selos nesse endereço.",
+  "No badge packs yet.": "Nenhum pacote de selos ainda.",
+  "Badge pack address": "Endereço do pacote de selos",
+  "You can add up to 3 badge packs.": "Você pode adicionar até 3 pacotes de selos.",
+  "The address must start with http:// or https://.": "O endereço deve começar com http:// ou https://.",
+  "This pack has no pictures.": "Este pacote não tem imagens."
 }

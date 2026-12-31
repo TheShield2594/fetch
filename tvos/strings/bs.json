@@ -540,5 +540,18 @@
   "Show its tab at the top of the screen.": "Prikaži njegovu karticu na vrhu ekrana.",
   "Live now": "Sada uživo",
   "Emerald": "Smaragdna",
-  "Amber": "Ćilibar"
+  "Amber": "Ćilibar",
+  "Badge packs": "Paketi oznaka",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Paketi oznaka dodaju oznake sa slikom vašim izvorima, kao što su Dolby Vision ili Remux. Koristi se jedan po jedan paket.",
+  "Use this pack": "Koristi ovaj paket",
+  "Update this pack": "Ažuriraj ovaj paket",
+  "Custom badges": "Prilagođene oznake",
+  "Pasted pack %@": "Zalijepljeni paket %@",
+  "This badge pack is too large to sync.": "Ovaj paket oznaka je prevelik za sinhronizaciju.",
+  "Couldn’t read a badge pack at that address.": "Na toj adresi nije moguće pročitati paket oznaka.",
+  "No badge packs yet.": "Još nema paketa oznaka.",
+  "Badge pack address": "Adresa paketa oznaka",
+  "You can add up to 3 badge packs.": "Možete dodati najviše 3 paketa oznaka.",
+  "The address must start with http:// or https://.": "Adresa mora početi sa http:// ili https://.",
+  "This pack has no pictures.": "Ovaj paket nema slika."
 }

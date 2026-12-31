@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Shfaq skedën e saj në krye të ekranit.",
   "Live now": "Drejtpërdrejt tani",
   "Emerald": "Smerald",
-  "Amber": "Qelibar"
+  "Amber": "Qelibar",
+  "Badge packs": "Paketat e etiketave",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Paketat shtojnë etiketa me figura te burimet e tua, si Dolby Vision ose Remux. Përdoret një paketë në një kohë.",
+  "Use this pack": "Përdor këtë paketë",
+  "Update this pack": "Përditëso këtë paketë",
+  "Custom badges": "Etiketa të personalizuara",
+  "Pasted pack %@": "Paketë e ngjitur %@",
+  "This badge pack is too large to sync.": "Kjo paketë etiketash është shumë e madhe për t’u sinkronizuar.",
+  "Couldn’t read a badge pack at that address.": "Nuk u lexua dot një paketë etiketash në atë adresë.",
+  "No badge packs yet.": "Ende nuk ka paketa etiketash.",
+  "Badge pack address": "Adresa e paketës së etiketave",
+  "You can add up to 3 badge packs.": "Mund të shtosh deri në 3 paketa etiketash.",
+  "The address must start with http:// or https://.": "Adresa duhet të fillojë me http:// ose https://.",
+  "This pack has no pictures.": "Kjo paketë nuk ka figura."
 }

@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Vis dens fane øverst på skærmen.",
   "Live now": "Live nu",
   "Emerald": "Smaragd",
-  "Amber": "Rav"
+  "Amber": "Rav",
+  "Badge packs": "Badgepakker",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Badgepakker føjer billedbadges til dine kilder, f.eks. Dolby Vision eller Remux. Der bruges én pakke ad gangen.",
+  "Use this pack": "Brug denne pakke",
+  "Update this pack": "Opdater denne pakke",
+  "Custom badges": "Egne badges",
+  "Pasted pack %@": "Indsat pakke %@",
+  "This badge pack is too large to sync.": "Denne badgepakke er for stor til at blive synkroniseret.",
+  "Couldn’t read a badge pack at that address.": "Der kunne ikke læses en badgepakke på den adresse.",
+  "No badge packs yet.": "Ingen badgepakker endnu.",
+  "Badge pack address": "Badgepakkens adresse",
+  "You can add up to 3 badge packs.": "Du kan tilføje op til 3 badgepakker.",
+  "The address must start with http:// or https://.": "Adressen skal starte med http:// eller https://.",
+  "This pack has no pictures.": "Denne pakke har ingen billeder."
 }

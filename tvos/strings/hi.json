@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "इसका टैब स्क्रीन के ऊपर दिखाएँ।",
   "Live now": "अभी लाइव",
   "Emerald": "पन्ना",
-  "Amber": "एम्बर"
+  "Amber": "एम्बर",
+  "Badge packs": "बैज पैक",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "बैज पैक आपके सोर्स में तस्वीर वाले बैज जोड़ते हैं, जैसे Dolby Vision या Remux। एक बार में एक ही पैक इस्तेमाल होता है।",
+  "Use this pack": "यह पैक इस्तेमाल करें",
+  "Update this pack": "यह पैक अपडेट करें",
+  "Custom badges": "कस्टम बैज",
+  "Pasted pack %@": "पेस्ट किया गया पैक %@",
+  "This badge pack is too large to sync.": "यह बैज पैक सिंक करने के लिए बहुत बड़ा है।",
+  "Couldn’t read a badge pack at that address.": "उस पते पर कोई बैज पैक नहीं पढ़ा जा सका।",
+  "No badge packs yet.": "अभी कोई बैज पैक नहीं है।",
+  "Badge pack address": "बैज पैक का पता",
+  "You can add up to 3 badge packs.": "आप 3 तक बैज पैक जोड़ सकते हैं।",
+  "The address must start with http:// or https://.": "पता http:// या https:// से शुरू होना चाहिए।",
+  "This pack has no pictures.": "इस पैक में कोई तस्वीर नहीं है।"
 }

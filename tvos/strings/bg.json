@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Показване на раздела в горната част на екрана.",
   "Live now": "На живо сега",
   "Emerald": "Смарагдово",
-  "Amber": "Кехлибар"
+  "Amber": "Кехлибар",
+  "Badge packs": "Пакети със значки",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Пакетите добавят значки с картинки към източниците ви, например Dolby Vision или Remux. Използва се по един пакет.",
+  "Use this pack": "Използвай този пакет",
+  "Update this pack": "Обнови този пакет",
+  "Custom badges": "Собствени значки",
+  "Pasted pack %@": "Поставен пакет %@",
+  "This badge pack is too large to sync.": "Този пакет със значки е твърде голям за синхронизиране.",
+  "Couldn’t read a badge pack at that address.": "На този адрес не можа да се прочете пакет със значки.",
+  "No badge packs yet.": "Още няма пакети със значки.",
+  "Badge pack address": "Адрес на пакета със значки",
+  "You can add up to 3 badge packs.": "Можете да добавите до 3 пакета със значки.",
+  "The address must start with http:// or https://.": "Адресът трябва да започва с http:// или https://.",
+  "This pack has no pictures.": "В този пакет няма картинки."
 }

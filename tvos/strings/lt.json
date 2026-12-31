@@ -547,5 +547,18 @@
   "Show its tab at the top of the screen.": "Rodyti jo skirtuką ekrano viršuje.",
   "Live now": "Dabar tiesiogiai",
   "Emerald": "Smaragdinė",
-  "Amber": "Gintarinė"
+  "Amber": "Gintarinė",
+  "Badge packs": "Ženklelių rinkiniai",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Ženklelių rinkiniai prideda prie šaltinių paveikslėlių ženklelius, pvz., „Dolby Vision“ ar „Remux“. Vienu metu naudojamas vienas rinkinys.",
+  "Use this pack": "Naudoti šį rinkinį",
+  "Update this pack": "Atnaujinti šį rinkinį",
+  "Custom badges": "Pasirinktiniai ženkleliai",
+  "Pasted pack %@": "Įklijuotas rinkinys %@",
+  "This badge pack is too large to sync.": "Šis ženklelių rinkinys per didelis sinchronizuoti.",
+  "Couldn’t read a badge pack at that address.": "Tuo adresu nepavyko nuskaityti ženklelių rinkinio.",
+  "No badge packs yet.": "Ženklelių rinkinių dar nėra.",
+  "Badge pack address": "Ženklelių rinkinio adresas",
+  "You can add up to 3 badge packs.": "Galite pridėti iki 3 ženklelių rinkinių.",
+  "The address must start with http:// or https://.": "Adresas turi prasidėti http:// arba https://.",
+  "This pack has no pictures.": "Šiame rinkinyje nėra paveikslėlių."
 }

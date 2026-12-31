@@ -160,16 +160,21 @@
             // The Shelf draws once all of these have answered (ShelfPage's
             // `load`), so one left out sets the pace: the lists, the whole
             // library, what is part-way watched (Up next), the check-in, the
-            // last watch, playback positions and the watched marks.
+            // last watch, playback positions and the watched marks. What Up
+            // next leads with comes first, ahead of the shell's two: it is the
+            // page's largest picture, and it is drawn once its three are in.
+            // Over HTTP/1.1 only six requests go at a time, the rest wait.
             "/": function () {
               return [
-                "/lists?fields=summary",
-                "/lists/items",
+                "/playback",
                 "/series/progress",
                 "/checkin",
-                "/watch/history?limit=1&offset=0",
-                "/playback",
+                "/profiles",
+                "/auth/me",
+                "/lists/items",
+                "/lists?fields=summary",
                 "/watch/titles",
+                "/watch/history?limit=1&offset=0",
               ];
             },
             // What the lead waits for (`featureSourcesSettled`).
@@ -237,8 +242,14 @@
           }
 
           // The shell asks for these two on every page, and the TV and Settings
-          // pages show nothing until they know the profile isn't a child's.
-          var paths = ["/profiles", "/auth/me"].concat(page ? page(profileId) : []);
+          // pages show nothing until they know the profile isn't a child's:
+          // first, unless the page gives them a place of its own.
+          var wanted = page ? page(profileId) : [];
+          var paths = ["/profiles", "/auth/me"]
+            .filter(function (path) {
+              return wanted.indexOf(path) < 0;
+            })
+            .concat(wanted);
 
           var preloaded = {};
           var ask = function (path) {

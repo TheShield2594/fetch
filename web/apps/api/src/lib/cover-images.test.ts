@@ -5,6 +5,7 @@ const create = vi.fn();
 const updateMany = vi.fn();
 const deleteMany = vi.fn();
 const findMany = vi.fn();
+const findUnique = vi.fn();
 const transaction = vi.fn();
 vi.mock("./prisma.js", () => ({
   prisma: {
@@ -12,13 +13,14 @@ vi.mock("./prisma.js", () => ({
       create: (...a: unknown[]) => create(...a),
       updateMany: (...a: unknown[]) => updateMany(...a),
       findMany: (...a: unknown[]) => findMany(...a),
+      findUnique: (...a: unknown[]) => findUnique(...a),
       deleteMany: (...a: unknown[]) => deleteMany(...a),
     },
     $transaction: (...a: unknown[]) => transaction(...a),
   },
 }));
 
-const { COVER_SIZES, CoverImageError, PENDING_COVER_MS, UNUSED_COVER_MS, coverIdsIn, encodeCover, noteCoverReferences, storeCover, sweepCoverImages } =
+const { COVER_SIZES, CoverImageError, PENDING_COVER_MS, UNUSED_COVER_MS, coverIdsIn, encodeCover, markStoredGeneratedCovers, noteCoverReferences, storeCover, sweepCoverImages, withAiGeneratedMark } =
   await import("./cover-images.js");
 const { coverImageIdIn, coverImagePath, isCoverImagePath } = await import("./cover-image-path.js");
 
@@ -85,6 +87,55 @@ describe("encodeCover (#1647)", () => {
     await expect(encodeCover(Buffer.from("<svg onload=alert(1)>"), "POSTER", "upload")).rejects.toBeInstanceOf(CoverImageError);
     await expect(encodeCover(Buffer.alloc(0), "POSTER", "upload")).rejects.toBeInstanceOf(CoverImageError);
     await expect(encodeCover(Buffer.alloc(10 * 1024 * 1024 + 1), "POSTER", "upload")).rejects.toThrow("larger than 10 MB");
+  });
+});
+
+describe("marking covers made before new ones were marked (#1727)", () => {
+  const unmarked = async () => (await encodeCover(await png(50, 50), "SQUARE", "upload")).data;
+  const TERM = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
+
+  it("adds the mark without touching the picture", async () => {
+    const before = await unmarked();
+    const after = withAiGeneratedMark(before)!;
+    expect((await sharp(after).metadata()).xmp?.toString("utf8")).toContain(TERM);
+    expect(await sharp(after).raw().toBuffer()).toEqual(await sharp(before).raw().toBuffer());
+    // Everything after the start of the file is still there, unchanged.
+    expect(after.subarray(after.length - before.length + 20)).toEqual(before.subarray(20));
+  });
+
+  it("keeps a JFIF header first, where a file has one", async () => {
+    const plain = await unmarked();
+    const header = Buffer.from("ffe000104a46494600010100000100010000", "hex");
+    const jfif = Buffer.concat([plain.subarray(0, 2), header, plain.subarray(2)]);
+    const marked = withAiGeneratedMark(jfif)!;
+    expect(marked.subarray(2, 20)).toEqual(header);
+    expect((await sharp(marked).metadata()).xmp?.toString("utf8")).toContain(TERM);
+    expect(await sharp(marked).raw().toBuffer()).toEqual(await sharp(jfif).raw().toBuffer());
+  });
+
+  it("leaves a marked one, and what isn't a JPEG, as it is", async () => {
+    expect(withAiGeneratedMark((await encodeCover(await png(50, 50), "SQUARE", "generated")).data)).toBeNull();
+    expect(withAiGeneratedMark(withAiGeneratedMark(await unmarked())!)).toBeNull();
+    expect(withAiGeneratedMark(await png(5, 5))).toBeNull();
+    expect(withAiGeneratedMark(Buffer.alloc(0))).toBeNull();
+  });
+
+  it("goes over the generated covers only, and writes only the unmarked ones", async () => {
+    const stored: Record<string, Buffer> = {
+      old: await unmarked(),
+      new: (await encodeCover(await png(50, 50), "SQUARE", "generated")).data,
+    };
+    findMany.mockResolvedValue([{ id: "old" }, { id: "gone" }, { id: "new" }]);
+    findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
+      stored[where.id] ? { data: new Uint8Array(stored[where.id]!), contentType: "image/jpeg" } : null
+    );
+    updateMany.mockResolvedValue({ count: 1 });
+    expect(await markStoredGeneratedCovers()).toBe(1);
+    expect(findMany).toHaveBeenCalledWith({ where: { source: "generated" }, select: { id: true } });
+    expect(updateMany).toHaveBeenCalledTimes(1);
+    const write = updateMany.mock.calls[0]![0];
+    expect(write.where).toEqual({ id: "old" });
+    expect(Buffer.from(write.data.data)).toEqual(withAiGeneratedMark(stored.old!));
   });
 });
 

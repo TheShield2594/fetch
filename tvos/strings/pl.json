@@ -547,5 +547,18 @@
   "Show its tab at the top of the screen.": "Pokaż jego kartę u góry ekranu.",
   "Live now": "Teraz na żywo",
   "Emerald": "Szmaragd",
-  "Amber": "Bursztyn"
+  "Amber": "Bursztyn",
+  "Badge packs": "Pakiety odznak",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Pakiety dodają do źródeł odznaki z obrazkami, np. Dolby Vision lub Remux. Używany jest jeden pakiet naraz.",
+  "Use this pack": "Używaj tego pakietu",
+  "Update this pack": "Zaktualizuj ten pakiet",
+  "Custom badges": "Własne odznaki",
+  "Pasted pack %@": "Wklejony pakiet %@",
+  "This badge pack is too large to sync.": "Ten pakiet odznak jest zbyt duży, aby go zsynchronizować.",
+  "Couldn’t read a badge pack at that address.": "Nie udało się odczytać pakietu odznak pod tym adresem.",
+  "No badge packs yet.": "Nie ma jeszcze pakietów odznak.",
+  "Badge pack address": "Adres pakietu odznak",
+  "You can add up to 3 badge packs.": "Możesz dodać maksymalnie 3 pakiety odznak.",
+  "The address must start with http:// or https://.": "Adres musi zaczynać się od http:// lub https://.",
+  "This pack has no pictures.": "Ten pakiet nie ma obrazków."
 }

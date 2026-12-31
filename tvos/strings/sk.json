@@ -547,5 +547,18 @@
   "Show its tab at the top of the screen.": "Zobraziť jeho kartu v hornej časti obrazovky.",
   "Live now": "Práve naživo",
   "Emerald": "Smaragdová",
-  "Amber": "Jantárová"
+  "Amber": "Jantárová",
+  "Badge packs": "Balíčky odznakov",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Balíčky pridávajú k zdrojom obrázkové odznaky, napríklad Dolby Vision alebo Remux. Naraz sa používa jeden balíček.",
+  "Use this pack": "Použiť tento balíček",
+  "Update this pack": "Aktualizovať tento balíček",
+  "Custom badges": "Vlastné odznaky",
+  "Pasted pack %@": "Vložený balíček %@",
+  "This badge pack is too large to sync.": "Tento balíček odznakov je príliš veľký na synchronizáciu.",
+  "Couldn’t read a badge pack at that address.": "Na tejto adrese sa nepodarilo načítať balíček odznakov.",
+  "No badge packs yet.": "Zatiaľ žiadne balíčky odznakov.",
+  "Badge pack address": "Adresa balíčka odznakov",
+  "You can add up to 3 badge packs.": "Môžete pridať najviac 3 balíčky odznakov.",
+  "The address must start with http:// or https://.": "Adresa musí začínať http:// alebo https://.",
+  "This pack has no pictures.": "Tento balíček nemá žiadne obrázky."
 }

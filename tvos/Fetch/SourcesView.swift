@@ -521,7 +521,7 @@ private struct SourceBadges: View {
     }
 }
 
-private struct BadgeImage: View {
+struct BadgeImage: View {
     let badge: BadgeSummary
 
     var body: some View {

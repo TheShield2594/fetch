@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "A lapjának megjelenítése a képernyő tetején.",
   "Live now": "Most élőben",
   "Emerald": "Smaragd",
-  "Amber": "Borostyán"
+  "Amber": "Borostyán",
+  "Badge packs": "Jelvénycsomagok",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "A jelvénycsomagok képes jelvényeket adnak a forrásokhoz, például Dolby Vision vagy Remux. Egyszerre egy csomag van használatban.",
+  "Use this pack": "Csomag használata",
+  "Update this pack": "Csomag frissítése",
+  "Custom badges": "Egyéni jelvények",
+  "Pasted pack %@": "Beillesztett csomag %@",
+  "This badge pack is too large to sync.": "Ez a jelvénycsomag túl nagy a szinkronizáláshoz.",
+  "Couldn’t read a badge pack at that address.": "Ezen a címen nem sikerült jelvénycsomagot beolvasni.",
+  "No badge packs yet.": "Még nincsenek jelvénycsomagok.",
+  "Badge pack address": "A jelvénycsomag címe",
+  "You can add up to 3 badge packs.": "Legfeljebb 3 jelvénycsomagot adhatsz hozzá.",
+  "The address must start with http:// or https://.": "A címnek http:// vagy https:// előtaggal kell kezdődnie.",
+  "This pack has no pictures.": "Ebben a csomagban nincsenek képek."
 }

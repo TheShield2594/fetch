@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Toon het tabblad boven aan het scherm.",
   "Live now": "Nu live",
   "Emerald": "Smaragd",
-  "Amber": "Amber"
+  "Amber": "Amber",
+  "Badge packs": "Labelpakketten",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "Labelpakketten voegen labels met een afbeelding toe aan je bronnen, zoals Dolby Vision of Remux. Er wordt één pakket tegelijk gebruikt.",
+  "Use this pack": "Dit pakket gebruiken",
+  "Update this pack": "Dit pakket bijwerken",
+  "Custom badges": "Eigen labels",
+  "Pasted pack %@": "Geplakt pakket %@",
+  "This badge pack is too large to sync.": "Dit labelpakket is te groot om te synchroniseren.",
+  "Couldn’t read a badge pack at that address.": "Op dat adres kon geen labelpakket worden gelezen.",
+  "No badge packs yet.": "Nog geen labelpakketten.",
+  "Badge pack address": "Adres van het labelpakket",
+  "You can add up to 3 badge packs.": "Je kunt maximaal 3 labelpakketten toevoegen.",
+  "The address must start with http:// or https://.": "Het adres moet beginnen met http:// of https://.",
+  "This pack has no pictures.": "Dit pakket heeft geen afbeeldingen."
 }

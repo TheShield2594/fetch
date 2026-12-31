@@ -561,5 +561,18 @@
   "Show its tab at the top of the screen.": "إظهار علامة تبويبه أعلى الشاشة.",
   "Live now": "مباشر الآن",
   "Emerald": "الزمردي",
-  "Amber": "الكهرماني"
+  "Amber": "الكهرماني",
+  "Badge packs": "حزم الشارات",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "تضيف حزم الشارات شارات مصوّرة إلى مصادرك، مثل Dolby Vision أو Remux. تُستخدم حزمة واحدة في كل مرة.",
+  "Use this pack": "استخدام هذه الحزمة",
+  "Update this pack": "تحديث هذه الحزمة",
+  "Custom badges": "شارات مخصصة",
+  "Pasted pack %@": "حزمة ملصقة %@",
+  "This badge pack is too large to sync.": "حزمة الشارات هذه أكبر من أن تُزامَن.",
+  "Couldn’t read a badge pack at that address.": "تعذّرت قراءة حزمة شارات من هذا العنوان.",
+  "No badge packs yet.": "لا توجد حزم شارات بعد.",
+  "Badge pack address": "عنوان حزمة الشارات",
+  "You can add up to 3 badge packs.": "يمكنك إضافة حتى 3 حزم شارات.",
+  "The address must start with http:// or https://.": "يجب أن يبدأ العنوان بـ http:// أو https://.",
+  "This pack has no pictures.": "لا تحتوي هذه الحزمة على صور."
 }

@@ -526,5 +526,18 @@
   "Show its tab at the top of the screen.": "画面上部にタブを表示します。",
   "Live now": "現在ライブ配信中",
   "Emerald": "エメラルド",
-  "Amber": "アンバー"
+  "Amber": "アンバー",
+  "Badge packs": "バッジパック",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "バッジパックは、Dolby VisionやRemuxなどの画像バッジをソースに追加します。一度に使用できるパックは1つです。",
+  "Use this pack": "このパックを使用",
+  "Update this pack": "このパックを更新",
+  "Custom badges": "カスタムバッジ",
+  "Pasted pack %@": "貼り付けたパック %@",
+  "This badge pack is too large to sync.": "このバッジパックは大きすぎて同期できません。",
+  "Couldn’t read a badge pack at that address.": "そのアドレスのバッジパックを読み込めませんでした。",
+  "No badge packs yet.": "バッジパックはまだありません。",
+  "Badge pack address": "バッジパックのアドレス",
+  "You can add up to 3 badge packs.": "バッジパックは3個まで追加できます。",
+  "The address must start with http:// or https://.": "アドレスは http:// または https:// で始まる必要があります。",
+  "This pack has no pictures.": "このパックには画像がありません。"
 }

@@ -15,6 +15,8 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 ### Changed
 
 - **Discover, Lists and TV open sooner on a slow phone.** Each page is a few larger files instead of up to twenty-two small ones, and the Shelf's code no longer downloads before every other page.
+- **The Shelf shows what you're watching before your library has loaded.** On a first visit over a slow connection it used to stay blank until every title had arrived.
+- **Older AI-made covers carry the "made by AI" mark too.** The server adds it to the ones it already keeps, without changing the picture.
 - **Discover draws its lead before the rows under it.** The rows' posters used to load first and hold up the lead's picture.
 - **A library of up to 240 titles draws faster.** The Shelf draws the rows near the screen first and the rest a moment later.
 - **Very long, thin pictures are refused as Home folder covers.** The page asks for a crop first.

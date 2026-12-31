@@ -533,5 +533,18 @@
   "Show its tab at the top of the screen.": "Mostra il suo pannello nella parte superiore dello schermo.",
   "Live now": "Ora in diretta",
   "Emerald": "Smeraldo",
-  "Amber": "Ambra"
+  "Amber": "Ambra",
+  "Badge packs": "Pacchetti di badge",
+  "Badge packs add picture badges to your sources, like Dolby Vision or Remux. One pack is used at a time.": "I pacchetti di badge aggiungono badge con immagini alle tue sorgenti, come Dolby Vision o Remux. Si usa un pacchetto alla volta.",
+  "Use this pack": "Usa questo pacchetto",
+  "Update this pack": "Aggiorna questo pacchetto",
+  "Custom badges": "Badge personalizzati",
+  "Pasted pack %@": "Pacchetto incollato %@",
+  "This badge pack is too large to sync.": "Questo pacchetto di badge è troppo grande per essere sincronizzato.",
+  "Couldn’t read a badge pack at that address.": "Impossibile leggere un pacchetto di badge a quell’indirizzo.",
+  "No badge packs yet.": "Ancora nessun pacchetto di badge.",
+  "Badge pack address": "Indirizzo del pacchetto di badge",
+  "You can add up to 3 badge packs.": "Puoi aggiungere fino a 3 pacchetti di badge.",
+  "The address must start with http:// or https://.": "L’indirizzo deve iniziare con http:// o https://.",
+  "This pack has no pictures.": "Questo pacchetto non ha immagini."
 }

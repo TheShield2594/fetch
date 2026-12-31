@@ -178,6 +178,11 @@ def unescape_kotlin(body):
     return re.sub(r"\\(u[0-9a-fA-F]{4}|.)", replace, body)
 
 
+def without_comments(source):
+    """[source] less its // comments; the // of an address in a literal ("http://") stays."""
+    return re.sub(r'("(?:[^"\\\n]|\\.)*")|//[^\n]*', lambda match: match.group(1) or "", source)
+
+
 def literals_in(directory, extension, unescape):
     """Every plain string literal with a word in it in the [extension] files under [directory]."""
     found = set()
@@ -186,7 +191,7 @@ def literals_in(directory, extension, unescape):
             source = f.read()
         # Multi-line and raw literals and comments aren't UI text here.
         source = re.sub(r'"""[\s\S]*?"""', "", source)
-        source = re.sub(r"(?m)//.*$", "", source)
+        source = without_comments(source)
         for match in SWIFT_LITERAL.finditer(source):
             text = unescape(match.group(1))
             if text and re.search(r"[A-Za-z]{2}", text):
@@ -214,7 +219,7 @@ def count_keys(directory=SWIFT):
     found = set()
     for path in sorted(glob.glob(os.path.join(directory, "**", "*.swift"), recursive=True)):
         with open(path, encoding="utf-8") as f:
-            source = re.sub(r"(?m)//.*$", "", f.read())
+            source = without_comments(f.read())
         for match in COUNT_CALL.finditer(source):
             text = unescape_swift(match.group(1))
             if text:

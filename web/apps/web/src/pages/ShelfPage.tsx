@@ -225,14 +225,21 @@ function ShelfSkeleton() {
           ))}
         </div>
       </div>
-      <div aria-hidden="true">
-        <div className="skeleton mb-3 h-6 w-24 rounded" />
-        <PosterGrid density="library">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <PosterCardSkeleton key={i} />
-          ))}
-        </PosterGrid>
-      </div>
+      <LibraryGhost />
+    </div>
+  );
+}
+
+/** The library's heading and grid, not there yet. */
+function LibraryGhost() {
+  return (
+    <div aria-hidden="true">
+      <div className="skeleton mb-3 h-6 w-24 rounded" />
+      <PosterGrid density="library">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <PosterCardSkeleton key={i} />
+        ))}
+      </PosterGrid>
     </div>
   );
 }
@@ -390,11 +397,12 @@ export function ShelfPage() {
   const [watchedTitles, setWatchedTitles] = useCachedState<string[]>(WATCHED_TITLES_CACHE_KEY, []);
   const [calendar, setCalendar] = useCachedState<CalendarEntry[]>(CALENDAR_CACHE_KEY, []);
 
-  const [loading, setLoading] = useState(!itemsMeta.hadCachedValue);
+  const hadLibrary = itemsMeta.hadCachedValue;
+  const [loading, setLoading] = useState(!hadLibrary);
   const [error, setError] = useState<string | null>(null);
   // Whether there is a real answer on screen — from this load or the cache.
   // Before a load has succeeded, an empty shelf is not an answer, it is a guess.
-  const [loaded, setLoaded] = useState(itemsMeta.hadCachedValue);
+  const [loaded, setLoaded] = useState(hadLibrary);
   const [playbackBusyId, setPlaybackBusyId] = useState<string | null>(null);
   const loadAbortRef = useRef<AbortController | null>(null);
 
@@ -404,6 +412,10 @@ export function ShelfPage() {
   // Counts the watch-state changes made here, so a full load that began before
   // one doesn't put its older answer back over it.
   const watchWrites = useRef(0);
+  // Whether anything is on the page yet, from the cache or a load.
+  const shown = useRef(hadLibrary);
+  // Whether a whole load has been put on the page, now or in the cache.
+  const hadLoad = useRef(hadLibrary);
   const load = useCallback(async () => {
     loadAbortRef.current?.abort();
     const controller = new AbortController();
@@ -428,13 +440,30 @@ export function ShelfPage() {
           failed.push(key);
           return fallback;
         });
-      const [lists, library, progressRes, checkinRes, historyRes, playbackRes, watchedRes] = await Promise.all([
-        api.getLists(signal),
-        getLibrary(signal),
+      const upNextKeys: AnyCacheKey[] = [PROGRESS_CACHE_KEY, CHECKIN_CACHE_KEY, PLAYBACK_CACHE_KEY];
+      const upNext = Promise.all([
         optional(PROGRESS_CACHE_KEY, api.getSeriesProgress(signal), [] as SeriesProgress[]),
         optional(CHECKIN_CACHE_KEY, api.getCheckin(signal), { checkin: null }),
-        optional(LAST_EVENT_CACHE_KEY, api.getWatchHistory(1, 0, { signal }), [] as WatchEvent[]),
         optional(PLAYBACK_CACHE_KEY, api.getPlayback(signal), { playback: [] as PlaybackProgress[] }),
+      ]);
+      // On an empty page Up next is drawn as soon as its own three questions
+      // are answered, all of them, rather than after the library (#1735). Over
+      // anything already shown it waits for the rest, as it does when one failed.
+      if (!shown.current) {
+        void upNext.then(([progressRes, checkinRes, playbackRes]) => {
+          if (loadAbortRef.current !== controller || signal.aborted) return;
+          if (failed.some((key) => upNextKeys.includes(key)) || watchWrites.current !== writesBefore) return;
+          shown.current = true;
+          setProgress(progressRes ?? []);
+          setCheckin(checkinRes.checkin);
+          setPlayback(playbackRes.playback ?? []);
+        });
+      }
+      const [lists, library, [progressRes, checkinRes, playbackRes], historyRes, watchedRes] = await Promise.all([
+        api.getLists(signal),
+        getLibrary(signal),
+        upNext,
+        optional(LAST_EVENT_CACHE_KEY, api.getWatchHistory(1, 0, { signal }), [] as WatchEvent[]),
         // The watched marks. A failure costs the marks, not the page, and
         // isn't written as an answer (see WATCHED_TITLES_CACHE_KEY).
         api.getWatchedTitles(signal).catch(() => null),
@@ -455,6 +484,10 @@ export function ShelfPage() {
         setLastEvent(historyRes[0] ?? null);
         setPlayback(playbackRes.playback ?? []);
         if (watchedRes) setWatchedTitles([...watchedRes.movies, ...watchedRes.series]);
+      } else if (!hadLoad.current && watchedRes) {
+        // Something in an early Up next was marked or dismissed: there are no
+        // marks yet for this to be older than, but for what was just marked.
+        setWatchedTitles((prev) => [...new Set([...prev, ...watchedRes.movies, ...watchedRes.series])]);
       }
       // The setters wrote the stand-ins through; drop those entries so the keys
       // read as missing. What is on screen stays — an empty read is ignored by
@@ -464,6 +497,8 @@ export function ShelfPage() {
         if (watchStateHolds || key === SHELF_ITEMS_CACHE_KEY) invalidate(key);
       }
       setLoaded(true);
+      shown.current = true;
+      hadLoad.current = true;
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       if (loadAbortRef.current !== controller) return;
@@ -1089,23 +1124,26 @@ export function ShelfPage() {
    * and the error is a banner above it.
    */
   const failedEmpty = error != null && everything.length === 0;
+  const somethingShown = everything.length > 0;
   const nothingAtAll = !loading && !failedEmpty && everything.length === 0;
 
   /*
    * When the page opens on an empty shelf, "Start your shelf" stays until
    * "Show my shelf". A reload underneath it — after adding from a title's
    * panel, say — would otherwise find one title on the shelf and pull the
-   * starter away mid-pick. Judged once, on the first load that answers: a
-   * shelf emptied later (the last title removed, with an Undo on offer) is
+   * starter away mid-pick. Judged once, on the first load that answers, or
+   * as soon as Up next has something, which can be before it: a shelf emptied
+   * later (the last title removed, with an Undo on offer) is
    * not a first run.
    */
   const [starterHeld, setStarterHeld] = useState(false);
   const starterJudgedRef = useRef(false);
   useEffect(() => {
-    if (!loaded || loading || starterJudgedRef.current) return;
+    if (starterJudgedRef.current) return;
+    if (!somethingShown && (!loaded || loading)) return;
     starterJudgedRef.current = true;
     if (nothingAtAll) setStarterHeld(true);
-  }, [loaded, loading, nothingAtAll]);
+  }, [loaded, loading, nothingAtAll, somethingShown]);
   const showStarter = !failedEmpty && (nothingAtAll || starterHeld);
 
   return (
@@ -1347,230 +1385,239 @@ export function ShelfPage() {
             </section>
           )}
 
-          <section aria-labelledby="shelf-rest">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 id="shelf-rest" className={`${SECTION_TITLE} text-ink`}>
-                Library <span className="meta font-normal text-ink-mute">{rest.length}</span>
-              </h2>
-              {/* Real controls where a label used to look like one: "31 ·
-                  Recently added" read as a sort and wasn't. */}
-              {/* Two full rows on a phone: find it, then narrow and sort it.
-                  Left to wrap by their own widths they took three ragged ones. */}
-              <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-                <label className="relative block max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[52%]">
-                  <span className="sr-only">Filter the library by title</span>
-                  <Search
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-mute"
-                  />
-                  <input
-                    type="search"
-                    value={titleQuery}
-                    onChange={(e) => setTitleQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape" && titleQuery) {
-                        e.stopPropagation();
-                        setTitleQuery("");
-                      }
-                    }}
-                    placeholder="Filter by title"
-                    autoComplete="off"
-                    className="field-control w-full rounded-full sm:w-[11rem] py-1.5 pl-8 pr-3 text-sm placeholder:text-[var(--text-mute)] [@media(pointer:coarse)]:min-h-11 border border-line-field bg-page-0 text-ink"
-                  />
-                </label>
-                <button
-                  type="button"
-                  aria-pressed={unwatchedOnly}
-                  onClick={() => setParam("unwatched", unwatchedOnly ? null : "1")}
-                  className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 border ${
-                    unwatchedOnly ? "border-line-strong bg-accent-500/15 text-accent-text" : "border-line-field bg-page-0 text-ink-dim"
-                  }`}
-                >
-                  Unwatched
-                </button>
-                {lists.length > 1 && (
-                  <SelectField
-                    aria-label="Show one list"
-                    value={listParam ?? ""}
-                    onChange={(e) => setParam("list", e.target.value || null)}
-                    wrapperClassName="max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[34%]"
-                    className="w-full rounded-full py-1.5 pl-3 pr-7 text-sm text-ink-dim sm:w-auto sm:pr-8 sm:max-w-[11rem]"
+          {/* Up next can be here before the library has answered. */}
+          {!loaded && !error && (
+            <div role="status" aria-busy="true">
+              <span className="sr-only">Loading your library…</span>
+              <LibraryGhost />
+            </div>
+          )}
+          {loaded && (
+            <section aria-labelledby="shelf-rest">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <h2 id="shelf-rest" className={`${SECTION_TITLE} text-ink`}>
+                  Library <span className="meta font-normal text-ink-mute">{rest.length}</span>
+                </h2>
+                {/* Real controls where a label used to look like one: "31 ·
+                    Recently added" read as a sort and wasn't. */}
+                {/* Two full rows on a phone: find it, then narrow and sort it.
+                    Left to wrap by their own widths they took three ragged ones. */}
+                <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+                  <label className="relative block max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[52%]">
+                    <span className="sr-only">Filter the library by title</span>
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-mute"
+                    />
+                    <input
+                      type="search"
+                      value={titleQuery}
+                      onChange={(e) => setTitleQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape" && titleQuery) {
+                          e.stopPropagation();
+                          setTitleQuery("");
+                        }
+                      }}
+                      placeholder="Filter by title"
+                      autoComplete="off"
+                      className="field-control w-full rounded-full sm:w-[11rem] py-1.5 pl-8 pr-3 text-sm placeholder:text-[var(--text-mute)] [@media(pointer:coarse)]:min-h-11 border border-line-field bg-page-0 text-ink"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    aria-pressed={unwatchedOnly}
+                    onClick={() => setParam("unwatched", unwatchedOnly ? null : "1")}
+                    className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 border ${
+                      unwatchedOnly ? "border-line-strong bg-accent-500/15 text-accent-text" : "border-line-field bg-page-0 text-ink-dim"
+                    }`}
                   >
-                    <option value="">All saved titles</option>
-                    {/* Smart lists aren't part of the library (#1277). */}
-                    {lists.filter((list) => list.kind !== "smart").map((list) => (
-                      <option key={list.id} value={list.id}>
-                        {list.name}
+                    Unwatched
+                  </button>
+                  {lists.length > 1 && (
+                    <SelectField
+                      aria-label="Show one list"
+                      value={listParam ?? ""}
+                      onChange={(e) => setParam("list", e.target.value || null)}
+                      wrapperClassName="max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[34%]"
+                      className="w-full rounded-full py-1.5 pl-3 pr-7 text-sm text-ink-dim sm:w-auto sm:pr-8 sm:max-w-[11rem]"
+                    >
+                      <option value="">All saved titles</option>
+                      {/* Smart lists aren't part of the library (#1277). */}
+                      {lists.filter((list) => list.kind !== "smart").map((list) => (
+                        <option key={list.id} value={list.id}>
+                          {list.name}
+                        </option>
+                      ))}
+                    </SelectField>
+                  )}
+                  {tagParam && (
+                    <Suspense fallback={null}>
+                      <ShelfTagChip tagId={tagParam} onTagged={setTagged} />
+                    </Suspense>
+                  )}
+                  {(selecting || rest.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => (selecting ? endSelecting() : setSelecting(true))}
+                      aria-pressed={selecting}
+                      aria-label="Select"
+                      title="Select"
+                      className={`tap-target flex h-9 w-9 flex-none items-center justify-center rounded-full border border-line-strong max-sm:order-last transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] ${
+                        selecting ? "bg-accent-500/15 text-accent-text" : "text-ink-dim"
+                      }`}
+                    >
+                      <CheckSquare className="h-4 w-4" />
+                    </button>
+                  )}
+                  <SelectField
+                    aria-label="Sort the library"
+                    value={sort}
+                    onChange={(e) => setParam("sort", e.target.value === "added" ? null : e.target.value)}
+                    wrapperClassName="max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[34%]"
+                    className="w-full rounded-full py-1.5 pl-3 pr-7 text-sm text-ink-dim sm:w-auto sm:pr-8"
+                  >
+                    {SHELF_SORTS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
                       </option>
                     ))}
                   </SelectField>
-                )}
-                {tagParam && (
-                  <Suspense fallback={null}>
-                    <ShelfTagChip tagId={tagParam} onTagged={setTagged} />
-                  </Suspense>
-                )}
-                {(selecting || rest.length > 0) && (
-                  <button
-                    type="button"
-                    onClick={() => (selecting ? endSelecting() : setSelecting(true))}
-                    aria-pressed={selecting}
-                    aria-label="Select"
-                    title="Select"
-                    className={`tap-target flex h-9 w-9 flex-none items-center justify-center rounded-full border border-line-strong max-sm:order-last transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] ${
-                      selecting ? "bg-accent-500/15 text-accent-text" : "text-ink-dim"
-                    }`}
-                  >
-                    <CheckSquare className="h-4 w-4" />
-                  </button>
-                )}
-                <SelectField
-                  aria-label="Sort the library"
-                  value={sort}
-                  onChange={(e) => setParam("sort", e.target.value === "added" ? null : e.target.value)}
-                  wrapperClassName="max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[34%]"
-                  className="w-full rounded-full py-1.5 pl-3 pr-7 text-sm text-ink-dim sm:w-auto sm:pr-8"
-                >
-                  {SHELF_SORTS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </SelectField>
+                </div>
               </div>
-            </div>
 
-            {genre && (
-              <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-ink-dim">
-                <span
-                  className="rounded-full px-3 py-1 text-xs font-medium border border-line bg-surface-strong text-ink"
-                >
-                  {genre}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSearchParams(
-                      (prev) => {
-                        const params = new URLSearchParams(prev);
-                        params.delete("genre");
-                        return params;
-                      },
-                      { replace: true }
-                    )
-                  }
-                  className="font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                >
-                  Show every genre
-                </button>
-              </p>
-            )}
-
-            {rest.length === 0 ? (
-              // Until the tag's titles are known, an empty grid says nothing
-              // about the library; the chip says it if they can't be loaded.
-              tagParam && tagged?.id !== tagParam ? null : watchedHidden > 0 ? (
-                <p role="status" className="py-10 text-center text-sm text-ink-mute">
-                  You’ve watched everything here.{" "}
+              {genre && (
+                <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-ink-dim">
+                  <span
+                    className="rounded-full px-3 py-1 text-xs font-medium border border-line bg-surface-strong text-ink"
+                  >
+                    {genre}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setParam("unwatched", null)}
+                    onClick={() =>
+                      setSearchParams(
+                        (prev) => {
+                          const params = new URLSearchParams(prev);
+                          params.delete("genre");
+                          return params;
+                        },
+                        { replace: true }
+                      )
+                    }
                     className="font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
-                    Show watched titles too
+                    Show every genre
                   </button>
                 </p>
-              ) : titleNeedle ? (
-                <p role="status" className="py-10 text-center text-sm text-ink-mute">
-                  Nothing in the library called “{titleQuery.trim()}”.{" "}
-                  <Link
-                    to={`/search?q=${encodeURIComponent(titleQuery.trim())}`}
-                    className="font-medium text-accent-text underline-offset-2 hover:underline"
-                  >
-                    Search for it
-                  </Link>
-                </p>
-              ) : genre ? (
-                <p className="py-10 text-center text-sm text-ink-mute">
-                  Nothing on the shelf in {genre}.
-                  {/* Search browses its own genres: a show's "Sci-Fi & Fantasy" as Sci-Fi, "Soap" not at all (#1101). */}
-                  {searchGenre && (
-                    <>
-                      {" "}
-                      <Link
-                        to={`/search?genre=${encodeURIComponent(searchGenre)}`}
-                        className="font-medium text-accent-text underline-offset-2 hover:underline"
-                      >
-                        Browse {searchGenre} in Search
-                      </Link>
-                    </>
-                  )}
-                </p>
+              )}
+
+              {rest.length === 0 ? (
+                // Until the tag's titles are known, an empty grid says nothing
+                // about the library; the chip says it if they can't be loaded.
+                tagParam && tagged?.id !== tagParam ? null : watchedHidden > 0 ? (
+                  <p role="status" className="py-10 text-center text-sm text-ink-mute">
+                    You’ve watched everything here.{" "}
+                    <button
+                      type="button"
+                      onClick={() => setParam("unwatched", null)}
+                      className="font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    >
+                      Show watched titles too
+                    </button>
+                  </p>
+                ) : titleNeedle ? (
+                  <p role="status" className="py-10 text-center text-sm text-ink-mute">
+                    Nothing in the library called “{titleQuery.trim()}”.{" "}
+                    <Link
+                      to={`/search?q=${encodeURIComponent(titleQuery.trim())}`}
+                      className="font-medium text-accent-text underline-offset-2 hover:underline"
+                    >
+                      Search for it
+                    </Link>
+                  </p>
+                ) : genre ? (
+                  <p className="py-10 text-center text-sm text-ink-mute">
+                    Nothing on the shelf in {genre}.
+                    {/* Search browses its own genres: a show's "Sci-Fi & Fantasy" as Sci-Fi, "Soap" not at all (#1101). */}
+                    {searchGenre && (
+                      <>
+                        {" "}
+                        <Link
+                          to={`/search?genre=${encodeURIComponent(searchGenre)}`}
+                          className="font-medium text-accent-text underline-offset-2 hover:underline"
+                        >
+                          Browse {searchGenre} in Search
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                ) : (
+                  <p className="py-10 text-center text-sm text-ink-mute">
+                    {listParam ? "Nothing in this list under this filter." : "Nothing else under this filter."}
+                  </p>
+                )
               ) : (
-                <p className="py-10 text-center text-sm text-ink-mute">
-                  {listParam ? "Nothing in this list under this filter." : "Nothing else under this filter."}
-                </p>
-              )
-            ) : (
-              /* Three across on a phone rather than two. A poster is
-                 recognisable well below the width two-up gives it, and three is
-                 what turns the grid into a *library* — you see a shelf of them
-                 at once instead of a stack you scroll through a pair at a
-                 time. */
-              <PosterGrid
-                density="library"
-                gridRef={windowed.gridRef}
-                style={windowed.style}
-                // The first time the grid is drawn this visit, only: a grid
-                // emptied by a filter and filled again just appears.
-                stagger={!libraryDrawn}
-                onStaggerEnd={() => setLibraryDrawn(true)}
-              >
-                {visibleRest.map((entry, index) => (
-                  <ShelfCell
-                    key={entry.key}
-                    entry={entry}
-                    eager={windowed.start + index < 7}
-                    myRating={sort === "rating" ? (ratings?.get(entry.key) ?? null) : null}
-                    watched={!!entry.item && watchedSet.has(entry.item.imdbId)}
-                    // On one list's own view, saying it is in that list is
-                    // only the obvious.
-                    inLists={
-                      listParam
-                        ? []
-                        : entry.lists.map((id) => listNames.get(id)).filter((name): name is string => !!name)
-                    }
-                    ruler={rulers.get(entry.key) ?? null}
-                    actions={cardActions(entry)}
-                    onOpen={() => openEntry(entry)}
-                    selection={
-                      selecting
-                        ? { selected: selected.has(entry.key), onToggle: () => toggleSelected(entry.key) }
-                        : undefined
-                    }
+                /* Three across on a phone rather than two. A poster is
+                   recognisable well below the width two-up gives it, and three is
+                   what turns the grid into a *library* — you see a shelf of them
+                   at once instead of a stack you scroll through a pair at a
+                   time. */
+                <PosterGrid
+                  density="library"
+                  gridRef={windowed.gridRef}
+                  style={windowed.style}
+                  // The first time the grid is drawn this visit, only: a grid
+                  // emptied by a filter and filled again just appears.
+                  stagger={!libraryDrawn}
+                  onStaggerEnd={() => setLibraryDrawn(true)}
+                >
+                  {visibleRest.map((entry, index) => (
+                    <ShelfCell
+                      key={entry.key}
+                      entry={entry}
+                      eager={windowed.start + index < 7}
+                      myRating={sort === "rating" ? (ratings?.get(entry.key) ?? null) : null}
+                      watched={!!entry.item && watchedSet.has(entry.item.imdbId)}
+                      // On one list's own view, saying it is in that list is
+                      // only the obvious.
+                      inLists={
+                        listParam
+                          ? []
+                          : entry.lists.map((id) => listNames.get(id)).filter((name): name is string => !!name)
+                      }
+                      ruler={rulers.get(entry.key) ?? null}
+                      actions={cardActions(entry)}
+                      onOpen={() => openEntry(entry)}
+                      selection={
+                        selecting
+                          ? { selected: selected.has(entry.key), onToggle: () => toggleSelected(entry.key) }
+                          : undefined
+                      }
+                    />
+                  ))}
+                </PosterGrid>
+              )}
+              {selecting && (
+                <Suspense fallback={null}>
+                  <ShelfSelectionToolbar
+                    shown={rest}
+                    selected={selected}
+                    onSelect={setSelected}
+                    onDone={endSelecting}
+                    lists={lists}
+                    watchlist={watchlistList}
+                    rows={items}
+                    onChanged={() => void load()}
+                    onWatched={(titles) => {
+                      for (const title of titles) addWatched(title.imdbId);
+                      if (titles.some((title) => title.type === "series")) void refreshProgress();
+                    }}
                   />
-                ))}
-              </PosterGrid>
-            )}
-            {selecting && (
-              <Suspense fallback={null}>
-                <ShelfSelectionToolbar
-                  shown={rest}
-                  selected={selected}
-                  onSelect={setSelected}
-                  onDone={endSelecting}
-                  lists={lists}
-                  watchlist={watchlistList}
-                  rows={items}
-                  onChanged={() => void load()}
-                  onWatched={(titles) => {
-                    for (const title of titles) addWatched(title.imdbId);
-                    if (titles.some((title) => title.type === "series")) void refreshProgress();
-                  }}
-                />
-              </Suspense>
-            )}
-          </section>
+                </Suspense>
+              )}
+            </section>
+          )}
         </div>
       )}
       {markDialog}

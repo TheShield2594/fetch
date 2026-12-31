@@ -30,14 +30,15 @@ export const devicesApi = {
     return request<{ devices: Device[]; minTvApp?: string | undefined }>("/devices");
   },
   /**
-   * `shortCode`: the person says the device shows eight characters and no more,
+   * Takes the account's password: the device stays signed in after this browser
+   * doesn't. `shortCode`: the person says the device shows eight characters and no more,
    * as one from before the last four were added does. `acceptAddress`, when it
    * comes back, is what the device now shows and asks to be accepted.
    */
-  confirmPairing(code: string, name?: string, shortCode = false) {
+  confirmPairing({ code, name, currentPassword, shortCode }: { code: string; name?: string | undefined; currentPassword: string; shortCode?: boolean }) {
     return request<{ deviceName: string; acceptAddress?: string }>("/devices/pair/confirm", {
       method: "POST",
-      body: JSON.stringify({ code, ...(name ? { name } : {}), ...(shortCode ? { shortCode } : {}), ...pairingAddresses() }),
+      body: JSON.stringify({ code, currentPassword, ...(name ? { name } : {}), ...(shortCode ? { shortCode } : {}), ...pairingAddresses() }),
     });
   },
   renameDevice(deviceId: string, name: string) {

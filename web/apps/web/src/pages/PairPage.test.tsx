@@ -22,9 +22,10 @@ describe("PairPage", () => {
     );
 
     expect(screen.getByLabelText("Code on the device")).toHaveValue("WXYZ-2345");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.click(screen.getByRole("button", { name: "Sign in device" }));
 
-    await waitFor(() => expect(api.confirmPairing).toHaveBeenCalledWith("WXYZ-2345", undefined));
+    await waitFor(() => expect(api.confirmPairing).toHaveBeenCalledWith({ code: "WXYZ-2345", name: undefined, currentPassword: "my-password" }));
     expect(await screen.findByText("TV is signed in.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to TV" })).toHaveAttribute("href", "/tv");
     expect(screen.getByRole("link", { name: "Set it up step by step" })).toHaveAttribute("href", "/tv/setup?step=pair");
@@ -41,9 +42,10 @@ describe("PairPage", () => {
 
     // The link brings the hub's eight; the TV's own four are typed.
     await user.type(screen.getByLabelText("Code on the device"), "jkmn");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.click(screen.getByRole("button", { name: "Sign in device" }));
 
-    await waitFor(() => expect(api.confirmPairing).toHaveBeenCalledWith("WXYZ-2345-JKMN", undefined));
+    await waitFor(() => expect(api.confirmPairing).toHaveBeenCalledWith({ code: "WXYZ-2345-JKMN", name: undefined, currentPassword: "my-password" }));
     expect(await screen.findByText("The code is confirmed.")).toBeInTheDocument();
     expect(screen.getByText("https://fetch.example/api")).toBeInTheDocument();
     expect(screen.queryByText("Den TV is signed in.")).not.toBeInTheDocument();
@@ -82,7 +84,8 @@ describe("PairPage", () => {
     // be squeezed to nothing beside it.
     expect(screen.getByLabelText("Code on the device").className).not.toMatch(/max-w-/);
     expect(screen.getByLabelText(/^Name/i)).toHaveClass("w-full");
-    expect(screen.getByLabelText(/^Name/i).closest("label")).toHaveClass("sm:min-w-[12rem]");
+    expect(screen.getByLabelText(/^Name/i).closest("label")).toHaveClass("sm:min-w-[10rem]");
+    expect(screen.getByLabelText("Your password").closest("label")).toHaveClass("sm:min-w-[10rem]");
     expect(screen.getByRole("button", { name: "Sign in device" })).toHaveClass("w-full", "sm:w-auto");
   });
 });

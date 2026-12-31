@@ -120,7 +120,7 @@ always prefers over a cookie), that can be revoked on its own:
 2. The TV shows a short code, plus a QR code for the website's `/pair` page. The
    QR code is built from the website address that worked, falling back to the
    API's `FETCH_WEB_PUBLIC`. Signed in on the website, you scan it, or type the
-   code on the TV page.
+   code on the TV page, with your password.
 3. The API issues that TV its own token, listed and revocable on the website. A
    revoked TV gets a bearer 401 on its next request and says it was signed out.
 

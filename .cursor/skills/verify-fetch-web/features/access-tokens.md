@@ -22,7 +22,7 @@ Preconditions:
 
 - Seeded run, `web.cjs <RUN> signin` done. `node $F/scripts/web.cjs <RUN> run $F/journeys/access-tokens.cjs`.
 
-- **Make.** In region `Access tokens` fill `Name` = `verify token <suffix>`, select `Expires after` = `30 days`, leave checkbox `Read-only: it can look but not change anything` checked, click `Make a token`. Textbox `New access token` holds `fpat_…`; button `Revoke <name>` appears.
+- **Make.** In region `Access tokens` fill `Name` = `verify token <suffix>`, select `Expires after` = `30 days`, leave checkbox `Read-only: it can look but not change anything` checked, fill `Your password` (the button is disabled without it; a wrong one reads `That password is incorrect.`), click `Make a token`. Textbox `New access token` holds `fpat_…`; button `Revoke <name>` appears.
 - **Use, read.** `GET /auth/me` with `Authorization: Bearer <token>` → `200`.
 - **Use, write.** `POST /lists` with the token → `403 {"code":"read_only_token"}`.
 - **Last used.** Reload; the row reads `Read-only · Last used just now · Expires <date>`.

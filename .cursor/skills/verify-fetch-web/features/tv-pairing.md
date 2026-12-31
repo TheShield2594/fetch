@@ -15,8 +15,9 @@ minutes). API: `routes/devices.ts` (`/devices/pair/start|confirm|poll`,
 ## Sub-features
 
 - **/pair** (heading "Sign in a TV"): textbox "Code on the device" (upper-cases
-  and puts the dash back as you type), "Name (optional)", button "Sign in
-  device". Too short gives "The code has 12 characters (8 on some devices); this
+  and puts the dash back as you type), "Name (optional)", "Your password",
+  button "Sign in device". No password gives "Type your password."; a wrong one
+  "That password is incorrect.", counted towards the sign-in lockout. Too short gives "The code has 12 characters (8 on some devices); this
   has N.". Signed in gives the status "<name> is signed in." and links "Set it up step by step"
   (`/tv/setup`) and "Go to TV".
 - **A code this server doesn't know** is tried through the pairing hub. From a

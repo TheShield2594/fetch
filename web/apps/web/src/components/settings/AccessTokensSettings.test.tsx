@@ -11,7 +11,7 @@ vi.mock("../../api", async (importOriginal) => {
   };
 });
 
-const { api } = await import("../../api");
+const { api, ApiError } = await import("../../api");
 const getAccessTokens = vi.mocked(api.getAccessTokens);
 const createAccessToken = vi.mocked(api.createAccessToken);
 const revokeAccessToken = vi.mocked(api.revokeAccessToken);
@@ -39,9 +39,10 @@ describe("AccessTokensSettings", () => {
     render(<AccessTokensSettings />);
 
     await user.type(await screen.findByLabelText("Name"), "Home Assistant");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.click(screen.getByRole("button", { name: /make a token/i }));
 
-    expect(createAccessToken).toHaveBeenCalledWith({ name: "Home Assistant", readOnly: true, expiresInDays: 90 });
+    expect(createAccessToken).toHaveBeenCalledWith({ currentPassword: "my-password", name: "Home Assistant", readOnly: true, expiresInDays: 90 });
     expect(await screen.findByLabelText("New access token")).toHaveValue("fpat_secret");
     expect(screen.getByText(/read-only · never used · no expiry/i)).toBeInTheDocument();
   });
@@ -54,9 +55,10 @@ describe("AccessTokensSettings", () => {
     await user.type(await screen.findByLabelText("Name"), "Importer");
     await user.click(screen.getByLabelText(/read-only/i));
     await user.selectOptions(screen.getByLabelText("Expires after"), "No expiry");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.click(screen.getByRole("button", { name: /make a token/i }));
 
-    expect(createAccessToken).toHaveBeenCalledWith({ name: "Importer", readOnly: false, expiresInDays: null });
+    expect(createAccessToken).toHaveBeenCalledWith({ currentPassword: "my-password", name: "Importer", readOnly: false, expiresInDays: null });
   });
 
   it("lists existing tokens without their secret, and revokes one", async () => {
@@ -81,6 +83,7 @@ describe("AccessTokensSettings", () => {
     render(<AccessTokensSettings />);
 
     await user.type(await screen.findByLabelText("Name"), "Home Assistant");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.click(screen.getByRole("button", { name: /make a token/i }));
     expect(await screen.findByLabelText("New access token")).toHaveValue("fpat_new");
 
@@ -92,12 +95,27 @@ describe("AccessTokensSettings", () => {
     expect(screen.getByLabelText("New access token")).toHaveValue("fpat_new");
   });
 
+  it("needs the account's password, and says so at the field when it's wrong", async () => {
+    const user = userEvent.setup();
+    createAccessToken.mockRejectedValue(new ApiError("Incorrect password", 401, "password_incorrect"));
+    render(<AccessTokensSettings />);
+
+    await user.type(await screen.findByLabelText("Name"), "Importer");
+    expect(screen.getByRole("button", { name: /make a token/i })).toBeDisabled();
+    await user.type(screen.getByLabelText("Your password"), "guess{Enter}");
+
+    expect(await screen.findByText("That password is incorrect.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your password")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Name")).toHaveValue("Importer");
+  });
+
   it("says why a token couldn't be made", async () => {
     const user = userEvent.setup();
     createAccessToken.mockRejectedValue(new Error("An account can have at most 25 access tokens. Revoke one first."));
     render(<AccessTokensSettings />);
 
     await user.type(await screen.findByLabelText("Name"), "One more");
+    await user.type(screen.getByLabelText("Your password"), "my-password");
     await user.click(screen.getByRole("button", { name: /make a token/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/at most 25/);

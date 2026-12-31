@@ -63,15 +63,19 @@ const inviteFriend = async (adminToken: string) => {
   };
 };
 
+/** The password `bootstrapAdmin` or `inviteFriend` gave the account signed in with this token. */
+const passwordFor = async (token: string) =>
+  `${(await call(token, { method: "GET", url: "/auth/me" })).json().account.username}-password`;
+
 const makeAccessToken = async (token: string) => {
-  const response = await call(token, { method: "POST", url: "/auth/tokens", payload: { name: "Script" } });
+  const response = await call(token, { method: "POST", url: "/auth/tokens", payload: { name: "Script", currentPassword: await passwordFor(token) } });
   expect(response.statusCode).toBe(201);
   return response.json().token as string;
 };
 
 const startPairing = async (token: string) => {
   const started = (await call(null, { method: "POST", url: "/devices/pair/start", payload: { name: "TV" } })).json();
-  const confirmed = await call(token, { method: "POST", url: "/devices/pair/confirm", payload: { code: started.code } });
+  const confirmed = await call(token, { method: "POST", url: "/devices/pair/confirm", payload: { code: started.code, currentPassword: await passwordFor(token) } });
   expect(confirmed.statusCode).toBe(200);
   return () => call(null, { method: "GET", url: "/devices/pair/poll", headers: { "x-pairing-secret": started.pollSecret } });
 };
@@ -157,6 +161,75 @@ describe("a password reset", () => {
     expect((await call(token, change)).statusCode).toBe(204);
     // Once it is an ordinary password again, it is asked for.
     expect((await call(token, { ...change, payload: { newPassword: "another-password" } })).statusCode).toBe(401);
+  });
+});
+
+describe("signing in a TV and making an access token", () => {
+  const startCode = async () =>
+    (await call(null, { method: "POST", url: "/devices/pair/start", payload: { name: "TV" } })).json<{ code: string; pollSecret: string }>();
+  const poll = (secret: string) => call(null, { method: "GET", url: "/devices/pair/poll", headers: { "x-pairing-secret": secret } });
+  const confirm = (token: string, code: string, extra: object = {}) =>
+    call(token, { method: "POST", url: "/devices/pair/confirm", payload: { code, ...extra } });
+  const make = (token: string, extra: object = {}) => call(token, { method: "POST", url: "/auth/tokens", payload: { name: "Script", ...extra } });
+
+  it("takes the account's own password, and a refusal uses nothing up", async () => {
+    const admin = await bootstrapAdmin();
+    const { token } = await inviteFriend(admin.token);
+    const { code, pollSecret } = await startCode();
+
+    for (const attempt of [(extra: object) => confirm(token, code, extra), (extra: object) => make(token, extra)]) {
+      const missing = await attempt({});
+      expect([missing.statusCode, missing.json().code]).toEqual([422, "password_required"]);
+      const wrong = await attempt({ currentPassword: "owner-password" });
+      expect([wrong.statusCode, wrong.json().code]).toEqual([401, "password_incorrect"]);
+    }
+    expect((await poll(pollSecret)).statusCode).toBe(202);
+    expect(await prisma.accessToken.count()).toBe(0);
+
+    expect((await confirm(token, code, { currentPassword: "friend-password" })).statusCode).toBe(200);
+    expect((await poll(pollSecret)).statusCode).toBe(200);
+    expect((await make(token, { currentPassword: "friend-password" })).statusCode).toBe(201);
+  });
+
+  it("counts wrong passwords towards the sign-in lockout, but not one left out", async () => {
+    const { token } = await bootstrapAdmin();
+    const { code } = await startCode();
+    for (let i = 0; i < 3; i += 1) expect((await make(token)).statusCode).toBe(422);
+    for (let i = 0; i < 3; i += 1) expect((await make(token, { currentPassword: `guess-${i}` })).statusCode).toBe(401);
+    for (let i = 3; i < 5; i += 1) expect((await confirm(token, code, { currentPassword: `guess-${i}` })).statusCode).toBe(401);
+
+    expect((await confirm(token, code, { currentPassword: "owner-password" })).statusCode).toBe(429);
+    expect((await make(token, { currentPassword: "owner-password" })).statusCode).toBe(429);
+    expect((await login("owner", "owner-password")).statusCode).toBe(429);
+  });
+
+  it("lets API_TOKEN sign a TV in without one", async () => {
+    await bootstrapAdmin();
+    const { code } = await startCode();
+    expect((await confirm(API_TOKEN, code)).statusCode).toBe(200);
+  });
+
+  it("doesn't sign a TV in from a browser signed out while its password was checked", async () => {
+    const { token, account } = await bootstrapAdmin();
+    const { code, pollSecret } = await startCode();
+
+    // A password change holds the account's row while it ends the other sign-ins.
+    let confirming: ReturnType<typeof confirm> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${account.id}::uuid FOR UPDATE`;
+      confirming = confirm(token, code, { currentPassword: "owner-password" });
+      void confirming.then(() => undefined);
+      // Until it is waiting for that row, its password already checked.
+      for (let i = 0; i < 100; i += 1) {
+        const [{ waiting }] = await tx.$queryRaw<[{ waiting: bigint }]>`SELECT count(*) AS waiting FROM pg_locks WHERE NOT granted`;
+        if (waiting > 0n) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      await tx.session.deleteMany({ where: { accountId: account.id } });
+    }, { timeout: 15_000 });
+
+    expect((await confirming!).statusCode).toBe(401);
+    expect((await poll(pollSecret)).statusCode).toBe(202);
   });
 });
 

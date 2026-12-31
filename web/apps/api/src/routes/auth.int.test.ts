@@ -446,12 +446,17 @@ describe("removing an account", () => {
   });
 });
 
+/** The password `bootstrapAdmin` or `inviteFriend` gave the account signed in with this token. */
+const passwordFor = async (token: string) =>
+  `${(await call(token, { method: "GET", url: "/auth/me" })).json().account.username}-password`;
+
 /** Pairs a TV the way the TV and the website do, confirmed by `confirmer`. */
 const pairTv = async (confirmer: string, name = "Living room") => {
   const started = await call(null, { method: "POST", url: "/devices/pair/start", payload: { name } });
   expect(started.statusCode).toBe(201);
   const { code, pollSecret } = started.json() as { code: string; pollSecret: string };
-  expect((await call(confirmer, { method: "POST", url: "/devices/pair/confirm", payload: { code } })).statusCode).toBe(200);
+  const payload = { code, currentPassword: await passwordFor(confirmer) };
+  expect((await call(confirmer, { method: "POST", url: "/devices/pair/confirm", payload })).statusCode).toBe(200);
   const polled = await call(null, {
     method: "GET",
     url: "/devices/pair/poll",

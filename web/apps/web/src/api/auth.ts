@@ -383,7 +383,7 @@ export const authApi = {
     return request<{ tokens: AccessToken[] }>("/auth/tokens");
   },
   /** Makes an access token. `token` is shown this once. */
-  createAccessToken(input: { name: string; readOnly: boolean; expiresInDays: number | null }) {
+  createAccessToken(input: { currentPassword: string; name: string; readOnly: boolean; expiresInDays: number | null }) {
     return request<{ token: string; accessToken: AccessToken }>("/auth/tokens", {
       method: "POST",
       body: JSON.stringify(input),

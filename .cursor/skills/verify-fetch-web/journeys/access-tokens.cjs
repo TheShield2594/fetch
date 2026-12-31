@@ -11,7 +11,14 @@ module.exports = async ({ page, env, proof, api, step, expect }) => {
   await region.getByRole("textbox", { name: "Name" }).fill(NAME);
   await region.getByRole("combobox", { name: "Expires after" }).selectOption({ label: "30 days" });
   await expect(region.getByRole("checkbox", { name: /^Read-only/ })).toBeChecked();
-  await region.getByRole("button", { name: "Make a token" }).click();
+  const make = region.getByRole("button", { name: "Make a token" });
+  await expect(make).toBeDisabled();
+  await region.getByLabel("Your password", { exact: true }).fill("not-the-password");
+  await make.click();
+  await expect(region.getByText("That password is incorrect.")).toBeVisible();
+  step('"Your password": the button waits for it; a wrong one → "That password is incorrect."');
+  await region.getByLabel("Your password", { exact: true }).fill(env.ADMIN_PASS);
+  await make.click();
   const tokenBox = region.getByRole("textbox", { name: "New access token" });
   await expect(tokenBox).toHaveValue(/^fpat_/);
   const token = await tokenBox.inputValue();

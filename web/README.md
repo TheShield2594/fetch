@@ -294,7 +294,7 @@ The Stremio app is the way to use Fetch on a TV. The web app is built for touch 
 
 ### Signing in a TV: a code, no address
 
-On the TV (setup wizard, or **Settings → Account → Fetch website**) Fetch shows a code and a QR code straight away. Open your Fetch website on any phone or computer, go to **TV** (in the sidebar, or under More on a phone) and type the code, or scan the QR code with your phone. The TV signs in on its own a few seconds later. It doesn't matter where the website runs (your LAN, a VPS, behind a domain): nobody types its address on the TV.
+On the TV (setup wizard, or **Settings → Account → Fetch website**) Fetch shows a code and a QR code straight away. Open your Fetch website on any phone or computer, go to **TV** (in the sidebar, or under More on a phone) and type the code and your password, or scan the QR code with your phone and type the password there. The TV signs in on its own a few seconds later. It doesn't matter where the website runs (your LAN, a VPS, behind a domain): nobody types its address on the TV.
 
 That works through the **pairing hub at `watchfetch.tv`**, the way a TV signs in to a hosted service:
 
@@ -509,7 +509,7 @@ Fetch is invite-only. There is no public sign-up page: the first account (create
 - **Signing out, passwords:** **Settings → Account**. Changing your password signs out your other devices. A sign-in lasts 30 days from when it was last used. Five wrong passwords lock the account for a few minutes, longer each time.
 - **Removing someone:** **Settings → Invites & Accounts** deletes their account and everything in it.
 - **Locked out of the admin account:** `API_TOKEN` still works against the API directly (see [docs/api.md](docs/api.md)), for example to make an invite for a new account.
-- **Scripts and integrations:** **Settings → Access tokens** makes a named token for something like Home Assistant, so it needs neither your password nor `API_TOKEN`. It can be read-only and given an expiry, and is revoked on its own (see [docs/api.md](docs/api.md#authentication)).
+- **Scripts and integrations:** **Settings → Access tokens** makes a named token for something like Home Assistant, so it needs neither your password nor `API_TOKEN`. It can be read-only and given an expiry, and is revoked on its own. Making one takes your password (see [docs/api.md](docs/api.md#authentication)).
 
 ### Single sign-on
 

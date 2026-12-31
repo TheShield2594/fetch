@@ -590,7 +590,10 @@ its own token that can be revoked on its own.
    `/pair?code=…` page for a QR code, built from `FETCH_WEB_PUBLIC`, and
    `null` when that isn't set.
 2. Someone signed in to the website confirms it: `POST /devices/pair/confirm`
-   with `{ code, name? }`. Case, spaces and the dash don't matter. A wrong or
+   with `{ code, name?, currentPassword }`. The password is the account's own,
+   since the TV stays signed in after this browser doesn't: `422
+   password_required` without it, `401 password_incorrect` for a wrong one, which
+   counts towards the sign-in lockout (`429`). `API_TOKEN` needs none. Case, spaces and the dash don't matter. A wrong or
    expired code is `404`, one already confirmed `409`. A code that isn't this
    website's own is tried at the pairing hub, as below.
 3. Meanwhile the TV polls `GET /devices/pair/poll` with `x-pairing-secret:
@@ -732,7 +735,7 @@ and a browser can't overwrite each other; re-read, merge and retry. A missing
 | `DELETE` | `/auth/me` | `{ currentPassword }`. Deletes the signed-in account and everything its profiles own. The admin can't (`400 admin_cannot_delete`): hand admin on first. Expires the website's cookies. |
 | `POST` | `/auth/password` | `{ currentPassword, newPassword, signOutTvs?, revokeAccessTokens? }`. Signs out every other session, and with `signOutTvs: true` every paired device. Deletes the account's access tokens unless `revokeAccessTokens: false`. A single sign-on link stays (`DELETE /auth/oidc/link` ends it). Clears `mustChangePassword`; only a session signed in with that temporary password may leave `currentPassword` out. `409 sign_in_changed` when the password changed in the meantime. `204`. |
 | `GET` | `/auth/tokens` | The account's personal access tokens: `{ tokens: [{ id, name, readOnly, createdAt, lastUsedAt, expiresAt }] }`. Never the tokens themselves. Session only, as are the two below. |
-| `POST` | `/auth/tokens` | `{ name, readOnly?, expiresInDays? }` → `201 { token, accessToken }`. `name` is up to 60 characters; `expiresInDays` is 1 to 3650, or left out for a token that doesn't expire. `token` is in this response only. At most 25 per account (`409 access_token_limit`). |
+| `POST` | `/auth/tokens` | `{ name, currentPassword, readOnly?, expiresInDays? }` → `201 { token, accessToken }`. `name` is up to 60 characters; `expiresInDays` is 1 to 3650, or left out for a token that doesn't expire. `token` is in this response only. The password is the account's own: `422 password_required` without it, `401 password_incorrect` for a wrong one, which counts towards the sign-in lockout. At most 25 per account (`409 access_token_limit`). |
 | `DELETE` | `/auth/tokens/:id` | Revokes one of the account's tokens. `204`; it stops working at once. |
 | `GET` | `/auth/oidc` | `{ enabled, providerName, linked }`; `linked` is `{ label, createdAt, lastUsedAt }` for the provider account this account linked, or null. Session only, as are the two below. |
 | `POST` | `/auth/oidc/link` | `{ currentPassword }` → `{ url }`: the provider's sign-in page, for the browser to go to. On the way back the provider account is linked to this one, replacing any linked before; one already linked to another account comes back as `#sso-error=taken` instead. `401 password_incorrect`; `404 sso_off`; `502 sso_unreachable`. |

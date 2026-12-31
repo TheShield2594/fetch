@@ -65,25 +65,45 @@ export function PairingCodeForm({
   const [code, setCode] = useState(() => formatPairingCodeInput(initialCode));
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Which field the error is about, so it sits under that one and is read with it.
+  const [errorField, setErrorField] = useState<"code" | "password">("code");
   // Eight characters were typed of a code that has more on any current device.
   const [needsRest, setNeedsRest] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  const passwordProblem = (message: string) => {
+    setErrorField("password");
+    setError(message);
+    passwordRef.current?.focus();
+  };
 
   const confirm = async (shortCode: boolean) => {
     const typed = codeLength(code);
     if (typed !== SHORT_CODE_LENGTH && typed !== FULL_CODE_LENGTH) {
       // Said, rather than a button that silently does nothing.
+      setErrorField("code");
       setError(typed === 0 ? "Type the code the TV or computer shows." : `The code has 12 characters (8 on some devices); this has ${typed}.`);
+      return;
+    }
+    if (!password) {
+      passwordProblem("Type your password.");
       return;
     }
     setSaving(true);
     setError(null);
+    setErrorField("code");
     setNeedsRest(false);
     try {
-      const { deviceName, acceptAddress } = await (shortCode
-        ? api.confirmPairing(code, name.trim() || undefined, true)
-        : api.confirmPairing(code, name.trim() || undefined));
+      const { deviceName, acceptAddress } = await api.confirmPairing({
+        code,
+        name: name.trim() || undefined,
+        currentPassword: password,
+        ...(shortCode ? { shortCode } : {}),
+      });
+      setPassword("");
       setCode("");
       setName("");
       // An answer with no name still signed a device in: say so rather than
@@ -94,6 +114,12 @@ export function PairingCodeForm({
         setNeedsRest(true);
         setError("The code on the device has four more characters. Add them to the end.");
         codeRef.current?.focus();
+        return;
+      }
+      if (err instanceof ApiError && err.code === "password_incorrect") {
+        // The device wasn't touched, so the way in for an older one stays offered.
+        if (shortCode) setNeedsRest(true);
+        passwordProblem("That password is incorrect.");
         return;
       }
       setError(
@@ -112,7 +138,7 @@ export function PairingCodeForm({
   };
 
   return (
-    <form onSubmit={submit} className="flex max-w-2xl flex-col gap-2">
+    <form onSubmit={submit} className="flex max-w-3xl flex-col gap-2">
       {/* Stacked on a phone, which is where a TV's QR code sends people: in one
           wrapping row the name field shrank to a few pixels ("Na"). One row
           from `sm` up, the name field taking the room the code leaves.
@@ -133,12 +159,12 @@ export function PairingCodeForm({
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            aria-describedby={error ? "pairing-code-hint pairing-code-error" : "pairing-code-hint"}
-            aria-invalid={error ? true : undefined}
+            aria-describedby={error && errorField === "code" ? "pairing-code-hint pairing-code-error" : "pairing-code-hint"}
+            aria-invalid={error && errorField === "code" ? true : undefined}
             className={`${INPUT} ${COARSE_TARGET} num w-full tracking-[0.12em] border-line-field text-ink bg-page-1`}
           />
         </label>
-        <label className="order-4 flex flex-col gap-1 sm:min-w-[12rem] sm:flex-1">
+        <label className="order-4 flex flex-col gap-1 sm:min-w-[10rem] sm:flex-1">
           <span className="text-xs font-semibold text-ink-dim">
             Name <span className="font-normal text-ink-mute">(optional)</span>
           </span>
@@ -148,6 +174,23 @@ export function PairingCodeForm({
             onChange={(e) => setName(e.target.value)}
             placeholder="Living room"
             maxLength={80}
+            // Beside a password, a browser would take it for the username.
+            autoComplete="off"
+            className={`${INPUT} ${COARSE_TARGET} w-full border-line-field text-ink bg-page-1`}
+          />
+        </label>
+        <label className="order-5 flex flex-col gap-1 sm:min-w-[10rem] sm:flex-1">
+          <span className="text-xs font-semibold text-ink-dim">Your password</span>
+          <input
+            ref={passwordRef}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            maxLength={256}
+            aria-required="true"
+            aria-describedby={error && errorField === "password" ? "pairing-password-error" : undefined}
+            aria-invalid={error && errorField === "password" ? true : undefined}
             className={`${INPUT} ${COARSE_TARGET} w-full border-line-field text-ink bg-page-1`}
           />
         </label>
@@ -155,7 +198,7 @@ export function PairingCodeForm({
           type="submit"
           disabled={saving}
           // The fields' height, so the row reads as one control.
-          className={`btn-primary order-5 h-9 w-full px-4 py-0 text-sm sm:w-auto sm:flex-none ${COARSE_TARGET}`}
+          className={`btn-primary order-7 h-9 w-full px-4 py-0 text-sm sm:w-auto sm:flex-none ${COARSE_TARGET}`}
         >
           {saving ? <DotSpinner size={14} /> : <Check size={14} />} Sign in device
         </button>
@@ -164,7 +207,7 @@ export function PairingCodeForm({
         The letters and numbers the TV or computer shows, all of them. The dashes fill themselves in.
       </p>
       {error && (
-        <p id="pairing-code-error" role="alert" className="order-3 flex items-center gap-1.5 text-xs text-danger">
+        <p id={`pairing-${errorField}-error`} role="alert" className={`${errorField === "code" ? "order-3" : "order-6 sm:order-3"} flex items-center gap-1.5 text-xs text-danger`}>
           <AlertCircle size={13} /> {error}
         </p>
       )}

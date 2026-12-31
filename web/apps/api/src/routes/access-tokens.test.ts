@@ -11,6 +11,9 @@ const tokens = {
   MAX_ACCESS_TOKENS_PER_ACCOUNT: 25,
 };
 vi.mock("../lib/access-tokens.js", () => tokens);
+// Its own tests run against the real thing (account-access.int.test.ts).
+const refuseWithoutPassword = vi.fn<(request: unknown, password: unknown) => Promise<object | null>>(async () => null);
+vi.mock("../lib/own-password.js", () => ({ refuseWithoutPassword }));
 const recordAccountEvent = vi.fn();
 vi.mock("../lib/account-events.js", () => ({ recordAccountEvent: (...a: unknown[]) => recordAccountEvent(...a) }));
 
@@ -44,6 +47,17 @@ describe("access token routes", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(tokens.createAccessToken).toHaveBeenCalledWith({ accountId: "a1", sessionId: "s1" }, { name: "Script", readOnly: true, expiresInDays: 90 });
     expect(recordAccountEvent).toHaveBeenCalledWith("a1", "access_token_created", expect.objectContaining({ detail: "Script" }));
+  });
+
+  it("makes nothing without the account's password", async () => {
+    refuseWithoutPassword.mockResolvedValueOnce({ status: 401, body: { error: "Incorrect password", code: "password_incorrect" } });
+
+    const response = await (await buildApp()).inject({ method: "POST", url: "/auth/tokens", payload: { name: "ok", currentPassword: "guess" } });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json().code).toBe("password_incorrect");
+    expect(refuseWithoutPassword).toHaveBeenCalledWith(expect.anything(), "guess");
+    expect(tokens.createAccessToken).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -3,7 +3,8 @@ import { type FormEvent, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { SectionError } from "../SectionError";
 import { AlertCircle, Check, Copy, KeyRound, Trash2 } from "lucide-react";
-import { api, type AccessToken } from "../../api";
+import { api, ApiError, type AccessToken } from "../../api";
+import { PasswordField } from "../PasswordField";
 import { timeAgo } from "../../utils/timeAgo";
 import { ConfirmReview } from "../ConfirmReview";
 import { useResource } from "../../hooks/useResource";
@@ -78,6 +79,8 @@ export function AccessTokensSettings() {
   const [name, setName] = useState("");
   const [readOnly, setReadOnly] = useState(true);
   const [lifetime, setLifetime] = useState(DEFAULT_LIFETIME);
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   // An action's error, kept apart from a failed load (#1161): that has its
   // own Retry, while create/revoke failures keep the inline alert below.
@@ -90,11 +93,13 @@ export function AccessTokensSettings() {
   const create = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed || busy) return;
+    if (!trimmed || !password || busy) return;
     setBusy(true);
+    setPasswordError(undefined);
     setError(null);
     try {
       const made = await api.createAccessToken({
+        currentPassword: password,
         name: trimmed,
         readOnly,
         expiresInDays: LIFETIMES[Number(lifetime)]?.days ?? null,
@@ -102,7 +107,12 @@ export function AccessTokensSettings() {
       setCreated({ id: made.accessToken.id, name: made.accessToken.name, token: made.token });
       setTokens((current) => [...current, made.accessToken]);
       setName("");
+      setPassword("");
     } catch (err) {
+      if (err instanceof ApiError && err.code === "password_incorrect") {
+        setPasswordError("That password is incorrect.");
+        return;
+      }
       setError(userMessage(err, "Couldn't make an access token."));
     } finally {
       setBusy(false);
@@ -234,7 +244,17 @@ export function AccessTokensSettings() {
           <input id={readOnlyId} type="checkbox" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
           Read-only: it can look but not change anything
         </label>
-        <button type="submit" disabled={busy || !name.trim()} className="btn-secondary">
+        <div className="max-w-sm">
+          <PasswordField
+            label="Your password"
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+            error={passwordError}
+            hint="Asked because the token keeps working after this browser is signed out."
+          />
+        </div>
+        <button type="submit" disabled={busy || !name.trim() || !password} className="btn-secondary">
           {busy ? <DotSpinner size={16} /> : <KeyRound size={16} />} Make a token
         </button>
       </form>

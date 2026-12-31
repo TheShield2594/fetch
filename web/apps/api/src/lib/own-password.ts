@@ -3,6 +3,7 @@ import { addressKey } from "./address-key.js";
 import { beginAttempt, clearAttempts, releaseAttempt } from "./attempt-lockout.js";
 import { MAX_PASSWORD_LENGTH } from "./account-admin.js";
 import { pinMatches } from "./pin-hash.js";
+import { prisma } from "./prisma.js";
 
 /**
  * Wrong passwords are counted per (username, client address). Keyed on the name
@@ -22,7 +23,8 @@ export const lockedOut = (retryAfterSec: number) => ({
 /**
  * Checks the signed-in account's own password, for the changes that ask for it
  * again (a new password or username, deleting the account, the admin's
- * recovery actions, linking single sign-on). Wrong guesses count towards the
+ * recovery actions, linking single sign-on, signing in a TV, making an access
+ * token). Wrong guesses count towards the
  * same lockout as signing in from this address.
  */
 export const verifyOwnPassword = async (
@@ -42,4 +44,24 @@ export const verifyOwnPassword = async (
   }
   await (clearOnSuccess ? clearAttempts(attemptKey) : releaseAttempt(attemptKey, attempt));
   return { ok: true };
+};
+
+/**
+ * Asks a signed-in browser for its account's password before it makes a sign-in
+ * that outlives it (a TV, an access token), so a browser left open isn't enough.
+ * Null when it may go on, else what to answer. `API_TOKEN` has no account and is
+ * itself the proof; a missing password is asked for without counting as a guess.
+ */
+export const refuseWithoutPassword = async (
+  request: FastifyRequest,
+  raw: unknown
+): Promise<{ status: 401 | 422 | 429; body: object } | null> => {
+  if (request.auth?.kind !== "session") return null;
+  if (raw === undefined || raw === null || raw === "") {
+    return { status: 422, body: { error: "Type your password. Reload the page if it doesn't ask for one.", code: "password_required" } };
+  }
+  const account = await prisma.account.findUnique({ where: { id: request.auth.accountId } });
+  if (!account) return { status: 401, body: { error: "Sign in again" } };
+  const proof = await verifyOwnPassword(request, account, raw);
+  return proof.ok ? null : proof;
 };

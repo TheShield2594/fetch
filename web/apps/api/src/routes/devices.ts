@@ -40,6 +40,7 @@ import { writeProfileGuarded } from "../lib/parental-write.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { addressKey } from "../lib/address-key.js";
 import { recordAccountEvent } from "../lib/account-events.js";
+import { refuseWithoutPassword } from "../lib/own-password.js";
 import { MIN_TV_APP } from "../lib/version.js";
 import {
   claimThroughHub,
@@ -142,7 +143,26 @@ const NOT_FOUND_MESSAGE = "That code is wrong or has expired. Check the TV for a
  * did shows eight, and is let in without them only when the person says that is
  * all it shows: assuming so would let the hub in on a newer TV's behalf.
  */
-type ConfirmBody = { code?: unknown; name?: unknown; apiBase?: unknown; webBase?: unknown; shortCode?: unknown };
+type ConfirmBody = { currentPassword?: unknown; code?: unknown; name?: unknown; apiBase?: unknown; webBase?: unknown; shortCode?: unknown };
+
+const SIGNED_OUT = { error: "Sign in again" };
+
+/**
+ * Stores a confirmation, unless this browser was signed out while its password
+ * was being checked: changing the password drops confirmed pairings, and one
+ * stored just after would sign a TV in all the same. The account's row is locked
+ * so the two can't cross. False when it was signed out.
+ */
+const confirmWhileSignedIn = (request: FastifyRequest, write: (tx: Prisma.TransactionClient) => Promise<unknown>): Promise<boolean> =>
+  prisma.$transaction(async (tx) => {
+    if (request.auth?.kind === "session") {
+      const { accountId, sessionId } = request.auth;
+      await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR NO KEY UPDATE`;
+      if ((await tx.session.count({ where: { id: sessionId, accountId } })) === 0) return false;
+    }
+    await write(tx);
+    return true;
+  });
 
 const confirmThroughHub = async (
   request: FastifyRequest,
@@ -197,18 +217,21 @@ const confirmThroughHub = async (
   // An expired local pairing may still hold the same code.
   await prisma.devicePairing.deleteMany({ where: { expiresAt: { lte: now } } });
   try {
-    await prisma.devicePairing.create({
-      data: {
-        code,
-        pollSecretHash: claim.handoffHash,
-        checkHash: check === null ? null : hashPairingCheck(claim.handoffHash, check),
-        deviceName,
-        requesterIp: null,
-        expiresAt: new Date(now.getTime() + PAIRING_TTL_MS),
-        confirmedAt: now,
-        accountId,
-      },
-    });
+    const stored = await confirmWhileSignedIn(request, (tx) =>
+      tx.devicePairing.create({
+        data: {
+          code,
+          pollSecretHash: claim.handoffHash,
+          checkHash: check === null ? null : hashPairingCheck(claim.handoffHash, check),
+          deviceName,
+          requesterIp: null,
+          expiresAt: new Date(now.getTime() + PAIRING_TTL_MS),
+          confirmedAt: now,
+          accountId,
+        },
+      })
+    );
+    if (!stored) return reply.code(401).send(SIGNED_OUT);
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       return reply.code(409).send({ error: "That code has already been confirmed." });
@@ -289,14 +312,21 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const body = request.body ?? {};
       const typed = typeof body.code === "string" ? normalizePairingCode(body.code) : "";
-      if (typed.length === PAIRING_CODE_LENGTH + PAIRING_CHECK_LENGTH) {
-        // Only a TV with a code from the pairing hub adds the last four.
-        return confirmThroughHub(request, reply, typed.slice(0, PAIRING_CODE_LENGTH), typed.slice(PAIRING_CODE_LENGTH), body);
-      }
-      if (typed.length !== PAIRING_CODE_LENGTH) {
+      const withCheck = typed.length === PAIRING_CODE_LENGTH + PAIRING_CHECK_LENGTH;
+      if (typed.length !== PAIRING_CODE_LENGTH && !withCheck) {
         return reply
           .code(400)
           .send({ error: `code must be ${PAIRING_CODE_LENGTH} or ${PAIRING_CODE_LENGTH + PAIRING_CHECK_LENGTH} letters and digits` });
+      }
+
+      // The TV stays signed in after this browser is signed out, so it takes the
+      // password; and before the code is looked at, so a refusal uses none up.
+      const refused = await refuseWithoutPassword(request, body.currentPassword);
+      if (refused) return reply.code(refused.status).send(refused.body);
+
+      if (withCheck) {
+        // Only a TV with a code from the pairing hub adds the last four.
+        return confirmThroughHub(request, reply, typed.slice(0, PAIRING_CODE_LENGTH), typed.slice(PAIRING_CODE_LENGTH), body);
       }
       const code = typed;
 
@@ -316,10 +346,13 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       // The TV becomes part of whoever confirmed it, and sees their profiles.
       // Confirmed with API_TOKEN, it is the admin's.
       const accountId = accountScope(request) ?? (await findAdminAccountId());
-      await prisma.devicePairing.update({
-        where: { id: pairing.id },
-        data: { confirmedAt: new Date(), deviceName, accountId },
-      });
+      const stored = await confirmWhileSignedIn(request, (tx) =>
+        tx.devicePairing.update({
+          where: { id: pairing.id },
+          data: { confirmedAt: new Date(), deviceName, accountId },
+        })
+      );
+      if (!stored) return reply.code(401).send(SIGNED_OUT);
       return { deviceName };
     }
   );

@@ -18,6 +18,8 @@ import com.fetch.tv.domain.search.isLibraryItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -150,17 +152,18 @@ class SearchState(
             asked = sources.map { it.key }
             // In the sources' own order whatever answers first, as the merger ranks by it last.
             answers.addAll(sources.map { it.row })
-            var failures = 0
-            coroutineScope {
+            // Each source reports for itself: a shared count can miss one when two answer at once.
+            val succeeded = coroutineScope {
                 launch { people = answer { askPeople(wanted) }.orEmpty() }
-                sources.forEachIndexed { index, source ->
-                    launch {
+                sources.mapIndexed { index, source ->
+                    async {
                         val items = answer { source.ask(wanted) }
-                        if (items == null) failures++ else answers[index] = source.row.copy(items = items)
+                        if (items != null) answers[index] = source.row.copy(items = items)
+                        items != null
                     }
-                }
+                }.awaitAll()
             }
-            failed = sources.isNotEmpty() && failures == sources.size
+            failed = sources.isNotEmpty() && succeeded.none { it }
             searching = false
         }
     }

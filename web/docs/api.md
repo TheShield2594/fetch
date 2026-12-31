@@ -879,7 +879,7 @@ The same shape as Simkl, with MDBList's OAuth device flow (write scope). 409
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/mdblist/status` | `{ configured, connected, username, lastSyncedAt, pending }`. |
+| `GET` | `/mdblist/status` | `{ configured, connected, username, lastSyncedAt, pending }`. `pending` is `null` for a read-only access token. |
 | `POST` | `/mdblist/device` | Starts a sign-in: `{ userCode, verificationUrl, verificationUrlComplete, expiresAt, interval }`. The sign-in page is always https://mdblist.com. The device code itself stays on the server. |
 | `POST` | `/mdblist/device/poll` | `{ result: "pending" \| "connected" \| "expired" \| "denied" \| "none", status }`. |
 | `POST` | `/mdblist/sync` | `{ full? }`. Reads watched history and the watchlist into the profile, unless MDBList's last activities show no change (`unchanged: true`). 401 when MDBList revoked the sign-in. One started while another runs answers with that one. 10 a minute. |
@@ -894,7 +894,7 @@ account's scope: only the admin's profiles may reach a private-network server
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/media-servers` | `{ providers, servers: [{ id, provider, serverName, address, userName, importWatchState, lastSyncedAt, libraries, connectedAt }], plexLink }`. `libraries` is the server's film, series and mixed libraries, `[{ id, name, kind: "movies" \| "shows" \| "mixed", selected }]`, listed at sign-in and on each sync; `null` until the server has listed them, when every library is read. |
+| `GET` | `/media-servers` | `{ providers, servers: [{ id, provider, serverName, address, userName, importWatchState, lastSyncedAt, libraries, connectedAt }], plexLink }`. `plexLink` is `null` for a read-only access token. `libraries` is the server's film, series and mixed libraries, `[{ id, name, kind: "movies" \| "shows" \| "mixed", selected }]`, listed at sign-in and on each sync; `null` until the server has listed them, when every library is read. |
 | `POST` | `/media-servers/plex/link` | Starts a Plex sign-in: `{ code, linkUrl, expiresAt, interval }`; the code is entered at plex.tv/link. |
 | `POST` | `/media-servers/plex/link/poll` | `{ result: "pending" \| "connected" \| "expired" \| "none", servers }`. On `connected`, each server on the account (Plex Media Server 1.30+) that answers at an allowed address is saved. |
 | `POST` | `/media-servers/:provider/sign-in` | `jellyfin` or `emby`: `{ address, username, password }` (Jellyfin 10.9+, Emby 4.7+). 201 `{ serverName, userName }`; 401 `server_auth` on a wrong password. |

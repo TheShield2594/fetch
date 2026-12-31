@@ -41,6 +41,9 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **A helper sees and changes nothing once help has ended,** including a change that was still on its way. They also can't see which API keys a profile has or store pictures for it.
 - **New and moved notification channels show in recent activity.**
 - **The admin gets fewer repeated alerts.** One profile's failing media server or tracker no longer looks like a job that keeps breaking and recovering, and a TV that keeps losing its connection is reported once in six hours.
+- **RPDB posters stay out of Stremio addon addresses that have no key.** The poster address holds your RPDB key, and anyone could open those addresses.
+- **More limits on what one account can ask of the server.** Searches, title pages, AI picks, list copies and tracker syncs have a rate limit, a profile can have 500 lists, and requests that never finish arriving are dropped.
+- **A setup link you turn off is deleted,** with the copy of your setup it held. Expired ones go too.
 - **Saved keys stay on the server.** AI provider keys in other headers or in the address are masked, a notification channel's token isn't sent to a new address, and a read-only access token can no longer connect a Trakt account.
 
 ## [2.0.0-beta.8] - 2026-12-27

@@ -229,6 +229,27 @@ describe("reading the account", () => {
     expect(importTrackerItems).toHaveBeenCalledTimes(1);
   });
 
+  it("runs one sync of a profile at a time, and a full one after a quick one", async () => {
+    fetchMock.mockImplementation(async (url: URL) =>
+      json(new URL(url).pathname === "/sync/last_activities" ? { all: "2026-01-05T00:00:00Z" } : {})
+    );
+    const activityReads = () =>
+      fetchMock.mock.calls.filter(([url]) => new URL(url as URL).pathname === "/sync/last_activities").length;
+
+    const [a, b] = await Promise.all([mdb.syncMdbList(PROFILE, logger), mdb.syncMdbList(PROFILE, logger)]);
+    expect(b).toBe(a);
+    expect(activityReads()).toBe(1);
+
+    const [, full, joined] = await Promise.all([
+      mdb.syncMdbList(PROFILE, logger),
+      mdb.syncMdbList(PROFILE, logger, { full: true }),
+      mdb.syncMdbList(PROFILE, logger, { full: true }),
+    ]);
+    expect(full).toMatchObject({ full: true });
+    expect(joined).toBe(full);
+    expect(activityReads()).toBe(3);
+  });
+
   it("imports past what the website removed, and forgets removals MDBList no longer holds (#1524)", async () => {
     const skips = { ...noSkips, watchlistKeys: new Set(["movie:tt1", "movie:tt2"]) };
     trackerRemovals.loadTrackerImportSkips.mockResolvedValueOnce(skips);

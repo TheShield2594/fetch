@@ -12,7 +12,7 @@ vi.mock("../lib/profile.js", () => ({
   refuseHelpGrant: async () => undefined,
 }));
 const prismaMock = {
-  coverImage: { findUnique: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
+  coverImage: { findUnique: vi.fn(), create: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn(async () => []) },
 };
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 

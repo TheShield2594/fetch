@@ -5,7 +5,7 @@ const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 const LIST_ID = "22222222-2222-4222-8222-222222222222";
 
 const prismaMock = {
-  list: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), create: vi.fn() },
+  list: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), create: vi.fn(), count: vi.fn(async () => 0) },
   listItem: { findMany: vi.fn(), createMany: vi.fn() },
   metadata: { findMany: vi.fn() },
   item: { findMany: vi.fn() },

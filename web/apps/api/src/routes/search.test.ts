@@ -24,7 +24,7 @@ vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 vi.mock("../lib/tmdb-client.js", () => ({ getTmdb: () => getTmdb() }));
 vi.mock("../lib/metadata.js", () => ({ upsertMetadata: (...a: unknown[]) => upsertMetadata(...a) }));
 vi.mock("../lib/rpdb.js", () => ({
-  getRpdbApiKey: () => getRpdbApiKey(),
+  rpdbKeyFor: () => getRpdbApiKey(),
   withRpdbPoster: (imdbId: string, poster: string | null, key: string | null) =>
     key ? `https://api.ratingposterdb.com/${key}/imdb/poster-default/${imdbId}.jpg` : poster,
 }));

@@ -3,7 +3,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { getTmdb } from "../lib/tmdb-client.js";
-import { upsertMetadata } from "../lib/metadata.js";
+import { backfillMissingMetadata, hasNoMetadataMatch, rememberNoMetadataMatch, upsertMetadata } from "../lib/metadata.js";
 import { upsertSeriesProgressIfNewer } from "../lib/series-progress.js";
 import { resolveProfile } from "../lib/profile.js";
 import { computeNextEpisode } from "../lib/next-episode.js";
@@ -23,6 +23,9 @@ import { requireProfileId } from "../lib/request-profile.js";
 import { stringParams, optionalBody, parsedFields } from "../lib/request-schema.js";
 
 const DROPPED_KEY = droppedSeriesKey;
+
+/** How many shows GET /series/progress asks TMDB about at once. */
+const SERIES_CONCURRENCY = 8;
 
 /**
  * When a manual mark says the watch happened: `watchedAt` (ISO 8601) and
@@ -280,7 +283,8 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const SYNC_INLINE_LIMIT = 10;
-    const missingMetaIds = imdbIds.filter((id) => !metaByImdbId.has(id));
+    // Not the ones TMDB had no match for a while ago: they would be asked again on every read.
+    const missingMetaIds = imdbIds.filter((id) => !metaByImdbId.has(id) && !hasNoMetadataMatch(id, MetadataType.series));
     if (missingMetaIds.length > 0) {
       const inlineBatch = missingMetaIds.slice(0, SYNC_INLINE_LIMIT);
       const backgroundBatch = missingMetaIds.slice(SYNC_INLINE_LIMIT);
@@ -290,7 +294,10 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         const freshMeta = await Promise.allSettled(
           inlineBatch.map(async (id) => {
             const payload = await tmdb.findByImdbId(MetadataType.series, id);
-            if (!payload) return null;
+            if (!payload) {
+              rememberNoMetadataMatch(id, MetadataType.series);
+              return null;
+            }
             await upsertMetadata(payload);
             return payload;
           })
@@ -310,87 +317,77 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
           }
         }
 
-        if (backgroundBatch.length > 0) {
-          void (async () => {
-            for (const id of backgroundBatch) {
-              try {
-                const payload = await tmdb.findByImdbId(MetadataType.series, id);
-                if (payload) await upsertMetadata(payload);
-              } catch { /* skip */ }
-            }
-          })();
-        }
+        backfillMissingMetadata(backgroundBatch.map((imdbId) => ({ imdbId, type: MetadataType.series })), request.log);
       } catch { /* TMDB unavailable – return what we have */ }
     }
 
-    const progressWithNulls = await Promise.all(
-      progressRows.map(async (row) => {
-        const meta = metaByImdbId.get(row.seriesImdbId);
-        const watchedEpisodes = watchedBySeriesId.get(row.seriesImdbId) ?? null;
-        const totalEpisodes = meta?.totalEpisodes ?? null;
-        // Fully watched by the same episode count shown on the card — drop
-        // from Continue Watching regardless of what the TMDB per-season
-        // math below (used only to pick the next episode) concludes, since
-        // that math can be wrong or unavailable and never signal completion.
-        if (totalEpisodes !== null && watchedEpisodes !== null && watchedEpisodes >= totalEpisodes) {
-          return null;
-        }
-        // One season lookup per series, shared by the next-episode math and
-        // the progress bar's season total. When TMDB has nothing to say the
-        // total stays null and the client falls back to series-wide numbers.
-        const seasons = await getSeasonsForImdbId(row.seriesImdbId, meta?.tmdbId ?? null);
-        // Where Up Next continues from: the furthest episode watched, unless the
-        // profile follows the most recent one (and that one is the furthest anyway).
-        const anchor = nextUpAnchor(fromFurthest, furthestBySeriesId.get(row.seriesImdbId), {
-          season: row.lastSeason,
-          episode: row.lastEpisode,
-        });
-        const next = await computeNextEpisode(
-          row.seriesImdbId,
-          meta?.tmdbId ?? null,
-          anchor.season,
-          anchor.episode,
-          seasons
-        );
-        // Series is fully watched (no further season exists) — drop from Continue Watching.
-        if (!next) return null;
-        const dismissal = dismissals.get(row.seriesImdbId);
-        if (
-          dismissal &&
-          dismissalHides(dismissal, {
-            seedSeason: anchor.season,
-            seedEpisode: anchor.episode,
-            season: next.season,
-            episode: next.episode,
-            hasAired: awaitingAirCheck(dismissal, next.season, next.episode)
-              ? await episodeHasAired(meta?.tmdbId ?? null, next.season, next.episode)
-              : null,
-          })
-        ) {
-          return null;
-        }
-        const seasonTotalEpisodes =
-          seasons.find((s) => s.seasonNumber === anchor.season)?.episodeCount ?? null;
-        return {
-          imdbId: row.seriesImdbId,
-          seriesImdbId: row.seriesImdbId,
-          lastSeason: anchor.season,
-          lastEpisode: anchor.episode,
-          nextSeason: next.season,
-          nextEpisode: next.episode,
-          lastWatchedAt: row.lastWatchedAt,
-          updatedAt: row.updatedAt,
-          name: meta?.name ?? row.seriesImdbId,
-          poster: meta?.poster ?? null,
-          background: meta?.background ?? null,
-          totalSeasons: meta?.totalSeasons ?? null,
-          totalEpisodes: meta?.totalEpisodes ?? null,
-          watchedEpisodes,
-          seasonTotalEpisodes,
-          seasonWatchedEpisodes: watchedBySeason.get(seasonKey(row.seriesImdbId, anchor.season)) ?? 0,
-        };
-      })
-    );
+    // Each show can be a TMDB request, and a library has hundreds.
+    const progressWithNulls = await mapWithConcurrency(progressRows, SERIES_CONCURRENCY, async (row) => {
+      const meta = metaByImdbId.get(row.seriesImdbId);
+      const watchedEpisodes = watchedBySeriesId.get(row.seriesImdbId) ?? null;
+      const totalEpisodes = meta?.totalEpisodes ?? null;
+      // Fully watched by the same episode count shown on the card — drop
+      // from Continue Watching regardless of what the TMDB per-season
+      // math below (used only to pick the next episode) concludes, since
+      // that math can be wrong or unavailable and never signal completion.
+      if (totalEpisodes !== null && watchedEpisodes !== null && watchedEpisodes >= totalEpisodes) {
+        return null;
+      }
+      // One season lookup per series, shared by the next-episode math and
+      // the progress bar's season total. When TMDB has nothing to say the
+      // total stays null and the client falls back to series-wide numbers.
+      const seasons = await getSeasonsForImdbId(row.seriesImdbId, meta?.tmdbId ?? null);
+      // Where Up Next continues from: the furthest episode watched, unless the
+      // profile follows the most recent one (and that one is the furthest anyway).
+      const anchor = nextUpAnchor(fromFurthest, furthestBySeriesId.get(row.seriesImdbId), {
+        season: row.lastSeason,
+        episode: row.lastEpisode,
+      });
+      const next = await computeNextEpisode(
+        row.seriesImdbId,
+        meta?.tmdbId ?? null,
+        anchor.season,
+        anchor.episode,
+        seasons
+      );
+      // Series is fully watched (no further season exists) — drop from Continue Watching.
+      if (!next) return null;
+      const dismissal = dismissals.get(row.seriesImdbId);
+      if (
+        dismissal &&
+        dismissalHides(dismissal, {
+          seedSeason: anchor.season,
+          seedEpisode: anchor.episode,
+          season: next.season,
+          episode: next.episode,
+          hasAired: awaitingAirCheck(dismissal, next.season, next.episode)
+            ? await episodeHasAired(meta?.tmdbId ?? null, next.season, next.episode)
+            : null,
+        })
+      ) {
+        return null;
+      }
+      const seasonTotalEpisodes =
+        seasons.find((s) => s.seasonNumber === anchor.season)?.episodeCount ?? null;
+      return {
+        imdbId: row.seriesImdbId,
+        seriesImdbId: row.seriesImdbId,
+        lastSeason: anchor.season,
+        lastEpisode: anchor.episode,
+        nextSeason: next.season,
+        nextEpisode: next.episode,
+        lastWatchedAt: row.lastWatchedAt,
+        updatedAt: row.updatedAt,
+        name: meta?.name ?? row.seriesImdbId,
+        poster: meta?.poster ?? null,
+        background: meta?.background ?? null,
+        totalSeasons: meta?.totalSeasons ?? null,
+        totalEpisodes: meta?.totalEpisodes ?? null,
+        watchedEpisodes,
+        seasonTotalEpisodes,
+        seasonWatchedEpisodes: watchedBySeason.get(seasonKey(row.seriesImdbId, anchor.season)) ?? 0,
+      };
+    });
 
     const progress = progressWithNulls.filter((p): p is NonNullable<typeof p> => p !== null);
 

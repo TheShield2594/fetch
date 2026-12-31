@@ -4,12 +4,14 @@ import sharp from "sharp";
 const create = vi.fn();
 const updateMany = vi.fn();
 const deleteMany = vi.fn();
+const findMany = vi.fn();
 const transaction = vi.fn();
 vi.mock("./prisma.js", () => ({
   prisma: {
     coverImage: {
       create: (...a: unknown[]) => create(...a),
       updateMany: (...a: unknown[]) => updateMany(...a),
+      findMany: (...a: unknown[]) => findMany(...a),
       deleteMany: (...a: unknown[]) => deleteMany(...a),
     },
     $transaction: (...a: unknown[]) => transaction(...a),
@@ -26,6 +28,7 @@ const png = (width: number, height: number, alpha = false) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  findMany.mockResolvedValue([]);
   create.mockResolvedValue({ id: ID });
   deleteMany.mockResolvedValue({ count: 0 });
   transaction.mockImplementation(async (ops: unknown[]) => ops);
@@ -94,6 +97,19 @@ describe("keeping covers", () => {
     const data = create.mock.calls[0]![0].data;
     expect(data).toMatchObject({ profileId: "p1", source: "upload", width: 512, height: 512 });
     expect(data.pendingUntil).toEqual(new Date(now.getTime() + PENDING_COVER_MS));
+  });
+
+  it("drops the oldest choices past the most a profile can have open", async () => {
+    findMany.mockResolvedValue([{ id: "old" }]);
+    await storeCover("p1", await encodeCover(await png(50, 50), "SQUARE", "upload"), "upload");
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { profileId: "p1", pendingUntil: { not: null } },
+        orderBy: { createdAt: "desc" },
+        skip: 40,
+      })
+    );
+    expect(deleteMany).toHaveBeenLastCalledWith({ where: { id: { in: ["old"] } } });
   });
 
   it("finds the covers a profile's folders use, by address, absolute or not", () => {

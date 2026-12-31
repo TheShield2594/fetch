@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { verifyToken } from "./auth.js";
 import { isStremioSecretPath } from "./stremio-secret.js";
 import { isShareLinkPath } from "./share-keys.js";
@@ -57,6 +57,9 @@ export const isPublicPath = (url: string): boolean =>
   url.startsWith("/webhooks/") ||
   PUBLIC_PAIRING_PATHS.has(url.split("?", 1)[0] ?? url);
 
+/** A sign-in or a pairing is a few hundred bytes. */
+const PUBLIC_BODY_LIMIT = 16 * 1024;
+
 /**
  * Gates every non-public route on `API_TOKEN`.
  *
@@ -86,6 +89,11 @@ export const isPublicPath = (url: string): boolean =>
  * 429s appear.
  */
 export const registerAuthGate = (app: FastifyInstance): void => {
+  // A public route's body is read before anyone is known, so it gets a small
+  // limit unless the route sets its own.
+  app.addHook("onRoute", (route) => {
+    if (route.bodyLimit === undefined && isPublicPath(route.url)) route.bodyLimit = PUBLIC_BODY_LIMIT;
+  });
   app.addHook("preParsing", async (request, reply) => {
     if (isPublicPath(request.url)) return;
     // Not returned: `verifyToken` answers by sending the reply, and a hook that
@@ -95,5 +103,25 @@ export const registerAuthGate = (app: FastifyInstance): void => {
     // Accepted: from the next request on, this credential is limited on a
     // budget of its own rather than its address's (lib/rate-limit-key.ts).
     if (!reply.sent && request.auth) rememberVerifiedCredential(request);
+  });
+};
+
+const UNKNOWN_PATH_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+/**
+ * A route for every address there isn't one for. The rate limiter hangs on
+ * routes, so without it a request to an unknown address cost a session lookup
+ * and was counted by nothing. The answer is Fastify's own, but isn't logged:
+ * a mistyped address can hold a secret.
+ */
+export const registerUnknownPaths = (app: FastifyInstance): void => {
+  const notFound = (request: FastifyRequest, reply: FastifyReply) =>
+    reply
+      .code(404)
+      .send({ message: `Route ${request.method}:${request.url} not found`, error: "Not Found", statusCode: 404 });
+  app.setNotFoundHandler(notFound);
+  // In a plugin, so it is added after the limiter that has to see it.
+  void app.register(async (scope) => {
+    scope.route({ method: UNKNOWN_PATH_METHODS, url: "/*", handler: notFound });
   });
 };

@@ -156,6 +156,16 @@ const BACKFILL_CONCURRENCY = 4;
 
 const backfillInFlight = new Set<string>();
 
+const backfillKey = (imdbId: string, type: MetadataType) => `${imdbId}:${type}`;
+
+/** Whether TMDB had nothing for this title when it was last asked, not long ago. */
+export const hasNoMetadataMatch = (imdbId: string, type: MetadataType): boolean =>
+  metadataBackfillCooldownCache.has(backfillKey(imdbId, type));
+
+export const rememberNoMetadataMatch = (imdbId: string, type: MetadataType): void => {
+  metadataBackfillCooldownCache.set(backfillKey(imdbId, type), true);
+};
+
 export const backfillMissingMetadata = (
   items: { imdbId: string; type: MetadataType }[],
   log?: BackfillLogger
@@ -164,7 +174,7 @@ export const backfillMissingMetadata = (
 
   for (const item of items) {
     if (pending.length >= BACKFILL_MAX_PER_CALL) break;
-    const key = `${item.imdbId}:${item.type}`;
+    const key = backfillKey(item.imdbId, item.type);
     if (backfillInFlight.has(key) || metadataBackfillCooldownCache.has(key)) continue;
     backfillInFlight.add(key);
     pending.push({ ...item, key });

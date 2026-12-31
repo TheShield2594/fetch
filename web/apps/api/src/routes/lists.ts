@@ -2,6 +2,7 @@ import { ItemType, ListItemType, ListKind, type ListSortMode, MetadataType, Pris
 import { isListSortMode, listItemOrderBy, MANUAL_ORDER_BY, orderedListItemKeys } from "../lib/list-sort.js";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { prisma } from "../lib/prisma.js";
+import { COPY_TOO_LONG_RESPONSE, hasMostLists, MAX_COPIED_ITEMS, TOO_MANY_LISTS_RESPONSE } from "../lib/list-limits.js";
 import { backfillMissingMetadata, rememberClientMetadata, syncMetadata, upsertMetadata } from "../lib/metadata.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { MdbListError } from "../lib/mdblist.js";
@@ -275,10 +276,13 @@ const providerParamsSchema = {
   properties: { provider: { type: "string", enum: LIST_LINK_PROVIDERS } },
 } as const;
 
+/** Making or changing a list can be a copy of thousands of rows, or a smart list's couple of hundred TMDB lookups. */
+const LIST_WRITE_RATE_LIMIT = { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } };
+
 const listsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.post<{ Body: { name?: unknown; kind?: unknown; rules?: unknown; description?: unknown } | null }>("/lists", bodyOf(["name", "kind", "rules", "description"]), async (request, reply) => {
+  app.post<{ Body: { name?: unknown; kind?: unknown; rules?: unknown; description?: unknown } | null }>("/lists", { ...bodyOf(["name", "kind", "rules", "description"]), ...LIST_WRITE_RATE_LIMIT }, async (request, reply) => {
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: "name and kind are required" });
     }
@@ -324,6 +328,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       // 503 tmdb_not_configured by the app's error handler.
       await getTmdb();
     }
+
+    if (await hasMostLists(prisma, requireProfileId(request))) return reply.code(409).send(TOO_MANY_LISTS_RESPONSE);
 
     const list = await prisma.list.create({
       data: {
@@ -629,7 +635,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // Never the source's Trakt or MDBList link, its share link, or the places it
   // shows up (a Home folder, its TV row, a Stremio catalog): those are about
   // the source list.
-  app.post<{ Params: { id: string } }>("/lists/:id/duplicate", BY_ID, async (request, reply) => {
+  app.post<{ Params: { id: string } }>("/lists/:id/duplicate", { ...BY_ID, ...LIST_WRITE_RATE_LIMIT }, async (request, reply) => {
     const profileId = requireProfileId(request);
     const sourceSelect = {
       name: true,
@@ -638,7 +644,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       ranked: true,
       coverUrl: true,
       backdropUrl: true,
-      items: { select: { type: true, imdbId: true, addedAt: true, position: true } },
+      // One past the cap shows there are more.
+      items: { select: { type: true, imdbId: true, addedAt: true, position: true }, take: MAX_COPIED_ITEMS + 1 },
     } satisfies Prisma.ListSelect;
     // The profile's own list, or one shared with it (#1016): a collaborator
     // can keep a copy of their own, as anyone with a public link can.
@@ -648,6 +655,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         ? await prisma.list.findUnique({ where: { id: request.params.id }, select: sourceSelect })
         : null);
     if (!source) return reply.code(404).send({ error: "List not found" });
+    if (source.items.length > MAX_COPIED_ITEMS) return reply.code(422).send(COPY_TOO_LONG_RESPONSE);
+    if (await hasMostLists(prisma, profileId)) return reply.code(409).send(TOO_MANY_LISTS_RESPONSE);
 
     const list = await prisma.$transaction(async (tx) => {
       const taken = await tx.list.findMany({ where: { profileId }, select: { name: true } });
@@ -729,7 +738,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     backdropUrl?: unknown;
     rules?: unknown;
   } | null;
-  app.patch<{ Params: { id: string }; Body: EditListBody }>("/lists/:id", EDIT_OPTIONS, async (request, reply) => {
+  app.patch<{ Params: { id: string }; Body: EditListBody }>("/lists/:id", { ...EDIT_OPTIONS, ...LIST_WRITE_RATE_LIMIT }, async (request, reply) => {
     const required = "name, description, sortMode, ranked, coverUrl, backdropUrl or rules is required";
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: required });

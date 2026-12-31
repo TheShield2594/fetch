@@ -410,7 +410,29 @@ const readPages = async <T extends { pagination?: WatchedPage["pagination"] }>(
  * Skipped when MDBList's last-activities say nothing has changed since the
  * last sync, so a quiet account costs one small request per pass.
  */
-export const syncMdbList = async (
+export const syncMdbList = (
+  profileId: string,
+  logger: FastifyBaseLogger,
+  options: { full?: boolean } = {}
+): ReturnType<typeof syncMdbListOnce> => {
+  // One of a profile's at a time. A full one answers anyone who asks meanwhile;
+  // someone who wants a full one while a quick one runs waits for it.
+  const running = syncsRunning.get(profileId);
+  if (running && (running.full || !options.full)) return running.done;
+  const start = () => syncMdbListOnce(profileId, logger, options);
+  const done = running ? running.done.then(start, start) : start();
+  const entry = { full: options.full === true, done };
+  syncsRunning.set(profileId, entry);
+  const forget = () => {
+    if (syncsRunning.get(profileId) === entry) syncsRunning.delete(profileId);
+  };
+  void done.then(forget, forget);
+  return done;
+};
+
+const syncsRunning = new Map<string, { full: boolean; done: ReturnType<typeof syncMdbListOnce> }>();
+
+const syncMdbListOnce = async (
   profileId: string,
   logger: FastifyBaseLogger,
   options: { full?: boolean } = {}

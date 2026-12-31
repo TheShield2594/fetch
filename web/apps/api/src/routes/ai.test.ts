@@ -45,7 +45,7 @@ vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 vi.mock("../lib/tmdb-client.js", () => ({ getTmdb: () => getTmdb() }));
 vi.mock("../lib/metadata.js", () => ({ upsertMetadata: (...a: unknown[]) => upsertMetadata(...a) }));
 vi.mock("../lib/rpdb.js", () => ({
-  getRpdbApiKey: () => getRpdbApiKey(),
+  rpdbKeyFor: () => getRpdbApiKey(),
   applyRpdbToMetaList: (metas: unknown[]) => metas,
 }));
 vi.mock("../lib/cache.js", async (importOriginal) => ({
@@ -690,6 +690,17 @@ describe("ai routes", () => {
       await app.inject({ method: "POST", url: "/ai/test", payload: { config: validConfig } });
 
       expect(first(fetchMock.mock.calls, "fetchMock call")[1]).toMatchObject({ redirect: "error" });
+    });
+
+    it("sends the saved model and nothing else that could make the test cost more", async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, body: new Response("{}").body });
+      vi.stubGlobal("fetch", fetchMock);
+      const app = await buildApp();
+      const config = { ...validConfig, payload: { ...validConfig.payload, n: 100, tools: [{}] } };
+      await app.inject({ method: "POST", url: "/ai/test", payload: { config } });
+
+      const sent = JSON.parse((first(fetchMock.mock.calls, "fetchMock call")[1] as { body: string }).body) as object;
+      expect(Object.keys(sent).sort()).toEqual(["max_tokens", "messages", "model", "stream"]);
     });
 
     it("reports neither the upstream body nor its status code", async () => {

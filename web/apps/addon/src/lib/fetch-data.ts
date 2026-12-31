@@ -16,7 +16,7 @@ import type {
   FetchListItem,
   RpdbConfigResponse,
 } from "@fetch/shared";
-import { type ApiProfile, apiGet } from "./api-client.js";
+import { type ApiProfile, apiGet, isRefusal } from "./api-client.js";
 import { cacheKeyFor, cacheSet, type CacheEntry } from "./cache.js";
 import type { StremioMetaPreview } from "./stremio-types.js";
 
@@ -27,7 +27,8 @@ import type { StremioMetaPreview } from "./stremio-types.js";
  * A read that fails falls back to the last answer rather than to nothing:
  * Stremio draws whatever it is given, so an empty list over a blip is a home
  * screen that visibly lost its rows, while a minute-old one is indistinguishable
- * from a fresh one. The exceptions are the reads a route already treats as
+ * from a fresh one. An answer that refuses the caller is not a blip: what was
+ * cached for them is dropped (`isRefusal`). The exceptions are the reads a route already treats as
  * fatal — lists and list items — where an empty catalog is the honest answer.
  */
 
@@ -75,6 +76,9 @@ export const fetchRpdbConfig = async (
   profile: ApiProfile,
   logger: FastifyBaseLogger
 ): Promise<RpdbConfigResponse> => {
+  // The key is in every poster's address, so only a signed URL's answers carry
+  // it: anyone can open a keyless one.
+  if (!profile.profileKey) return { enabled: false, apiKey: null };
   const now = Date.now();
   if (cachedRpdb && now < cachedRpdb.expiry) return cachedRpdb.data;
 
@@ -133,6 +137,11 @@ export const fetchDiscoveryMetas = async (
     cacheSet(trendingPopularCache, cacheKey, { data: metas, expiry: now + TRENDING_CACHE_TTL_MS });
     return metas;
   } catch (error) {
+    if (isRefusal(error)) {
+      trendingPopularCache.delete(cacheKey);
+      logger.info(`The API refused discovery catalog ${catalogId} to this address`);
+      return [];
+    }
     logger.warn(error, `Failed to fetch discovery catalog ${catalogId}, using cached value`);
     return cached?.data ?? [];
   }
@@ -158,6 +167,10 @@ export const fetchAddonConfig = async (
     cacheSet(enabledCatalogsCache, cacheKey, { data: config, expiry: now + ENABLED_CATALOGS_CACHE_TTL_MS });
     return config;
   } catch (error) {
+    if (isRefusal(error)) {
+      enabledCatalogsCache.delete(cacheKey);
+      return null;
+    }
     logger.warn(error, "Failed to fetch addon config, using cached value");
     return cached?.data ?? null;
   }
@@ -222,6 +235,10 @@ export const isSpoilerProtectionEnabled = async (
     cacheSet(spoilerProtectionCache, cacheKey, { data: enabled, expiry: now + SPOILER_CACHE_TTL_MS });
     return enabled;
   } catch (error) {
+    if (isRefusal(error)) {
+      spoilerProtectionCache.delete(cacheKey);
+      return false;
+    }
     logger.warn(error, "Failed to fetch spoiler protection setting, using cached value");
     return cached?.data ?? false;
   }

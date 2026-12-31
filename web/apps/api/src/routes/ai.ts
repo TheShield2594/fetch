@@ -5,7 +5,7 @@ import { invalidateKv } from "../lib/kv.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
 import { upsertMetadata } from "../lib/metadata.js";
-import { getRpdbApiKey, applyRpdbToMetaList } from "../lib/rpdb.js";
+import { rpdbKeyFor, applyRpdbToMetaList } from "../lib/rpdb.js";
 import { aiRecsCacheDeleteForProfiles, trendingCacheGet, trendingCacheSet } from "../lib/cache.js";
 import {
   AI_CONFIG_KEY,
@@ -56,6 +56,9 @@ const requirePastAccountPins = async (request: FastifyRequest, reply: FastifyRep
   });
 };
 
+/** What leads to a request the account pays its AI provider for, as in ai-assistant.ts. */
+const PAID_RATE_LIMIT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
+
 const aiRoutes: FastifyPluginAsync = async (app) => {
   // Recommendations are for a profile; the provider config (/ai/config,
   // /ai/test) is the account's, and needs none.
@@ -66,7 +69,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Querystring: { imdbId?: string; type?: "movie" | "series" } }>(
     "/recommendations",
-    { schema: { querystring: typeQuery("imdbId") } },
+    { schema: { querystring: typeQuery("imdbId") }, config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const imdbId = request.query.imdbId?.trim();
       const rawType = request.query.type ?? "movie";
@@ -90,7 +93,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
 
       if (await isAiConfiguredForProfile(profileId)) {
         const aiResult = await getAiRecommendations(rawType as "movie" | "series", limit, profileId, request.log);
-        if (aiResult) return { metas: aiResult.metas };
+        if (aiResult) return { metas: applyRpdbToMetaList(aiResult.metas, await rpdbKeyFor(request)) };
       }
 
       const seedImdbIds =
@@ -198,7 +201,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
         }
       }
 
-      const rpdbKey = await getRpdbApiKey();
+      const rpdbKey = await rpdbKeyFor(request);
       return { metas: applyRpdbToMetaList(allRecs.slice(0, limit), rpdbKey) };
     }
   );
@@ -268,7 +271,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
               });
             }
           }
-          const rpdbKey = await getRpdbApiKey();
+          const rpdbKey = await rpdbKeyFor(request);
           return { metas: applyRpdbToMetaList(allRecs.slice(0, limit), rpdbKey), reasons: {} };
         } catch {
           return { metas: [], reasons: {} };
@@ -277,12 +280,12 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
 
       const result = await getAiRecommendations(type, limit, profileId, request.log);
       if (!result) return { metas: [], reasons: {} };
-      return { metas: result.metas, reasons: result.reasons };
+      return { metas: applyRpdbToMetaList(result.metas, await rpdbKeyFor(request)), reasons: result.reasons };
     }
   );
 
   // The requesting profile's own, not every account's.
-  app.post("/recommendations/ai/refresh", async (request) => {
+  app.post("/recommendations/ai/refresh", PAID_RATE_LIMIT, async (request) => {
     aiRecsCacheDeleteForProfiles([requireProfileId(request)]);
     return { refreshed: true };
   });
@@ -301,7 +304,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
 
       const [cached, rpdbKey] = await Promise.all([
         Promise.resolve(trendingCacheGet(cacheKey)),
-        getRpdbApiKey(),
+        rpdbKeyFor(request),
       ]);
       if (cached) return { metas: applyRpdbToMetaList(cached.data, rpdbKey) };
 
@@ -347,7 +350,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     const cacheKey = `popular:${rawType}`;
     const [cached, rpdbKey] = await Promise.all([
       Promise.resolve(trendingCacheGet(cacheKey)),
-      getRpdbApiKey(),
+      rpdbKeyFor(request),
     ]);
     if (cached) return { metas: applyRpdbToMetaList(cached.data, rpdbKey) };
 
@@ -554,7 +557,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
   // would be, since the endpoint is allowed to point at the LAN. See
   // lib/outbound-test.ts. No body schema for the same reason: a config that
   // can't be tested is a `misconfigured` verdict for the page to show, not a 400.
-  app.post<{ Body: { config?: unknown } | null }>("/ai/test", async (request) => {
+  app.post<{ Body: { config?: unknown } | null }>("/ai/test", PAID_RATE_LIMIT, async (request) => {
     const body = request.body;
     const cfg = body?.config as Record<string, unknown> | undefined;
     const owner = await ownerForRequest(request);
@@ -604,7 +607,8 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
       url: cfg.url,
       headers,
       payload: {
-        ...(cfg.payload as Record<string, unknown>),
+        // The model alone: the rest of a caller's payload could make one test cost a lot.
+        model: (cfg.payload as { model: string }).model,
         messages: [{ role: "user", content: "Reply with the single word OK and nothing else. No punctuation." }],
         stream: false,
         max_tokens: 20,
@@ -612,6 +616,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     };
 
     let response: Response | null;
+    let answer = "";
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15_000);
@@ -625,6 +630,14 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
           body: JSON.stringify(testConfig.payload),
           signal: controller.signal,
         });
+        // Inside the deadline: a provider can send its headers and then stall.
+        // Too long an answer is an unusable one, reported below.
+        if (response?.ok) {
+          answer = await readBodyText(response, MAX_AI_RESPONSE_BYTES).catch((err: unknown) => {
+            if (controller.signal.aborted) throw err;
+            return "";
+          });
+        }
       } finally {
         clearTimeout(timeoutId);
       }
@@ -650,7 +663,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     }
 
     try {
-      const data = JSON.parse(await readBodyText(response, MAX_AI_RESPONSE_BYTES)) as {
+      const data = JSON.parse(answer) as {
         choices?: Array<{ message?: { content?: string } }>;
       };
       // Checked for shape, never repeated: whatever the endpoint said is not

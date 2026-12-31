@@ -4,6 +4,7 @@ import { STREAMING_PROVIDERS } from "../tmdb.js";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { accountScope } from "../lib/request-auth.js";
 import { prisma } from "../lib/prisma.js";
+import { applyRpdbToMetaList, getRpdbApiKey } from "../lib/rpdb.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { getRegionSetting } from "../lib/settings.js";
 import { accountOwnerForProfile } from "../lib/integration-owner.js";
@@ -426,13 +427,13 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
       } else if (discovery.source.kind === "ai") {
         const result = await getAiRecommendations(discovery.type, 20, profileId);
         if (!result) return { metas: [] };
-        return { metas: result.metas };
+        return { metas: applyRpdbToMetaList(result.metas, await getRpdbApiKey()) };
       } else if (discovery.source.kind === "recommended") {
         if (await isAiConfiguredForProfile(profileId)) {
           const aiResult = await getAiRecommendations(discovery.type, 20, profileId);
           // Not kept here: the picks have a cache of their own, which a profile
           // that has since become a kids profile isn't answered from.
-          if (aiResult) return { metas: aiResult.metas };
+          if (aiResult) return { metas: applyRpdbToMetaList(aiResult.metas, await getRpdbApiKey()) };
         }
         // Seeded from the requesting profile's own recent viewing — an
         // unfiltered read would recommend one person's titles to another and

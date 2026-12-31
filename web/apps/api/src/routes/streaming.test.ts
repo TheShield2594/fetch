@@ -10,6 +10,8 @@ const upsertMetadata = vi.fn();
 const getRpdbApiKey = vi.fn();
 const trendingCacheGet = vi.fn();
 const trendingCacheSet = vi.fn();
+const streamingCacheGet = vi.fn();
+const streamingCacheSet = vi.fn();
 
 // Every caller is the account "owner-1" (lib/test-fixtures/integration-owner-mock.ts).
 vi.mock("../lib/integration-owner.js", async () =>
@@ -19,7 +21,7 @@ vi.mock("../lib/tmdb-client.js", () => ({ getTmdb: () => getTmdb() }));
 vi.mock("../lib/settings.js", () => ({ getRegionSetting: () => getRegionSetting() }));
 vi.mock("../lib/metadata.js", () => ({ upsertMetadata: (...a: unknown[]) => upsertMetadata(...a) }));
 vi.mock("../lib/rpdb.js", () => ({
-  getRpdbApiKey: () => getRpdbApiKey(),
+  rpdbKeyFor: () => getRpdbApiKey(),
   applyRpdbToMetaList: (metas: unknown[], key: string | null) =>
     key ? metas.map((m) => ({ ...(m as object), poster: "rpdb" })) : metas,
 }));
@@ -27,6 +29,10 @@ vi.mock("../lib/cache.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/cache.js")>()),
   trendingCacheGet: (...a: unknown[]) => trendingCacheGet(...a),
   trendingCacheSet: (...a: unknown[]) => trendingCacheSet(...a),
+  streamingCache: {
+    get: (...a: unknown[]) => streamingCacheGet(...a),
+    set: (...a: unknown[]) => streamingCacheSet(...a),
+  },
 }));
 
 const buildApp = (): Promise<FastifyInstance> =>
@@ -53,6 +59,7 @@ describe("streaming routes", () => {
     upsertMetadata.mockResolvedValue(undefined);
     getRpdbApiKey.mockResolvedValue(null);
     trendingCacheGet.mockReturnValue(undefined);
+    streamingCacheGet.mockReturnValue(undefined);
   });
 
   describe("GET /streaming", () => {
@@ -116,7 +123,7 @@ describe("streaming routes", () => {
 
       await app.inject({ method: "GET", url: "/streaming?provider=netflix&type=series&region=GB" });
 
-      expect(trendingCacheSet).toHaveBeenCalledWith("streaming:netflix:series:GB", expect.anything());
+      expect(streamingCacheSet).toHaveBeenCalledWith("streaming:netflix:series:GB", expect.anything());
     });
 
     it("normalizes a lowercase region before using it as a key", async () => {
@@ -124,7 +131,7 @@ describe("streaming routes", () => {
 
       await app.inject({ method: "GET", url: "/streaming?provider=netflix&region=gb" });
 
-      expect(trendingCacheSet).toHaveBeenCalledWith("streaming:netflix:movie:GB", expect.anything());
+      expect(streamingCacheSet).toHaveBeenCalledWith("streaming:netflix:movie:GB", expect.anything());
     });
 
     // Every distinct region is a cache entry in the shared catalog cache, so
@@ -138,13 +145,13 @@ describe("streaming routes", () => {
       });
 
       expect(res.statusCode).toBe(400);
-      expect(trendingCacheGet).not.toHaveBeenCalled();
-      expect(trendingCacheSet).not.toHaveBeenCalled();
+      expect(streamingCacheGet).not.toHaveBeenCalled();
+      expect(streamingCacheSet).not.toHaveBeenCalled();
       expect(discoverByProvider).not.toHaveBeenCalled();
     });
 
     it("serves a cache hit without calling TMDB", async () => {
-      trendingCacheGet.mockReturnValue({ data: [{ id: "tt9", type: "movie", name: "Cached" }] });
+      streamingCacheGet.mockReturnValue({ data: [{ id: "tt9", type: "movie", name: "Cached" }] });
       const app = await buildApp();
 
       const res = await app.inject({ method: "GET", url: "/streaming?provider=netflix" });
@@ -155,7 +162,7 @@ describe("streaming routes", () => {
     });
 
     it("applies RPDB posters to a cached response too", async () => {
-      trendingCacheGet.mockReturnValue({ data: [{ id: "tt9", type: "movie", name: "Cached" }] });
+      streamingCacheGet.mockReturnValue({ data: [{ id: "tt9", type: "movie", name: "Cached" }] });
       getRpdbApiKey.mockResolvedValue("rpdb-key");
       const app = await buildApp();
 
@@ -171,7 +178,7 @@ describe("streaming routes", () => {
       const res = await app.inject({ method: "GET", url: "/streaming?provider=netflix" });
 
       expect(res.statusCode).toBe(500);
-      expect(trendingCacheSet).not.toHaveBeenCalled();
+      expect(streamingCacheSet).not.toHaveBeenCalled();
     });
 
     it("answers 503 tmdb_not_configured, not a 500, when there is no TMDB key", async () => {

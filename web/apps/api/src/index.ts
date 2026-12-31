@@ -17,7 +17,7 @@ import { applyCorsHeaders } from "./lib/cors.js";
 import { parseLogLevel, registerRequestLogging } from "./lib/request-logging.js";
 import { registerOpenApi } from "./lib/openapi.js";
 import { registerHttpCaching } from "./lib/http-cache.js";
-import { registerAuthGate } from "./lib/auth-gate.js";
+import { registerAuthGate, registerUnknownPaths } from "./lib/auth-gate.js";
 import { registerAppVersionGate } from "./lib/app-version-gate.js";
 import { verifySchemaMatchesImage } from "./lib/schema-check.js";
 import { refreshDueAiRecommendations } from "./lib/ai.js";
@@ -38,6 +38,7 @@ import { sweepStaleAttempts } from "./lib/attempt-lockout.js";
 import { sweepExpiredSessions } from "./lib/sessions.js";
 import { sweepExpiredAccessTokens } from "./lib/access-tokens.js";
 import { sweepOldAccountEvents } from "./lib/account-events.js";
+import { sweepClosedSetupShares } from "./lib/account-links.js";
 import { sweepCoverImages } from "./lib/cover-images.js";
 import { everyInterval, parseIntervalSec, runForEach } from "./lib/scheduler.js";
 import { trackerJobNames, trackerTick, type TrackerSchedule } from "./lib/tracker-schedule.js";
@@ -160,6 +161,10 @@ const app = Fastify({
     serializers: { req: redactedRequestSerializer },
   },
   bodyLimit: mbToBytes(MAX_BODY_SIZE_MB),
+  // How long a request may take to arrive, not to be answered. Fastify's
+  // default is no limit, which lets a body that never finishes hold its
+  // connection for ever. Long enough for the largest backup on a slow uplink.
+  requestTimeout: 10 * 60_000,
   ...(trustProxy !== undefined ? { trustProxy } : {}),
   rewriteUrl: (request) => normalizeProxyPath(request.url ?? "/", PROXY_PATH_PREFIXES),
   ...requestSchemaOptions,
@@ -289,6 +294,7 @@ app.addHook("onResponse", async (request, reply) => {
 // token before it is rejected — both live in `lib/auth-gate.ts`, which explains
 // why at length.
 registerAuthGate(app);
+registerUnknownPaths(app);
 
 // A TV app older than this server supports gets one clear 426 instead of
 // whatever a changed route would break (#639). `onRequest`, so it answers
@@ -561,6 +567,8 @@ const start = async () => {
         ];
         const helpSessions = await sweepOldHelpSessions();
         if (helpSessions > 0) app.log.info(`Removed ${helpSessions} ended help sessions and their reports`);
+        const setupShares = await sweepClosedSetupShares();
+        if (setupShares > 0) app.log.info(`Removed ${setupShares} closed setup links`);
         // Folder covers nobody picked, or no folder has used for a week (#1647).
         const covers = await sweepCoverImages();
         if (covers > 0) app.log.info(`Removed ${covers} unused Home folder covers`);

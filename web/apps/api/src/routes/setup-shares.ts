@@ -338,10 +338,8 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
       if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(404).send({ error: "Not found" });
-      await prisma.setupShare.updateMany({
-        where: { id: request.params.id, accountId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      // Gone, not marked: nothing reads a closed link, and its copy of the setup can be large.
+      await prisma.setupShare.deleteMany({ where: { id: request.params.id, accountId } });
       return reply.code(204).send();
     }
   );

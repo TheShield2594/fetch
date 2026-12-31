@@ -1,6 +1,6 @@
 import Fastify, { type RawRequestDefaultExpression } from "fastify";
 import rateLimit from "@fastify/rate-limit";
-import { normalizeProxyPath, redactedRequestSerializer } from "@fetch/shared";
+import { normalizeProxyPath, redactedRequestSerializer, redactUrl } from "@fetch/shared";
 import { Sentry } from "./lib/sentry.js";
 import {
   ADDON_CREDENTIAL_SOURCE,
@@ -33,10 +33,20 @@ export const app = Fastify({
     // query string and all, and `docker-compose.yml` keeps 30 MB of those logs
     // per service on the host, where a log shipper or a support bundle pasted
     // into an issue can carry a credential off with them.
-    serializers: { req: redactedRequestSerializer },
+    // `url` and `originalUrl` are the ones it logs when it strips a prefix.
+    serializers: { req: redactedRequestSerializer, url: redactUrl, originalUrl: redactUrl },
   },
   ...(trustProxy !== undefined ? { trustProxy } : {}),
+  // Nothing sent here is bigger than a scrobble. Fastify's default is no limit,
+  // which lets a body that never finishes hold its connection for ever.
+  requestTimeout: 30_000,
   rewriteUrl: (request: RawRequestDefaultExpression) => normalizeProxyPath(request.url ?? "/", PROXY_PATH_PREFIXES),
+});
+
+// Fastify's own 404 logs the address as it came, a signed URL's key with it.
+app.setNotFoundHandler((request, reply) => {
+  request.log.info(`No route for ${request.method} ${redactUrl(request.url)}`);
+  return reply.code(404).send({ error: "Not found" });
 });
 
 // ─── Credentials ───

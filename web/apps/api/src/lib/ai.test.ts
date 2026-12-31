@@ -206,6 +206,17 @@ describe("redactAiConfig", () => {
   });
 });
 
+describe("what one request can cost", () => {
+  it("makes one provider call for requests that miss together, whatever they ask for", async () => {
+    const results = await Promise.all([1, 2, 7, 20].map((limit) => getAiRecommendations("movie", limit, "profile-1", logger)));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(results.every((result) => result !== null)).toBe(true);
+
+    await getAiRecommendations("movie", 13, "profile-1", logger);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the outbound request", () => {
   it("carries the configured headers alongside a JSON content type", async () => {
     await getAiRecommendations("movie", 1, "profile-1", logger);
@@ -346,8 +357,8 @@ describe("the max_tokens floor", () => {
   it("scales with how many recommendations were asked for", async () => {
     await getAiRecommendations("movie", 50, "profile-1", logger);
 
-    // 400 base + 150 per recommendation, which is above the 2048 floor by 50.
-    expect(sentBody().max_tokens).toBe(7900);
+    // 400 base + 150 for each of the 40 picks one call makes at most.
+    expect(sentBody().max_tokens).toBe(6400);
   });
 
   it("keeps a configured value that is already higher", async () => {

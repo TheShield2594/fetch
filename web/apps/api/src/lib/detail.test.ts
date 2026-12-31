@@ -38,7 +38,7 @@ describe("loadMeta", () => {
   it("serves a complete row without asking TMDB", async () => {
     prismaMock.metadata.findUnique.mockResolvedValue(row());
 
-    expect(await loadMeta("movie", "tt1")).toMatchObject({ name: "A Film" });
+    expect(await loadMeta("movie", "tt1", null)).toMatchObject({ name: "A Film" });
     expect(fetchMetadata).not.toHaveBeenCalled();
   });
 
@@ -47,9 +47,9 @@ describe("loadMeta", () => {
     prismaMock.metadata.findUnique.mockResolvedValue(row({ imdbRating: null }));
     fetchMetadata.mockResolvedValue({ name: "A Film", poster: null });
 
-    await loadMeta("movie", "tt1");
-    await loadMeta("movie", "tt1");
-    await loadMeta("movie", "tt1");
+    await loadMeta("movie", "tt1", null);
+    await loadMeta("movie", "tt1", null);
+    await loadMeta("movie", "tt1", null);
 
     expect(fetchMetadata).toHaveBeenCalledTimes(1);
   });
@@ -58,8 +58,8 @@ describe("loadMeta", () => {
     prismaMock.metadata.findUnique.mockResolvedValue(row({ runtime: null }));
     fetchMetadata.mockRejectedValue(new Error("tmdb down"));
 
-    expect(await loadMeta("movie", "tt1")).toMatchObject({ name: "A Film" });
-    await loadMeta("movie", "tt1");
+    expect(await loadMeta("movie", "tt1", null)).toMatchObject({ name: "A Film" });
+    await loadMeta("movie", "tt1", null);
 
     expect(fetchMetadata).toHaveBeenCalledTimes(2);
   });
@@ -68,14 +68,14 @@ describe("loadMeta", () => {
     prismaMock.metadata.findUnique.mockResolvedValue(null);
     fetchMetadata.mockRejectedValue(new Error("tmdb down"));
 
-    await expect(loadMeta("movie", "tt1")).rejects.toThrow("tmdb down");
+    await expect(loadMeta("movie", "tt1", null)).rejects.toThrow("tmdb down");
   });
 
   it("returns null for a title TMDB doesn't know and no row holds", async () => {
     prismaMock.metadata.findUnique.mockResolvedValue(null);
     fetchMetadata.mockResolvedValue(null);
 
-    expect(await loadMeta("movie", "tt1")).toBeNull();
+    expect(await loadMeta("movie", "tt1", null)).toBeNull();
   });
 });
 

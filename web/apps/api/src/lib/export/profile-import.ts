@@ -39,6 +39,7 @@ import {
   IMPORT_TRANSACTION_MAX_WAIT_MS,
   IMPORT_TRANSACTION_TIMEOUT_MS,
   MAX_LIST_DESCRIPTION,
+  MAX_LIST_NAME,
   MAX_LIST_POSITION,
   MAX_TAGGED_ID,
   MAX_TAG_NAME,
@@ -176,7 +177,7 @@ export const prepareProfileImport = (payload: unknown): ImportRefusal | { ok: tr
     });
     listInputs.push({
       exportedId: isString(list.id) ? list.id : null,
-      name: list.name.trim(),
+      name: list.name.trim().slice(0, MAX_LIST_NAME),
       kind: list.kind,
       // Longer than the website lets anyone type only if the file was edited
       // by hand; it is cut to fit rather than costing the list its items.

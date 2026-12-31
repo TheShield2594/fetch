@@ -91,6 +91,7 @@ const askApi = async (profileId: string, key: string, logger: FastifyBaseLogger)
       // A wrong key, a replaced one, or a profile that no longer exists.
       const confirmed = confirmedKeys.get(profileId);
       if (confirmed !== undefined && sameKey(confirmed, key)) confirmedKeys.delete(profileId);
+      countWrongKey(Date.now());
       return false;
     }
     if (!response.ok) throw new Error(`API addon-url/verify returned ${response.status}`);
@@ -105,11 +106,25 @@ const askApi = async (profileId: string, key: string, logger: FastifyBaseLogger)
   }
 };
 
+// Each unknown key costs a call from the budget every install shares at the
+// API, so wrong ones are limited for the whole service. A key the API has
+// confirmed is asked about whatever this says.
+const WRONG_KEYS_PER_MINUTE = 100;
+let wrongKeys = { count: 0, until: 0 };
+
+const tooManyWrongKeys = (now: number): boolean => now < wrongKeys.until && wrongKeys.count >= WRONG_KEYS_PER_MINUTE;
+
+const countWrongKey = (now: number): void => {
+  if (now >= wrongKeys.until) wrongKeys = { count: 0, until: now + 60_000 };
+  wrongKeys.count += 1;
+};
+
 /** Whether `key` is `profileId`'s current Stremio key, as the API says now. */
 const isCurrentKey = (profileId: string, key: string, logger: FastifyBaseLogger): Promise<boolean> => {
   const lookupKey = `${profileId}:${key}`;
   const inFlight = keyChecks.get(lookupKey);
   if (inFlight) return inFlight;
+  if (!isConfirmedStremioKey(profileId, key) && tooManyWrongKeys(Date.now())) return Promise.resolve(false);
   const lookup = askApi(profileId, key, logger).finally(() => keyChecks.delete(lookupKey));
   keyChecks.set(lookupKey, lookup);
   return lookup;
@@ -151,8 +166,8 @@ const fetchDefaultProfileId = async (logger: FastifyBaseLogger): Promise<string 
 };
 
 // Whether the install has more than one account, for `SIGNED_URL_MODE=auto`.
-// Cached like the default profile; a failed lookup with nothing cached counts
-// as "yes", so an API hiccup can't open the keyless URLs.
+// Cached like the default profile; a failed lookup counts as "yes", so an API
+// hiccup can't open the keyless URLs.
 let cachedMultipleAccounts: { value: boolean; expiry: number } | null = null;
 const ACCOUNTS_CACHE_TTL_MS = 60_000;
 
@@ -168,7 +183,8 @@ const hasMultipleAccounts = async (logger: FastifyBaseLogger): Promise<boolean> 
     return value;
   } catch (error) {
     logger.warn(error, "Failed to check the account count; refusing unsigned addon URLs until it answers");
-    return cachedMultipleAccounts?.value ?? true;
+    // Never an old "just one": the second account may be why it was asked again.
+    return true;
   }
 };
 

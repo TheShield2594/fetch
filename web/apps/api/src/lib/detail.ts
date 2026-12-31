@@ -5,7 +5,7 @@ import { prisma } from "./prisma.js";
 import { getTmdb } from "./tmdb-client.js";
 import { fetchMetadata } from "./metadata.js";
 import { isImdbId } from "./content-id.js";
-import { getRpdbApiKey, withRpdbPoster } from "./rpdb.js";
+import { withRpdbPoster } from "./rpdb.js";
 import { getLanguageSetting, getRegionSetting } from "./settings.js";
 import type { IntegrationOwner } from "./owner-keys.js";
 import { castCache, collectionCache, collectionRefCache, detailRefetchCooldownCache, episodesCache, logoCache, seasonsCache, specialsCache, videosCache, watchProvidersCache } from "./cache.js";
@@ -282,11 +282,8 @@ export async function loadNextEpisode(imdbId: string, log?: FastifyBaseLogger): 
  * The row behind `GET /meta/:type/:imdbId`, with the RPDB poster substitution
  * applied. Returns null when TMDB has nothing under this ID and type.
  */
-export async function loadMeta(type: MetadataType, imdbId: string, log?: FastifyBaseLogger) {
-  const [existing, rpdbKey] = await Promise.all([
-    prisma.metadata.findUnique({ where: { imdbId_type: { imdbId, type } } }),
-    getRpdbApiKey(),
-  ]);
+export async function loadMeta(type: MetadataType, imdbId: string, rpdbKey: string | null, log?: FastifyBaseLogger) {
+  const existing = await prisma.metadata.findUnique({ where: { imdbId_type: { imdbId, type } } });
 
   // A row that is merely present isn't enough: a row predating a full sync is
   // missing the fields the detail panel wants, and has to be refetched.

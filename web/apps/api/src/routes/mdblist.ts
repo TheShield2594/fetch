@@ -67,7 +67,7 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // `{ "full": true }` reads everything even when MDBList reports no change.
-  app.post<{ Body: { full?: boolean } }>("/mdblist/sync", optionalBody(syncBodySchema), async (request, reply) => {
+  app.post<{ Body: { full?: boolean } }>("/mdblist/sync", { ...optionalBody(syncBodySchema), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
     const { full } = request.body;
     try {
       return await syncMdbList(requireProfileId(request), request.log, { full: full === true });

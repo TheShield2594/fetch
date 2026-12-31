@@ -112,10 +112,14 @@ export const encodeCover = async (input: Buffer, shape: TileShape, source: "uplo
   }
 };
 
+/** Choices a profile can have open: more than anyone makes before a save. */
+const MAX_PENDING_COVERS = 40;
+
 /**
  * Keeps `cover` for `profileId` as a choice (until a save of its folders uses
  * it) and returns its id and the path it is served at. Clears out expired
- * images first, so a profile that never saves can't pile them up.
+ * images first, and the oldest choices past `MAX_PENDING_COVERS` after, so a
+ * profile that never saves can't pile them up.
  */
 export const storeCover = async (
   profileId: string,
@@ -136,6 +140,13 @@ export const storeCover = async (
     },
     select: { id: true },
   });
+  const surplus = await prisma.coverImage.findMany({
+    where: { profileId, pendingUntil: { not: null } },
+    orderBy: { createdAt: "desc" },
+    skip: MAX_PENDING_COVERS,
+    select: { id: true },
+  });
+  if (surplus.length > 0) await prisma.coverImage.deleteMany({ where: { id: { in: surplus.map(({ id }) => id) } } });
   return { id: row.id, path: coverImagePath(row.id) };
 };
 

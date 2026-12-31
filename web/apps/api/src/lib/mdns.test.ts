@@ -67,6 +67,15 @@ describe("parseQuery", () => {
     loop.writeUInt16BE(1, 4);
     expect(parseQuery(loop)).toBeNull();
   });
+
+  it("ignores a packet built to cost far more to read than to send", () => {
+    const question = { name: SERVICE_TYPE, type: 12 };
+    expect(parseQuery(query(Array.from({ length: 32 }, () => question)))?.questions).toHaveLength(32);
+    expect(parseQuery(query(Array.from({ length: 33 }, () => question)))).toBeNull();
+
+    const longName = Array.from({ length: 5 }, () => "a".repeat(60)).join(".");
+    expect(parseQuery(query([{ name: longName, type: 12 }]))).toBeNull();
+  });
 });
 
 describe("answerFor", () => {

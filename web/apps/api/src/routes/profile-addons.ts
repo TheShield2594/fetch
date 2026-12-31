@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyRequest } from "fastify";
 import { Prisma, type ProfileAddon } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import { assertHelpStillOpen, HELP_ENDED_RESPONSE, HelpEndedError } from "../lib/help-session.js";
 import { resolveProfileParam } from "../lib/profile.js";
 import { outboundScopeForRequest } from "../lib/integration-owner.js";
 import type { OutboundScope } from "../lib/ssrf.js";
@@ -251,6 +252,10 @@ const mapLimited = async <T, R>(items: T[], limit: number, work: (item: T) => Pr
 
 const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfileParam);
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof HelpEndedError) return reply.code(403).send(HELP_ENDED_RESPONSE);
+    throw error;
+  });
 
   app.get<{ Params: { id: string } }>("/profiles/:id/addons", async (request) => {
     const [rows, marker] = await Promise.all([
@@ -294,8 +299,11 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
 
       const position = existing.reduce((max, row) => Math.max(max, row.position + 1), 0);
       try {
-        const created = await prisma.profileAddon.create({
-          data: { profileId, ...storedUrl(manifestUrl), position, enabled: true, ...manifestColumns(result.manifest, new Date()) },
+        const created = await prisma.$transaction(async (tx) => {
+          await assertHelpStillOpen(tx, request);
+          return tx.profileAddon.create({
+            data: { profileId, ...storedUrl(manifestUrl), position, enabled: true, ...manifestColumns(result.manifest, new Date()) },
+          });
         });
         await touchAddonList(profileId);
         return reply.code(201).send({ addon: toAddonView(request)(readable(created, manifestUrl)) });
@@ -345,7 +353,10 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
       }
 
       try {
-        const updated = await prisma.profileAddon.update({ where: { id: row.id }, data });
+        const updated = await prisma.$transaction(async (tx) => {
+          await assertHelpStillOpen(tx, request);
+          return tx.profileAddon.update({ where: { id: row.id }, data });
+        });
         await touchAddonList(row.profileId);
         return { addon: toAddonView(request)(readable(updated, nextUrl)) };
       } catch (error) {
@@ -492,6 +503,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
       const manifestsByUrl = new Map(fresh);
 
       const written = await prisma.$transaction(async (tx) => {
+        await assertHelpStillOpen(tx, request);
         // The version is claimed first, in the same transaction as the rows, so
         // two devices that read the same version can't both replace the list.
         if (ifMatch !== undefined && !(await claimAddonListVersion(tx, profileId, ifMatch))) return false;

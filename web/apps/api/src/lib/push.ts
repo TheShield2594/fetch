@@ -78,6 +78,24 @@ export type PushPayload = {
   url?: string | undefined;
 };
 
+/** How long one push may take, from connecting to the end of the answer. */
+const PUSH_TIMEOUT_MS = 15_000;
+
+/** Fails once `ms` have passed: `timeout` below counts silence only, and a slow drip has none. */
+const within = async <T>(ms: number, work: Promise<T>): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("The push service took too long")), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 type StoredSubscription = { id: string; endpoint: string; p256dh: string; auth: string };
 
 /**
@@ -95,10 +113,13 @@ export type PushSendResult = "sent" | "expired";
 const sendToSubscription = async (sub: StoredSubscription, json: string): Promise<PushSendResult> => {
   if (!validatePushEndpoint(sub.endpoint)) throw new Error("The push endpoint is not one this server may connect to");
   try {
-    await webpush.sendNotification(
-      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-      json,
-      { agent: pushAgent }
+    await within(
+      PUSH_TIMEOUT_MS,
+      webpush.sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        json,
+        { agent: pushAgent, timeout: PUSH_TIMEOUT_MS }
+      )
     );
     return "sent";
   } catch (error) {

@@ -56,6 +56,9 @@ export type HelperSession = {
   reportAt: string | null;
 };
 
+/** What is left to read of a session that is over. */
+export type EndedHelperSession = { id: string; open: false };
+
 export const helpApi = {
   /** Dashes, spaces and case are the server's to ignore; the code is six characters. */
   joinHelpSession(code: string) {
@@ -65,7 +68,9 @@ export const helpApi = {
     });
   },
   getHelpSession(sessionId: string, signal?: AbortSignal) {
-    return request<{ session: HelperSession }>(`/help/sessions/${encodeURIComponent(sessionId)}`, { signal });
+    return request<{ session: HelperSession | EndedHelperSession }>(`/help/sessions/${encodeURIComponent(sessionId)}`, {
+      signal,
+    });
   },
   /** Ends the session: the TV is told no one is helping any more. */
   leaveHelpSession(sessionId: string) {

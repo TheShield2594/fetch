@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { JobName } from "./job-status.js";
-import type { RunJob } from "./scheduler.js";
+import { runForEach, type RunJob } from "./scheduler.js";
 import { listOtherLinkedProfiles, syncProfileListLinks, type ListLinkProvider } from "./list-links.js";
 
 /**
@@ -32,22 +32,18 @@ export const trackerJobNames = (tracker: TrackerSchedule): JobName[] => [
 ];
 
 /**
- * A tracker's tick: each connected profile's jobs in order, then its linked
- * lists; then the linked lists of profiles that never connected. `runJob`
- * contains each failure, so one profile's expired token doesn't stop the
- * others syncing.
+ * A tracker's tick: its jobs in order, each over every connected profile, then
+ * the linked lists of those and of profiles that never connected. Each profile
+ * is tried, so one's expired token doesn't stop the others syncing, and each
+ * job is recorded once for all of them (`runForEach`).
  */
 export const trackerTick =
   (tracker: TrackerSchedule, log: FastifyBaseLogger) =>
   async ({ runJob }: { runJob: RunJob }): Promise<void> => {
     const { listLinks } = tracker;
     const profiles = await tracker.listProfiles();
-    for (const profileId of profiles) {
-      for (const { job, run } of tracker.jobs) await runJob(job, () => run(profileId));
-      if (listLinks) await runJob(listLinks.job, () => syncProfileListLinks(profileId, listLinks.provider, log));
-    }
+    for (const { job, run } of tracker.jobs) await runForEach(runJob, job, profiles, run);
     if (!listLinks) return;
-    for (const profileId of await listOtherLinkedProfiles(listLinks.provider, profiles)) {
-      await runJob(listLinks.job, () => syncProfileListLinks(profileId, listLinks.provider, log));
-    }
+    const linked = [...profiles, ...(await listOtherLinkedProfiles(listLinks.provider, profiles))];
+    await runForEach(runJob, listLinks.job, linked, (profileId) => syncProfileListLinks(profileId, listLinks.provider, log));
   };

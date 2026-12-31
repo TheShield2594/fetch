@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import { MAX_PROFILE_NAME, MAX_PROFILES_PER_ACCOUNT, TOO_MANY_PROFILES_RESPONSE } from "../lib/profile-create.js";
 import { requireOwnerToken } from "../lib/auth.js";
 import { accountScope } from "../lib/request-auth.js";
 import { findAdminAccountId } from "../lib/sessions.js";
@@ -377,8 +378,9 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       // poller, so a confirmed code yields exactly one device token.
       const token = generateDeviceToken();
       const device = await prisma.$transaction(async (tx) => {
-        const claimed = await tx.devicePairing.deleteMany({ where: { id: pairing.id, confirmedAt: { not: null } } });
-        if (claimed.count === 0) return null;
+        const [claimed] = await tx.$queryRaw<{ accountId: string | null }[]>`
+          DELETE FROM "DevicePairing" WHERE id = ${pairing.id}::uuid AND "confirmedAt" IS NOT NULL RETURNING "accountId"`;
+        if (!claimed) return null;
         // After the delete, so a wrong check uses the pairing up: one try each,
         // however many polls are sent at once.
         if (pairing.checkHash) {
@@ -393,7 +395,10 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
             name: pairing.deviceName,
             tokenHash: hashSecret(token),
             lastSeenAt: new Date(),
-            accountId: pairing.accountId,
+            // From the row just deleted, not the one read above: creating the
+            // first account gives it the pairings made before it, and a TV
+            // left without one would see every profile.
+            accountId: claimed.accountId ?? (await findAdminAccountId(tx)),
           },
         });
       });
@@ -517,7 +522,9 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
         return reply.code(400).send({ error: "name must be a non-empty string when provided" });
       }
-      const name = typeof body.name === "string" ? body.name.trim() : undefined;
+      // Cut, not refused: a TV pushes its whole list, and one long name
+      // shouldn't stop the rest of it.
+      const name = typeof body.name === "string" ? body.name.trim().slice(0, MAX_PROFILE_NAME).trim() : undefined;
 
       const deviceId = request.deviceId!;
       const accountId = accountScope(request);
@@ -614,6 +621,9 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       }
       const kidsRules = attributes.kidsRules ? resolveKidsRulesWrite(null, attributes.kidsRules) : null;
       if (kidsRules && !kidsRules.ok) return reply.code(400).send({ error: kidsRules.error });
+      if ((await prisma.profile.count({ where: { accountId } })) >= MAX_PROFILES_PER_ACCOUNT) {
+        return reply.code(409).send(TOO_MANY_PROFILES_RESPONSE);
+      }
       const profile = await prisma.$transaction(async (tx) => {
         // As `POST /profiles`: a kids profile needs a grown-up beside it (#980).
         if (attributes.data.isKidsProfile === true) {

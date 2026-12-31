@@ -2,11 +2,12 @@ import { randomInt } from "node:crypto";
 import { prisma } from "./prisma.js";
 import { hashPin } from "./pin-hash.js";
 import { deleteOpenInvites, retireAccountLinks } from "./account-links.js";
-import { clearAttempts } from "./attempt-lockout.js";
+import { clearAttempts, clearPinAttempts } from "./attempt-lockout.js";
 import { invalidateDeviceCache } from "./device-token.js";
 import { invalidateProfileCache } from "./profile.js";
 import { deleteOwnerIntegrations } from "./integration-owner.js";
 import { deleteProfileConnectionState } from "./profile-connections.js";
+import { endSessions } from "./sessions.js";
 import { resetTraktClient } from "./trakt-client.js";
 
 /**
@@ -53,7 +54,9 @@ export const setTemporaryPassword = async (accountId: string, password: string):
       where: { id: accountId },
       data: { passwordHash, mustChangePassword: true, totpPendingSecret: null },
     });
-    await tx.session.deleteMany({ where: { accountId } });
+    await endSessions(tx, { accountId });
+    // One from before push noted its sign-in included.
+    await tx.pushSubscription.deleteMany({ where: { profile: { accountId } } });
     await tx.accessToken.deleteMany({ where: { accountId } });
     await tx.oidcIdentity.deleteMany({ where: { accountId } });
     await tx.devicePairing.deleteMany({ where: { accountId } });
@@ -86,7 +89,7 @@ export const removeTotp = async (accountId: string): Promise<void> => {
 export const clearProfilePin = async (profileId: string): Promise<void> => {
   await prisma.profile.update({ where: { id: profileId }, data: { pinHash: null } });
   invalidateProfileCache();
-  await clearAttempts(`pinattempts:${profileId}`);
+  await clearPinAttempts(profileId);
 };
 
 /** The account was made the admin while its deletion was being checked. */

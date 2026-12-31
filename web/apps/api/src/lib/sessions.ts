@@ -147,3 +147,17 @@ export const findAdminAccountId = async (
   });
   return admin?.id ?? null;
 };
+
+/**
+ * Signs browsers out for good, and with each the push alerts it turned on,
+ * which would otherwise keep arriving there. How many were signed out.
+ */
+export const endSessions = async (
+  tx: Pick<Prisma.TransactionClient, "session" | "pushSubscription">,
+  where: Prisma.SessionWhereInput
+): Promise<number> => {
+  const ids = (await tx.session.findMany({ where, select: { id: true } })).map((session) => session.id);
+  if (ids.length === 0) return 0;
+  await tx.pushSubscription.deleteMany({ where: { sessionId: { in: ids } } });
+  return (await tx.session.deleteMany({ where: { id: { in: ids } } })).count;
+};

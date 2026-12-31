@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
+import type { AuthPrincipal } from "../lib/request-auth.js";
 import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 
 const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc123";
 
-const prismaMock = { pushSubscription: { upsert: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn() } };
+const prismaMock = {
+  pushSubscription: { upsert: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
+};
 
 const sendPushToSubscription = vi.fn();
 
@@ -26,8 +29,10 @@ vi.mock("../lib/profile.js", () => ({
   ownsProfile: (_request: unknown, profile: { accountId: string | null }) => profile.accountId === OWN_ACCOUNT,
 }));
 
-const buildApp = (): Promise<FastifyInstance> =>
-  buildRouteApp(() => import("./push.js"));
+const buildApp = (auth?: AuthPrincipal): Promise<FastifyInstance> =>
+  buildRouteApp(() => import("./push.js"), {}, auth);
+
+const SESSION = { kind: "session", sessionId: "s1", accountId: OWN_ACCOUNT } as AuthPrincipal;
 
 const subscribeBody = (over: Record<string, unknown> = {}) => ({
   endpoint: ENDPOINT,
@@ -41,6 +46,7 @@ describe("push routes", () => {
     getPushPublicKey.mockResolvedValue("vapid-public-key");
     resolvePushEndpoint.mockResolvedValue(true);
     prismaMock.pushSubscription.upsert.mockResolvedValue({});
+    prismaMock.pushSubscription.findMany.mockResolvedValue([]);
     prismaMock.pushSubscription.deleteMany.mockResolvedValue({ count: 1 });
   });
 
@@ -64,9 +70,52 @@ describe("push routes", () => {
       expect(res.statusCode).toBe(201);
       expect(prismaMock.pushSubscription.upsert).toHaveBeenCalledWith({
         where: { endpoint: ENDPOINT },
-        create: { endpoint: ENDPOINT, p256dh: "p256dh-value", auth: "auth-value", profileId: PROFILE_ID },
-        update: { p256dh: "p256dh-value", auth: "auth-value", profileId: PROFILE_ID },
+        create: { endpoint: ENDPOINT, p256dh: "p256dh-value", auth: "auth-value", profileId: PROFILE_ID, sessionId: null },
+        update: { p256dh: "p256dh-value", auth: "auth-value", profileId: PROFILE_ID, sessionId: null },
       });
+    });
+
+    it("notes the sign-in it was made from, which ends it", async () => {
+      const app = await buildApp(SESSION);
+      await app.inject({ method: "POST", url: "/push/subscribe", payload: subscribeBody() });
+
+      expect(prismaMock.pushSubscription.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({ sessionId: "s1" }),
+          update: expect.objectContaining({ sessionId: "s1" }),
+        })
+      );
+    });
+
+    it("drops the profile's oldest past twenty", async () => {
+      prismaMock.pushSubscription.findMany.mockResolvedValue([{ id: "oldest" }]);
+      const app = await buildApp(SESSION);
+      await app.inject({ method: "POST", url: "/push/subscribe", payload: subscribeBody() });
+
+      expect(prismaMock.pushSubscription.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { profileId: PROFILE_ID, endpoint: { not: ENDPOINT } }, orderBy: { createdAt: "desc" }, skip: 19 })
+      );
+      expect(prismaMock.pushSubscription.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["oldest"] } } });
+    });
+
+    it.each([
+      { kind: "pat", tokenId: "t", accountId: OWN_ACCOUNT, readOnly: false },
+      { kind: "device", deviceId: "d", accountId: OWN_ACCOUNT },
+    ] as AuthPrincipal[])("is only for a browser, not a $kind", async (auth) => {
+      const app = await buildApp(auth);
+      const res = await app.inject({ method: "POST", url: "/push/subscribe", payload: subscribeBody() });
+      expect(res.statusCode).toBe(403);
+      expect(prismaMock.pushSubscription.upsert).not.toHaveBeenCalled();
+    });
+
+    it("refuses keys no browser makes", async () => {
+      const app = await buildApp(SESSION);
+      const res = await app.inject({
+        method: "POST",
+        url: "/push/subscribe",
+        payload: subscribeBody({ keys: { p256dh: "x".repeat(257), auth: "a" } }),
+      });
+      expect(res.statusCode).toBe(400);
     });
 
     it("re-subscribing rotates the keys rather than creating a second row", async () => {

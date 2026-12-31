@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 const kv = new Map<string, { value: string; updatedAt: Date }>();
 const prismaMock = {
-  session: { count: vi.fn(async () => 1), deleteMany: vi.fn(async () => ({ count: 0 })) },
+  session: { count: vi.fn(async () => 1), findMany: vi.fn(async () => []), deleteMany: vi.fn(async () => ({ count: 0 })) },
   $executeRaw: vi.fn(),
   $transaction: vi.fn(async (work: (tx: unknown) => unknown): Promise<unknown> => work(prismaMock)),
   kV: {

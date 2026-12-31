@@ -20,6 +20,7 @@ import { resetTraktClient } from "../lib/trakt-client.js";
 import { ADMIN_REQUIRED_RESPONSE, hashSecret, isAdminRequest, requireAdmin } from "../lib/request-auth.js";
 import {
   createSession,
+  endSessions,
   findAdminAccountId,
   mintInviteCode,
   SESSION_COOKIE_MAX_AGE_SEC,
@@ -470,7 +471,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/auth/logout", async (request, reply) => {
     if (request.auth?.kind === "session") {
-      await prisma.session.deleteMany({ where: { id: request.auth.sessionId } });
+      await endSessions(prisma, { id: request.auth.sessionId });
     }
     // Always, whatever the request authenticated with: a browser signing out
     // must not keep a cookie behind, even one the server has already forgotten.
@@ -605,7 +606,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         if (count !== 1 || (await tx.session.count({ where: { id: sessionId, accountId } })) === 0) {
           throw new SignInChanged();
         }
-        await tx.session.deleteMany({ where: { accountId, id: { not: sessionId } } });
+        await endSessions(tx, { accountId, id: { not: sessionId } });
         if (signOutTvs) await signOutDevices(tx, accountId);
         if (replaceLinks) await retireAccountLinks(tx, accountId);
         return body.revokeAccessTokens === false ? 0 : (await tx.accessToken.deleteMany({ where: { accountId } })).count;
@@ -682,9 +683,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
   app.delete<{ Params: { id: string } }>("/auth/sessions/:id", { schema: { params: ID_PARAMS } }, async (request, reply) => {
     if (request.auth?.kind !== "session") return reply.code(400).send({ error: "Sign in to manage your sign-ins" });
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
-    const { count } = await prisma.session.deleteMany({
-      where: { id: request.params.id, accountId: request.auth.accountId },
-    });
+    const count = await endSessions(prisma, { id: request.params.id, accountId: request.auth.accountId });
     if (count === 0) return reply.code(404).send({ error: "Sign-in not found" });
     if (request.params.id !== request.auth.sessionId) {
       await recordAccountEvent(request.auth.accountId, "session_revoked", { request });
@@ -708,7 +707,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       // Making an access token takes this row too, so one being made by a
       // browser this ends is either deleted here or refused.
       await tx.$executeRaw`SELECT id FROM "Account" WHERE id = ${accountId}::uuid FOR NO KEY UPDATE`;
-      const browsers = (await tx.session.deleteMany({ where: { accountId, id: { not: sessionId } } })).count;
+      const browsers = await endSessions(tx, { accountId, id: { not: sessionId } });
       const tvs = includeTvs ? await signOutDevices(tx, accountId) : 0;
       const accessTokens = includeTokens ? (await tx.accessToken.deleteMany({ where: { accountId } })).count : 0;
       if (replaceLinks) await retireAccountLinks(tx, accountId);

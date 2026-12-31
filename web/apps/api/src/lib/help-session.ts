@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import type { FastifyRequest } from "fastify";
 import { prisma } from "./prisma.js";
 import { hashSecret } from "./device-token.js";
@@ -208,6 +209,29 @@ export const findHelpGrant = async (
     return (await hasPin(profileId)) ? null : { id: session.id };
   }
   return null;
+};
+
+/** A helper's change that was still being made when their help session ended. */
+export class HelpEndedError extends Error {}
+
+export const HELP_ENDED_RESPONSE = { error: "This help session has ended.", code: "help_session" } as const;
+
+/**
+ * In the transaction that writes a helper's change: throws `HelpEndedError` if
+ * the session was stopped since the request was let in, which can be minutes
+ * ago when addons had to be fetched first. A stop waits for the write, so
+ * nothing lands after one. Does nothing for anyone who isn't helping.
+ */
+export const assertHelpStillOpen = async (
+  tx: Pick<Prisma.TransactionClient, "$queryRaw">,
+  request: Pick<FastifyRequest, "helpChangeSessionId">
+): Promise<void> => {
+  if (!request.helpChangeSessionId) return;
+  const open = await tx.$queryRaw<unknown[]>`
+    SELECT 1 FROM "HelpSession"
+    WHERE id = ${request.helpChangeSessionId}::uuid AND "endedAt" IS NULL AND "expiresAt" > ${new Date()}
+    FOR SHARE`;
+  if (open.length === 0) throw new HelpEndedError();
 };
 
 /** Whether a profile has a PIN. One that doesn't exist answers as if it had. */

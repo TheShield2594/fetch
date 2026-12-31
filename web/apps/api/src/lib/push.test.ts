@@ -104,9 +104,22 @@ describe("sendPushToSubscription", () => {
     expect(sendNotification).toHaveBeenCalledWith(
       { endpoint: SUB.endpoint, keys: { p256dh: "p", auth: "a" } },
       JSON.stringify(PAYLOAD),
-      { agent: pushAgent }
+      { agent: pushAgent, timeout: 15_000 }
     );
     expect(prismaMock.pushSubscription.findMany).not.toHaveBeenCalled();
+  });
+
+  it("gives up on a push service that never finishes answering", async () => {
+    vi.useFakeTimers();
+    try {
+      sendNotification.mockReturnValue(new Promise(() => undefined));
+      const { sendPushToSubscription } = await import("./push.js");
+      const sent = expect(sendPushToSubscription(SUB, PAYLOAD)).rejects.toThrow(/too long/);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await sent;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each(["https://192.168.1.10/push", "https://[::1]/push", "http://push.example.com/x"])(

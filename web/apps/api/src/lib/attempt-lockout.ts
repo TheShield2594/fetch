@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 
 // Escalating lockout after repeated wrong guesses, kept in a KV row per key.
-// Used for profile PINs ("pinattempts:<profileId>"), account passwords
+// Used for profile PINs ("pinattempts:<profileId>", and ":<caller>" after it), account passwords
 // ("loginattempts:<username>:<address>"), two-factor codes
 // ("totpattempts:<accountId>"), and help and setup codes. The comments below were written for PINs; the
 // reasoning is the same for a password.
@@ -129,6 +129,31 @@ export const releaseAttempt = async (key: string, attempt: StartedAttempt): Prom
 
 export const clearAttempts = async (key: string): Promise<void> => {
   await prisma.kV.deleteMany({ where: { key } });
+};
+
+const pinAttemptKey = (profileId: string) => `pinattempts:${profileId}`;
+/** Wrong PINs one browser, TV or address may try, below the profile's own limit. */
+const MAX_PIN_ATTEMPTS_PER_CALLER = MAX_ATTEMPTS;
+/** Wrong PINs a profile takes from everyone together, so signing in again and again isn't a way round. */
+const MAX_PIN_ATTEMPTS_PER_PROFILE = 15;
+
+/**
+ * `beginAttempt` for a profile's PIN. Each caller has its own five tries, so
+ * someone guessing on one device doesn't lock the profile's owner out on
+ * another, under a limit for the profile that counts everyone's.
+ */
+export const beginPinAttempt = async (profileId: string, caller: string): Promise<Attempt> => {
+  const own = await beginAttempt(`${pinAttemptKey(profileId)}:${caller}`, MAX_PIN_ATTEMPTS_PER_CALLER);
+  if (own.locked) return own;
+  const shared = await beginAttempt(pinAttemptKey(profileId), MAX_PIN_ATTEMPTS_PER_PROFILE);
+  if (shared.locked) return shared;
+  return { ...shared, startedLock: own.startedLock ?? shared.startedLock };
+};
+
+/** Forgets a profile's wrong PINs, whoever typed them: after the right one, or a new one. */
+export const clearPinAttempts = async (profileId: string): Promise<void> => {
+  const key = pinAttemptKey(profileId);
+  await prisma.kV.deleteMany({ where: { OR: [{ key }, { key: { startsWith: `${key}:` } }] } });
 };
 
 /** Every key this module writes starts with one of these. */

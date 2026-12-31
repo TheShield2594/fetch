@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
-import { ADMIN_REQUIRED_RESPONSE, isAdminRequest } from "../lib/request-auth.js";
+import { recordAccountEvent } from "../lib/account-events.js";
+import { accountScope, ADMIN_REQUIRED_RESPONSE, isAdminRequest } from "../lib/request-auth.js";
 import type { NotificationChannelKind } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
@@ -161,6 +162,19 @@ const adminAlertsProblem = (request: FastifyRequest, value: boolean | undefined)
   return null;
 };
 
+/**
+ * Where a profile's notifications go shows in the account's recent activity:
+ * a channel goes on sending after the browser that added it is signed out.
+ */
+const recordChannelEvent = async (
+  request: FastifyRequest,
+  kind: "notification_channel_added" | "notification_channel_changed",
+  name: string
+) => {
+  const accountId = accountScope(request);
+  if (accountId) await recordAccountEvent(accountId, kind, { request, detail: name });
+};
+
 const notificationRoutes: FastifyPluginAsync = async (app) => {
   app.get("/notifications/channels", { preHandler: resolveProfile }, async (request) => {
     const channels = await prisma.notificationChannel.findMany({
@@ -210,6 +224,8 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
         profileId: requireProfileId(request),
       },
     });
+
+    await recordChannelEvent(request, "notification_channel_added", name);
 
     return reply.code(201).send({ channel: publicChannel(channel) });
     }
@@ -269,6 +285,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
       }
       const alertsProblem = adminAlertsProblem(request, body.adminAlerts);
       if (alertsProblem) return reply.code(alertsProblem.status).send(alertsProblem.body);
+      const moved = newUrl !== undefined && newUrl !== readChannelUrl(existing.url);
 
       const channel = await prisma.notificationChannel.update({
         where: { id: existing.id },
@@ -278,8 +295,12 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
           ...(body.name?.trim() ? { name: body.name.trim().slice(0, MAX_NAME_LENGTH) } : {}),
           ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
           ...(body.adminAlerts !== undefined ? { adminAlerts: body.adminAlerts } : {}),
+          // Only the admin may point the server's alerts somewhere, so someone
+          // else moving this channel takes it off them.
+          ...(moved && !isAdminRequest(request) ? { adminAlerts: false } : {}),
         },
       });
+      if (moved) await recordChannelEvent(request, "notification_channel_changed", channel.name);
 
       return { channel: publicChannel(channel) };
     }

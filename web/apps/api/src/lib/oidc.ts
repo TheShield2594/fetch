@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import * as client from "openid-client";
 import { prisma } from "./prisma.js";
+import { endSessions } from "./sessions.js";
 
 /**
  * Optional single sign-on with an OpenID Connect provider (#645): Authelia,
@@ -436,7 +437,7 @@ export const linkIdentity = async (
 /** Removes an account's linked identity and signs out the browsers it signed in, but for `keepSessionId`. */
 const endIdentity = async (tx: Prisma.TransactionClient, accountId: string, keepSessionId: string): Promise<boolean> => {
   const { count } = await tx.oidcIdentity.deleteMany({ where: { accountId } });
-  await tx.session.deleteMany({ where: { accountId, singleSignOn: true, id: { not: keepSessionId } } });
+  await endSessions(tx, { accountId, singleSignOn: true, id: { not: keepSessionId } });
   return count > 0;
 };
 

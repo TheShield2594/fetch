@@ -39,7 +39,7 @@ import { sweepExpiredSessions } from "./lib/sessions.js";
 import { sweepExpiredAccessTokens } from "./lib/access-tokens.js";
 import { sweepOldAccountEvents } from "./lib/account-events.js";
 import { sweepCoverImages } from "./lib/cover-images.js";
-import { everyInterval, parseIntervalSec } from "./lib/scheduler.js";
+import { everyInterval, parseIntervalSec, runForEach } from "./lib/scheduler.js";
 import { trackerJobNames, trackerTick, type TrackerSchedule } from "./lib/tracker-schedule.js";
 import { registerSchedule } from "./lib/job-registry.js";
 import { bodyTooLargeMessage, isBodyTooLargeError, mbToBytes, parseMaxBodySizeMb } from "./lib/body-limit.js";
@@ -514,22 +514,10 @@ const start = async () => {
       ...scheduler,
       label: "TMDB list sync",
       intervalMs: MDBLIST_POLL_INTERVAL_SEC * 1000,
-      // One job for the whole tick, recorded once: a profile that fails is
-      // still a failure when a later one succeeds. Each profile is tried.
-      tick: ({ runJob }) =>
-        runJob("tmdb-list-sync", async () => {
-          const failures: string[] = [];
-          for (const profileId of await listOtherLinkedProfiles("tmdb", [])) {
-            try {
-              await syncProfileListLinks(profileId, "tmdb", app.log);
-            } catch (error) {
-              failures.push(error instanceof Error ? error.message : String(error));
-            }
-          }
-          if (failures.length > 0) {
-            throw new Error(`TMDB list sync failed for ${failures.length} profile(s): ${failures.join("; ")}`);
-          }
-        }),
+      tick: async ({ runJob }) =>
+        runForEach(runJob, "tmdb-list-sync", await listOtherLinkedProfiles("tmdb", []), (profileId) =>
+          syncProfileListLinks(profileId, "tmdb", app.log)
+        ),
     }));
   }
 
@@ -540,9 +528,9 @@ const start = async () => {
       intervalMs: MEDIA_SERVER_SYNC_INTERVAL_SEC * 1000,
       startAfterMs: DEFERRED_FIRST_RUN_MS,
       tick: async ({ runJob }) => {
-        for (const connection of await listAllMediaServerConnections()) {
-          await runJob("media-server-sync", () => syncMediaServer(connection, app.log));
-        }
+        await runForEach(runJob, "media-server-sync", await listAllMediaServerConnections(), (connection) =>
+          syncMediaServer(connection, app.log)
+        );
       },
     }));
   } else {

@@ -36,6 +36,11 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Unlinking single sign-on and making a webhook link ask for your password.** Unlinking also signs out the other browsers that signed in through the provider, which used to stay signed in for up to 30 days.
 - **Recent activity shows more.** Wrong passwords typed while signed in, replaced recovery codes and webhook links are listed, and older pages can be reached, so a flood of failed attempts can't hide what came before.
 - **Recovery codes are longer.** Codes you already have keep working.
+- **Signing a browser out stops its push alerts,** and a password reset stops all of the account's. They used to keep arriving on a browser that could no longer open the site.
+- **Wrong PINs on one device no longer lock everyone else out.** Each browser and TV has five tries, and the profile fifteen in all.
+- **A helper sees and changes nothing once help has ended,** including a change that was still on its way. They also can't see which API keys a profile has or store pictures for it.
+- **New and moved notification channels show in recent activity.**
+- **The admin gets fewer repeated alerts.** One profile's failing media server or tracker no longer looks like a job that keeps breaking and recovering, and a TV that keeps losing its connection is reported once in six hours.
 - **Saved keys stay on the server.** AI provider keys in other headers or in the address are masked, a notification channel's token isn't sent to a new address, and a read-only access token can no longer connect a Trakt account.
 
 ## [2.0.0-beta.8] - 2026-12-27

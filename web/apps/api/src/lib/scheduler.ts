@@ -43,6 +43,42 @@ type SchedulerLogger = Pick<FastifyBaseLogger, "info" | "warn" | "error">;
  */
 export type RunJob = (job: JobName, run: () => Promise<unknown>) => Promise<void>;
 
+/** How many failures a run over several profiles names; the rest are counted. */
+const MAX_NAMED_FAILURES = 3;
+
+/**
+ * `run` for each of `items` as one run of `job`: every one is tried, and the
+ * run failed if any of them did. Recorded one at a time, a single profile whose
+ * own server is down made a job look as if it kept failing and recovering, and
+ * the admin was told each time.
+ */
+export const runForEach = async <T>(
+  runJob: RunJob,
+  job: JobName,
+  items: readonly T[],
+  run: (item: T) => Promise<unknown>
+): Promise<void> => {
+  if (items.length === 0) return;
+  await runJob(job, async () => {
+    const failures: unknown[] = [];
+    for (const item of items) {
+      try {
+        await run(item);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length === 0) return;
+    if (items.length === 1) throw failures[0];
+    const named = failures.slice(0, MAX_NAMED_FAILURES).map((error) => (error instanceof Error ? error.message : String(error)));
+    const rest = failures.length - named.length;
+    throw new AggregateError(
+      failures,
+      `Failed for ${failures.length} of ${items.length}: ${named.join("; ")}${rest > 0 ? `; and ${rest} more` : ""}`
+    );
+  });
+};
+
 export type ScheduleOptions = {
   /** Names the whole tick in logs — several jobs can share one. */
   label: string;

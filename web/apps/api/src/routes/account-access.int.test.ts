@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance, InjectOptions } from "fastify";
 import { beginAttempt, releaseAttempt, type StartedAttempt } from "../lib/attempt-lockout.js";
+import { assertHelpStillOpen, HelpEndedError } from "../lib/help-session.js";
 import { hashPin } from "../lib/pin-hash.js";
 import { prisma } from "../lib/prisma.js";
 import { createSession } from "../lib/sessions.js";
@@ -28,6 +29,9 @@ beforeAll(async () => {
     import("./profile-addons.js"),
     import("./setup-shares.js"),
     import("./ai.js"),
+    import("./notifications.js"),
+    import("./cover-images.js"),
+    import("./profile-documents.js"),
   ]);
   app = await buildIntApp(async (instance) => {
     registerAuthGate(instance);
@@ -308,6 +312,28 @@ describe("guesses sent all at once", () => {
     expect(events.filter((event: { kind: string }) => event.kind === "pin_locked")).toMatchObject([{ detail: "Private" }]);
   });
 
+  it("gives each browser its own five, under a limit for the profile", async () => {
+    const { token, account } = await bootstrapAdmin();
+    const profile = await makeProfile(account.id, "Private", "4321");
+    const guess = async (as: string, pin: string) =>
+      (await call(as, { method: "POST", url: `/profiles/${profile.id}/verify`, payload: { pin } })).statusCode;
+    const anotherBrowser = async () => (await login("owner", "owner-password")).json().token as string;
+    const sibling = await anotherBrowser();
+    for (let i = 0; i < 5; i++) expect(await guess(sibling, "9999")).toBe(401);
+    expect(await guess(sibling, "4321")).toBe(429);
+
+    // The owner's own browser still opens it, which starts the profile's count over.
+    expect(await guess(token, "4321")).toBe(200);
+
+    let wrong = 0;
+    for (let browser = 0; browser < 4; browser++) {
+      const next = await anotherBrowser();
+      for (let i = 0; i < 5; i++) if ((await guess(next, "9999")) === 401) wrong += 1;
+    }
+    expect(wrong).toBe(15);
+    expect(await guess(token, "4321")).toBe(429);
+  });
+
   it("counts them the same through every route that takes the PIN", async () => {
     const { token, account } = await bootstrapAdmin();
     const profile = await makeProfile(account.id, "Private", "4321");
@@ -454,6 +480,33 @@ describe("what a PIN keeps from the rest of the account", () => {
     expect(view.session).toMatchObject({ addonsProfileId: main.id, addonsLocked: true });
   });
 
+  it("lets a helper change addons only while help is on, and nothing else of the profile's", async () => {
+    const admin = await bootstrapAdmin();
+    const profile = await makeProfile(admin.account.id, "Gran");
+    const friend = await inviteFriend(admin.token);
+    const device = await prisma.device.create({ data: { name: "TV", tokenHash: "x", accountId: admin.account.id } });
+    const session = await prisma.helpSession.create({
+      data: {
+        codeHash: "h",
+        deviceId: device.id,
+        profileId: profile.id,
+        helperAccountId: friend.account.id,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    const names = await call(friend.token, { method: "GET", url: `/profiles/${profile.id}/provider-keys/names` });
+    expect([names.statusCode, names.json().code]).toEqual([403, "help_session"]);
+    const covers = await call(friend.token, { method: "POST", url: `/profiles/${profile.id}/collections/cover-images`, payload: { data: "AAAA", shape: "POSTER" } });
+    expect([covers.statusCode, covers.json().code]).toEqual([403, "help_session"]);
+
+    // Stopped while the change was on its way to the database.
+    const request = { helpChangeSessionId: session.id };
+    await expect(prisma.$transaction((tx) => assertHelpStillOpen(tx, request))).resolves.toBeUndefined();
+    await prisma.helpSession.update({ where: { id: session.id }, data: { endedAt: new Date() } });
+    await expect(prisma.$transaction((tx) => assertHelpStillOpen(tx, request))).rejects.toBeInstanceOf(HelpEndedError);
+  });
+
   it("ends help on a profile when its PIN is set", async () => {
     const { token, account } = await bootstrapAdmin();
     const profile = await makeProfile(account.id, "Mine");
@@ -547,5 +600,83 @@ describe("a TV that belongs to no account", () => {
     await prisma.account.create({ data: { username: "owner", passwordHash: "x", isAdmin: true } });
 
     expect(await works("fdt_orphan", "/devices/me")).toBe(false);
+  });
+});
+
+describe("where an account's alerts go", () => {
+  const subscribe = (profileId: string, sessionId: string | null, name: string) =>
+    prisma.pushSubscription.create({
+      data: { endpoint: `https://push.example/${name}`, p256dh: "p", auth: "a", profileId, sessionId },
+    });
+  const left = async () => (await prisma.pushSubscription.findMany()).map((row) => row.endpoint.split("/").pop()).sort();
+  const sessionOf = async (token: string) => (await call(token, { method: "GET", url: "/auth/me" })).json().sessionId as string;
+
+  it("stop with the sign-in that turned them on", async () => {
+    const { token, account } = await bootstrapAdmin();
+    const profile = await makeProfile(account.id, "Mine");
+    const other = (await login("owner", "owner-password")).json().token as string;
+    await subscribe(profile.id, await sessionOf(token), "here");
+    await subscribe(profile.id, await sessionOf(other), "other");
+    await subscribe(profile.id, null, "older");
+
+    await call(token, { method: "POST", url: "/auth/sessions/revoke-others", payload: {} });
+    expect(await left()).toEqual(["here", "older"]);
+
+    await call(token, { method: "POST", url: "/auth/logout" });
+    expect(await left()).toEqual(["older"]);
+  });
+
+  it("all stop with a password reset", async () => {
+    const admin = await bootstrapAdmin();
+    const friend = await inviteFriend(admin.token);
+    const profile = await makeProfile(friend.account.id, "Theirs");
+    await subscribe(profile.id, null, "older");
+    await call(admin.token, {
+      method: "POST",
+      url: `/auth/accounts/${friend.account.id}/password`,
+      payload: { newPassword: "temporary-pass", adminPassword: "owner-password" },
+    });
+    expect(await left()).toEqual([]);
+  });
+
+  it("show in recent activity when added or moved, and only the admin's own move keeps the server's alerts", async () => {
+    const admin = await bootstrapAdmin();
+    const friend = await inviteFriend(admin.token);
+    const profile = await makeProfile(friend.account.id, "Theirs");
+    const headers = { "x-profile-id": profile.id };
+    const added = await call(friend.token, {
+      method: "POST",
+      url: "/notifications/channels",
+      headers,
+      payload: { kind: "ntfy", name: "Phone", url: "https://8.8.8.8/one" },
+    });
+    expect(added.statusCode).toBe(201);
+    const { id } = added.json().channel;
+    // Theirs once, when they were the admin.
+    await prisma.notificationChannel.update({ where: { id }, data: { adminAlerts: true } });
+
+    const change = (payload: object) =>
+      call(friend.token, { method: "PATCH", url: `/notifications/channels/${id}`, headers, payload });
+    expect((await change({ name: "My phone" })).json().channel.adminAlerts).toBe(true);
+    expect((await change({ url: "https://8.8.8.8/two" })).json().channel.adminAlerts).toBe(false);
+
+    const { events } = (await call(friend.token, { method: "GET", url: "/auth/activity" })).json();
+    const kinds = events.map((event: { kind: string; detail: string }) => [event.kind, event.detail]);
+    expect(kinds).toContainEqual(["notification_channel_added", "Phone"]);
+    expect(kinds.filter(([kind]: string[]) => kind === "notification_channel_changed")).toEqual([
+      ["notification_channel_changed", "My phone"],
+    ]);
+  });
+});
+
+describe("profile names and numbers", () => {
+  it("have a limit", async () => {
+    const { token, account } = await bootstrapAdmin();
+    const add = (name: string) => call(token, { method: "POST", url: "/profiles", payload: { name } });
+    expect((await add("x".repeat(81))).statusCode).toBe(400);
+    expect((await add("x".repeat(80))).statusCode).toBe(201);
+    await prisma.profile.createMany({ data: Array.from({ length: 200 }, (_, i) => ({ name: `P${i}`, accountId: account.id })) });
+    const refused = await add("One more");
+    expect([refused.statusCode, refused.json().code]).toEqual([409, "too_many_profiles"]);
   });
 });

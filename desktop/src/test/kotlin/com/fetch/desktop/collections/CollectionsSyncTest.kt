@@ -3,6 +3,7 @@ package com.fetch.desktop.collections
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.desktop.tmdb.TmdbClient
+import com.fetch.desktop.website.WebsitePush
 import com.fetch.tv.data.collections.TmdbCollectionSources
 import com.fetch.tv.domain.model.AddonCatalogCollectionSource
 import com.fetch.tv.domain.model.Collection
@@ -26,10 +27,10 @@ class CollectionsSyncTest {
         val pushes = mutableListOf<JsonArray>()
         var pulls = 0
         override suspend fun pull(): JsonArray? = stored.also { pulls++ }
-        override suspend fun push(collections: JsonArray): Boolean {
+        override suspend fun push(collections: JsonArray): WebsitePush? {
             pushes += collections
             stored = collections
-            return true
+            return WebsitePush.SENT
         }
     }
 
@@ -123,13 +124,15 @@ class CollectionsSyncTest {
         override suspend fun agree() {
             agreed++
         }
+        var base: JsonArray? = null
+        override suspend fun agreed(): JsonArray? = base
         var hasProfile = true
-        override suspend fun push(collections: JsonArray): Boolean {
+        override suspend fun push(collections: JsonArray): WebsitePush? {
             if (down) error("down")
-            if (!hasProfile) return false
+            if (!hasProfile) return null
             pushes += collections
             stored = collections
-            return true
+            return WebsitePush.SENT
         }
         override val tracksPending: Boolean get() = true
         override fun markPending(): Long = (++revision).also { pending = it }
@@ -228,6 +231,53 @@ class CollectionsSyncTest {
             remote.onPull = { remote.markPending() }
             collections.sync(remote)
             assertEquals(1, remote.agreed)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `removing every folder on the website removes them here instead of putting them back`() = runBlocking {
+        val dir = Files.createTempDirectory("collections-sync").toFile()
+        try {
+            CollectionsStore.inProfile(dir).save(mine)
+            val remote = PendingRemote(JsonArray(emptyList()))
+            remote.base = CollectionsCodec.encodeElement(mine) as JsonArray
+            val collections = state(dir, this, remote)
+            collections.sync(remote)
+            assertTrue(collections.collections.isEmpty())
+            assertTrue(CollectionsStore.inProfile(dir).load().isEmpty())
+            assertTrue(remote.pushes.isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `an empty website this computer never agreed on folders with is given ours`() = runBlocking {
+        val dir = Files.createTempDirectory("collections-sync").toFile()
+        try {
+            CollectionsStore.inProfile(dir).save(mine)
+            val remote = PendingRemote(JsonArray(emptyList()))
+            val collections = state(dir, this, remote)
+            collections.sync(remote)
+            assertEquals(mine, collections.collections)
+            assertEquals(mine, CollectionsCodec.parse(remote.pushes.single()))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `folders that can't be read here aren't taken for removed ones`() = runBlocking {
+        val dir = Files.createTempDirectory("collections-sync").toFile()
+        try {
+            CollectionsStore.inProfile(dir).save(mine)
+            val remote = PendingRemote(JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive("?"))))
+            remote.base = CollectionsCodec.encodeElement(mine) as JsonArray
+            val collections = state(dir, this, remote)
+            collections.sync(remote)
+            assertEquals(mine, collections.collections)
         } finally {
             dir.deleteRecursively()
         }

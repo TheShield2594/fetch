@@ -27,7 +27,8 @@ class CollectionsStore(private val file: File) {
 /**
  * How collections sync, as the TV's `CollectionSyncService` does it: the server keeps one
  * `collections_json` per profile, a pull replaces the local collections with it, and a local
- * change pushes the whole list. An empty server copy never wipes collections made here.
+ * change pushes the whole list. An empty server copy doesn't wipe collections made here, unless
+ * the server had some when the two last agreed: then they were removed on purpose.
  */
 object CollectionsSyncMerge {
 
@@ -42,9 +43,11 @@ object CollectionsSyncMerge {
 
     /**
      * [remote] is null when the server has no row for the profile yet. When the server has none
-     * (or an empty list) and this profile has some, they're kept and pushed, so the TV gets them.
+     * (or an empty list) and this profile has some, they're kept and pushed, so the TV gets them. Not when
+     * [emptied]: the last ones were removed on the website or a TV, so they go here too.
      */
-    fun merge(local: List<Collection>, remote: List<Collection>?): Result = when {
+    fun merge(local: List<Collection>, remote: List<Collection>?, emptied: Boolean = false): Result = when {
+        emptied -> Result(emptyList(), changed = local.isNotEmpty(), push = false)
         remote == null || remote.isEmpty() ->
             Result(local, changed = false, push = local.isNotEmpty())
         remote == local -> Result(local, changed = false, push = false)

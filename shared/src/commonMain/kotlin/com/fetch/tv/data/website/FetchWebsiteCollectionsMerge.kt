@@ -1,5 +1,6 @@
 package com.fetch.tv.data.website
 
+import com.fetch.tv.data.collections.CollectionsCodec
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -42,7 +43,7 @@ object FetchWebsiteCollectionsMerge {
                 continue
             }
             localIds += id
-            val changedHere = baseById[id] != collection
+            val changedHere = !sameCollection(baseById[id], collection)
             if (changedHere) {
                 merged += collection
             } else {
@@ -59,6 +60,19 @@ object FetchWebsiteCollectionsMerge {
             merged += collection
         }
         return JsonArray(merged)
+    }
+
+    /**
+     * Whether [base] and [local] are one collection, unchanged. The website's editor leaves out
+     * fields the apps always write (and the other way round), so copies that differ as JSON are
+     * compared as the apps read them: a difference in form alone isn't an edit made here, and
+     * taking it for one put back folders removed on the website.
+     */
+    private fun sameCollection(base: JsonElement?, local: JsonElement): Boolean {
+        if (base == null) return false
+        if (base == local) return true
+        val read = CollectionsCodec.parse(JsonArray(listOf(base)))
+        return read.isNotEmpty() && read == CollectionsCodec.parse(JsonArray(listOf(local)))
     }
 
     private fun JsonArray?.orEmpty(): JsonArray = this ?: JsonArray(emptyList())

@@ -1,5 +1,6 @@
 package com.fetch.tv.data.website
 
+import com.fetch.tv.data.collections.CollectionsCodec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
@@ -72,5 +73,16 @@ class FetchWebsiteCollectionsMergeTest {
         val local = Json.parseToJsonElement("""[{"title":"A","id":"a"}]""") as JsonArray
 
         assertEquals(list("a" to "A elsewhere"), merge(base, local, list("a" to "A elsewhere")))
+    }
+
+    @Test
+    fun `fields an app writes that the website leaves out are not a change`() {
+        // As the website's editor saves them, and as this device writes the same collections back.
+        val base = Json.parseToJsonElement("""[{"id":"a","title":"A","folders":[]},{"id":"b","title":"B","folders":[]}]""") as JsonArray
+        val same = CollectionsCodec.encodeElement(CollectionsCodec.parse(base)) as JsonArray
+        val remote = list("b" to "B elsewhere")
+
+        // A was removed and B renamed on the website: neither is undone.
+        assertEquals(remote, merge(base, same, remote))
     }
 }

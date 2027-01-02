@@ -56,7 +56,7 @@ assMedia = "0.5.1"
 mpvAndroidLib = "0.2.2"
 metricsPerformance = "1.0.0"
 junit = "4.13.2"
-orgJson = "20240303"
+orgJson = "20261213"
 mockk = "1.14.13"
 robolectric = "4.18.1"
 # Linear-time regex for user- and third-party-authored patterns (badges, auto-play): #1025.

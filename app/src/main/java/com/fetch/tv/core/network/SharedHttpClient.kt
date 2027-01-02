@@ -10,7 +10,10 @@ import okhttp3.OkHttpClient
  *
  * Playback keeps its own pool and dispatcher (PlayerPlaybackNetworking): it runs many
  * parallel HTTP/1.1 range requests to one host and shouldn't compete with the rest.
+ *
+ * Fast fallback, on by default since OkHttp 5, is off in both: it tries IPv6 first whatever order
+ * the DNS gave, which would undo [IPv4FirstDns].
  */
 object SharedHttpClient {
-    val root: OkHttpClient by lazy { OkHttpClient() }
+    val root: OkHttpClient by lazy { OkHttpClient.Builder().fastFallback(false).build() }
 }

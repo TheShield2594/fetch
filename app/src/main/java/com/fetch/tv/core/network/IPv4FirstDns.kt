@@ -7,7 +7,8 @@ import java.net.InetAddress
 /**
  * Custom DNS that reorders resolved addresses to place IPv4 (Inet4Address)
  * before IPv6 (Inet6Address). This avoids 60s timeout delays on networks
- * with broken IPv6 routing (issue #651).
+ * with broken IPv6 routing (issue #651). Needs `fastFallback(false)`, as [SharedHttpClient] sets:
+ * fast fallback has an order of its own, IPv6 first.
  *
  * A data class so instances compare equal: OkHttp only reuses a pooled connection
  * for a client whose Dns equals the one that opened it (see SharedHttpClient).

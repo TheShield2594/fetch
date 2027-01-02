@@ -1,13 +1,14 @@
 package com.fetch.tv.core.util
 
 /*
- * OkHttp 4.12's HttpUrl parser and printer (HttpUrl.Builder.parse, canonicalize, percentDecode,
+ * OkHttp 5's HttpUrl parser and printer (HttpUrl.Builder.parse, canonicalize, percentDecode,
  * toCanonicalHost), for platforms without OkHttp. It follows OkHttp's code step for step so the
  * two can be compared; WebUrlParityTest runs both over fixed and random inputs.
  *
- * One difference: a host with non-ASCII characters (after percent-decoding) is refused here.
- * OkHttp converts it with java.net.IDN (IDNA 2003 nameprep and Punycode), which this does not
- * reproduce. The apps only parse server addresses people type, where that doesn't come up.
+ * The differences are in international names. A host with non-ASCII characters (after
+ * percent-decoding) is refused here; OkHttp converts it (IDNA mapping and Punycode), which this does
+ * not reproduce. And an `xn--` label is taken as written, where OkHttp decodes it to check it. The
+ * apps only parse server addresses people type, where neither comes up.
  */
 
 internal fun portableWebUrlOrNull(input: String): WebUrl? = try {
@@ -518,12 +519,12 @@ private fun String.toCanonicalHost(): String? {
 }
 
 /**
- * `java.net.IDN.toASCII(host)` for an all-ASCII [host]: the labels as they are, refusing an empty
- * one (except after a final dot) or one over 63 characters. Null for non-ASCII input.
+ * OkHttp's reading of an all-ASCII [host]: the labels as they are, refusing an empty one (except
+ * after a final dot), one over 63 characters, or a name over 253. Null for non-ASCII input.
  */
 private fun idnToAsciiForAsciiInput(host: String): String? {
     if (host.any { it.code > 0x7f }) return null
-    if (host == ".") return "."
+    if (host.length > 253) return null
     val out = StringBuilder()
     var p = 0
     while (p < host.length) {

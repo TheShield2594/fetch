@@ -6,7 +6,7 @@ class AddonHttpResponse(val code: Int, val body: String)
 /**
  * How [AddonClient] makes its GET requests. Android and desktop use OkHttp (jvmMain), as they
  * always have; tvOS uses Ktor's Darwin engine (appleMain). It is an interface, and not Ktor in
- * commonMain, so the JVM apps keep OkHttp 4: every Ktor OkHttp engine since 3.3 needs OkHttp 5.
+ * commonMain, so the JVM apps call OkHttp directly, without Ktor in between.
  *
  * Throws on a failed connection; any status code, 4xx and 5xx included, is an answer.
  */

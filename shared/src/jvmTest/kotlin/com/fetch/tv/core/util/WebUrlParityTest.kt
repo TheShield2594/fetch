@@ -7,9 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The portable HttpUrl parser (WebUrlPortable.kt, used on tvOS) against OkHttp's. The one allowed
- * difference: a host with non-ASCII characters, which OkHttp converts with java.net.IDN and the
- * portable parser refuses.
+ * The portable HttpUrl parser (WebUrlPortable.kt, used on tvOS) against OkHttp's. The allowed
+ * differences are in international names: a host with non-ASCII characters, which OkHttp converts
+ * to Punycode and the portable parser refuses, and an `xn--` label that isn't valid Punycode,
+ * which OkHttp refuses or rewrites and the portable parser takes as written.
  */
 class WebUrlParityTest {
 
@@ -25,6 +26,7 @@ class WebUrlParityTest {
         "http://host/a\\b", "http:\\\\host\\path", "http:/host/path", "http:host/path", "http://host?a+b=c d&e#f g",
         " \t http://host/ \n", "http://ho st/", "http://ho%20st/", "http://HoSt.CoM./", "http://./", "http://a..b/",
         "http://.a/", "http://" + "a".repeat(63) + ".com/", "http://" + "a".repeat(64) + ".com/", "http://ex_ample.com/",
+        "http://" + "a.".repeat(126) + "a/", "http://" + "a.".repeat(126) + "aa/", "http://" + "a.".repeat(127) + "/",
         "http://host%2F/", "http://host%3A80/", "http://%41host/", "ftp://host/", "host", "http://", "http:///", "",
         "http://host/%zz/%4", "http://host/😀", "http://host/\uD83D", "http://host/#\uD83D", "http://host/#a\tb\uD83D",
         "http://bücher.de/", "http://b%C3%BCcher.de/", "http://xn--bcher-kva.de/", "http://host/a?b=%zz&c", "http://host?#"
@@ -103,8 +105,16 @@ class WebUrlParityTest {
         listOf(toString(), scheme, username, password, host, port, encodedPath, encodedPathSegments).joinToString(" | ")
 
     @Test
-    fun `the allowed difference is only a refusal`() {
+    fun `a non-ASCII host is only refused`() {
         assertNull(portableWebUrlOrNull("http://bücher.de/"))
         assertEquals("http://xn--bcher-kva.de/", "http://bücher.de/".toWebUrlOrNull().toString())
+    }
+
+    @Test
+    fun `a punycode host is taken as written`() {
+        for (host in listOf("xn--bcher-kva.de", "xn--p1ai", "a--b.de")) assertSame("http://$host/")
+        // No name encodes to this, so OkHttp refuses it.
+        assertNull("http://xn--zzzzzzzzz.de/".toWebUrlOrNull())
+        assertEquals("http://xn--zzzzzzzzz.de/", portableWebUrlOrNull("http://xn--zzzzzzzzz.de/").toString())
     }
 }

@@ -36,7 +36,7 @@ class HttpResponse(val code: Int, val body: String, headers: Map<String, String>
 /**
  * How shared code talks HTTP beyond addons: any method, request headers, the status and the
  * response headers. OkHttp on the JVM ([OkHttpTransport]), Ktor's Darwin engine on tvOS
- * (`KtorTransport`), for the same reason as `AddonTransport`: the JVM apps stay on OkHttp 4.
+ * (`KtorTransport`), for the same reason as `AddonTransport`: the JVM apps call OkHttp directly.
  *
  * Throws on a failed connection; any status code is an answer. Cancelling the coroutine cancels
  * the request, so a timeout is the caller's `withTimeout`.

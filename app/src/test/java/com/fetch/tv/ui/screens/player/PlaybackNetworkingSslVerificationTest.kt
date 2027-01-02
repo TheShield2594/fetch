@@ -1,8 +1,9 @@
 package com.fetch.tv.ui.screens.player
 
+import io.mockk.every
+import io.mockk.mockk
 import okhttp3.Interceptor
 import okhttp3.Request
-import okhttp3.Response
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -66,24 +67,12 @@ class PlaybackNetworkingSslVerificationTest {
         var fallbackAttempted = false
 
         // Mock interceptor chain that simulates SSLException (e.g. self-signed local WebDAV server)
-        val mockChain = object : Interceptor.Chain {
-            private val req = Request.Builder().url("https://local-webdav.server:8443/movie.mp4").build()
-
-            override fun request(): Request = req
-
-            override fun proceed(request: Request): Response {
-                primaryAttempted = true
-                throw SSLException("CertificateNotTrusted: Local self-signed certificate")
-            }
-
-            override fun connection(): okhttp3.Connection? = null
-            override fun call(): okhttp3.Call = error("Not implemented")
-            override fun connectTimeoutMillis(): Int = 15000
-            override fun readTimeoutMillis(): Int = 15000
-            override fun writeTimeoutMillis(): Int = 15000
-            override fun withConnectTimeout(timeout: Int, unit: java.util.concurrent.TimeUnit): Interceptor.Chain = this
-            override fun withReadTimeout(timeout: Int, unit: java.util.concurrent.TimeUnit): Interceptor.Chain = this
-            override fun withWriteTimeout(timeout: Int, unit: java.util.concurrent.TimeUnit): Interceptor.Chain = this
+        val request = Request.Builder().url("https://local-webdav.server:8443/movie.mp4").build()
+        val mockChain = mockk<Interceptor.Chain>()
+        every { mockChain.request() } returns request
+        every { mockChain.proceed(any()) } answers {
+            primaryAttempted = true
+            throw SSLException("CertificateNotTrusted: Local self-signed certificate")
         }
 
         // Find the fallback interceptor in primaryClient

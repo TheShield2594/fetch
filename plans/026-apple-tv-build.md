@@ -209,7 +209,7 @@ no code; replacing an API is a separate step from the move.
     cases plus seeded random ones covering registry authorities, IPv4/IPv6 and escapes.
   - OkHttp's `HttpUrl` (`WebUrl.kt`): a small interface (parse, resolve, rebuild with a new
     path, port, query or fragment). On the JVM it wraps OkHttp. On Apple it's a port of OkHttp
-    4.12's parser and printer. `WebUrlParityTest` compares them on about 400,000 inputs,
+    5's (4.12's until #1624) parser and printer. `WebUrlParityTest` compares them on about 400,000 inputs,
     resolves and rebuilds. The one allowed difference: OkHttp turns a non-ASCII host into
     Punycode with `java.net.IDN`, and the port refuses such a host. Typed server addresses
     don't need that.

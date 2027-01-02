@@ -1,5 +1,6 @@
 package com.fetch.desktop.collections
 
+import com.fetch.desktop.website.WebsitePush
 import com.fetch.tv.data.website.api.WebsiteProfileLockedException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,8 +44,15 @@ interface CollectionsRemote {
     /** The profile's collections there, or null when it has none yet. Throws when it can't be read. */
     suspend fun pull(): JsonArray?
 
-    /** Replaces the profile's collections there. True when written; false when there's no profile to write to. */
-    suspend fun push(collections: JsonArray): Boolean
+    /**
+     * Saves the profile's collections there. [WebsitePush.MERGED] when they were merged with a
+     * newer save, which this computer doesn't hold until it pulls; null when there's no profile
+     * to write to.
+     */
+    suspend fun push(collections: JsonArray): WebsitePush?
+
+    /** What this computer and the remote last agreed on; null when they never have. */
+    suspend fun agreed(): JsonArray? = null
 
     /**
      * A change was made here that the remote hasn't taken yet; answers the revision to give
@@ -170,8 +178,13 @@ class CollectionsState(
                 // Sent by a sync meanwhile (and maybe merged with a newer list there): not again.
                 if (target.tracksPending && target.pendingRevision() == null) return@withLock
                 // A push that fails leaves the change pending: the next sync sends it before pulling.
-                runCatching { target.push(CollectionsCodec.encodeElement(collections) as JsonArray) }
-                    .onSuccess { if (it) target.clearPending(revision) }
+                runCatching {
+                    val pushed = target.push(CollectionsCodec.encodeElement(collections) as JsonArray) ?: return@runCatching
+                    target.clearPending(revision)
+                    // Merged with a newer save there: bring that here now, or this computer keeps
+                    // showing folders removed elsewhere. If it fails, the next sync does it.
+                    if (pushed == WebsitePush.MERGED) pullAndApply(target)
+                }
             }
         }
     }
@@ -183,12 +196,20 @@ class CollectionsState(
      */
     suspend fun sync(remote: CollectionsRemote): Unit = pushLock.withLock {
         remote.pendingRevision()?.let { revision ->
-            if (remote.push(CollectionsCodec.encodeElement(collections) as JsonArray)) remote.clearPending(revision)
+            if (remote.push(CollectionsCodec.encodeElement(collections) as JsonArray) != null) remote.clearPending(revision)
         }
+        pullAndApply(remote)
+    }
+
+    /** The pull half of [sync]; the caller holds [pushLock]. */
+    private suspend fun pullAndApply(remote: CollectionsRemote) {
         val pulled = remote.pull()
         // Changed here while that was read: the change goes up, and what was read isn't applied.
-        if (remote.pendingRevision() != null) return@withLock
-        val merge = CollectionsSyncMerge.merge(collections, pulled?.let { CollectionsCodec.parse(it) })
+        if (remote.pendingRevision() != null) return
+        // Empty there after the two agreed on some: they were all removed elsewhere. The document
+        // itself must be empty; one that only couldn't be read here never counts as that.
+        val emptied = pulled != null && pulled.isEmpty() && !remote.agreed().isNullOrEmpty()
+        val merge = CollectionsSyncMerge.merge(collections, pulled?.let { CollectionsCodec.parse(it) }, emptied)
         if (merge.changed) {
             collections = merge.local
             runCatching { store.save(merge.local) }

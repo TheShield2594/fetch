@@ -1,5 +1,7 @@
 package com.fetch.desktop.website
 
+import com.fetch.tv.data.remote.addon.AddonClient
+import com.fetch.tv.data.remote.addon.create
 import com.fetch.tv.data.website.api.FetchWebsiteException
 import com.fetch.tv.data.website.api.WebsiteAddon
 import com.fetch.tv.data.website.api.WebsiteHomeRow
@@ -589,10 +591,78 @@ class FetchWebsiteSyncTest {
         stored = """[{"id":"y","title":"Y"},{"id":"x","title":"X"}]"""
         version = 2
 
-        remote.push(kotlinx.serialization.json.Json.parseToJsonElement("""[{"id":"y","title":"Y renamed"}]""") as JsonArray)
+        val edited = kotlinx.serialization.json.Json.parseToJsonElement("""[{"id":"y","title":"Y renamed"}]""") as JsonArray
+        assertEquals(WebsitePush.MERGED, remote.push(edited))
 
         assertEquals("""[{"id":"y","title":"Y renamed"},{"id":"x","title":"X"}]""", stored)
         assertEquals(3, version)
+
+        // Pushed again before the merged list was pulled: X is still not taken for removed here.
+        assertEquals(WebsitePush.MERGED, remote.push(edited))
+        assertEquals("""[{"id":"y","title":"Y renamed"},{"id":"x","title":"X"}]""", stored)
+    }
+
+    @Test
+    fun `an edit here brings in folders the website removed meanwhile, rather than restoring them`() = runBlocking {
+        // As the website's editor saves them: without the fields the apps always write.
+        var stored = """[{"id":"x","title":"X","folders":[]},{"id":"y","title":"Y","folders":[]}]"""
+        var version = 1
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profilesJson
+                request.url.encodedPath != "/collections" -> 404 to "{}"
+                request.method == "GET" ->
+                    200 to """{"collections":$stored,"updatedAt":"2026-01-01T00:00:00Z","version":$version}"""
+                request.header("If-Match") != "\"$version\"" -> 412 to """{"code":"version_conflict","version":$version}"""
+                else -> {
+                    stored = (Json.parseToJsonElement(body(request)) as JsonObject)["collections"].toString()
+                    version += 1
+                    200 to """{"collections":$stored,"updatedAt":"2026-01-02T00:00:00Z","version":$version}"""
+                }
+            }
+        }
+        val dir = java.nio.file.Files.createTempDirectory("collections-website").toFile()
+        try {
+            val remote = paired(fake).sync.collections(1)
+            val http = okhttp3.OkHttpClient()
+            val state = com.fetch.desktop.collections.CollectionsState(
+                this,
+                com.fetch.desktop.collections.CollectionsStore.inProfile(dir),
+                com.fetch.desktop.collections.CollectionSourceResolver(
+                    addons = { emptyList() },
+                    addonClient = AddonClient.create(http),
+                    tmdb = com.fetch.tv.data.collections.TmdbCollectionSources(com.fetch.desktop.tmdb.TmdbClient(http, apiKey = { null })),
+                    tmdbLanguage = { "en" },
+                    trakt = { _, _, _, _, _, _ -> null },
+                    localLists = { emptyList() }
+                ),
+                addons = { emptyList() },
+                pushDelayMs = 0,
+                website = { remote }
+            )
+            state.sync(remote)
+            assertEquals(listOf("x", "y"), state.collections.map { it.id })
+
+            stored = """[{"id":"y","title":"Y","folders":[]}]"""
+            version = 2
+            state.setPinned("y", true)
+            kotlinx.coroutines.withTimeout(10_000) {
+                while (remote.pendingRevision() != null || state.collections.size != 1) kotlinx.coroutines.delay(10)
+            }
+            assertEquals(listOf("y"), state.collections.map { it.id })
+            assertTrue(state.collections.single().pinToTop)
+            assertEquals(1, Json.parseToJsonElement(stored).jsonArray.size)
+
+            // And removing the last one on the website empties this computer too.
+            stored = "[]"
+            version += 1
+            val now = version
+            state.sync(remote)
+            assertTrue(state.collections.isEmpty())
+            assertEquals(now, version)
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     // --- Pushes based on what was last agreed (#1522), kept until the website takes them (#1523) ---
@@ -689,7 +759,7 @@ class FetchWebsiteSyncTest {
             if (request.url.encodedPath == "/devices/me/profiles") 200 to profilesJson else 200 to "{}"
         }
         val other = paired(none).sync
-        assertFalse(other.collections(3).push(JsonArray(emptyList())))
+        assertNull(other.collections(3).push(JsonArray(emptyList())))
         assertTrue(none.sent.none { it.request.method == "PUT" })
     }
 

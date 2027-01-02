@@ -508,29 +508,32 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
             pulledCollections.remove(remote.id)?.let { collectionsBases.put(remote.id, it.value, it.generation) }
         }
 
+        override suspend fun agreed(): JsonArray? = website.profileFor(slot)?.let { collectionsBases[it.id]?.second }
+
         // Saved as the version after the one last pulled or pushed. When a TV saved in
         // between (a 412), the two lists are merged and that is saved instead, where this
         // used to replace the TV's changes (#669); the merged list comes back on the next pull.
-        override suspend fun push(collections: JsonArray): Boolean {
+        override suspend fun push(collections: JsonArray): WebsitePush? {
             val generation = website.sessionGeneration
             // Not being able to ask the website fails the push, so the change stays pending (#1523).
             // No website profile in the slot: nothing was written, so it stays pending too (#1534).
-            val remote = website.profileForPush(slot) ?: return false
+            val remote = website.profileForPush(slot) ?: return null
             val token = website.profileToken(remote.id)
             val base = collectionsBases[remote.id]
             val version = base?.first ?: client.collections(remote.id, token).version
             try {
                 val saved = client.putCollections(remote.id, token, collections, version)
                 collectionsBases.put(remote.id, saved.version to collections, generation)
-                return true
+                return WebsitePush.SENT
             } catch (e: FetchWebsiteException) {
                 if (e.status != 412) throw e
             }
             val current = client.collections(remote.id, token)
             val merged = FetchWebsiteCollectionsMerge.merge(base?.second, collections, current.collections)
-            val saved = client.putCollections(remote.id, token, merged, current.version)
-            collectionsBases.put(remote.id, saved.version to merged, generation)
-            return true
+            client.putCollections(remote.id, token, merged, current.version)
+            // The base stays: this computer doesn't hold the merged list until its next pull.
+            // Were it the base now, the next edit here would put back what was removed there.
+            return WebsitePush.MERGED
         }
     }
 
